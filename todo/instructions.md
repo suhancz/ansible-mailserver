@@ -9,7 +9,7 @@
 - [x] the four workflows hold no copies of shared rules
 - [x] owner rules of 2026-11-27: the marks stay in the index (the shared rule also puts them there); the commit-carries-its-update rule is the shared one
 - [ ] read comments in tasks, templates, scripts for copies of shared rules (not read)
-- [ ] in progress: `AGENTS.md` reads `ai-agent-config` first and lists the local overrides, which win; copies of shared rules removed from `AGENTS.md`, the index (d2d7259) and `memory/MEMORY.md` (this commit); CI of d2d7259 green (push run, lint.log read in part); missing: CI of this commit read, one copy sentence left in `README.md` (no tool is pinned; not removed, not requested), `README.md` links to `TODO.md` break when it is deleted
+- [ ] in progress: `AGENTS.md` reads `ai-agent-config` first and lists the local overrides, which win; copies of shared rules removed from `AGENTS.md`, the index (d2d7259), `memory/MEMORY.md` (134776d) and `README.md` (this commit); CI of d2d7259 green (push run, lint.log read in part); missing: CI of 134776d and of this commit read; `README.md` links to `TODO.md` break when it is deleted
 - [ ] in progress: timestamps in every message (used since 2026-11-28) and a completion email report (shared rules); missing: the report is not sent yet, it needs approval at the send gate
 
 ## Agent instructions
