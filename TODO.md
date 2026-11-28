@@ -15,8 +15,8 @@ Kolab role complete and releasable as 3.0.0: tested backups and restore, no copi
 
 ## Current state
 
-- Head before this commit: 916f542 (status of 161f104 recorded). Earlier: 161f104 (port rename closed), 52c00e6 (firewall variable renamed, syntax check fails on warnings), 0dc4576, 257a908, 00b2209, 55b9ac6, 7daafac, 8b6a5af (split into index and `todo/`). Branch not behind `main`.
-- CI of 916f542: not checked. CI of 161f104 (2026-11-28): 16 checks, 14 green, 2 repair jobs skipped, logs not read. Details in the CI file.
+- Head before this commit: d2d7259 (`AGENTS.md` reads `ai-agent-config` first, local overrides). Earlier: 916f542, 161f104 (port rename closed), 52c00e6 (firewall variable renamed, syntax check fails on warnings), 0dc4576, 257a908, 00b2209, 55b9ac6, 7daafac, 8b6a5af (split into index and `todo/`). Branch not behind `main`.
+- CI of d2d7259 (2026-11-28, push run): all jobs green, including Lint Code Base; `lint.log` names d2d7259 and says success, read in part (cut off): two known ignored Ansible findings, Checkov 0 failed. The pull request run was still in progress at the last check. CI of 916f542 and 161f104: job status only, logs not read. Details in the CI file.
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19 merged; the runs on its `main` are not read.
 
