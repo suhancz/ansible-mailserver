@@ -7,10 +7,10 @@
 - [x] copies of shared rules removed from `AGENTS.md` (2cc2922); `AGENTS.md` rules added: CI test per change, work-status files, lint log fix (9a9ae0f), test order (bd51374), terse and truncation rule (b7e2b79)
 - [x] decided: the status files are deleted before the merge; the `AGENTS.md` rule matches
 - [x] the four workflows hold no copies of shared rules
-- [x] owner rules of 2026-11-27 (commit carries its update; unverified is in progress) are in the index; owner decided (2026-11-27): they stay there and are not copied into `AGENTS.md`
+- [x] owner rules of 2026-11-27: the marks stay in the index (the shared rule also puts them there); the commit-carries-its-update rule is the shared one
 - [ ] read comments in tasks, templates, scripts for copies of shared rules (not read)
-- [ ] remove the copies in the working rules of the index (open decisions settled 2026-11-27)
-- [ ] timestamps in every message and a completion email report (shared rules): not done in this work
+- [ ] in progress: `AGENTS.md` reads `ai-agent-config` first and lists the local overrides, which win; copies of shared rules removed from `AGENTS.md` and the index (owner, 2026-11-28); missing: CI of the commit read, `memory/MEMORY.md` and `README.md` checked for copies
+- [ ] in progress: timestamps in every message (used since 2026-11-28) and a completion email report (shared rules); missing: the report is not sent yet, it needs approval at the send gate
 
 ## Agent instructions
 
