@@ -20,7 +20,7 @@ Owner rule (2026-11-27): when the linter fails, read [lint.log](https://github.c
 - [ ] add indentation and trailing whitespace rules to `.editorconfig` after checking existing files
 - [ ] check after the next run: `AIX` in `meta/main.yml` platforms (ignored as `schema[meta]`), `min_ansible_version` 2.9 far too old, other aliases (`user:`, `db:`, `daemon-reload`)
 - [ ] yamllint only warns (line length over 80, braces spacing, indentation of `defaults/main.yml` and flow-style items in `tasks/backups/main.yml`); Prettier decides style; decide whether `.yamllint` should follow Prettier
-- [ ] `ansible-core` warns `Found variable using reserved name 'port'` for five tasks (`tasks/dns/main.yml:5`, `tasks/misc/ftp.yml:5`, `tasks/httpd/main.yml:11`, `tasks/mail/postfix.yml:17`, `tasks/wireguard/main.yml:25`), seen in `test-role.log` of 257a908; the `# noqa var-naming[no-reserved]` comments only silence `ansible-lint`; rename the variable that `tasks/security/firewall.yml` reads (and its five callers), add a CI check that the syntax check prints no warning
+- [ ] in progress: `ansible-core` warned `Found variable using reserved name 'port'` for five tasks (`tasks/dns/main.yml`, `tasks/misc/ftp.yml`, `tasks/httpd/main.yml`, `tasks/mail/postfix.yml`, `tasks/wireguard/main.yml`; seen in `test-role.log` of 257a908); the variable that `tasks/security/firewall.yml` reads is now `mailserver_firewall_port` in the firewall task and its five callers, the `# noqa var-naming[no-reserved]` comments are removed (they only silenced `ansible-lint`); the `role` test of `tests.yml` now fails when the syntax check prints a `WARNING` line (it would have failed on 257a908); not yet shown green on CI, and `ansible-lint` on the new name is unread
 
 ## Never pin tool versions
 

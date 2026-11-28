@@ -4,6 +4,7 @@
 
 ## CI results
 
+- 0dc4576 (2026-11-27): all 16 checks done and green, 2 repair jobs skipped (two workflow runs). Lint 2m49s (push) and 2m06s (PR), limit 20 min. Users and addresses 1m40s, unit 54s, syntax check 1m16s, systemd test 1m34s, backup templates 39s. Log-publishing jobs green. Logs not read. Sizes after the push of 0dc4576: `todo/ci.md` 6,334 bytes, `todo/lint.md` 6,730, all under 25 KB.
 - 257a908 (2026-11-27): all 16 checks done and green, 2 repair jobs skipped (two workflow runs). Lint 2m46s (push) and 3m00s (PR), limit 20 min. Users and addresses 1m20s, unit 37s, syntax check 1m24s, systemd test 1m55s, backup templates 50s. Log-publishing jobs green. The four test logs are read (see the item below); `lint.log` not read. Sizes after the push of 257a908: `todo/ci.md` 5,481 bytes, `todo/lint.md` 6,097.
 - 00b2209 (2026-11-27): all 16 checks done and green, 2 repair jobs skipped (two workflow runs). Lint 4m16s (push) and 3m11s (PR), limit 20 min. Users and addresses 1m44s, unit 41s, syntax check 3m15s (slow against 1m15s earlier), systemd test 1m49s, backup templates 48s. Log-publishing jobs green. Logs not read. Sizes after the push of 00b2209: `todo/lint.md` 6,085 bytes, `todo/backups.md` 5,040, `memory/MEMORY.md` 5,216, all under 25 KB.
 - 55b9ac6 (2026-11-27): all 16 checks done and green, 2 repair jobs skipped (two workflow runs). Lint 2m33s (push) and 2m23s (PR), limit 20 min. Users and addresses 1m20s, unit 38s, syntax check 1m15s, systemd test 1m22s, backup templates 35s. Log-publishing jobs green. Logs not read.
@@ -13,7 +14,7 @@
 - 5c491b8: 14 green, 2 skipped. `lint.log` and `test-unit.log` read: success; 9 unit tests; Checkov 0 failed (60, 164, 11 passed); only the two known ignored Ansible findings; Python 3.14. The excerpt is cut off in yamllint warnings. Other four test logs not read.
 - 024dc51: logs read. Systemd test `ok=80 failed=0 skipped=10` with all ten services of the shared list; syntax check passes with `include_vars`.
 - Older: green since 1a3f230; earlier failures were only NATURAL_LANGUAGE wording. 507056c: one `microdnf` hang over 13 min, not seen again.
-- Tests (green on 024dc51 by logs, on 5c491b8, b7e2b79, 8b6a5af, 7daafac, 55b9ac6 and 00b2209 by status, on 257a908 by logs): users and addresses, whole-role syntax, unit, backup templates, systemd backup test with dummy services. Nothing tests the whole role on a server.
+- Tests (green on 024dc51 by logs, on 5c491b8, b7e2b79, 8b6a5af, 7daafac, 55b9ac6, 00b2209 and 0dc4576 by status, on 257a908 by logs): users and addresses, whole-role syntax, unit, backup templates, systemd backup test with dummy services. Nothing tests the whole role on a server.
 
 ## CI first
 

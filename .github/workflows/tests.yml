@@ -47,7 +47,12 @@ jobs:
               python3.12 -m pip install --upgrade pip ansible-core
               ansible-galaxy collection install -r collections/requirements.yml
               export ANSIBLE_ROLES_PATH=/roles
-              ansible-playbook --syntax-check -i localhost, tests/role_syntax.yml
+              set -o pipefail
+              ansible-playbook --syntax-check -i localhost, tests/role_syntax.yml 2>&1 | tee /tmp/syntax.log
+              if grep -q 'WARNING' /tmp/syntax.log; then
+                echo 'The syntax check printed warnings; fix them at their cause' >&2
+                exit 1
+              fi
           - name: unit
             title: Unit tests of the scripts
             script: |
