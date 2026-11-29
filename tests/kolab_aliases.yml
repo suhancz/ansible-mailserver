@@ -1,0 +1,45 @@
+---
+# Run: ansible-playbook -i localhost, tests/kolab_aliases.yml
+- name: Test Kolab LDAP alias construction without an LDAP server
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_domain: example.org
+    default_surname: Example
+    kolab_user_tasks: >-
+      {{ lookup('ansible.builtin.file', playbook_dir ~
+      '/../tasks/kolab/add_kolab_user.yml') | from_yaml }}
+    alias_cases:
+      - user:
+          name: alice
+          aliases:
+            - sales@example.org
+            - support@example.net
+        expected:
+          - alice@example.org
+          - sales@example.org
+          - support@example.net
+      - user:
+          name: bob
+          aliases: []
+        expected:
+          - bob@example.org
+      - user:
+          name: carol
+        expected:
+          - carol@example.org
+  tasks:
+    - name: Render and check aliases from the production attribute task
+      vars:
+        user: "{{ item.user }}"
+        attribute_task: >-
+          {{ kolab_user_tasks | selectattr('name', 'equalto',
+          'Set user attributes') | first }}
+        attributes: "{{ attribute_task['ansible.builtin.set_fact'].ldap_user_attributes }}"
+      ansible.builtin.assert:
+        that:
+          - attributes.alias == item.expected
+      loop: "{{ alias_cases }}"
+      loop_control:
+        label: "{{ item.user.name }}"
