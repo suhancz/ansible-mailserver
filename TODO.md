@@ -19,7 +19,7 @@ Kolab role complete and releasable as 3.0.0: tested backups and restore, no copi
 - CI of a069164 (2026-11-29, pull request run): all 12 checks green, five test jobs, DevSkim, the executable check and the lint job. `lint.log` names a069164, no failed linters, and its checked-files section shows `meta/main.yml` (yamllint, Prettier) and both WireGuard `.sh.j2` templates (shfmt, shellcheck, bash-exec) with exit 0. This closes the `BASH` and `SHELL_SHFMT` errors of the 18f8388 run. CI of beadd8b: `case_dup_name` and `case_dup_address` stopped at the intended checks, the other cases passed. CI of f817394 (Markdown only): all 16 checks green, `test-unit.log` shows `test_repository_links_resolve` passing.
 - Log branch move (2026-11-29, closed): `lint.log` and the test logs are on `ci-results`, added through `tests/publish_ci_log.sh`, which keeps the history. CI of d0fde04: all 12 checks green, `lint.log` success with no failed linter, `test-unit.log` success with 14 tests. Two follow-ups are open in [lint](todo/lint.md).
 - Sync with `ai-agent-config` (2026-11-29, 018c823): the memory-file rule and the permanent-instruction rule left `AGENTS.md` as copies of shared rules; the linter versions are in `memory/MEMORY.md`. CI of cc29891 (head after 018c823): all 12 checks green, `test-unit.log` success with 14 tests; the lint log text was not read. See [instructions](todo/instructions.md).
-- Draft fixes for the first two role items (2026-11-29, cc4a4e4, with 89d9b40): the domain entry task and the `mydestination_3.cf` tasks of `tasks/kolab/main.yml`; unverified on a server, no test runs them, causes unproven. CI of 89d9b40: all 18 checks green (two test runs and the lint run; the whole-role syntax check parses the new `ldap_attrs` task); the log text was not read. See [role](todo/role.md) and the gap in [tests](todo/tests.md).
+- Draft fixes for the first two role items (2026-11-29, cc4a4e4, with 89d9b40): the domain entry task and the `mydestination_3.cf` tasks of `tasks/kolab/main.yml`; unverified on a server, no test runs them, causes unproven. CI of 89d9b40 and of 34a5ce6 (the status commit after it): all checks green (the whole-role syntax check parses the new `ldap_attrs` task); the log text was not read. See [role](todo/role.md) and the gap in [tests](todo/tests.md).
 - Verified: `.github/executable-files.txt` is absent from the `.github/` directory at `00e2987`.
 - Closed by owner decision on 2026-11-29 without CI proof, in [lint](todo/lint.md): the `lint.log` excerpt layout, the `check_links.py` tests, the `meta/main.yml` follow-ups, the yamllint warnings, and the rest of the shebang-rule item. Each item names what was not verified. The category files other than lint were not reconciled.
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
@@ -81,6 +81,30 @@ Listed on 2026-11-29 from seven of the nine category files; `todo/tests.md` and 
 - when to move from `ansible.mysql` to `ansible.mariadb` ([lint](todo/lint.md))
 - whether PostfixAdmin is needed ([role](todo/role.md))
 - information needed from the owner: whether the server has a volume or filesystem with snapshots ([backups](todo/backups.md)), and whether the Cyrillic and Greek name tables suit the family's names ([addresses](todo/addresses.md))
+
+## Findings of the task file review
+
+2026-11-29, from reading the code only; nothing was run. Partial: 11 of about 60 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`). Not read: the other files of `backups`, `dns`, `httpd`, `ldap`, `mail`, `mariadb`, `misc`, `os`, `security`, `systemd` and `wireguard`. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`.
+
+Likely bugs:
+
+- `kolab/add_kolab_user.yml`: `email_aliases` is built from an undefined `alias`, so only the last alias reaches the LDAP `alias` attribute (affects Postfix alias lookups; role, addresses)
+- `kolab/main.yml`: the `labels.inc` pattern `username` matches any line with that word and `lineinfile` replaces only the last match (role, Roundcube login)
+- fixed as drafts in cc4a4e4, unverified: the domain entry delete and recreate, and the `mydestination_3.cf` line that pointed at itself ([role](todo/role.md))
+
+Secrets and security:
+
+- `ldap/convert_user_to_ldif.yml` runs the `ldapadd_command` fact, which holds the admin password after `-w`, with no `no_log`: the password reaches the play output and the process list
+- `kolab/add_kolab_user.yml` prints the whole LDAP user entry with a debug task and no `no_log` (may include password hashes)
+- `ldap/main.yml`: `sssd.conf` binds as `cn=Directory Manager` with the admin password, and `ldap_tls_reqcert` is `allow`
+- `backups/main.yml`: all of `/backup`, with the `ssl` archive (private keys) and the LDAP dumps, is BindFS-mounted into the WebDAV tree; the access control is not in the files read
+
+Leftovers and checks:
+
+- `mail/spamassassin.yml` assumes Dovecot-era paths and tools (`/var/vmail`, `--username=vmail`, `/var/mail/SpamToJunk.sieve`, `sievec`); belongs to the Cyrus sieve item in [role](todo/role.md); the Razor registration commands run on every play
+- dead code: `mail/postfixadmin.yml` is commented out of `main.yml` (feeds the PostfixAdmin decision), the commented SQL block in `mail/postfix.yml`, the commented `dsconf` blocks in `ldap/main.yml`, a `TODO` in `kolab/add_kolab_user.yml`
+- order: Kolab runs before `mail/postfix.yml`, so `postconf -e` may overwrite what Kolab set in `main.cf`; check on a server
+- `kolab/add_kolab_user.yml` still writes `mail` and `alias` from `user.name` and `user.aliases`, not from the generated addresses (open item in [addresses](todo/addresses.md))
 
 ## Working rules of the owner
 
