@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 61, in progress 13, to do 73 (147 in total)
+- Items: done 61, in progress 14, to do 73 (148 in total)
 - Categories: done 0, in progress 8, not started 2
 
 ## Goal
@@ -16,7 +16,8 @@ Kolab role complete and releasable as 3.0.0: tested backups and restore, no copi
 ## Current state
 
 - CI reporting change: `a069164` updated `linter.yml` so `lint.log` starts with a checked-files section.
-- CI of a069164 (2026-11-29, pull request run): all 12 checks green, five test jobs, DevSkim, the executable check and the lint job. `lint.log` names a069164, no failed linters, and its checked-files section shows `meta/main.yml` (yamllint, Prettier) and both WireGuard `.sh.j2` templates (shfmt, shellcheck, bash-exec) with exit 0. This closes the `BASH` and `SHELL_SHFMT` errors of the 18f8388 run. CI of beadd8b: `case_dup_name` and `case_dup_address` stopped at the intended checks, the other cases passed. CI of later commits is unread; they change only Markdown files.
+- CI of a069164 (2026-11-29, pull request run): all 12 checks green, five test jobs, DevSkim, the executable check and the lint job. `lint.log` names a069164, no failed linters, and its checked-files section shows `meta/main.yml` (yamllint, Prettier) and both WireGuard `.sh.j2` templates (shfmt, shellcheck, bash-exec) with exit 0. This closes the `BASH` and `SHELL_SHFMT` errors of the 18f8388 run. CI of beadd8b: `case_dup_name` and `case_dup_address` stopped at the intended checks, the other cases passed. CI of f817394 (Markdown only): all 16 checks green, `test-unit.log` shows `test_repository_links_resolve` passing.
+- Log branch move (2026-11-29, 0506d8c): `lint.log` and the test logs are on `ci-results`, added through `tests/publish_ci_log.sh`, which keeps the history. The lint run on the bot commit c883174 failed on `SHELL_SHFMT` for the new helper (fixed by tab indentation in the next commit); its CI is unread. See [lint](todo/lint.md).
 - Verified: `.github/executable-files.txt` is absent from the `.github/` directory at `00e2987`.
 - Closed by owner decision on 2026-11-29 without CI proof, in [lint](todo/lint.md): the `lint.log` excerpt layout, the `check_links.py` tests, the `meta/main.yml` follow-ups, the yamllint warnings, and the rest of the shebang-rule item. Each item names what was not verified. The category files other than lint were not reconciled.
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
@@ -33,7 +34,7 @@ State in progress, done 7, in progress 1, to do 4:
 State in progress, done 6, in progress 0, to do 3:
 [recent CI and lint follow-ups](todo/recent-ci.md)
 
-State in progress, done 20, in progress 0, to do 8:
+State in progress, done 20, in progress 1, to do 8:
 [lint: Super-Linter, wording, pins, Trivy, modules, executables](todo/lint.md)
 
 State in progress, done 6, in progress 9, to do 6:

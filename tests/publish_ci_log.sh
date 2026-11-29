@@ -13,7 +13,7 @@ branch="${CI_LOG_BRANCH:-ci-results}"
 attempts="${CI_LOG_ATTEMPTS:-3}"
 remote="${CI_LOG_REMOTE:-}"
 if [ -z "$remote" ]; then
-  remote="https://x-access-token:${GITHUB_TOKEN:?GITHUB_TOKEN is not set}@github.com/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}.git"
+	remote="https://x-access-token:${GITHUB_TOKEN:?GITHUB_TOKEN is not set}@github.com/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}.git"
 fi
 
 source_dir="$(cd "$source_dir" && pwd)"
@@ -22,29 +22,29 @@ trap 'rm -rf "$base"' EXIT
 
 attempt=1
 while [ "$attempt" -le "$attempts" ]; do
-  work="$base/attempt-$attempt"
-  mkdir "$work"
-  cd "$work"
-  git init -q .
-  git config user.name "${CI_LOG_AUTHOR_NAME:-github-actions[bot]}"
-  git config user.email "${CI_LOG_AUTHOR_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
-  if git fetch -q --depth=1 "$remote" "refs/heads/${branch}" 2>/dev/null; then
-    git checkout -q -B "$branch" FETCH_HEAD
-  else
-    git symbolic-ref HEAD "refs/heads/${branch}"
-  fi
-  cp -R "$source_dir"/. .
-  git add -A
-  if git diff --cached --quiet; then
-    echo 'No log changes to publish.'
-    exit 0
-  fi
-  git commit -q -m "$message"
-  if git push -q "$remote" "HEAD:refs/heads/${branch}"; then
-    echo "Published to ${branch}."
-    exit 0
-  fi
-  attempt=$((attempt + 1))
+	work="$base/attempt-$attempt"
+	mkdir "$work"
+	cd "$work"
+	git init -q .
+	git config user.name "${CI_LOG_AUTHOR_NAME:-github-actions[bot]}"
+	git config user.email "${CI_LOG_AUTHOR_EMAIL:-41898282+github-actions[bot]@users.noreply.github.com}"
+	if git fetch -q --depth=1 "$remote" "refs/heads/${branch}" 2>/dev/null; then
+		git checkout -q -B "$branch" FETCH_HEAD
+	else
+		git symbolic-ref HEAD "refs/heads/${branch}"
+	fi
+	cp -R "$source_dir"/. .
+	git add -A
+	if git diff --cached --quiet; then
+		echo 'No log changes to publish.'
+		exit 0
+	fi
+	git commit -q -m "$message"
+	if git push -q "$remote" "HEAD:refs/heads/${branch}"; then
+		echo "Published to ${branch}."
+		exit 0
+	fi
+	attempt=$((attempt + 1))
 done
 echo "Could not publish to ${branch} after ${attempts} attempts." >&2
 exit 1
