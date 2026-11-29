@@ -95,8 +95,6 @@
 # Kolab Patch for Multidomains
 - name: Kolab patch download
   ansible.builtin.git:
-    # noqa yaml[line-length]
-    # yamllint disable-line rule:line-length
     repo: https://github.com/suhancz/KolabScripts.git # I use my own mirror here so we're sure the upstream doesn't get lost
     dest: /usr/src/KolabScripts
     version: Kolab16
@@ -205,8 +203,10 @@
     backup: yes
   loop: "{{ postfix_ldap_cf_files.files }}"
   notify: Restart postfix
+# The domain restriction of mydestination_3.cf pointing at itself would make
+# the lookup depend on its own result, so that file gets no domain line.
 - name: "Set domain in {{ item.path | replace('.cf', '_3.cf') }}"
-  when: item.path is not regex(".*_3\.cf$")
+  when: item.path is not regex(".*(_3|mydestination)\.cf$")
   ansible.builtin.lineinfile:
     dest: "{{ item.path | replace('.cf', '_3.cf') }}"
     regexp: "^domain = .*$"
@@ -216,6 +216,13 @@
     mode: u=rw,go=r
     backup: yes
   loop: "{{ postfix_ldap_cf_files.files }}"
+  notify: Restart postfix
+- name: Remove the self-referencing domain line from mydestination_3.cf
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/ldap/mydestination_3.cf
+    regexp: "^domain = "
+    state: absent
+    backup: yes
   notify: Restart postfix
 - name: Patch Postfix main.cf
   ansible.builtin.lineinfile:
@@ -449,22 +456,10 @@
   block:
     # yamllint disable-line rule:line-length
     # The editing domains in the Kolab API is not documented at the tome of this writing, so I go plain LDAP here
-    - name: Find the main domain in LDAP entry
-      community.general.ldap_search:
-        dn: "associateddomain={{ mailserver_domain }},cn=kolab,cn=config"
-        server_uri: ldap://127.0.0.1/
-        bind_dn: "cn=Directory Manager"
-        bind_pw: "{{ ldap_admin_password }}"
-      register: kolab_ldap_domain
-    - name: Delete old domain LDAP entry
-      community.general.ldap_entry:
-        dn: "associateddomain={{ mailserver_domain }},cn=kolab,cn=config"
-        server_uri: ldap://127.0.0.1/
-        bind_dn: "cn=Directory Manager"
-        bind_pw: "{{ ldap_admin_password }}"
-        state: absent
-    - name: Create new LDAP entry
-      community.general.ldap_entry:
+    # The entry that setup-kolab made stays; only its associatedDomain values
+    # are set, so its other attributes (such as inetDomainBaseDN) are kept.
+    - name: Set the domains of the main domain LDAP entry
+      community.general.ldap_attrs:
         dn: "associateddomain={{ mailserver_domain }},cn=kolab,cn=config"
         server_uri: ldap://127.0.0.1/
         bind_dn: "cn=Directory Manager"
@@ -473,7 +468,7 @@
           associatedDomain: "{{ [mailserver_domain, \
             'localhost.localdomain', 'localhost'] \
             + custom_domains }}"
-        objectClass: "{{ (kolab_ldap_domain.results | first).objectClass }}"
+        state: exact
     - name: Configure primary mail
       community.general.ini_file:
         path: /etc/kolab/kolab.conf
