@@ -41,7 +41,9 @@ on: # yamllint disable-line rule:truthy
 permissions: {}
 
 concurrency:
-  group: lint-${{ github.event.pull_request.head.repo.full_name || github.repository }}-${{ github.head_ref || github.ref_name }}
+  group: >-
+    lint-${{ github.event.pull_request.head.repo.full_name ||
+    github.repository }}-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: false
 
 env:
@@ -75,11 +77,18 @@ env:
     for path in changes:
         if repair:
             os.chmod(path, os.stat(path).st_mode | 0o111)
-            subprocess.run(["git", "update-index", "--chmod=+x", "--", path], check=True)
+            subprocess.run(
+                ["git", "update-index", "--chmod=+x", "--", path],
+                check=True,
+            )
         print(("Fixed " if repair else "Expected 100755: ") + repr(path))
     for path in missing:
         print("Executable without shebang: " + repr(path))
-    print(f"Shebang mode audit: {len(changes)} " + ("fixed" if repair else "incorrect") + f", {len(missing)} without shebang")
+    print(
+        f"Shebang mode audit: {len(changes)} "
+        + ("fixed" if repair else "incorrect")
+        + f", {len(missing)} without shebang"
+    )
     if missing:
         sys.exit(1)
     report = os.environ.get("MODE_CHECK_OUTPUT")
@@ -113,7 +122,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          REPAIR_SCRIPT_MODES=0 MODE_CHECK_OUTPUT="$GITHUB_OUTPUT" python3 -c "$SCRIPT_MODE_CODE"
+          REPAIR_SCRIPT_MODES=0 MODE_CHECK_OUTPUT="$GITHUB_OUTPUT" \
+            python3 -c "$SCRIPT_MODE_CODE"
       - name: Check the line endings of the tracked files
         id: eol
         shell: bash
@@ -130,15 +140,25 @@ jobs:
             git diff --cached --name-only
           fi
       - name: Report a fork mismatch that cannot be repaired automatically
-        if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name != github.repository && (steps.check.outputs.correct == 'false' || steps.eol.outputs.correct == 'false') }}
+        if: >-
+          ${{ github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name != github.repository &&
+          (steps.check.outputs.correct == 'false' ||
+          steps.eol.outputs.correct == 'false') }}
         run: |
-          echo 'Fork file modes or line endings are incorrect; the contributor has to fix the branch. No write token is granted.' >&2
+          echo 'Fork file modes or line endings are incorrect;' \
+            'the contributor has to fix the branch.' \
+            'No write token is granted.' >&2
           exit 1
 
   repair-script-modes:
     name: Repair and commit executable permissions
     needs: check-permissions
-    if: ${{ (needs.check-permissions.outputs.correct == 'false' || needs.check-permissions.outputs.eol_correct == 'false') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: >-
+      ${{ (needs.check-permissions.outputs.correct == 'false' ||
+      needs.check-permissions.outputs.eol_correct == 'false') &&
+      (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -159,6 +179,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
+          bot_email='41898282+github-actions[bot]@users.noreply.github.com'
           remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           test "$(git rev-parse HEAD)" = "$CHECKED_SHA"
           git fetch "$remote" "refs/heads/$TARGET_BRANCH"
@@ -169,9 +190,10 @@ jobs:
           committed=false
           REPAIR_SCRIPT_MODES=1 python3 -c "$SCRIPT_MODE_CODE"
           if ! git diff --cached --quiet; then
-            git diff --cached --numstat | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
+            git diff --cached --numstat \
+              | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
             git -c user.name='github-actions[bot]' \
-              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              -c user.email="$bot_email" \
               commit -m 'Apply the executable mode of files with a shebang'
             committed=true
           fi
@@ -179,7 +201,7 @@ jobs:
           if ! git diff --cached --quiet; then
             git diff --cached --name-only
             git -c user.name='github-actions[bot]' \
-              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              -c user.email="$bot_email" \
               commit -m 'Normalize line endings according to .gitattributes'
             committed=true
           fi
@@ -188,13 +210,17 @@ jobs:
             exit 0
           fi
           git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"
-          # Pushes with the workflow token start no workflows, so start the linter
-          gh workflow run linter.yml --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH"
+          # Pushes with the workflow token start no workflows, so start the
+          # linter
+          gh workflow run linter.yml \
+            --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH"
 
   lint:
     name: Lint Code Base
     needs: check-permissions
-    if: ${{ needs.check-permissions.outputs.correct == 'true' && needs.check-permissions.outputs.eol_correct == 'true' }}
+    if: >-
+      ${{ needs.check-permissions.outputs.correct == 'true' &&
+      needs.check-permissions.outputs.eol_correct == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -212,8 +238,8 @@ jobs:
           persist-credentials: false
       - name: Fetch the merge commit of the pull request
         # Super-Linter reads GITHUB_SHA, which is the merge commit that GitHub
-        # builds for a pull request. The checkout above is the exact head commit,
-        # so the merge commit is not in it and Super-Linter stops.
+        # builds for a pull request. The checkout above is the exact head
+        # commit, so the merge commit is not in it and Super-Linter stops.
         if: ${{ github.event_name == 'pull_request' }}
         shell: bash
         env:
@@ -221,7 +247,9 @@ jobs:
           MERGE_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          header="AUTHORIZATION: basic $(
+            printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0
+          )"
           git -c http.extraheader="$header" fetch --no-tags origin "$MERGE_SHA"
           git cat-file -e "$MERGE_SHA^{commit}"
       - name: Lint Code Base
@@ -249,8 +277,10 @@ jobs:
       - name: Mask and collect the Super-Linter log
         if: ${{ always() }}
         shell: bash
-        # Only the masked log is uploaded; if masking fails, nothing of the raw log is published.
-        # The Actions shell exits on the first error by default, so set +e keeps the step going.
+        # Only the masked log is uploaded; if masking fails, nothing of the raw
+        # log is published.
+        # The Actions shell exits on the first error by default, so set +e keeps
+        # the step going.
         run: |
           set +e
           set -u
@@ -271,8 +301,10 @@ jobs:
             done < <(find super-linter-output -type f -print0 | sort -z)
           fi
           esc="$(printf '\033')"
-          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/raw.log > lint-result/plain.log
-          if ! bash tests/mask_log.sh < lint-result/plain.log > lint-result/masked.log; then
+          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/raw.log \
+            > lint-result/plain.log
+          if ! bash tests/mask_log.sh < lint-result/plain.log \
+            > lint-result/masked.log; then
             echo 'masking failed, log withheld' > lint-result/masked.log
           fi
           python3 - <<'PY' > lint-result/failed.raw 2>&1
@@ -302,12 +334,19 @@ jobs:
           for path in sorted(root.rglob("super-linter-worker-results-*.json")):
               for item in records(path.read_text(errors="replace")):
                   if str(item.get("Exitval", 0)) != "0":
-                      print("=== FAILED " + str(item.get("Command")) + " exit " + str(item.get("Exitval")))
+                      print(
+                          "=== FAILED "
+                          + str(item.get("Command"))
+                          + " exit "
+                          + str(item.get("Exitval"))
+                      )
                       print(item.get("Stdout") or "")
                       print(item.get("Stderr") or "")
           PY
-          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/failed.raw > lint-result/failed.plain
-          if ! bash tests/mask_log.sh < lint-result/failed.plain > lint-result/failed.log; then
+          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/failed.raw \
+            > lint-result/failed.plain
+          if ! bash tests/mask_log.sh < lint-result/failed.plain \
+            > lint-result/failed.log; then
             echo 'masking failed, output withheld' > lint-result/failed.log
           fi
           {
@@ -315,10 +354,13 @@ jobs:
             head -n 600 lint-result/failed.log
             echo
             echo '=== Excerpt: Super-Linter result lines ==='
-            grep -n -i -e 'super-linter summary' -e 'linted successfully' -e 'failed checks:' lint-result/masked.log | grep -v '^[0-9]*:{' | head -n 60
+            grep -n -i -e 'super-linter summary' -e 'linted successfully' \
+              -e 'failed checks:' lint-result/masked.log \
+              | grep -v '^[0-9]*:{' | head -n 60
             echo
             echo '=== Excerpt: other findings, warnings last ==='
-            grep -n -i -e error -e fail -e violation -e warn lint-result/masked.log | grep -v '^[0-9]*:{' | head -n 100
+            grep -n -i -e error -e fail -e violation -e warn \
+              lint-result/masked.log | grep -v '^[0-9]*:{' | head -n 100
             echo
             echo '=== Full log (masked) ==='
             cat lint-result/masked.log
@@ -336,7 +378,10 @@ jobs:
     name: Publish the lint log on the ci-lint-results branch
     needs: [check-permissions, lint]
     # Pull requests from forks only get a read-only token
-    if: ${{ always() && needs.lint.result != 'skipped' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: >-
+      ${{ always() && needs.lint.result != 'skipped' && (github.event_name !=
+      'pull_request' || github.event.pull_request.head.repo.full_name ==
+      github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -355,13 +400,16 @@ jobs:
           COMMIT_SHA: ${{ needs.check-permissions.outputs.sha }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
         run: |
           set -eu
           git init -q publish
           cd publish
           git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git config user.email \
+            41898282+github-actions[bot]@users.noreply.github.com
           git checkout -q -b ci-lint-results
           {
             echo "result of the lint job: ${LINT_RESULT}"
@@ -374,4 +422,5 @@ jobs:
           } > lint.log
           git add lint.log
           git commit -q -m "Lint results of ${COMMIT_SHA}"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-lint-results
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git push --force "$remote" ci-lint-results
