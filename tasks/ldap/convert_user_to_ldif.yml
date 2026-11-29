@@ -92,11 +92,9 @@
         state: absent
         backup: yes
     - name: "Update LDAP entries: {{ user_data_item.name }}"
-      ansible.builtin.command: >-
-        {{ ldapadd_command }} /var/tmp/{{ user_data_item.name }}.ldif
-      register: add_user_to_ldap
-      changed_when: >-
-        add_user_to_ldap.rc != 0 and 'Already exists' in add_user_to_ldap.stderr
-      failed_when: >-
-        add_user_to_ldap.rc != 0 and not ('Already exists' in
-        add_user_to_ldap.stderr)
+      ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
+      vars:
+        ldap_tool: ldapadd
+        ldap_ldif: "/var/tmp/{{ user_data_item.name }}.ldif"
+        ldap_exists_text: Already exists
+        ldap_changed_when_exists: true

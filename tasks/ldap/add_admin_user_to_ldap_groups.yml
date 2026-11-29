@@ -13,14 +13,12 @@
     backup: yes
 - name: >-
     Add admin user as {{ group_dn | split(',') | first | split('=') | last }}
-  ansible.builtin.command: >-
-    ldapmodify -c -x -h {{ mailserver_domain }} -D "cn=Directory Manager" -w "{{
-    ldap_admin_password }}" -f /var/tmp/{{ mailserver_admin_user }}_{{ group_dn
-    | split(",") | first | split("=") | last | replace(" ", "_") }}.ldif
-  no_log: true
-  register: add_admin_user
-  changed_when: add_admin_user.rc == 0
-  failed_when: add_admin_user.rc != 0 and 'exists' not in add_admin_user.stderr
+  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
+  vars:
+    ldap_tool: ldapmodify
+    ldap_ldif: >-
+      /var/tmp/{{ mailserver_admin_user }}_{{ group_dn | split(",") | first |
+      split("=") | last | replace(" ", "_") }}.ldif
 - name: "Prepare LDIF for the wheel group"
   ansible.builtin.template:
     src: ldap/wheel.ldif.j2
@@ -30,10 +28,7 @@
     group: root
     backup: yes
 - name: "Add the wheel POSIX group to LDAP"
-  ansible.builtin.command: >-
-    ldapmodify -c -x -h {{ mailserver_domain }} -D "cn=Directory Manager" -w "{{
-    ldap_admin_password }}" -f /var/tmp/wheel.ldif
-  no_log: true
-  register: add_wheel
-  changed_when: add_wheel.rc == 0
-  failed_when: add_wheel.rc != 0 and 'exists' not in add_wheel.stderr
+  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
+  vars:
+    ldap_tool: ldapmodify
+    ldap_ldif: /var/tmp/wheel.ldif

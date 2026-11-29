@@ -248,11 +248,6 @@
     - passwd.ldif
   loop_control:
     loop_var: migration_file
-- name: Set variable for ldapadd command parameters
-  ansible.builtin.set_fact:
-    # yamllint disable-line rule:line-length
-    ldapadd_command: 'ldapadd -c -x -h {{ mailserver_domain }} -D "cn=Directory Manager" -w "{{ ldap_admin_password }}" -f '
-  no_log: true
 - name: Deploy user data extraction script
   ansible.builtin.copy:
     src: files/ldap/extract_user_data_to_migrate.sh
@@ -317,11 +312,7 @@
     group: root
     backup: yes
 - name: LDAP admin access
-  ansible.builtin.command: >-
-    ldapmodify -c -x -h {{ mailserver_domain }} -D "cn=Directory Manager" -w "{{
-    ldap_admin_password }}" -f /var/tmp/fix_domain_aci.ldif
-  no_log: true
-  register: fix_domain_access
-  changed_when: fix_domain_access.rc == 0
-  failed_when: >-
-    fix_domain_access.rc != 0 and 'exists' not in fix_domain_access.stderr
+  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
+  vars:
+    ldap_tool: ldapmodify
+    ldap_ldif: /var/tmp/fix_domain_aci.ldif
