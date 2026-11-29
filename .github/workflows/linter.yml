@@ -12,13 +12,14 @@ name: Lint Code Base
 # No tool is pinned to a version: always the latest. The unpinned-uses rule of
 # zizmor is therefore off in .github/linters/zizmor.yml.
 #
-# Executable files and line endings: .github/executable-files.txt lists the
-# scripts that have to be executable, .gitattributes defines the line endings.
+# Executable files and line endings: every tracked file that starts with a
+# shebang must have the Git mode 100755, and an executable file without a
+# shebang fails the check. .gitattributes defines the line endings.
 # If a mode is missing or a file has other line endings, the job
 # repair-script-modes commits the fixes to the branch (one commit for the modes,
 # one for the line endings) and starts this workflow again; the lint job only
-# runs when modes and line endings are correct. Files that are not listed are
-# not changed in their modes.
+# runs when modes and line endings are correct. A file that is only sourced or
+# read has no shebang and stays 100644.
 #
 # Lint log: the lint job saves the log of Super-Linter, masks it with
 # tests/mask_log.sh and the job report-lint publishes it as lint.log on the
@@ -44,54 +45,41 @@ concurrency:
 env:
   SCRIPT_MODE_CODE: |
     import os
-    from pathlib import PurePosixPath
     import subprocess
     import sys
 
     repair = os.environ.get("REPAIR_SCRIPT_MODES") == "1"
     raw = subprocess.check_output(["git", "ls-files", "--stage", "-z"])
-    entries = {}
+    changes = []
+    missing = []
     for entry in raw.split(b"\0"):
         if not entry:
             continue
         metadata, raw_path = entry.split(b"\t", 1)
-        mode, oid, stage = metadata.split()
+        mode, _, stage = metadata.split()
         if stage != b"0":
             raise SystemExit("Unmerged index; refusing permission changes")
-        entries[os.fsdecode(raw_path)] = mode
-    manifest = ".github/executable-files.txt"
-    if entries.get(manifest) not in (b"100644", b"100755"):
-        raise SystemExit("Executable manifest must be a tracked regular file")
-    text = subprocess.check_output(["git", "show", ":" + manifest]).decode("utf-8")
-    allowed = []
-    for line in text.splitlines():
-        if not line.strip() or line.lstrip().startswith("#"):
+        if mode not in (b"100644", b"100755"):
             continue
-        path = PurePosixPath(line)
-        if line != line.strip() or path.is_absolute() or path.as_posix() != line or ".." in path.parts or any(char in line for char in "*?[]\\"):
-            raise SystemExit("Manifest requires exact repository-relative paths: " + line)
-        if line in allowed:
-            raise SystemExit("Duplicate executable manifest entry: " + line)
-        allowed.append(line)
-    if not allowed:
-        raise SystemExit("Executable manifest must not be empty")
-    changes = []
-    for path in allowed:
-        if entries.get(path) not in (b"100644", b"100755"):
-            raise SystemExit("Manifest entry must be a tracked regular file: " + path)
-        blob = subprocess.check_output(["git", "show", ":" + path])
-        if not blob.startswith(b"#!"):
-            raise SystemExit("Executable entry point needs a shebang: " + path)
-        if entries[path] != b"100755":
+        path = os.fsdecode(raw_path)
+        if os.path.islink(path) or not os.path.isfile(path):
+            raise SystemExit("Working tree file is not regular: " + path)
+        with open(path, "rb") as stream:
+            shebang = stream.read(2) == b"#!"
+        if shebang and mode != b"100755":
             changes.append(path)
+        elif mode == b"100755" and not shebang:
+            missing.append(path)
     for path in changes:
         if repair:
-            if os.path.islink(path) or not os.path.isfile(path):
-                raise SystemExit("Working tree file is not regular: " + path)
             os.chmod(path, os.stat(path).st_mode | 0o111)
             subprocess.run(["git", "update-index", "--chmod=+x", "--", path], check=True)
-        print(("Fixed " if repair else "Expected 100755: ") + path)
-    print("Executable manifest audit: %d %s" % (len(changes), "fixed" if repair else "incorrect"))
+        print(("Fixed " if repair else "Expected 100755: ") + repr(path))
+    for path in missing:
+        print("Executable without shebang: " + repr(path))
+    print(f"Shebang mode audit: {len(changes)} " + ("fixed" if repair else "incorrect") + f", {len(missing)} without shebang")
+    if missing:
+        sys.exit(1)
     report = os.environ.get("MODE_CHECK_OUTPUT")
     if report:
         with open(report, "a", encoding="utf-8") as stream:
@@ -118,7 +106,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Check the modes of the files in the manifest
+      - name: Check the modes of the files with a shebang
         id: check
         shell: bash
         run: |
@@ -182,7 +170,7 @@ jobs:
             git diff --cached --numstat | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
             git -c user.name='github-actions[bot]' \
               -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
-              commit -m 'Apply the executable file modes of .github/executable-files.txt'
+              commit -m 'Apply the executable mode of files with a shebang'
             committed=true
           fi
           git add --renormalize .

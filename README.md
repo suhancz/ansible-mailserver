@@ -116,15 +116,20 @@ All tests run in minimal AlmaLinux 8 containers. The GitHub Actions workflow [.g
 
 - the username and address derivation ([tests/normalize_users.yml](tests/normalize_users.yml));
 - a syntax check of the whole role with the latest ansible-core and collections ([tests/role_syntax.yml](tests/role_syntax.yml));
-- the unit tests of [files/misc/ascii_name.py](files/misc/ascii_name.py) ([tests/test_ascii_name.py](tests/test_ascii_name.py)).
+- the unit tests of [files/misc/ascii_name.py](files/misc/ascii_name.py) ([tests/test_ascii_name.py](tests/test_ascii_name.py));
+- the Markdown link check [tests/check_links.py](tests/check_links.py) ([tests/test_check_links.py](tests/test_check_links.py)), which fails on a relative link or heading anchor that does not resolve.
 
 After each run the workflow publishes the logs, with passwords, secrets, tokens, keys and email addresses masked by [tests/mask_log.sh](tests/mask_log.sh), as `test-users.log`, `test-role.log` and `test-unit.log` on the `ci-results` branch.
 
 ## Linting
 
 [.github/workflows/linter.yml](.github/workflows/linter.yml) runs Super-Linter with one tool per file type.
-Scripts that have to be executable are listed in [.github/executable-files.txt](.github/executable-files.txt), and the line endings are defined in [.gitattributes](.gitattributes) (LF everywhere). If a mode is missing or a file has other line endings, the workflow commits the fix to the branch (one commit for the modes, one for the line endings) and runs again.
+Every tracked file that starts with a shebang gets the Git mode 100755, and an executable file without a shebang fails the check. The line endings are defined in [.gitattributes](.gitattributes) (LF everywhere). If a mode is missing or a file has other line endings, the workflow commits the fix to the branch (one commit for the modes, one for the line endings) and runs again.
 The masked log of Super-Linter is published as `lint.log` on the `ci-lint-results` branch.
+
+## Work status
+
+Open work is tracked in the [work status index](TODO.md). The index and the `todo/` directory are deleted before the merge, together with this section.
 
 ## Example Playbook
 
