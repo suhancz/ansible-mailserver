@@ -6,7 +6,7 @@
 # with set_fact stay on a host and would leak into the next play. Run it with the
 # repository available as a role called ansible_mailserver
 # (see .github/workflows/tests.yml):
-#   ANSIBLE_ROLES_PATH=/roles ansible-playbook -i case_family,case_plain,case_missing,case_addresses,case_legacy, -c local -e mailserver_no_log=false tests/normalize_users.yml
+#   ANSIBLE_ROLES_PATH=/roles ansible-playbook -i case_family,case_plain,case_missing,case_addresses,case_legacy,case_dup_name,case_dup_address, -c local -e mailserver_no_log=false tests/normalize_users.yml
 # yamllint enable rule:line-length
 - name: Usernames in family mode
   hosts: case_family
@@ -104,6 +104,37 @@
                 ansible_failed_task.name == 'Check that every user has enough
                 data to derive a username'
 
+- name: Two users with the same derived username must be rejected
+  hosts: case_dup_name
+  connection: local
+  gather_facts: false
+  vars:
+    family_mode: false
+    users:
+      - firstname: Anna
+        surname: Kovacs
+        password: secret
+      - firstname: Aron
+        surname: Kovács
+        password: secret
+  tasks:
+    - name: Try to derive the usernames
+      block:
+        - name: Derive the usernames
+          ansible.builtin.include_role:
+            name: ansible_mailserver
+            tasks_from: misc/normalize_users.yml
+        - name: This must not be reached
+          ansible.builtin.fail:
+            msg: The duplicate username was not detected
+      rescue:
+        - name: Check that the right check failed
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_task.name ==
+                'Check that no two users share a username'
+
 - name: Email addresses and display names
   hosts: case_addresses
   connection: local
@@ -198,6 +229,49 @@
           - >-
             custom_domains == ['fsck.it.com', 'balla.global', 'balla.cloud',
             'example.org']
+
+- name: Two users with the same generated address must be rejected
+  hosts: case_dup_address
+  connection: local
+  gather_facts: false
+  vars:
+    family_mode: false
+    mailserver_domain: suhan.cz
+    mail_domains:
+      - name: balla.global
+        style: givenname
+        surname: Balla
+    users:
+      - firstname: Akos
+        surname: Balla
+        name: abalaa
+        password: secret
+      - firstname: Akos
+        surname: Balla
+        name: abalab
+        password: secret
+  tasks:
+    - name: Try to derive the usernames and addresses
+      block:
+        - name: Derive the usernames and addresses
+          ansible.builtin.include_role:
+            name: ansible_mailserver
+            tasks_from: "{{ role_tasks_item }}"
+          loop:
+            - misc/normalize_users.yml
+            - misc/generate_addresses.yml
+          loop_control:
+            loop_var: role_tasks_item
+        - name: This must not be reached
+          ansible.builtin.fail:
+            msg: The duplicate address was not detected
+      rescue:
+        - name: Check that the right check failed
+          ansible.builtin.assert:
+            that:
+              - >-
+                ansible_failed_task.name ==
+                'Check that no address belongs to two users'
 
 - name: Without mail_domains only the primary address and the aliases are used
   hosts: case_legacy

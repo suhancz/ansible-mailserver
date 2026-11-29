@@ -106,6 +106,27 @@
     loop_var: user_item
     label: "{{ user_item.name }}"
   tags: always
+- name: Check that no two users share a username
+  ansible.builtin.assert:
+    that: duplicate_names | length == 0
+    fail_msg: >-
+      These usernames belong to more than one user:
+      {{ duplicate_names | join(', ') }}. Set `name` explicitly for all
+      but one of them.
+  vars:
+    duplicate_names: "{{ duplicate_names_json | from_json }}"
+    duplicate_names_json: |-
+      {% set seen = [] %}
+      {% set dup = [] %}
+      {% for u in normalized_users %}
+      {% if u.name in seen %}
+      {% if u.name not in dup %}{% set _ = dup.append(u.name) %}{% endif %}
+      {% else %}
+      {% set _ = seen.append(u.name) %}
+      {% endif %}
+      {% endfor %}
+      {{ dup | to_json }}
+  tags: always
 - name: Use the users with effective names from now on
   ansible.builtin.set_fact:
     users: "{{ normalized_users }}"

@@ -26,6 +26,7 @@
 #   - name: example.org
 #     style: givenname.surname   # givenname.surname@example.org (default style)
 # Without `mail_domains` only the primary address and the `aliases` are used.
+# An address that belongs to two users stops the run.
 # yamllint enable rule:line-length
 - name: Collect the names the addresses and display names are built from
   ansible.builtin.set_fact:
@@ -116,6 +117,29 @@
       {% endfor %}
       {{ out | to_json }}
   no_log: "{{ mailserver_no_log | default(true) }}"
+  tags: always
+- name: Check that no address belongs to two users
+  ansible.builtin.assert:
+    that: address_conflicts | length == 0
+    fail_msg: >-
+      These addresses belong to more than one user:
+      {{ address_conflicts | join('; ') }}. Change the aliases, the
+      `mail_domains` styles or the `name` of one of the users.
+  vars:
+    address_conflicts: "{{ address_conflicts_json | from_json }}"
+    address_conflicts_json: |-
+      {% set owner = {} %}
+      {% set clash = [] %}
+      {% for u in users %}
+      {% for a in u.all_addresses %}
+      {% if a in owner and owner[a] != u.name %}
+      {% set _ = clash.append(a ~ ' (' ~ owner[a] ~ ', ' ~ u.name ~ ')') %}
+      {% else %}
+      {% set _ = owner.update({a: u.name}) %}
+      {% endif %}
+      {% endfor %}
+      {% endfor %}
+      {{ clash | to_json }}
   tags: always
 # yamllint enable rule:line-length
 - name: Use the domains of mail_domains as custom domains
