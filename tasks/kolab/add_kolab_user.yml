@@ -2,6 +2,7 @@
 # yamllint disable-line rule:line-length
 # TODO: Users probably also need to be created via plain LDAP ldapsearch -x -LLL -h ip -D "cn=Directory Manager" -w "{{ ldap_admin_password }}" -s sub '(alias={{ user.name ~ '@' ~ mailserver_domain }})'
 - name: Find the user by uid
+  no_log: true
   community.general.ldap_search:
     dn: >-
       uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
@@ -10,9 +11,6 @@
     bind_dn: "cn=Directory Manager"
     bind_pw: "{{ ldap_admin_password }}"
   register: kolab_user_entry
-- name: Display user entry
-  ansible.builtin.debug:
-    var: kolab_user_entry
 - name: Set user attributes
   ansible.builtin.set_fact:
     ldap_user_attributes:
@@ -26,6 +24,7 @@
         default(default_surname) }}
       displayName: "{{ user.display_name | default(user.name) }}"
       mail: "{{ user.name }}@{{ mailserver_domain }}"
+      alias: "{{ [user.name ~ '@' ~ mailserver_domain] + (user.aliases | default([])) }}"
       uid: "{{ user.name }}"
       objectClass:
         - top
@@ -37,22 +36,12 @@
         - posixaccount
       givenName: "{{ user.firstname | default(user.name) }}"
       homeDirectory: "/home/{{ user.name }}"
-- name: Set user aliases
-  ansible.builtin.set_fact:
-    email_aliases: "{{ alias | default([]) + [alias_item] }}"
-  loop: "{{ [user.name ~ '@' ~ mailserver_domain] + user.aliases }}"
-  loop_control:
-    loop_var: alias_item
 - name: Set alternate email address
   when: user.old_imap_mail.user is defined
   ansible.builtin.set_fact:
     ldap_user_attributes: >-
       {{ ldap_user_attributes | combine({'mailAlternateAddress':
       user.old_imap_mail.user}) }}
-- name: Add user aliases
-  ansible.builtin.set_fact:
-    ldap_user_attributes: >-
-      {{ ldap_user_attributes | combine({'alias': email_aliases}) }}
 - name: Create new LDAP entry
   when: (kolab_user_entry.results | length) == 0
   community.general.ldap_entry:
