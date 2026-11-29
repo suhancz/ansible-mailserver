@@ -9,14 +9,15 @@ Durable, non-sensitive lessons and decisions for every agent that works on this 
 - `Checkov` and `Trivy` ignore the three Dockerfile findings DS-0001, DS-0002 and DS-0026 by decision of the owner (`.trivyignore` and the `Checkov` configuration); a fake password value in a test template probably triggered `Checkov` once (the exact rule is unknown, the log was overwritten)
 - the `ansible-core` syntax check warns when a task variable has a reserved name such as `port`, and the syntax-check job fails on any `WARNING`, so the variable was renamed to `mailserver_firewall_port` (`52c00e6`)
 - `Super-Linter` logs a warning that `commitlint` is disabled because no configuration exists; the lint job still succeeds (log of `d2d7259`)
-- the excerpt at the top of `lint.log` stops after 300 lines and the `yamllint` warnings fill it, so the errors of later linters can be cut off; the first lines name the linted commit, which has to be the commit that was pushed
+- the excerpt at the top of `lint.log` lists the checked files (`meta/main.yml` and the two WireGuard templates), then the failed linters with their output, the result lines and the other findings with the warnings last, then the full masked log (`linter.yml`, since `a069164`); the first lines name the linted commit, which has to be the commit that was pushed
 - the lint job takes about 2 to 6 minutes (the pull request run is the slower one, 6 minutes 3 seconds for `5c491b8`); the limit of 20 minutes is far above
 
 ## Notes on the tools
 
-- `TODO.md` was about 55 KB, came back cut off, and is now an index plus category files in `todo/`; to change a larger file, read all of it from its raw URL at a commit SHA, change only the needed lines and push the complete file
+- the work-status file was about 55 KB, came back cut off, and is now an index plus category files; to change a larger file, read all of it from its raw URL at a commit SHA, change only the needed lines and push the complete file
 - `lint.log` on `ci-lint-results` is overwritten by every run (its history shows one commit) and is about 940 KB, and the connector cuts it off, so for a run whose log was overwritten the result of the job in the check runs is the proof; the commit message on that branch names the linted commit
 - the connector has no tool for workflow runs or for the check runs of a branch: read the status of a pull request from its check runs; the Actions page of a repository could not be fetched either, so the status of a branch such as `main` after a merge stays unread unless a pull request shows it
+- the check runs tool only reads the head of the pull request, so the runs of older commits cannot be read; GitHub code search does not cover this branch (a search for a name returns nothing), so read the files to look for references
 
 ## Decisions of the owner
 
