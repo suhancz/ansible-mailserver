@@ -1,15 +1,27 @@
-# Migration: Horde to Kolab in place, redirects
+# Migration: Horde to Kolab in place
 
 [Index](../TODO.md)
 
-Option such as `migrate_from_horde: true`: fetch mail, calendars, contacts, tasks and the rest from Horde, remove Horde (and Dovecot), deploy Kolab, upload the data to the matching user. No remote machine (the owner's `imapsync` start needs a second IMAP server).
+Add an opt-in migration that exports data locally before removing Horde or Dovecot. Keep remote imapsync as a separate path.
 
-- [ ] full `mysqldump` of the `horde` database before removal
-- [ ] mail: read Dovecot Maildirs `/var/vmail/<domain>/<user>/Maildir` in place (never deleted), upload by IMAP `APPEND` into the user's Cyrus mailbox (flags from filenames, original dates, folders mapped to the Cyrus separator and special folders such as `Spam`); keep `imapsync` tasks for a remote server
-- [ ] calendars, tasks, contacts: export from Horde by CalDAV and CardDAV with each user's password into `/var/backups/horde-migration/<user>/`, `PUT` into the user's Kolab CalDAV and CardDAV (iRony)
-- [ ] notes, wiki pages, Ingo filters (sieve): copied to the backup directory, not imported; decide later
-- [ ] every step repeatable and safe (skip imported items, never delete the backup, stop before removing Horde if an export failed)
-- [ ] unit-test the Maildir and DAV code in CI; the full migration needs a real Horde, so untested until run on a copy of the real server
-- [ ] redirect old web URLs: after the switch, old Horde URLs (web interface and sub-applications, old hostnames and paths) redirect to the matching Kolab page (Roundcube, web admin), unknown old paths land on the Kolab login; collect real URLs from the Apache config of the Horde setup (`templates/httpd`, Horde virtual host on `main`) and the access log first
-- [ ] redirect old client URLs: CalDAV, CardDAV, push (ActiveSync and similar) and other stored protocol URLs keep working, redirected or served by Kolab equivalents (iRony, Kolab ActiveSync); many DAV clients ignore redirects on `PROPFIND`, so serve in place or add `/.well-known/caldav` and `/.well-known/carddav` redirects; collect exact old paths first
-- [ ] CI test for both redirect items: test the generated web config and, after the full deployment, `curl` a list of old Horde URLs (web, CalDAV, CardDAV, push) checking status and `Location` against the expected Kolab URL; the list is test data
+## Data migration
+
+- [ ] Dump the Horde database before removal.
+- [ ] Preserve Dovecot Maildirs; import to Cyrus with IMAP APPEND, retaining dates and flags and mapping folders, hierarchy separators and special-use names.
+- [ ] Export calendars, tasks and contacts with CalDAV/CardDAV to per-user backups; import into iRony and verify counts.
+- [ ] Back up notes, wiki pages and Ingo/Sieve filters; do not assume the filters are active in Cyrus.
+- [ ] Make the import repeatable; stop before removal on export failure, retain backups and rehearse rollback on a copy.
+- [ ] Unit-test Maildir and DAV migration in CI; rehearse the full migration on a copy of the actual server.
+
+## Legacy client compatibility
+
+- [ ] Inventory every replaced service against the old deployment and access logs. Record hostname, port, TLS mode, authentication, protocol or HTTP method, path and replacement. Keep existing endpoints where supported; document any required client reconfiguration explicitly.
+- [ ] Web: map known Horde browser URLs to their Kolab equivalents. Restrict the login fallback to browser routes; do not send protocol requests to a login page.
+- [ ] DAV, ActiveSync and Autodiscover: preserve existing hostnames, certificates and paths. Route internally to the matching handler where possible; verify authentication, request bodies and methods rather than relying on HTTP redirects. Test stored DAV collection URLs, not just discovery.
+- [ ] Dovecot to Cyrus: preserve deployed IMAP endpoints, including implicit TLS and STARTTLS as applicable. Verify login, LIST, SELECT and flags; assess UIDVALIDITY changes and client resync. Preserve POP3 and ManageSieve only where previously offered and supported; test POP3 UIDL and active scripts separately.
+- [ ] Verify existing SMTP submission, relay policy and Postfix-to-Cyrus local delivery; check discovery records and certificate names. Do not redirect TCP mail protocols through Apache.
+- [ ] Lint changed files and validate rendered Apache config. Add CI cases for legacy HTTP and mail endpoints, including authenticated operations, then run real-client smoke tests before cutover.
+
+## First inventory pass: verified in main
+
+The HTTPS template `templates/httpd/horde-le-ssl.conf.j2` serves `horde.<domain>` and `autodiscover.<domain>`, with templated custom-domain aliases. It routes `/Microsoft-Server-ActiveSync`, `/autodiscover/autodiscover.xml`, `/Autodiscover/Autodiscover.xml` and `/AutoDiscover/AutoDiscover.xml` to Horde `rpc.php` and rewrites requests under `/rpc`. These are regression test inputs, not proof of compatibility. Next: check rendered aliases and deployed logs for actual DAV collection URLs and mail listeners, then match each route to the Kolab configuration.
