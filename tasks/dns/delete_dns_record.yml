@@ -1,12 +1,12 @@
 ---
 # The names of the tasks are templates on purpose (noqa name[template]):
 # we need to be informative, even if we deviate from the standards.
-- name: >- # noqa name[template]
-    Quote and escape record content "{{ record.content }}"
+# yamllint disable-line rule:line-length
+- name: Quote and escape record content "{{ record.content }}" # noqa name[template]
   ansible.builtin.set_fact:
     record_content: '"{{ record.content }}"'
-- name: >- # noqa name[template]
-    Delete DNS record {{ record.name }}.{{ record.zone }} {{ record.type }}
+# yamllint disable-line rule:line-length
+- name: Delete DNS record {{ record.name }}.{{ record.zone }} {{ record.type }} # noqa name[template]
   ansible.builtin.command: >-
     pdnsutil delete-rrset {{ record.zone }} {{ record.name }} {{ record.type }}
   register: delete_rrset
