@@ -8,6 +8,7 @@
       - epel-release
       - elrepo-release
     state: latest # noqa package-latest I do prefer fresh stuff ;)
+# yamllint disable rule:line-length
 - name: Set up UEK repository
   tags: wireguard
   ansible.builtin.blockinfile:
@@ -33,8 +34,10 @@
     state: present
     backup: yes
     create: yes
+# yamllint enable rule:line-length
 - name: Set up Remi repository
   ansible.builtin.dnf:
+    # yamllint disable-line rule:line-length
     name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
     disable_gpg_check: yes
 - name: Set up ElasticSearch repository
@@ -69,7 +72,9 @@
     - kolab
     - users
   ansible.builtin.dnf:
+    # yamllint disable-line rule:line-length
     name: "https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el{{ ansible_distribution_major_version }}.rpm"
+# yamllint disable rule:line-length
 # - name: Set up Symas OpenLDAP for Linux RPM repository
 #   tags:
 #     - ldap
@@ -90,10 +95,13 @@
 #     state: present
 #     backup: yes
 #     create: yes
+# yamllint enable rule:line-length
 - name: Set up Extra Packages for Enterprise Linux 7 repository
   ansible.builtin.blockinfile:
     path: /etc/yum.repos.d/epel-el7.repo
-    marker: "# {mark} ANSIBLE MANAGED BLOCK Extra Packages for Enterprise Linux 7 repository"
+    marker: >-
+      # {mark} ANSIBLE MANAGED BLOCK Extra Packages for Enterprise Linux 7
+      repository
     block: |
       [epel-el7]
       name=Extra Packages for Enterprise Linux 7 - x86_64
@@ -106,6 +114,7 @@
     state: present
     backup: yes
     create: yes
+# yamllint disable rule:line-length
 - name: Set up PowerDNS repository
   tags: dns
   ansible.builtin.blockinfile:
@@ -189,6 +198,7 @@
     state: present
     backup: yes
     create: yes
+# yamllint enable rule:line-length
 - name: Enable PowerTools
   ansible.builtin.command: dnf config-manager --set-enable powertools
   register: enable_powertools
@@ -205,6 +215,7 @@
   register: dnf_repolist
   changed_when: dnf_repolist.rc == 0
 - name: Enable the COPR repositories
+  # yamllint disable-line rule:line-length
   when: "{{ ('copr:copr.fedorainfracloud.org:' ~ (item | split(' ') | first | replace('@', 'group_') | replace('/', ':'))) not in dnf_repolist.stdout }}" # noqa no-jinja-when this logic starts with a variable concatenation, no other way I found to do such
   ansible.builtin.command: "dnf copr enable -y {{ item }}"
   tags:
@@ -216,6 +227,7 @@
     # - "suhanc/MigrationTools"
   register: enable_copr_repo
   changed_when: enable_copr_repo.rc == 0
+# yamllint disable rule:line-length
 - name: Set CentOS 7 repo for MigrationTools
   tags:
     - ldap
@@ -237,6 +249,7 @@
     state: present
     backup: yes
     create: yes
+# yamllint enable rule:line-length
 - name: Enable the php:remi-7.2 DNF module
   tags:
     - always
@@ -513,10 +526,8 @@
     force: yes
     backup: yes
   loop:
-    - {
-        url: "https://github.com/quentinsf/IMAPdedup/raw/master/imapdedup.py",
-        dest: "/usr/local/bin/imapdedup.py",
-      }
+    - url: "https://github.com/quentinsf/IMAPdedup/raw/master/imapdedup.py"
+      dest: "/usr/local/bin/imapdedup.py"
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
   tags:

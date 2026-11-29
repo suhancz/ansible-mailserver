@@ -2,11 +2,13 @@
 - name: Setup kolab
   tags: users
   # noqa yaml[line-length]
-  ansible.builtin.command:
-    "setup-kolab --default --timezone={{ ansible_date_time.tz }} \
-    --mysqlserver=existing --mysqlhost=127.0.0.1 --mysqlrootpw={{ mysql_root_password }} \
-    --directory-manager-pwd={{ ldap_admin_password }} --fqdn={{ mailserver_hostname }}.{{ mailserver_domain }} \
-    --domain={{ mailserver_domain }}"
+  ansible.builtin.command: >-
+    setup-kolab --default --timezone={{ ansible_date_time.tz }}
+    --mysqlserver=existing --mysqlhost=127.0.0.1
+    --mysqlrootpw={{ mysql_root_password }}
+    --directory-manager-pwd={{ ldap_admin_password }}
+    --fqdn={{ mailserver_hostname }}.{{ mailserver_domain }}
+    --domain={{ mailserver_domain }}
   register: kolab_setup
   failed_when: kolab_setup.rc != 0 and "existing" not in kolab_setup.stderr
   changed_when: kolab_setup.rc == 0
@@ -30,7 +32,11 @@
     - regexp: "SSLCipherSuite"
       # noqa yaml[line-length]
       line: "SSLCipherSuite \
-        ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:ECDHE-ECDSA-AES128-SHA256:ECDHE-RSA-AES128-SHA256"
+        ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:\
+        ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:\
+        ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:\
+        ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:\
+        ECDHE-ECDSA-AES128-SHA256:ECDHE-RSA-AES128-SHA256"
     - regexp: "SSLProtocol"
       line: "SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1"
     - regexp: "SSLHonorCipherOrder"
@@ -79,7 +85,8 @@
         {{ "%(givenname)s.lower()" if family_mode | bool
         else "'%(givenname)s'[0:1]%(surname)s.lower()" }}
     - key: "primary_mail"
-      value: "%(givenname)s{{ '.%(surname)s' if not family_mode | bool }}@%(domain)s"
+      value: >-
+        %(givenname)s{{ '.%(surname)s' if not family_mode | bool }}@%(domain)s
   notify:
     - Restart kolab
   tags:
@@ -89,6 +96,7 @@
 - name: Kolab patch download
   ansible.builtin.git:
     # noqa yaml[line-length]
+    # yamllint disable-line rule:line-length
     repo: https://github.com/suhancz/KolabScripts.git # I use my own mirror here so we're sure the upstream doesn't get lost
     dest: /usr/src/KolabScripts
     version: Kolab16
@@ -102,7 +110,8 @@
     mode: u=rwx,og=
 
 - name: Initiate Roundcube plugins
-  ansible.builtin.command: bash /usr/src/KolabScripts/kolab/initRoundcubePlugins.sh
+  ansible.builtin.command: >-
+    bash /usr/src/KolabScripts/kolab/initRoundcubePlugins.sh
   args:
     chdir: /usr/src/KolabScripts/kolab
 
@@ -382,7 +391,8 @@
 - name: Configure kolab for multidomains
   ansible.builtin.lineinfile:
     # noqa yaml[line-length]
-    dest: "/usr/share/roundcubemail/program/localization/{{ item.lang }}/labels.inc"
+    dest: >-
+      /usr/share/roundcubemail/program/localization/{{ item.lang }}/labels.inc
     regexp: "{{ item.regexp }}"
     line: "{{ item.line }}"
     mode: u=rw,og=r
@@ -437,6 +447,7 @@
 - name: Enable domains
   tags: ldap
   block:
+    # yamllint disable-line rule:line-length
     # The editing domains in the Kolab API is not documented at the tome of this writing, so I go plain LDAP here
     - name: Find the main domain in LDAP entry
       community.general.ldap_search:
@@ -468,7 +479,8 @@
         path: /etc/kolab/kolab.conf
         section: "{{ item }}"
         option: primary_mail
-        value: "%(givenname)s{{ '.%(surname)s' if not family_mode | bool }}@%(domain)s"
+        value: >-
+          %(givenname)s{{ '.%(surname)s' if not family_mode | bool }}@%(domain)s
         owner: kolab-n
         group: kolab
         mode: u=rw,g=r,o=
@@ -513,7 +525,8 @@
   loop_control:
     loop_var: kolab_service
 - name: Refresh the certificates
-  ansible.builtin.command: "openssl rehash /etc/dirsrv/slapd-{{ mailserver_hostname }}"
+  ansible.builtin.command: >-
+    openssl rehash /etc/dirsrv/slapd-{{ mailserver_hostname }}
 - name: Configure LDAP
   ansible.builtin.import_tasks: ldap/main.yml
   tags:
@@ -523,7 +536,8 @@
   tags: ldap
   block:
     - name: Run authselect
-      ansible.builtin.command: authselect select sssd with-mkhomedir with-sudo with-pamaccess --force
+      ansible.builtin.command: >-
+        authselect select sssd with-mkhomedir with-sudo with-pamaccess --force
       register: authselect_result
       changed_when: authselect_result.rc == 0
       notify:
