@@ -1,9 +1,11 @@
 ---
 - name: Select passwd line
-  ansible.builtin.command: 'grep "^{{ user_data_item.name }}:" /var/tmp/passwd.mig'
+  ansible.builtin.command: >-
+    grep "^{{ user_data_item.name }}:" /var/tmp/passwd.mig
   register: passwd_mig_content
   changed_when: passwd_mig_content.rc == 0
-  failed_when: (passwd_mig_content.rc != 0) and (passwd_mig_content.stderr | length > 0)
+  failed_when: >-
+    (passwd_mig_content.rc != 0) and (passwd_mig_content.stderr | length > 0)
 - name: "Migrate already existing user {{ user_data_item.name }}"
   when: passwd_mig_content.changed
   block:
@@ -16,7 +18,9 @@
         owner: root
         group: root
     - name: "Convert to LDIF: {{ user_data_item.name }}"
-      ansible.builtin.command: "/usr/share/migrationtools/migrate_passwd.pl /var/tmp/{{ user_data_item.name }}.mig /var/tmp/{{ user_data_item.name }}.ldif"
+      ansible.builtin.command: >-
+        /usr/share/migrationtools/migrate_passwd.pl /var/tmp/{{
+        user_data_item.name }}.mig /var/tmp/{{ user_data_item.name }}.ldif
       environment:
         DEFAULT_MAIL_DOMAIN: "{{ mailserver_domain }}"
         DEFAULT_MAIL_HOST: "{{ mailserver_domain }}"
@@ -34,12 +38,18 @@
         state: present
         backup: yes
       loop:
-        - "dn: uid={{ user_data_item.name }},ou=people,dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+        - >-
+          dn: uid={{ user_data_item.name }},ou=people,dc={{ mailserver_domain |
+          split('.') | join(',dc=') }}
         - "sn: {{ user_data_item.surname | default(default_surname) }}"
         - "loginShell: /bin/bash"
         - "preferredLanguage: en_US"
-        - "cn: {{ user_data_item.firstname | default(user_data_item.name) }} {{ user_data_item.surname | default(default_surname) }}"
-        - "displayName: {{ user_data_item.display_name | default(user_data_item.name) }}"
+        - >-
+          cn: {{ user_data_item.firstname | default(user_data_item.name) }} {{
+          user_data_item.surname | default(default_surname) }}
+        - >-
+          displayName: {{ user_data_item.display_name |
+          default(user_data_item.name) }}
         - "mail: {{ user_data_item.name }}@{{ mailserver_domain }}"
         - "uid: {{ user_data_item.name }}"
       loop_control:
@@ -82,7 +92,11 @@
         state: absent
         backup: yes
     - name: "Update LDAP entries: {{ user_data_item.name }}"
-      ansible.builtin.command: "{{ ldapadd_command }} /var/tmp/{{ user_data_item.name }}.ldif"
+      ansible.builtin.command: >-
+        {{ ldapadd_command }} /var/tmp/{{ user_data_item.name }}.ldif
       register: add_user_to_ldap
-      changed_when: add_user_to_ldap.rc != 0 and 'Already exists' in add_user_to_ldap.stderr
-      failed_when: add_user_to_ldap.rc != 0 and not ('Already exists' in add_user_to_ldap.stderr)
+      changed_when: >-
+        add_user_to_ldap.rc != 0 and 'Already exists' in add_user_to_ldap.stderr
+      failed_when: >-
+        add_user_to_ldap.rc != 0 and not ('Already exists' in
+        add_user_to_ldap.stderr)

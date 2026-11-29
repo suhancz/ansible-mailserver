@@ -10,6 +10,7 @@
   when: 'public_dns == "yes"'
 # - name: Create LUA config
 #   ansible.builtin.copy:
+# yamllint disable-line rule:line-length
 #     content: 'rpzFile("/etc/pdns-recursor/pdns-recursor.rpz", {defpol=Policy.NoAction})'
 #     dest: /etc/pdns-recursor/recursorconf.lua
 #     owner: pdns-recursor
@@ -38,13 +39,18 @@
 - name: Add VPN addresses to hosts file
   tags: wireguard
   ansible.builtin.lineinfile:
+    # yamllint disable-line rule:line-length
     # line: "{{ item }} postfixadmin.vpn.{{ mailserver_domain }} poweradmin.vpn.{{ mailserver_domain }}"
     line: "{{ item }} poweradmin.vpn.{{ mailserver_domain }}"
     path: /etc/hosts
     backup: yes
   loop:
-    - "{{ wireguard.ipv4_pool | split('/') | first | regex_replace('\\.0$', '.1') }}"
-    - "{{ wireguard.ipv6_pool | split('/') | first | regex_replace('\\:0$', ':1') }}"
+    - >-
+      {{ wireguard.ipv4_pool | split('/') | first | regex_replace('\.0$', '.1')
+      }}
+    - >-
+      {{ wireguard.ipv6_pool | split('/') | first | regex_replace('\:0$', ':1')
+      }}
   when: wireguard is defined
   notify: Restart pdns-recursor
 - name: Configure PowerDNS recursor to forward custom domains
@@ -62,7 +68,13 @@
   ansible.posix.sysctl:
     name: net.ipv6.route.max_size
     value: 16384
-    state: present # not required. choices: present;absent. Whether the entry should be present or absent in the sysctl file.
-    ignoreerrors: no # not required. Use this option to ignore errors about unknown keys.
-    reload: yes # not required. If C(yes), performs a I(/sbin/sysctl -p) if the C(sysctl_file) is updated. If C(no), does not reload I(sysctl) even if the C(sysctl_file) is updated.
+    # not required. choices: present;absent. Whether the entry should be present
+    # or absent in the sysctl file.
+    state: present
+    # not required. Use this option to ignore errors about unknown keys.
+    ignoreerrors: no
+    # not required. If C(yes), performs a I(/sbin/sysctl -p) if the
+    # C(sysctl_file) is updated. If C(no), does not reload I(sysctl) even if the
+    # C(sysctl_file) is updated.
+    reload: yes
     sysctl_set: yes
