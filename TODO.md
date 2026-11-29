@@ -84,7 +84,7 @@ Listed on 2026-11-29 from seven of the nine category files; `todo/tests.md` and 
 
 ## Findings of the task file review
 
-2026-11-29, from reading the code only; nothing was run. Partial: 11 of about 60 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`). Not read: the other files of `backups`, `dns`, `httpd`, `ldap`, `mail`, `mariadb`, `misc`, `os`, `security`, `systemd` and `wireguard`. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`.
+2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`). Not read (46 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`), `mariadb` 3, `httpd` 2, `ldap` 1, `backups` 1 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`.
 
 Likely bugs:
 
