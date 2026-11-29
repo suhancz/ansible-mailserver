@@ -64,7 +64,9 @@
   pre_tasks:
     - name: Combine the backup services of the role with the sample files
       ansible.builtin.set_fact:
-        tarball_services: "{{ tarball_services | default([]) + [item | combine({'files': sample_files[item.name]})] }}"
+        tarball_services: >-
+          {{ tarball_services | default([]) + [item | combine({'files':
+          sample_files[item.name]})] }}
       loop: "{{ backup_tarball_services + [vsftpd_service] }}"
       loop_control:
         label: "{{ item.name }}"
@@ -82,7 +84,9 @@
         owner: root
         group: root
         mode: u=rw,go=r
-      loop: "{{ tarball_services | selectattr('service', 'defined') | selectattr('service') | list }}"
+      loop: >-
+        {{ tarball_services | selectattr('service', 'defined') |
+        selectattr('service') | list }}
       loop_control:
         label: "{{ item.name }}"
     - name: Create the directories of the sample files
@@ -103,7 +107,9 @@
         label: "{{ item.1 }}"
     - name: Install the real backup service templates
       ansible.builtin.template:
-        src: "{{ template_dir }}/{{ item.template | default('tarball-backup.service.j2') }}"
+        src: >-
+          {{ template_dir }}/{{ item.template |
+          default('tarball-backup.service.j2') }}
         dest: "/etc/systemd/system/{{ item.name }}-backup.service"
         owner: root
         group: root
@@ -116,9 +122,12 @@
         name: "{{ item.unit | default(item.name) }}"
         daemon_reload: true
         state: started
-      loop: "{{ tarball_services | selectattr('service', 'defined') | selectattr('service') | list }}"
+      loop: >-
+        {{ tarball_services | selectattr('service', 'defined') |
+        selectattr('service') | list }}
       loop_control:
         label: "{{ item.name }}"
+    # yamllint disable-line rule:line-length
     - name: Create the backup directory of the first service with an old archive in it
       ansible.builtin.file:
         path: /backup/opendkim
@@ -132,18 +141,21 @@
         modification_time: "200001010000.00"
         modification_time_format: "%Y%m%d%H%M.%S"
     - name: Run every backup service
+      # yamllint disable-line rule:line-length
       ansible.builtin.command: "systemctl start {{ item.name }}-backup.service" # noqa command-instead-of-module
       changed_when: true
       loop: "{{ tarball_services }}"
       loop_control:
         label: "{{ item.name }}"
     - name: Run every backup service a second time
+      # yamllint disable-line rule:line-length
       ansible.builtin.command: "systemctl start {{ item.name }}-backup.service" # noqa command-instead-of-module
       changed_when: true
       loop: "{{ tarball_services }}"
       loop_control:
         label: "{{ item.name }}"
     - name: Find the newest archive of every service
+      # yamllint disable-line rule:line-length
       ansible.builtin.shell: "set -o pipefail; ls -t /backup/{{ item.name }}/*.tar.bz2 | head -n 1" # noqa command-instead-of-module
       args:
         executable: /bin/bash
@@ -153,6 +165,7 @@
         label: "{{ item.name }}"
       register: newest_archives
     - name: List the content of the newest archives
+      # yamllint disable-line rule:line-length
       ansible.builtin.command: "tar tjf {{ item.stdout }}" # noqa command-instead-of-module
       changed_when: false
       loop: "{{ newest_archives.results }}"
@@ -162,8 +175,12 @@
     - name: Check that every archive holds the sample files
       ansible.builtin.assert:
         that:
-          - "item.0.files | map('regex_replace', '^/', '') | list | difference(item.1.stdout_lines) | length == 0"
-        fail_msg: "The archive of {{ item.0.name }} misses sample files: {{ item.1.stdout_lines }}"
+          - >-
+            item.0.files | map('regex_replace', '^/', '') | list |
+            difference(item.1.stdout_lines) | length == 0
+        fail_msg: >-
+          The archive of {{ item.0.name }} misses sample files: {{
+          item.1.stdout_lines }}
       loop: "{{ tarball_services | zip(archive_listings.results) | list }}"
       loop_control:
         label: "{{ item.0.name }}"
@@ -175,15 +192,20 @@
       ansible.builtin.assert:
         that:
           - not old_archive.stat.exists
-          - "newest_archives.results[0].stdout is match('/backup/opendkim/opendkim-.*[.]tar[.]bz2')"
+          - >-
+            newest_archives.results[0].stdout is
+            match('/backup/opendkim/opendkim-.*[.]tar[.]bz2')
     - name: Restore every service from its newest archive
       ansible.builtin.include_tasks: "{{ playbook_dir }}/backup_restore_one.yml"
       loop: "{{ tarball_services | zip(newest_archives.results) | list }}"
       loop_control:
         label: "{{ item.0.name }}"
     - name: Check that the restored services are active
+      # yamllint disable-line rule:line-length
       ansible.builtin.command: "systemctl is-active {{ item.unit | default(item.name) }}" # noqa command-instead-of-module
       changed_when: false
-      loop: "{{ tarball_services | selectattr('service', 'defined') | selectattr('service') | list }}"
+      loop: >-
+        {{ tarball_services | selectattr('service', 'defined') |
+        selectattr('service') | list }}
       loop_control:
         label: "{{ item.name }}"
