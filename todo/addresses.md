@@ -13,7 +13,7 @@ Goal: users get `givenname.surname@domain`; family domains `givenname@surname-do
 - [ ] Kolab recipient policy `primary_mail` per domain style (users created in the web admin) instead of global `family_mode`
 - [ ] allow sending from every own address (sender login maps)
 - [ ] DNS records, certificates, DKIM, DMARC for all `mail_domains` (`custom_domains` is derived from them)
-- [ ] detect addresses belonging to two users (for example the same `givenname@family-domain`)
+- [ ] in progress: reject addresses belonging to more than one user (`2191ef1`); verify that `case_dup_address` runs in CI and fails at the intended check.
 - [ ] administrator aliases that do not look like names (for example `info@`) get the nickname as display name; decide if wanted
 
 ## Leftovers from the username work
@@ -22,6 +22,6 @@ Goal: users get `givenname.surname@domain`; family domains `givenname@surname-do
 - [ ] run the whole role on a test machine or in a container: nothing recent (`policy_uid`, `primary_mail`, usernames, addresses) ran against Kolab (the full deployment, request 2, last)
 - [ ] built-in Cyrillic and Greek tables are a simple scheme, not ISO 9 or ELOT 743; check your family's names
 - [ ] users created in the Kolab web admin follow `policy_uid` and `primary_mail`; Kolab's parser strips accents differently (iconv transliteration, drops non-Latin letters); check both give identical names
-- [ ] derived names that become identical (two Annas in family mode, `Kovacs` with and without the accent) are not detected
+- [ ] in progress: reject usernames that collide after normalization (`2191ef1`); verify that `case_dup_name` runs in CI and fails at the intended check.
 - [ ] audit WireGuard, FTP, imapsync, backups, DKIM, DMARC for assumptions about `user.name`; compare with `main`
 - [ ] consider setting the OS account comment (GECOS) from first name and surname

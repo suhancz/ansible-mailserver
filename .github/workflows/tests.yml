@@ -37,7 +37,8 @@ jobs:
               python3.12 -m pip install --upgrade pip ansible-core Unidecode
               export ANSIBLE_ROLES_PATH=/roles
               hosts=case_family,case_plain,case_missing
-              hosts=${hosts},case_addresses,case_legacy,
+              hosts=${hosts},case_addresses,case_legacy
+              hosts=${hosts},case_dup_name,case_dup_address,
               ansible-playbook -v -i "$hosts" -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 -e mailserver_no_log=false \
