@@ -124,11 +124,18 @@
     - wg_vpn
 - name: Restore backups
   tags: restore
-  when: mariadb_backup_path is defined or ldap_backup_path is defined or opendkim_backup_path is defined or opendmarc_backup_path is defined or vsftpd_backup_path is defined or ssl_backup_path is defined or kolab_backup_path is defined or cyrus_imap_backup_path is defined or cyrus_imap_data_backup_path is defined or postfix_backup_path is defined or pdns_backup_path is defined or wg_vpn_backup_path is defined
+  when: >-
+    mariadb_backup_path is defined or ldap_backup_path is defined or
+    opendkim_backup_path is defined or opendmarc_backup_path is defined or
+    vsftpd_backup_path is defined or ssl_backup_path is defined or
+    kolab_backup_path is defined or cyrus_imap_backup_path is defined or
+    cyrus_imap_data_backup_path is defined or postfix_backup_path is defined or
+    pdns_backup_path is defined or wg_vpn_backup_path is defined
   block:
     - name: Prepare MariaDB backup
       when: mariadb_backup_path is defined
-      ansible.builtin.command: "mariabackup --prepare --target-dir={{ mariadb_backup_path }}"
+      ansible.builtin.command: >-
+        mariabackup --prepare --target-dir={{ mariadb_backup_path }}
       register: prepare_mariabackup
       changed_when: prepare_mariabackup.rc == 0
     - name: Stop MariaDB
@@ -151,7 +158,8 @@
         mode: u=rwx,go=rx
     - name: Restore MariaDB backup
       when: mariadb_backup_path is defined
-      ansible.builtin.command: "mariabackup --copy-back --target-dir={{ mariadb_backup_path }}"
+      ansible.builtin.command: >-
+        mariabackup --copy-back --target-dir={{ mariadb_backup_path }}
       register: restore_mariabackup
       changed_when: restore_mariabackup.rc == 0
     - name: Ensure data directory permissions
@@ -182,7 +190,8 @@
       register: ldap_backup_files
     - name: Restore LDAP backup
       when: ldap_backup_path is defined
-      ansible.builtin.command: "dsctl {{ mailserver_hostname }} bak2db /{{ ldap_backup_files.files[0] }}"
+      ansible.builtin.command: >-
+        dsctl {{ mailserver_hostname }} bak2db /{{ ldap_backup_files.files[0] }}
       register: restore_ldap_server
       changed_when: restore_ldap_server.rc == 0
     - name: Start LDAP server
