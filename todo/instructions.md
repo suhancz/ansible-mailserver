@@ -9,7 +9,7 @@
 - [x] the four workflows hold no copies of shared rules
 - [x] owner rules of 2026-11-27: the marks stay in the index (the shared rule also puts them there); the commit-carries-its-update rule is the shared one
 - [ ] read comments in tasks, templates, scripts for copies of shared rules (not read)
-- [ ] in progress: `AGENTS.md` reads `ai-agent-config` first and lists the local overrides, which win; copies of shared rules removed from `AGENTS.md`, the index (d2d7259), `memory/MEMORY.md` (134776d), `README.md` (d43bdf5) and the two `TODO.md` links of `README.md` (this commit); CI of d2d7259 green (push run, lint.log read in part); missing: CI of 134776d, d43bdf5 and of this commit read; other links to `TODO.md` or `todo/` outside `README.md` not searched reliably
+- [ ] in progress: `AGENTS.md` reads `ai-agent-config` first and lists the local overrides, which win; copies of shared rules removed from `AGENTS.md`, the index (d2d7259), `memory/MEMORY.md` (134776d), `README.md` (d43bdf5) and the two `TODO.md` links of `README.md`; `AGENTS.md` read back at the head of 2026-11-29 and holds this order; CI of d2d7259 green (push run, lint.log read in part); CI of 134776d and d43bdf5 accepted by the owner (2026-11-29) as proven by the green checks of the pull request head (16 checks started 13:36 UTC after 8636328: lint, five test jobs, executable check, DevSkim, log publication); their own runs could not be read; missing: other links to `TODO.md` or `todo/` outside `README.md` not searched reliably (the code search does not cover this branch)
 - [ ] in progress: timestamps in every message (used since 2026-11-28) and a completion email report (shared rules); missing: the report is not sent yet, it needs approval at the send gate
 
 ## Agent instructions
