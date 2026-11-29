@@ -11,6 +11,8 @@
     bind_dn: "cn=Directory Manager"
     bind_pw: "{{ ldap_admin_password }}"
   register: kolab_user_entry
+- name: Build the aliases of the user
+  ansible.builtin.include_tasks: build_ldap_aliases.yml
 - name: Set user attributes
   ansible.builtin.set_fact:
     ldap_user_attributes:
@@ -24,7 +26,7 @@
         default(default_surname) }}
       displayName: "{{ user.display_name | default(user.name) }}"
       mail: "{{ user.name }}@{{ mailserver_domain }}"
-      alias: "{{ [user.name ~ '@' ~ mailserver_domain] + (user.aliases | default([])) }}"
+      alias: "{{ kolab_user_email_aliases }}"
       uid: "{{ user.name }}"
       objectClass:
         - top

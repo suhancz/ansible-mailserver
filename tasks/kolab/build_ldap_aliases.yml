@@ -1,0 +1,5 @@
+---
+- name: Build the email addresses of the Kolab user
+  ansible.builtin.set_fact:
+    kolab_user_email_aliases: >-
+      {{ [user.name ~ '@' ~ mailserver_domain] + (user.aliases | default([])) }}
