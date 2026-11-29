@@ -24,7 +24,9 @@ name: Lint Code Base
 # Lint log: the lint job saves the log of Super-Linter, masks it with
 # tests/mask_log.sh and the job report-lint publishes it as lint.log on the
 # branch ci-lint-results, so that the findings can be read without opening the
-# Actions page.
+# Actions page. The top of lint.log lists the linters that failed with their
+# whole output (read from the JSON worker results of Super-Linter), then the
+# result lines, then other findings.
 #
 # Documentation:
 # https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions
@@ -273,9 +275,50 @@ jobs:
           if ! bash tests/mask_log.sh < lint-result/plain.log > lint-result/masked.log; then
             echo 'masking failed, log withheld' > lint-result/masked.log
           fi
+          python3 - <<'PY' > lint-result/failed.raw 2>&1
+          import json
+          import pathlib
+
+          root = pathlib.Path("super-linter-output")
+
+
+          def records(text):
+              try:
+                  data = json.loads(text)
+              except ValueError:
+                  data = []
+                  for line in text.splitlines():
+                      line = line.strip()
+                      if line.startswith("{"):
+                          try:
+                              data.append(json.loads(line))
+                          except ValueError:
+                              pass
+              if isinstance(data, dict):
+                  data = [data]
+              return [item for item in data if isinstance(item, dict)]
+
+
+          for path in sorted(root.rglob("super-linter-worker-results-*.json")):
+              for item in records(path.read_text(errors="replace")):
+                  if str(item.get("Exitval", 0)) != "0":
+                      print("=== FAILED " + str(item.get("Command")) + " exit " + str(item.get("Exitval")))
+                      print(item.get("Stdout") or "")
+                      print(item.get("Stderr") or "")
+          PY
+          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/failed.raw > lint-result/failed.plain
+          if ! bash tests/mask_log.sh < lint-result/failed.plain > lint-result/failed.log; then
+            echo 'masking failed, output withheld' > lint-result/failed.log
+          fi
           {
-            echo '=== Excerpt: findings ==='
-            grep -n -i -e error -e fail -e violation -e warn lint-result/masked.log | head -n 300
+            echo '=== Excerpt: failed linters and their output ==='
+            head -n 600 lint-result/failed.log
+            echo
+            echo '=== Excerpt: Super-Linter result lines ==='
+            grep -n -i -e 'super-linter summary' -e 'linted successfully' -e 'failed checks:' lint-result/masked.log | grep -v '^[0-9]*:{' | head -n 60
+            echo
+            echo '=== Excerpt: other findings, warnings last ==='
+            grep -n -i -e error -e fail -e violation -e warn lint-result/masked.log | grep -v '^[0-9]*:{' | head -n 100
             echo
             echo '=== Full log (masked) ==='
             cat lint-result/masked.log
