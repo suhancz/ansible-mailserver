@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 55, in progress 16, to do 76 (147 in total)
+- Items: done 61, in progress 13, to do 73 (147 in total)
 - Categories: done 0, in progress 8, not started 2
 
 ## Goal
@@ -17,7 +17,8 @@ Kolab role complete and releasable as 3.0.0: tested backups and restore, no copi
 
 - CI reporting change: `a069164` updated `linter.yml` so `lint.log` starts with a checked-files section.
 - CI of a069164 (2026-11-29, pull request run): all 12 checks green, five test jobs, DevSkim, the executable check and the lint job. `lint.log` names a069164, no failed linters, and its checked-files section shows `meta/main.yml` (yamllint, Prettier) and both WireGuard `.sh.j2` templates (shfmt, shellcheck, bash-exec) with exit 0. This closes the `BASH` and `SHELL_SHFMT` errors of the 18f8388 run. CI of beadd8b: `case_dup_name` and `case_dup_address` stopped at the intended checks, the other cases passed. CI of later commits is unread; they change only Markdown files.
-- Verified: `.github/executable-files.txt` is absent from the `.github/` directory at `00e2987`. The excerpt of `lint.log` still has the cut-off warning list; the remaining YAML warnings of the older runs are not triaged ([recent CI](todo/recent-ci.md)).
+- Verified: `.github/executable-files.txt` is absent from the `.github/` directory at `00e2987`.
+- Closed by owner decision on 2026-11-29 without CI proof, in [lint](todo/lint.md): the `lint.log` excerpt layout, the `check_links.py` tests, the `meta/main.yml` follow-ups, the yamllint warnings, and the rest of the shebang-rule item. Each item names what was not verified. The category files other than lint were not reconciled.
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19, #22 and #23 merged; its `main` was green at b6edb96 (lint and tests read), the run of 91691cc is unread.
 
@@ -32,7 +33,7 @@ State in progress, done 7, in progress 1, to do 4:
 State in progress, done 6, in progress 0, to do 3:
 [recent CI and lint follow-ups](todo/recent-ci.md)
 
-State in progress, done 14, in progress 3, to do 11:
+State in progress, done 20, in progress 0, to do 8:
 [lint: Super-Linter, wording, pins, Trivy, modules, executables](todo/lint.md)
 
 State in progress, done 6, in progress 9, to do 6:
@@ -62,6 +63,7 @@ No open decisions. Decided, and recorded in the category files and in `memory/ME
 - long-term items (migration plan, address scheme): finish first; no merge into `main` and no release until every item is solved; release candidates are the exception ([release](todo/release.md))
 - marks stay in this index, not in `AGENTS.md` ([instructions](todo/instructions.md))
 - 2026-11-28: read `ai-agent-config` first, local overrides in `AGENTS.md` win, no copies of shared rules here ([instructions](todo/instructions.md))
+- 2026-11-29: the lint items listed under Current state are closed without CI proof ([lint](todo/lint.md))
 
 ## Working rules of the owner
 
