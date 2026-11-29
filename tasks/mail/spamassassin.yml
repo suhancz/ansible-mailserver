@@ -21,7 +21,10 @@
 - name: Configure SPAMAssassin options
   ansible.builtin.lineinfile:
     regexp: "SPAMDOPTIONS"
-    line: SPAMDOPTIONS="-c -m5 -H --razor-home-dir='/var/lib/razor/' --razor-log-file='sys-syslog' --virtual-config-dir=/var/vmail/%d/%l/spamassassin --username=vmail"
+    line: >-
+      SPAMDOPTIONS="-c -m5 -H --razor-home-dir='/var/lib/razor/'
+      --razor-log-file='sys-syslog'
+      --virtual-config-dir=/var/vmail/%d/%l/spamassassin --username=vmail"
     path: /etc/sysconfig/spamassassin
     mode: u=rw,og=r
     owner: root
@@ -32,7 +35,9 @@
 - name: Configure SPAMAssassin milter flags
   ansible.builtin.lineinfile:
     regexp: "EXTRA_FLAGS"
-    line: 'EXTRA_FLAGS=" -e {{ mailserver_domain }} -u sa-milt -m -r 8 -R SPAM_ARE_NOT_ALLOWED_HERE -i 127.0.0.1 -g sa-milt -- --max-size=52428800"'
+    line: >-
+      EXTRA_FLAGS=" -e {{ mailserver_domain }} -u sa-milt -m -r 8 -R
+      SPAM_ARE_NOT_ALLOWED_HERE -i 127.0.0.1 -g sa-milt -- --max-size=52428800"
     path: /etc/sysconfig/spamass-milter
     mode: u=rw,og=r
     owner: root

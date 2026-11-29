@@ -54,6 +54,7 @@
   check_mode: false
   changed_when: false
   ansible.builtin.script:
+    # yamllint disable-line rule:line-length
     # The name goes over as ASCII-only JSON, so the locale of the target does not matter
     cmd: "files/misc/ascii_name.py {{ raw_name | to_json | quote }}"
     executable: "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
@@ -70,21 +71,28 @@
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
 - name: Start with an empty list of users with effective names
+  # yamllint disable-line rule:line-length
   # Facts stay on the host, so a second run would otherwise append to the old list
   ansible.builtin.set_fact:
     normalized_users: []
   tags: always
 - name: Derive effective usernames
+  # yamllint disable-line rule:line-length
   # The loop item of the registered results is stored under `user_item` (the loop_var above)
   ansible.builtin.set_fact:
-    normalized_users: "{{ normalized_users + [result_item.user_item | combine({'name': effective_user_name, 'name_input': result_item.user_item.name | default('')})] }}"
+    normalized_users: >-
+      {{ normalized_users + [result_item.user_item | combine({'name':
+      effective_user_name, 'name_input': result_item.user_item.name |
+      default('')})] }}
   vars:
     effective_user_name: >-
       {{ result_item.stdout | lower | regex_replace("[ ']", "") }}
   loop: "{{ ascii_name_result.results }}"
   loop_control:
     loop_var: result_item
-    label: "{{ result_item.user_item.name | default(result_item.user_item.firstname | default('?')) }}"
+    label: >-
+      {{ result_item.user_item.name | default(result_item.user_item.firstname |
+      default('?')) }}
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
 - name: Check that the usernames are valid POSIX names

@@ -5,14 +5,19 @@
   register: postfixadmin_download_site
 - name: Parse version
   ansible.builtin.set_fact:
+    # yamllint disable-line rule:line-length
     postfixadmin_version: "{{ postfixadmin_download_site.url | replace('https://github.com/postfixadmin/postfixadmin/releases/tag/postfixadmin-', '') }}"
 - name: Unpack postfixadmin
   ansible.builtin.unarchive:
-    src: "https://github.com/postfixadmin/postfixadmin/archive/postfixadmin-{{ postfixadmin_version }}.tar.gz"
+    src: >-
+      https://github.com/postfixadmin/postfixadmin/archive/postfixadmin-{{
+      postfixadmin_version }}.tar.gz
     dest: /var/www/
     remote_src: yes
 - name: Rename postfixadmin directory
-  ansible.builtin.command: "mv /var/www/postfixadmin-postfixadmin-{{ postfixadmin_version }} /var/www/postfixadmin"
+  ansible.builtin.command: >-
+    mv /var/www/postfixadmin-postfixadmin-{{ postfixadmin_version }}
+    /var/www/postfixadmin
   args:
     creates: /var/www/postfixadmin
 - name: Set up postfixadmin permissions
@@ -43,11 +48,14 @@
       db: postfixadmin
       user: postfixadmin
       password: "{{ postfixadmin_db_password }}"
+  # yamllint disable-line rule:line-length
   when: mariadb_schema_created.changed # noqa no-handler we want the database filled now, no time to wait for the handler
   no_log: yes
   notify: Warn on passwords
 - name: Generate PostfixAdmin PHP password
-  ansible.builtin.command: php -r 'echo password_hash("{{ postfixadmin_db_password }}", PASSWORD_DEFAULT);'
+  ansible.builtin.command: >-
+    php -r 'echo password_hash("{{ postfixadmin_db_password }}",
+    PASSWORD_DEFAULT);'
   register: postfixadmin_setup_password
   changed_when: postfixadmin_setup_password.rc == 0
   no_log: yes

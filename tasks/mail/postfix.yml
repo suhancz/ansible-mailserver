@@ -53,11 +53,17 @@
     - "myhostname = {{ mailserver_hostname }}.{{ mailserver_domain }}"
     - "mydomain = {{ mailserver_domain }}"
     - "myorigin = {{ mailserver_domain }}"
-    - "mydestination = {{ mailserver_domain }}, $myhostname, localhost.$mydomain, localhost"
+    - >-
+      mydestination = {{ mailserver_domain }}, $myhostname, localhost.$mydomain,
+      localhost
     - "message_size_limit = 52428800"
     - "mailbox_size_limit = 0"
-    - "smtpd_tls_cert_file = /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
-    - "smtpd_tls_key_file = /etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+    - >-
+      smtpd_tls_cert_file = /etc/letsencrypt/certificates/{{ mailserver_domain
+      }}.pem
+    - >-
+      smtpd_tls_key_file = /etc/letsencrypt/certificates/{{ mailserver_domain
+      }}.key
     - "smtpd_tls_loglevel = 1"
     - "smtp_tls_loglevel = 1"
   notify: Restart postfix
@@ -122,6 +128,7 @@
     - key: milter_protocol
       value: 6
     - key: smtpd_milters
+      # yamllint disable-line rule:line-length
       value: inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock
     - key: non_smtpd_milters
       value: "$smtpd_milters"
@@ -145,6 +152,7 @@
         reject_non_fqdn_helo_hostname
         reject_unknown_helo_hostname
   notify: Restart postfix
+# yamllint disable rule:line-length
 # - name: Render Postfix SQL templates
 #   ansible.builtin.template:
 #     src: "postfix/sql/{{ item }}.j2"
@@ -180,6 +188,7 @@
 #       virtual_uid_maps = static:2000
 #       virtual_gid_maps = static:2000
 #   notify: Restart postfix
+# yamllint enable rule:line-length
 - name: Start SPF policy daemon with Postfix
   ansible.builtin.blockinfile:
     path: /etc/postfix/master.cf
@@ -239,7 +248,9 @@
     state: present
     backup: yes
     create: yes
-  loop: "{{ (postgrey_whitelist_clients + undeliverable_exceptions | default([])) | unique }}"
+  loop: >-
+    {{ (postgrey_whitelist_clients + undeliverable_exceptions | default([])) |
+    unique }}
   notify: Restart postgrey
 - name: Set POSTGREY_DELAY to 1
   ansible.builtin.lineinfile:
@@ -253,7 +264,8 @@
     backup: yes
   notify: Restart postgrey
 - name: Clean postfix destination
-  ansible.builtin.command: 'postconf -e "mydestination = $myhostname, localhost.$mydomain, localhost"'
+  ansible.builtin.command: >-
+    postconf -e "mydestination = $myhostname, localhost.$mydomain, localhost"
   register: clean_postfix_destination
   changed_when: clean_postfix_destination.rc == 0
 - name: Create directory for virtuals
@@ -270,5 +282,7 @@
     name: "Generate daily Postfix log report"
     backup: yes
     hour: 4
-    job: "/usr/sbin/pflogsumm -d yesterday /var/log/maillog --problems-first --rej-add-from --verbose-msg-detail -q"
+    job: >-
+      /usr/sbin/pflogsumm -d yesterday /var/log/maillog --problems-first
+      --rej-add-from --verbose-msg-detail -q
     minute: 0
