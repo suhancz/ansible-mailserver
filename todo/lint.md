@@ -4,7 +4,7 @@
 
 ## Super-Linter log and findings
 
-Owner rule (2026-11-27): when the linter fails, read [lint.log](https://github.com/suhancz/ansible-mailserver/blob/ci-lint-results/lint.log) on `ci-lint-results` and fix the findings at their cause on the same branch, unasked. Check the linted commit in the first lines is the pushed one, look for errors of every linter in the full log (the excerpt holds 300 lines), say when the log is cut before the failure, never hide a finding with an ignore unless the owner decided, reread after every fix. Also in `AGENTS.md` (9a9ae0f).
+Owner rule (2026-11-27): when the linter fails, read [lint.log](https://github.com/suhancz/ansible-mailserver/blob/ci-lint-results/lint.log) on `ci-lint-results` and fix the findings at their cause on the same branch, unasked. Check the linted commit in the first lines is the pushed one, look for errors of every linter in the full log (the excerpt at the top lists the checked files, then the failed linters and result lines, with other findings and warnings last), say when the log is cut before the failure, never hide a finding with an ignore unless the owner decided, reread after every fix. Also in `AGENTS.md` (9a9ae0f).
 
 Items marked "closed by owner decision" were closed on 2026-11-29 without CI or server proof; the text says what was not verified.
 
@@ -43,7 +43,7 @@ Owner decision (2026-11-27): keep `latest` and adjust the linters when a new ver
 
 - [x] `linter.yml` repairs missing modes with a bot commit (first run 78424c1)
 - [x] modes follow the shebang rule of `ai-agent-config` (PR #22): every tracked file with a shebang gets 100755, an executable file without one fails; verified: `.github/executable-files.txt` is absent at 00e2987 and the executable permissions check was green on a069164 (the repair job set `templates/wireguard/add-nat-routing.sh.j2`, `templates/wireguard/remove-nat-routing.sh.j2` and `tests/check_links.py` to 100755 in 18f8388); closed by owner decision, not verified: whether templates belong under the rule, and the readme and `linter.yml` updates
-- [x] closed by owner decision: `tests/check_links.py` and `tests/test_check_links.py` copied from `ai-agent-config`, run by the `unit` job; all five test jobs were green on a069164; not confirmed: that the `unit` job ran these two files, and the `pylint`, `Black`, `isort` and `mypy` results for them
+- [x] closed by owner decision: `tests/check_links.py` and `tests/test_check_links.py` copied from `ai-agent-config`, run by the `unit` job; all five test jobs were green on a069164; read on 2026-11-29: `tests/test_check_links.py` is found by `unittest discover -s tests` and its `test_repository_links_resolve` checks every relative Markdown link of this repository, so the green `unit` job on the PR head shows the links resolve now and the job fails if a link to `TODO.md` or `todo/` outlives their deletion; not confirmed: the `pylint`, `Black`, `isort` and `mypy` results for the two files
 
 ## Canonical module names
 
