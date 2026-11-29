@@ -36,7 +36,9 @@ jobs:
               microdnf -y install python3.12 python3.12-pip dnf
               python3.12 -m pip install --upgrade pip ansible-core Unidecode
               export ANSIBLE_ROLES_PATH=/roles
-              ansible-playbook -v -i case_family,case_plain,case_missing,case_addresses,case_legacy, -c local \
+              hosts=case_family,case_plain,case_missing
+              hosts=${hosts},case_addresses,case_legacy,
+              ansible-playbook -v -i "$hosts" -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 -e mailserver_no_log=false \
                 tests/normalize_users.yml
@@ -48,9 +50,11 @@ jobs:
               ansible-galaxy collection install -r collections/requirements.yml
               export ANSIBLE_ROLES_PATH=/roles
               set -o pipefail
-              ansible-playbook --syntax-check -i localhost, tests/role_syntax.yml 2>&1 | tee /tmp/syntax.log
+              ansible-playbook --syntax-check -i localhost, \
+                tests/role_syntax.yml 2>&1 | tee /tmp/syntax.log
               if grep -q 'WARNING' /tmp/syntax.log; then
-                echo 'The syntax check printed warnings; fix them at their cause' >&2
+                echo 'The syntax check printed warnings;' \
+                  'fix them at their cause' >&2
                 exit 1
               fi
           - name: unit
@@ -83,22 +87,27 @@ jobs:
           TEST_SCRIPT: ${{ matrix.script }}
         run: |
           mkdir -p result
-          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" -w /roles/ansible_mailserver almalinux:8-minimal bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
+          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
+            -w /roles/ansible_mailserver almalinux:8-minimal \
+            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}
         shell: bash
         env:
           TEST_NAME: ${{ matrix.name }}
-        # Only the masked log is uploaded; if masking fails, nothing of the raw log is published
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
         run: |
           mkdir -p result
           touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log > result/masked.log; then
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
             echo 'masking failed, log withheld' > result/masked.log
           fi
           {
             echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR -e 'Ran ' -e OK -e FAIL result/masked.log | tail -n 120 || true
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Ran ' -e OK -e FAIL result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log
@@ -149,7 +158,8 @@ jobs:
               sleep 2
             done
             echo "systemd state: ${state}"
-            docker exec -w /roles/ansible_mailserver mrak bash -euxc "$TEST_SCRIPT"
+            docker exec -w /roles/ansible_mailserver mrak \
+              bash -euxc "$TEST_SCRIPT"
           } 2>&1 | tee result/full.log
       - name: Add the journal of the container to the log
         if: ${{ always() }}
@@ -165,16 +175,19 @@ jobs:
       - name: Mask and collect the log for the report
         if: ${{ always() }}
         shell: bash
-        # Only the masked log is uploaded; if masking fails, nothing of the raw log is published
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
         run: |
           mkdir -p result
           touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log > result/masked.log; then
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
             echo 'masking failed, log withheld' > result/masked.log
           fi
           {
             echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR -e 'systemd state' result/masked.log | tail -n 120 || true
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'systemd state' result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log
@@ -193,7 +206,9 @@ jobs:
       - tests
       - systemd
     # Pull requests from forks only get a read-only token
-    if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
+    if: >-
+      ${{ always() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -209,17 +224,22 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TEST_RESULT: ${{ (needs.tests.result == 'success' && needs.systemd.result == 'success') && 'success' || 'failure' }}
+          TEST_RESULT: >-
+            ${{ (needs.tests.result == 'success' &&
+            needs.systemd.result == 'success') && 'success' || 'failure' }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
         run: |
           set -eu
           git init -q publish
           cd publish
           git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git config user.email \
+            41898282+github-actions[bot]@users.noreply.github.com
           git checkout -q -b ci-results
           for file in ../result/test-*.log; do
             name="$(basename "$file")"
@@ -235,4 +255,5 @@ jobs:
             git add "$name"
           done
           git commit -q -m "CI results of ${COMMIT_SHA}"
-          git push --force "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-results
+          remote="https://x-access-token:${GITHUB_TOKEN}@github.com"
+          git push --force "${remote}/${GITHUB_REPOSITORY}.git" ci-results
