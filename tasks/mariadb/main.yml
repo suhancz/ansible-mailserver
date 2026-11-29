@@ -46,14 +46,16 @@
             state: stopped
         - name: Start MariaDB in safe mode
           when: reset == "yes" or forgotten_mariadb_root_password
-          ansible.builtin.shell: "mysqld_safe --skip-grant-tables --skip-networking &"
+          ansible.builtin.shell: >-
+            mysqld_safe --skip-grant-tables --skip-networking &
           register: mariadb_safe_mode
           changed_when: mariadb_safe_mode.rc == 0
         - name: "Generate MariaDB root password reset SQL"
           when: reset == "yes" or forgotten_mariadb_root_password
           ansible.builtin.template:
             src: mariadb/reset_mariadb_root_password.sql.j2
-            dest: /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
+            dest: >-
+              /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
             mode: u=rw,og=r
             owner: root
             group: root
@@ -64,7 +66,8 @@
             name: all
             state: import
             login_user: root
-            target: /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
+            target: >-
+              /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
           no_log: yes
         - name: Read MariaDB PID
           when: reset == "yes" or forgotten_mariadb_root_password

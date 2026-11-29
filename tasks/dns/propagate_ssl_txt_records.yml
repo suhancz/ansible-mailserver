@@ -1,4 +1,5 @@
 ---
+# yamllint disable-line rule:line-length
 - name: "Set up ACME challenge TXT records for {{ challenge_item.key }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.import_tasks: dns/add_dns_record.yml
   vars:
@@ -17,11 +18,15 @@
     enabled: yes
     state: restarted
   when: 'public_dns == "yes"'
+# yamllint disable-line rule:line-length
 - name: "Warn user to set up TXT records with the Let's Encrypt challenge for {{ challenge_item.key }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.debug:
     msg:
       - ""
-      - "Please, set up the following TXT record with your DNS provider if not done yet:"
+      - >-
+        Please, set up the following TXT record with your DNS provider if not
+        done yet:
+      # yamllint disable-line rule:line-length
       - "==============================================================================="
       - ""
       - "domain: {{ challenge_item.key }}"
@@ -30,6 +35,9 @@
       - "ttl: 60"
       - "value: {{ challenge_item.value['dns-01'].resource_value }}"
       - ""
-  until: "challenge_item.value['dns-01'].resource_value in lookup('community.general.dig', challenge_item.value['dns-01'].record ~ './TXT')|split(',')"
+  until: >-
+    challenge_item.value['dns-01'].resource_value in
+    lookup('community.general.dig', challenge_item.value['dns-01'].record ~
+    './TXT')|split(',')
   retries: 60
   delay: 60

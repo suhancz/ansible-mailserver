@@ -1,4 +1,5 @@
 ---
+# yamllint disable-line rule:line-length
 - name: "Render {{ mariadb_database.db }} data" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.template:
     src: "mariadb/{{ mariadb_database.db }}.sql.j2"
@@ -7,6 +8,7 @@
     owner: root
     group: root
     backup: yes
+# yamllint disable-line rule:line-length
 - name: "Fill {{ mariadb_database.db }} DB" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.mysql.mysql_db:
     name: "{{ mariadb_database.db }}"
