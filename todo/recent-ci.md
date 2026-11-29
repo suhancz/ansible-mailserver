@@ -11,6 +11,12 @@ Companion to [the work-status index](../TODO.md), not a replacement. Existing it
 - [x] Verify the seven `meta/main.yml` line-length fixes: [PR lint for `a069164`](https://github.com/suhancz/ansible-mailserver/actions/runs/46265253243) published a checked-files section showing yamllint and Prettier exit 0 for the file.
 - [x] Confirm `SHELL_SHFMT` explicitly passed for both WireGuard templates: the same run shows shfmt, shellcheck and bash-exec exit 0 for `add-nat-routing.sh.j2` and `remove-nat-routing.sh.j2`.
 
+## Results read after the last reconciliation
+
+Plain notes, not counted items.
+
+- The lint of `b3b5fd8` failed on one `NATURAL_LANGUAGE` finding in `TODO.md`, fixed in `3d5b968`. After the line-length fix for `tests/kolab_aliases.yml` in `005c539`, the [PR lint for `005c539`](https://github.com/suhancz/ansible-mailserver/actions/runs/46320954000) reports success with no yamllint warning in its excerpt, and `test-kolab-aliases.log` reports success with `ok=9 failed=0`. The connector cut the full logs off, so only the excerpts were read. Details are in [lint](lint.md).
+
 ## To do
 
 - [ ] Check the current head's full lint output before triaging the remaining YAML warnings. The `baf90ad` excerpt was truncated; it showed long lines in `tests.yml` and DNS tasks, braces in DNS tasks, and indentation in `dyndns.yml`. The `a069164` run reported no failed linters.
