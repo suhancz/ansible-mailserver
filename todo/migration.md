@@ -2,26 +2,55 @@
 
 [Index](../TODO.md)
 
-Add an opt-in migration that exports data locally before removing Horde or Dovecot. Keep remote imapsync as a separate path.
+Add an opt-in migration. Export locally before removing Horde or Dovecot;
+keep remote imapsync separate.
 
 ## Data migration
 
 - [ ] Dump the Horde database before removal.
-- [ ] Preserve Dovecot Maildirs; import to Cyrus with IMAP APPEND, retaining dates and flags and mapping folders, hierarchy separators and special-use names.
-- [ ] Export calendars, tasks and contacts with CalDAV/CardDAV to per-user backups; import into iRony and verify counts.
-- [ ] Back up notes, wiki pages and Ingo/Sieve filters; do not assume the filters are active in Cyrus.
-- [ ] Make the import repeatable; stop before removal on export failure, retain backups and rehearse rollback on a copy.
-- [ ] Unit-test Maildir and DAV migration in CI; rehearse the full migration on a copy of the actual server.
+- [ ] Preserve Dovecot Maildirs. Import with IMAP APPEND, retaining dates
+  and flags and mapping folder names, separators and special-use folders.
+- [ ] Back up CalDAV calendars and tasks and CardDAV contacts per user;
+  import into iRony and verify counts.
+- [ ] Back up notes, wiki pages and Ingo/Sieve filters. Verify migrated
+  filters separately before activating them in Cyrus.
+- [ ] Make imports repeatable, retain backups, stop before removal if an
+  export fails, and rehearse rollback on a copy of the server.
+- [ ] Unit-test Maildir and DAV migration in CI and rehearse full migration.
 
-## Legacy client compatibility
+## Compatibility is a cutover requirement
 
-- [ ] Inventory every replaced service against the old deployment and access logs. Record hostname, port, TLS mode, authentication, protocol or HTTP method, path and replacement. Keep existing endpoints where supported; document any required client reconfiguration explicitly.
-- [ ] Web: map known Horde browser URLs to their Kolab equivalents. Restrict the login fallback to browser routes; do not send protocol requests to a login page.
-- [ ] DAV, ActiveSync and Autodiscover: preserve existing hostnames, certificates and paths. Route internally to the matching handler where possible; verify authentication, request bodies and methods rather than relying on HTTP redirects. Test stored DAV collection URLs, not just discovery.
-- [ ] Dovecot to Cyrus: preserve deployed IMAP endpoints, including implicit TLS and STARTTLS as applicable. Verify login, LIST, SELECT and flags; assess UIDVALIDITY changes and client resync. Preserve POP3 and ManageSieve only where previously offered and supported; test POP3 UIDL and active scripts separately.
-- [ ] Verify existing SMTP submission, relay policy and Postfix-to-Cyrus local delivery; check discovery records and certificate names. Do not redirect TCP mail protocols through Apache.
-- [ ] Lint changed files and validate rendered Apache config. Add CI cases for legacy HTTP and mail endpoints, including authenticated operations, then run real-client smoke tests before cutover.
+- [ ] Inventory every replaced service and every endpoint used by existing
+  clients. Record the old hostname, port, transport, TLS mode and certificate
+  name, authentication and username format, path or resource identifier,
+  replacement, compatibility mechanism and test. Use deployed configs,
+  discovery records and logs; repository defaults are only a starting point.
+- [ ] Prefer serving the existing endpoint in the replacement. Use DNS aliases,
+  service discovery records, native listeners, resource mappings or a
+  protocol-aware legacy frontend as appropriate. Do not require client
+  reconfiguration where a compatible endpoint can be retained. Record any
+  unavoidable exception and its migration steps before cutover.
+- [ ] Dovecot to Cyrus: retain deployed IMAP hostnames, ports, TLS modes and
+  login semantics. Check LIST, SELECT, folders, flags, and client resync if
+  UIDVALIDITY changes. Preserve POP3 and ManageSieve where previously offered;
+  verify POP3 UIDL behavior and uploaded and active Sieve scripts separately.
+- [ ] Verify legacy SMTP submission, authentication, relay policy and
+  Postfix-to-Cyrus delivery; preserve discovery records and certificate names.
+- [ ] Horde browser URLs: redirect known pages to their Kolab equivalents.
+  Restrict the login fallback to browser routes.
+- [ ] DAV, ActiveSync and Autodiscover: preserve existing hostnames and paths
+  through native handlers or internal HTTP routing. Verify methods, bodies,
+  authentication, stored DAV collection URLs and sync behavior, not just
+  discovery or HTTP status. Do not assume redirect support.
+- [ ] Lint changed files, validate rendered configs, and add regression tests
+  that connect to legacy endpoints using the original settings and perform
+  authenticated operations. Run real-client smoke tests before cutover.
 
 ## First inventory pass: verified in main
 
-The HTTPS template `templates/httpd/horde-le-ssl.conf.j2` serves `horde.<domain>` and `autodiscover.<domain>`, with templated custom-domain aliases. It routes `/Microsoft-Server-ActiveSync`, `/autodiscover/autodiscover.xml`, `/Autodiscover/Autodiscover.xml` and `/AutoDiscover/AutoDiscover.xml` to Horde `rpc.php` and rewrites requests under `/rpc`. These are regression test inputs, not proof of compatibility. Next: check rendered aliases and deployed logs for actual DAV collection URLs and mail listeners, then match each route to the Kolab configuration.
+`templates/httpd/horde-le-ssl.conf.j2` serves `horde.<domain>` and
+`autodiscover.<domain>` with templated custom-domain aliases. It routes
+`/Microsoft-Server-ActiveSync`, `/autodiscover/autodiscover.xml`,
+`/Autodiscover/Autodiscover.xml` and `/AutoDiscover/AutoDiscover.xml` to
+Horde `rpc.php` and rewrites requests under `/rpc`. Use those as regression
+inputs. Verify actual DAV collection URLs and deployed mail listeners next.
