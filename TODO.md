@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 64, in progress 15, to do 73 (152 in total)
+- Items: done 64, in progress 15, to do 72 (151 in total)
 - Categories: done 0, in progress 9, not started 1
 
 ## Goal
@@ -56,7 +56,7 @@ State in progress, done 4, in progress 0, to do 12:
 State in progress, done 11, in progress 2, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
-State in progress, done 0, in progress 2, to do 5:
+State in progress, done 0, in progress 2, to do 4:
 [role: items from the start](todo/role.md)
 
 ## Decisions of the owner
@@ -70,6 +70,7 @@ State in progress, done 0, in progress 2, to do 5:
 - 2026-11-29: take only the shared logging helpers, the link check and their tests from `ai-agent-config`; keep the tab copy of the publishing helper ([lint](todo/lint.md))
 - 2026-11-29: remove PostfixAdmin from `feature/kolab` without changing `main` (pending, `025bf25`). Redirect the old Apache admin URL to Kolab admin and apply the admin-page IP restrictions from `main` to both URLs. Verify access from allowed and disallowed clients. Fetchmail was configured on `main`; live use and Kolab parity remain unverified ([role](todo/role.md)).
 - 2026-11-29: work through the todo list, items in progress first, always the lowest hanging fruit; no new tasks of the agent's own unless explicitly necessary
+- 2026-11-29: the `setup-kolab` password arguments stay as they are; not raised again on this branch; a linter exception says no better way was found now and the current way works (decision in `memory/MEMORY.md`)
 
 ## Open decisions
 
@@ -81,7 +82,6 @@ Each is an item in its category file; none is a new item.
 - whether `.yamllint` should follow Prettier ([lint](todo/lint.md))
 - when to drop the `/var/vmail` archive from the `postfix` backup ([backups](todo/backups.md))
 - when to move from `ansible.mysql` to `ansible.mariadb` ([lint](todo/lint.md))
-- whether `hidepid=2` on `/proc` is acceptable, if no safer way to pass the `setup-kolab` passwords exists ([role](todo/role.md))
 - information needed from the owner: whether the server has a volume or filesystem with snapshots ([backups](todo/backups.md)), and whether the Cyrillic and Greek name tables suit the family's names ([addresses](todo/addresses.md))
 
 ## Findings of the task file review
@@ -96,7 +96,7 @@ Likely bugs:
 Secrets and security:
 
 - fixed (see Current state): the admin password in the `ldapadd` and `ldapmodify` arguments in `ldap/main.yml`, `ldap/convert_user_to_ldif.yml` and `ldap/add_admin_user_to_ldap_groups.yml`, and the debug print of the whole LDAP user entry in `kolab/add_kolab_user.yml`
-- `kolab/main.yml`: `setup-kolab` gets both passwords as arguments (counted item in [role](todo/role.md))
+- `kolab/main.yml`: `setup-kolab` gets both passwords as arguments; accepted by the owner, left as it is (see Decisions)
 - `ldap/convert_user_to_ldif.yml`: `migrate_passwd.pl` gets the password as `LDAP_BINDCRED` in its environment (not yet an item)
 - `ldap/main.yml`: `sssd.conf` binds as `cn=Directory Manager` with the admin password, and `ldap_tls_reqcert` is `allow`; the commented `dsconf` blocks show `-w` with the password and would bring the exposure back if enabled
 - `backups/main.yml`: all of `/backup`, with the `ssl` archive (private keys) and the LDAP dumps, is BindFS-mounted into the WebDAV tree; the access control is not in the files read
