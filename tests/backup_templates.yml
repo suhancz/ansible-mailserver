@@ -23,7 +23,9 @@
   tasks:
     - name: Create a random test password
       ansible.builtin.set_fact:
-        mariabackup_password: "{{ lookup('ansible.builtin.password', '/dev/null length=24 chars=ascii_letters') }}"
+        mariabackup_password: >-
+          {{ lookup('ansible.builtin.password', '/dev/null length=24
+          chars=ascii_letters') }}
       no_log: true
     - name: Create the directory for the rendered files
       ansible.builtin.file:
@@ -92,7 +94,8 @@
         item: mariadb
     - name: Check the tarball service of the Cyrus configuration
       vars:
-        unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/tarball.service') }}"
+        unit: >-
+          {{ lookup('ansible.builtin.file', render_dir ~ '/tarball.service') }}
       ansible.builtin.assert:
         that:
           - "'Type=oneshot' in unit"
@@ -108,7 +111,9 @@
           - "unit.index('tar cjvf') < unit.index('/usr/bin/find')"
     - name: Check the tarball service of the Cyrus mailbox data
       vars:
-        unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/tarball-data.service') }}"
+        unit: >-
+          {{ lookup('ansible.builtin.file', render_dir ~
+          '/tarball-data.service') }}
       ansible.builtin.assert:
         that:
           - "'Type=oneshot' in unit"
@@ -123,7 +128,9 @@
           - "unit.index('tar cjvf') < unit.index('/usr/bin/find')"
     - name: Check the tarball service of a configuration without a service
       vars:
-        unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/tarball-kolab.service') }}"
+        unit: >-
+          {{ lookup('ansible.builtin.file', render_dir ~
+          '/tarball-kolab.service') }}
       ansible.builtin.assert:
         that:
           - "'Type=oneshot' in unit"
@@ -132,7 +139,8 @@
           - "'/etc/kolab* /etc/roundcubemail*' in unit"
     - name: Check the MariaDB service
       vars:
-        unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/mariadb.service') }}"
+        unit: >-
+          {{ lookup('ansible.builtin.file', render_dir ~ '/mariadb.service') }}
       ansible.builtin.assert:
         that:
           - "'Type=oneshot' in unit"
@@ -146,7 +154,8 @@
           - "unit.index('mariabackup --defaults') < unit.index('/usr/bin/find')"
     - name: Check the LDAP service
       vars:
-        unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/ldap.service') }}"
+        unit: >-
+          {{ lookup('ansible.builtin.file', render_dir ~ '/ldap.service') }}
       ansible.builtin.assert:
         that:
           - "'Type=oneshot' in unit"
@@ -162,7 +171,8 @@
           - "unit.index('backup create') < unit.index('/usr/bin/find')"
     - name: Check the FTP service
       vars:
-        unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/vsftpd.service') }}"
+        unit: >-
+          {{ lookup('ansible.builtin.file', render_dir ~ '/vsftpd.service') }}
       ansible.builtin.assert:
         that:
           - "'Type=oneshot' in unit"
@@ -174,7 +184,8 @@
           - "unit.index('tar cjvf') < unit.index('/usr/bin/find')"
     - name: Check the timer
       vars:
-        unit: "{{ lookup('ansible.builtin.file', render_dir ~ '/backup.timer') }}"
+        unit: >-
+          {{ lookup('ansible.builtin.file', render_dir ~ '/backup.timer') }}
       ansible.builtin.assert:
         that:
           - "'WantedBy=timers.target' in unit"
