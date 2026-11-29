@@ -180,7 +180,8 @@ jobs:
         run: |
           set -euo pipefail
           bot_email='41898282+github-actions[bot]@users.noreply.github.com'
-          remote="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          remote="https://x-access-token:${GH_TOKEN}"
+          remote="${remote}@github.com/${GITHUB_REPOSITORY}.git"
           test "$(git rev-parse HEAD)" = "$CHECKED_SHA"
           git fetch "$remote" "refs/heads/$TARGET_BRANCH"
           if [[ "$(git rev-parse FETCH_HEAD)" != "$CHECKED_SHA" ]]; then
@@ -422,5 +423,6 @@ jobs:
           } > lint.log
           git add lint.log
           git commit -q -m "Lint results of ${COMMIT_SHA}"
-          remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          remote="https://x-access-token:${GITHUB_TOKEN}"
+          remote="${remote}@github.com/${GITHUB_REPOSITORY}.git"
           git push --force "$remote" ci-lint-results
