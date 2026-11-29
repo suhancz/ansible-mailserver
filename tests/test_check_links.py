@@ -1,4 +1,4 @@
-"""Unit tests of tests/check_links.py (run in the CI container)."""
+"""Unit tests of check_links.py, which sits in the same folder."""
 
 import importlib.util
 import os
