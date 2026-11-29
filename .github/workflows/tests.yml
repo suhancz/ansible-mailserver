@@ -215,13 +215,18 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
       - name: Download the logs
         uses: actions/download-artifact@main
         with:
           pattern: test-*-result
           merge-multiple: true
           path: result
-      - name: Push the logs to the ci-results branch
+      - name: Add the logs to the ci-results branch history
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -236,13 +241,9 @@ jobs:
             }}/actions/runs/${{ github.run_id }}
         run: |
           set -eu
-          git init -q publish
-          cd publish
-          git config user.name github-actions[bot]
-          git config user.email \
-            41898282+github-actions[bot]@users.noreply.github.com
-          git checkout -q -b ci-results
-          for file in ../result/test-*.log; do
+          mkdir publish-files
+          for file in result/test-*.log; do
+            [ -f "$file" ] || continue
             name="$(basename "$file")"
             {
               echo "result of all tests: ${TEST_RESULT}"
@@ -252,9 +253,7 @@ jobs:
               echo "run: ${RUN_URL}"
               echo
               cat "$file"
-            } > "$name"
-            git add "$name"
+            } > "publish-files/$name"
           done
-          git commit -q -m "CI results of ${COMMIT_SHA}"
-          remote="https://x-access-token:${GITHUB_TOKEN}@github.com"
-          git push --force "${remote}/${GITHUB_REPOSITORY}.git" ci-results
+          bash tests/publish_ci_log.sh publish-files \
+            "CI results of ${COMMIT_SHA}"

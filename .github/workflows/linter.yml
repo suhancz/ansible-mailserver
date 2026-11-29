@@ -22,9 +22,10 @@ name: Lint Code Base
 # read has no shebang and stays 100644.
 #
 # Lint log: the lint job saves the log of Super-Linter, masks it with
-# tests/mask_log.sh and the job report-lint publishes it as lint.log on the
-# branch ci-lint-results, so that the findings can be read without opening the
-# Actions page. The top of lint.log lists which worker records name
+# tests/mask_log.sh and the job report-lint adds it as lint.log to the branch
+# ci-results with tests/publish_ci_log.sh, which keeps the history of the
+# branch, so that the findings can be read without opening the Actions page.
+# The top of lint.log lists which worker records name
 # meta/main.yml and the two WireGuard templates (or says not confirmed), then
 # the linters that failed with their whole output (read from the JSON worker
 # results of Super-Linter), then the result lines, then other findings.
@@ -430,7 +431,7 @@ jobs:
           if-no-files-found: warn
 
   report-lint:
-    name: Publish the lint log on the ci-lint-results branch
+    name: Publish the lint log on the ci-results branch
     needs: [check-permissions, lint]
     # Pull requests from forks only get a read-only token
     if: >-
@@ -442,12 +443,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the linted commit for the publishing helper
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          ref: ${{ needs.check-permissions.outputs.sha }}
+          persist-credentials: false
       - name: Download the lint log
         uses: actions/download-artifact@main # zizmor: ignore[unpinned-uses]
         with:
           name: lint-log
           path: result
-      - name: Push the lint log to the ci-lint-results branch
+      - name: Add the lint log to the ci-results branch history
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -460,12 +466,7 @@ jobs:
             github.run_id }}
         run: |
           set -eu
-          git init -q publish
-          cd publish
-          git config user.name github-actions[bot]
-          git config user.email \
-            41898282+github-actions[bot]@users.noreply.github.com
-          git checkout -q -b ci-lint-results
+          mkdir publish-files
           {
             echo "result of the lint job: ${LINT_RESULT}"
             echo "linted commit: ${COMMIT_SHA}"
@@ -473,10 +474,7 @@ jobs:
             echo "event: ${EVENT_NAME}"
             echo "run: ${RUN_URL}"
             echo
-            cat ../result/lint.log
-          } > lint.log
-          git add lint.log
-          git commit -q -m "Lint results of ${COMMIT_SHA}"
-          remote="https://x-access-token:${GITHUB_TOKEN}"
-          remote="${remote}@github.com/${GITHUB_REPOSITORY}.git"
-          git push --force "$remote" ci-lint-results
+            cat result/lint.log
+          } > publish-files/lint.log
+          bash tests/publish_ci_log.sh publish-files \
+            "Lint results of ${COMMIT_SHA}"

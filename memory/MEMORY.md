@@ -15,7 +15,7 @@ Durable, non-sensitive lessons and decisions for every agent that works on this 
 ## Notes on the tools
 
 - the work-status file was about 55 KB, came back cut off, and is now an index plus category files; to change a larger file, read all of it from its raw URL at a commit SHA, change only the needed lines and push the complete file
-- `lint.log` on `ci-lint-results` is overwritten by every run (its history shows one commit) and is about 940 KB, and the connector cuts it off, so for a run whose log was overwritten the result of the job in the check runs is the proof; the commit message on that branch names the linted commit
+- `lint.log` was on `ci-lint-results` and every run overwrote it (one commit in its history); it is now on `ci-results` next to the test logs, and `tests/publish_ci_log.sh` (copy of the helper of `ai-agent-config`) adds each run as a normal commit, so older runs are read with `git log` and `git show` on that branch; both workflows used a force push before, so two workflows on one branch would have erased each other's files; the file is about 940 KB and the connector cuts it off, so for a cut log the result of the job in the check runs is the proof; the commit message on the branch names the linted commit
 - the connector has no tool for workflow runs or for the check runs of a branch: read the status of a pull request from its check runs; the Actions page of a repository could not be fetched either, so the status of a branch such as `main` after a merge stays unread unless a pull request shows it
 - the check runs tool only reads the head of the pull request, so the runs of older commits cannot be read; GitHub code search does not cover this branch (a search for a name returns nothing), so read the files to look for references
 
