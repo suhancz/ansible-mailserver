@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 68, in progress 15, to do 68 (151 in total)
+- Items: done 69, in progress 14, to do 68 (151 in total)
 - Categories: done 1, in progress 8, not started 1
 
 ## Goal
@@ -46,7 +46,7 @@ State not started, done 0, in progress 0, to do 9:
 State in progress, done 4, in progress 0, to do 12:
 [addresses: address scheme and username leftovers](todo/addresses.md)
 
-State in progress, done 11, in progress 2, to do 1:
+State in progress, done 12, in progress 1, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
 State in progress, done 0, in progress 2, to do 4:
@@ -64,6 +64,7 @@ State in progress, done 0, in progress 2, to do 4:
 - 2026-11-29: remove PostfixAdmin from `feature/kolab` without changing `main` (pending, `025bf25`). Redirect the old Apache admin URL to Kolab admin and apply the admin-page IP restrictions from `main` to both URLs. Verify access from allowed and disallowed clients. Fetchmail was configured on `main`; live use and Kolab parity remain unverified ([role](todo/role.md)).
 - 2026-11-29: work through the todo list, items in progress first, always the lowest hanging fruit; no new tasks of the agent's own unless explicitly necessary
 - 2026-11-29: the `setup-kolab` password arguments stay as they are; not raised again on this branch; a linter exception says no better way was found now and the current way works (decision in `memory/MEMORY.md`)
+- 2026-11-30: the `AGENTS.md` item in the instructions category is closed without proof for the files not yet read for plain-text mentions of `TODO.md` and `todo/` ([instructions](todo/instructions.md), detail in [the detail file](todo/instructions-agents-md.md))
 
 ## Open decisions
 

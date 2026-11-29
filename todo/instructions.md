@@ -9,7 +9,7 @@
 - [x] the four workflows hold no copies of shared rules
 - [x] owner rules of 2026-11-27: the marks stay in the index (the shared rule also puts them there); the commit-carries-its-update rule is the shared one
 - [ ] read comments in tasks, templates, scripts for copies of shared rules (not read)
-- [ ] in progress: `AGENTS.md` reads `ai-agent-config` first and lists the local overrides, which win; copies of shared rules removed; CI of 018c823 read and f340373 accepted by the owner on the green pull request head (2026-11-30); missing: plain-text mentions of `TODO.md` and `todo/` in the files not yet read; evidence and the missing list in [the detail file](instructions-agents-md.md)
+- [x] `AGENTS.md` reads `ai-agent-config` first and lists the local overrides, which win; copies of shared rules removed; CI of 018c823 read and f340373 accepted by the owner on the green pull request head (2026-11-30); closed by owner decision on 2026-11-30 without proof for the missing list: plain-text mentions of `TODO.md` and `todo/` in the files not yet read; evidence and the unverified files in [the detail file](instructions-agents-md.md)
 - [ ] in progress: timestamps in every message (used since 2026-11-28) and a completion email report (shared rules); missing: the report is not sent yet, it needs approval at the send gate
 
 ## Agent instructions
