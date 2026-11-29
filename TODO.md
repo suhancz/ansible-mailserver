@@ -69,7 +69,7 @@ State in progress, done 0, in progress 2, to do 5:
 - 2026-11-29: the lint items listed under Current state are closed without CI proof ([lint](todo/lint.md))
 - 2026-11-29: take only the shared logging helpers, the link check and their tests from `ai-agent-config`; keep the tab copy of the publishing helper ([lint](todo/lint.md))
 - 2026-11-29: remove PostfixAdmin from `feature/kolab` without changing `main` (pending, `025bf25`). Redirect the old Apache admin URL to Kolab admin and apply the admin-page IP restrictions from `main` to both URLs. Verify access from allowed and disallowed clients. Fetchmail was configured on `main`; live use and Kolab parity remain unverified ([role](todo/role.md)).
-- 2026-11-29: work through the to-do list, items in progress first, always the lowest hanging fruit; no new tasks of the agent's own unless explicitly necessary
+- 2026-11-29: work through the todo list, items in progress first, always the lowest hanging fruit; no new tasks of the agent's own unless explicitly necessary
 
 ## Open decisions
 
