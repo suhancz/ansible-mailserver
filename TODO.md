@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 64, in progress 15, to do 72 (151 in total)
+- Items: done 64, in progress 15, to do 73 (152 in total)
 - Categories: done 0, in progress 9, not started 1
 
 ## Goal
@@ -21,6 +21,7 @@ Kolab role complete and releasable as 3.0.0: tested backups and restore, no copi
 - Sync with `ai-agent-config` (2026-11-29, 018c823): the memory-file rule and the permanent-instruction rule left `AGENTS.md` as copies of shared rules; the linter versions are in `memory/MEMORY.md`. CI of cc29891 (head after 018c823): all 12 checks green, `test-unit.log` success with 14 tests; the lint log text was not read. See [instructions](todo/instructions.md).
 - Draft fixes for the first two role items (2026-11-29, cc4a4e4, with 89d9b40): the domain entry task and the `mydestination_3.cf` tasks of `tasks/kolab/main.yml`; unverified on a server, no test runs them, causes unproven. CI of 89d9b40 and of 34a5ce6 (the status commit after it): all checks green (the whole-role syntax check parses the new `ldap_attrs` task); the log text was not read. See [role](todo/role.md) and the gap in [tests](todo/tests.md).
 - Kolab LDAP aliases: `f41faf6` fixed alias construction and removed full-entry debug output, adding `no_log` to the lookup. `155f2b3` added the regression playbook, `0c63315` wired it into CI, and `463ac01` changed it to run the production alias-building task. The published `test-kolab-aliases.log` for `463ac01` confirms all three cases passed: two aliases, an empty list, and no aliases key. Other job logs were not reviewed; live LDAP writes and delivery remain unverified.
+- LDAP admin password (2026-11-29, `f5c04f4`, `d3e4c40`): `ldapadd` and `ldapmodify` in `tasks/ldap/` now run through `tasks/ldap/run_ldap_tool.yml` with `-y /dev/stdin`, so the password is no longer in their arguments. The published `test-ldap-password.log` of `d3e4c40` shows success: fake tools received the password on stdin only, no `-w`, a tolerated error passes, any other error fails. Not run against a real LDAP server; the lint log was not read. A first run of the test failed because of `environment` on `include_tasks` (fault of the test, fixed in `d3e4c40`).
 - Verified: `.github/executable-files.txt` is absent from the `.github/` directory at `00e2987`.
 - Closed by owner decision on 2026-11-29 without CI proof, in [lint](todo/lint.md): the `lint.log` excerpt layout, the `check_links.py` tests, the `meta/main.yml` follow-ups, the yamllint warnings, and the rest of the shebang-rule item. Each item names what was not verified. The category files other than lint were not reconciled.
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
@@ -55,7 +56,7 @@ State in progress, done 4, in progress 0, to do 12:
 State in progress, done 11, in progress 2, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
-State in progress, done 0, in progress 2, to do 4:
+State in progress, done 0, in progress 2, to do 5:
 [role: items from the start](todo/role.md)
 
 ## Decisions of the owner
@@ -68,6 +69,7 @@ State in progress, done 0, in progress 2, to do 4:
 - 2026-11-29: the lint items listed under Current state are closed without CI proof ([lint](todo/lint.md))
 - 2026-11-29: take only the shared logging helpers, the link check and their tests from `ai-agent-config`; keep the tab copy of the publishing helper ([lint](todo/lint.md))
 - 2026-11-29: remove PostfixAdmin from `feature/kolab` without changing `main` (pending, `025bf25`). Redirect the old Apache admin URL to Kolab admin and apply the admin-page IP restrictions from `main` to both URLs. Verify access from allowed and disallowed clients. Fetchmail was configured on `main`; live use and Kolab parity remain unverified ([role](todo/role.md)).
+- 2026-11-29: work through the to-do list, items in progress first, always the lowest hanging fruit; no new tasks of the agent's own unless explicitly necessary
 
 ## Open decisions
 
@@ -79,11 +81,12 @@ Each is an item in its category file; none is a new item.
 - whether `.yamllint` should follow Prettier ([lint](todo/lint.md))
 - when to drop the `/var/vmail` archive from the `postfix` backup ([backups](todo/backups.md))
 - when to move from `ansible.mysql` to `ansible.mariadb` ([lint](todo/lint.md))
+- whether `hidepid=2` on `/proc` is acceptable, if no safer way to pass the `setup-kolab` passwords exists ([role](todo/role.md))
 - information needed from the owner: whether the server has a volume or filesystem with snapshots ([backups](todo/backups.md)), and whether the Cyrillic and Greek name tables suit the family's names ([addresses](todo/addresses.md))
 
 ## Findings of the task file review
 
-2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`). Not read (46 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`), `mariadb` 3, `httpd` 2, `ldap` 1, `backups` 1 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`.
+2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`), later also `ldap/add_admin_user_to_ldap_groups.yml` and `backups/restore_service_tarball_backup.yml`. Not read (44 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`), `mariadb` 3, `httpd` 2 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`.
 
 Likely bugs:
 
@@ -92,8 +95,10 @@ Likely bugs:
 
 Secrets and security:
 
-- `ldap/convert_user_to_ldif.yml` runs the `ldapadd_command` fact, which holds the admin password after `-w`, with no `no_log`: the password reaches the play output and the process list
-- `ldap/main.yml`: `sssd.conf` binds as `cn=Directory Manager` with the admin password, and `ldap_tls_reqcert` is `allow`
+- fixed (see Current state): the admin password in the `ldapadd` and `ldapmodify` arguments in `ldap/main.yml`, `ldap/convert_user_to_ldif.yml` and `ldap/add_admin_user_to_ldap_groups.yml`, and the debug print of the whole LDAP user entry in `kolab/add_kolab_user.yml`
+- `kolab/main.yml`: `setup-kolab` gets both passwords as arguments (counted item in [role](todo/role.md))
+- `ldap/convert_user_to_ldif.yml`: `migrate_passwd.pl` gets the password as `LDAP_BINDCRED` in its environment (not yet an item)
+- `ldap/main.yml`: `sssd.conf` binds as `cn=Directory Manager` with the admin password, and `ldap_tls_reqcert` is `allow`; the commented `dsconf` blocks show `-w` with the password and would bring the exposure back if enabled
 - `backups/main.yml`: all of `/backup`, with the `ssl` archive (private keys) and the LDAP dumps, is BindFS-mounted into the WebDAV tree; the access control is not in the files read
 
 Leftovers and checks:
