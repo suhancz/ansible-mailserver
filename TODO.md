@@ -6,8 +6,8 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 47, in progress 16, to do 75 (138 in total)
-- Categories: done 0, in progress 7, not started 2
+- Items: done 50, in progress 19, to do 78 (147 in total)
+- Categories: done 0, in progress 8, not started 2
 
 ## Goal
 
@@ -28,6 +28,9 @@ State in progress, done 4, in progress 0, to do 17:
 
 State in progress, done 7, in progress 1, to do 4:
 [ci: CI first, test containers, timeouts](todo/ci.md)
+
+State in progress, done 3, in progress 3, to do 3:
+[recent CI and lint follow-ups](todo/recent-ci.md)
 
 State in progress, done 14, in progress 3, to do 11:
 [lint: Super-Linter, wording, pins, Trivy, modules, executables](todo/lint.md)
