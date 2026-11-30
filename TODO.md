@@ -19,7 +19,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19, #22 and #23 merged; its `main` was green at b6edb96 (lint and tests read), the run of 91691cc is unread.
-- PostfixAdmin (2026-11-30, 06727e6): tests green on 4353949 (`httpd-redirects` `ok=26 failed=0`); lint of 4353949 failed only on textlint ("file names" wording, fixed afterwards, result unread); the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested); the commented leftovers are removed; the removal of the rest is open, see [role](todo/role.md).
+- PostfixAdmin (2026-11-30, 06727e6): tests green on 3626324 (`httpd-redirects` `ok=26 failed=0`); lint of 3626324 failed only on textlint with three terminology errors (two in my own notes about the first error, one older in `todo/migration.md`), fixed afterwards, result unread; the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested); the commented leftovers are removed; the removal of the rest is open, see [role](todo/role.md).
 
 ## Categories
 
