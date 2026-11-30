@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 69, in progress 14, to do 68 (151 in total)
+- Items: done 69, in progress 15, to do 69 (153 in total)
 - Categories: done 1, in progress 8, not started 1
 
 ## Goal
@@ -19,6 +19,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19, #22 and #23 merged; its `main` was green at b6edb96 (lint and tests read), the run of 91691cc is unread.
+- PostfixAdmin (2026-11-30, d1335f5, CI green): the old address redirects to the Kolab web admin, tested as text only; the removal of the rest is open, see [role](todo/role.md).
 
 ## Categories
 
@@ -34,7 +35,7 @@ State done, done 9, in progress 0, to do 0:
 State in progress, done 23, in progress 0, to do 9:
 [lint: Super-Linter, wording, pins, Trivy, modules, executables](todo/lint.md)
 
-State in progress, done 6, in progress 9, to do 6:
+State in progress, done 6, in progress 9, to do 8:
 [backups: Kolab backup and restore](todo/backups.md)
 
 State in progress, done 3, in progress 1, to do 7:
@@ -49,7 +50,7 @@ State in progress, done 4, in progress 0, to do 12:
 State in progress, done 12, in progress 1, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
-State in progress, done 0, in progress 2, to do 4:
+State in progress, done 0, in progress 3, to do 3:
 [role: items from the start](todo/role.md)
 
 ## Decisions of the owner
@@ -65,12 +66,14 @@ State in progress, done 0, in progress 2, to do 4:
 - 2026-11-29: work through the todo list, items in progress first, always the lowest hanging fruit; no new tasks of the agent's own unless explicitly necessary
 - 2026-11-29: the `setup-kolab` password arguments stay as they are; not raised again on this branch; a linter exception says no better way was found now and the current way works (decision in `memory/MEMORY.md`)
 - 2026-11-30: the `AGENTS.md` item in the instructions category is closed without proof for the files not yet read for plain-text mentions of `TODO.md` and `todo/` ([instructions](todo/instructions.md), detail in [the detail file](todo/instructions-agents-md.md))
+- 2026-11-30: the redirect configs of the old PostfixAdmin address keep the old file names, `templates/httpd/postfixadmin.conf.j2` and `postfixadmin-le-ssl.conf.j2` ([role](todo/role.md))
+- 2026-11-30: backups come first, in this order: make the current backup and restore work for everything through Ansible, with test cases in the preferred OS containers (the release raises the second part of the version number, a huge release); then Horde and Dovecot backups must be compatible with the Kolab and Cyrus restore or be convertible ([backups](todo/backups.md))
 
 ## Open decisions
 
 Each is an item in its category file; none is a new item.
 
-- first release candidate `3.0.0-rc.1` and when to number the next ([release](todo/release.md))
+- first release candidate `3.0.0-rc.1` and when to number the next ([release](todo/release.md)); the owner wants the second part of the version number raised for this release (2026-11-30), so the number `3.0.0` itself is open
 - a `2.x` maintenance branch ([release](todo/release.md))
 - display name of administrator aliases that do not look like names, for example `info@` ([addresses](todo/addresses.md))
 - whether `.yamllint` should follow Prettier ([lint](todo/lint.md))

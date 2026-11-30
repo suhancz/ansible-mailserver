@@ -4,6 +4,13 @@
 
 Backups failed on the old Horde setup (`main`) and must work on Kolab. Evidence from the server built from `main` (2026-11-27, `systemctl --failed`, journal): ten failed services (`dovecot`, `horde`, `ldap`, `opendkim`, `opendmarc`, `pdns`, `postfix`, `ssl`, `vsftpd`, `wg_vpn`); `mariadb` was fine. Causes: `/backup/ssl`, `/backup/ldap`, `/backup/vsftpd` (probably all) did not exist, so `tar` (GNU 1.30, `bzip2` installed) could not open its archive; the LDAP service used instance `mrak.suhan`, the instance is `slapd-mrak` (`dirsrv@mrak`); the postfix service hit the 90 s start timeout of a forking service archiving `/var/vmail`. Done = proven by CI (templates or dummy-service test); in progress = needs a real server or a test not run yet. Full verification (MariaDB, LDAP, mailbox restore) comes after the full deployment. Fixes for what only `main` has (Dovecot and Horde services, `tasks/backups.yml`, its LDAP template) are in #66, not in this branch.
 
+Owner items of 2026-11-30, in this order:
+
+- [ ] very first, when the work on backups starts: make sure the current backup and restore works for everything it is meant to cover, through Ansible, and add test cases for it in the OS containers the owner prefers (the CI tests use AlmaLinux 8 today); the owner wants the second part of the version number raised for this release because it is a huge release (the number is not set; see release)
+- [ ] the backups made the Horde and Dovecot way must be either compatible with the Kolab and Cyrus restore mechanisms, or come with the tools to convert them and restore them to the new system
+
+Older items:
+
 - [x] each service creates its directory (`ExecStartPre=/usr/bin/mkdir -p /backup/<name>`); test starts without directories; passed on bd51374
 - [ ] in progress: LDAP backup and restore use `mailserver_hostname` as instance (as the role does elsewhere), dependency names unquoted; templates test checks the unit, the real instance on Kolab is unchecked
 - [x] `Type=oneshot`, no `RemainAfterExit`: no start timeout, daily timer can rerun; test runs every service twice; real `/var/vmail` size untested
