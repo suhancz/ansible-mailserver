@@ -46,8 +46,30 @@ jobs:
           mkdir -p result
           docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
             -w /roles/ansible_mailserver almalinux:8-minimal \
-            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/test-backup-templates.log
-      - name: Upload the log
+            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: backup-templates
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
         if: ${{ always() }}
         uses: actions/upload-artifact@main
         with:
@@ -128,22 +150,101 @@ jobs:
             echo "systemd state: ${state}"
             docker exec -w /roles/ansible_mailserver mrak \
               bash -euxc "$TEST_SCRIPT"
-          } 2>&1 | tee result/test-${{ matrix.name }}.log
+          } 2>&1 | tee result/full.log
       - name: Add the journal of the container to the log
         if: ${{ always() }}
         shell: bash
         run: |
           mkdir -p result
-          touch result/test-${{ matrix.name }}.log
+          touch result/full.log
           {
             echo
             echo '=== journal of the container (last 300 lines) ==='
             docker exec mrak journalctl --no-pager -n 300 || true
-          } >> result/test-${{ matrix.name }}.log 2>&1
-      - name: Upload the log
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: ${{ matrix.name }}
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'systemd state' result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
         if: ${{ always() }}
         uses: actions/upload-artifact@main
         with:
           name: test-${{ matrix.name }}-result
           path: result/test-${{ matrix.name }}.log
           if-no-files-found: error
+
+  report:
+    name: Publish the logs on the ci-results branch
+    needs:
+      - templates
+      - systemd
+    # Pull requests from forks only get a read-only token
+    if: >-
+      ${{ always() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the logs
+        uses: actions/download-artifact@main
+        with:
+          pattern: test-*-result
+          merge-multiple: true
+          path: result
+      - name: Add the logs to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_RESULT: >-
+            ${{ (needs.templates.result == 'success' &&
+            needs.systemd.result == 'success') && 'success' || 'failure' }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir publish-files
+          for file in result/test-*.log; do
+            [ -f "$file" ] || continue
+            name="$(basename "$file")"
+            {
+              echo "result of all tests: ${TEST_RESULT}"
+              echo "tested commit: ${COMMIT_SHA}"
+              echo "branch: ${BRANCH_NAME}"
+              echo "event: ${EVENT_NAME}"
+              echo "run: ${RUN_URL}"
+              echo
+              cat "$file"
+            } > "publish-files/$name"
+          done
+          bash tests/publish_ci_log.sh publish-files \
+            "CI results of ${COMMIT_SHA}"
