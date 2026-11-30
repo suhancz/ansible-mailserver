@@ -10,8 +10,6 @@
   tags: always
 - name: Generate passwords if they don't exist yet
   ansible.builtin.set_fact:
-    # yamllint disable-line rule:line-length
-    # postfixadmin_db_password: "{{ postfixadmin_db_password | default(lookup('password', '/tmp/ansible-mailserver-install.postfixadmin_db_password chars=ascii_letters,digits')) }}"
     powerdns_db_password: >-
       {{ powerdns_db_password | default(lookup('password',
       '/tmp/ansible-mailserver-install.powerdns_db_password
@@ -45,11 +43,6 @@
     - dns
     - poweradmin
     - dyndns
-# - name: Configure PostfixAdmin
-#   ansible.builtin.import_tasks: mail/postfixadmin.yml
-#   tags:
-#     - postfix
-#     - postfixadmin
 - name: Set up SSL
   ansible.builtin.import_tasks: security/ssl.yml
   tags:
@@ -76,7 +69,6 @@
     - httpd
     - dyndns
     - kolab
-    # - postfixadmin
     - poweradmin
     - wireguard
     - webdav
@@ -134,7 +126,6 @@
     - wireguard
     - dyndns
     - poweradmin
-    # - postfixadmin
 - name: Set up backups
   ansible.builtin.import_tasks: backups/main.yml
   tags: backup
