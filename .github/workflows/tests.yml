@@ -64,7 +64,7 @@ jobs:
           {
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              result/masked.log | tail -n 120 || true
+              -e 'Error:' result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log
@@ -106,7 +106,9 @@ jobs:
           - name: backup-restore-ldap
             title: Backup and restore of LDAP
             playbook: tests/backup_restore_ldap.yml
-            prepare: dnf -y install 389-ds-base openldap-clients
+            prepare: >-
+              dnf -y module enable 389-ds:1.4 &&
+              dnf -y install 389-ds-base openldap-clients
           - name: backup-restore-vsftpd
             title: Backup and restore of vsftpd
             playbook: tests/backup_restore_vsftpd.yml
@@ -179,7 +181,8 @@ jobs:
           {
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'systemd state' result/masked.log | tail -n 120 || true
+              -e 'Error:' -e 'systemd state' result/masked.log \
+              | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log

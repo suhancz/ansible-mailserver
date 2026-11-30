@@ -121,13 +121,12 @@
         - wg_vpn
     - name: Restore non-service tarball backups
       when: vars[item ~ '_backup_path'] is defined
-      ansible.builtin.unarchive:
-        src: "{{ vars[item ~ '_backup_path'] }}"
-        dest: /
-        include: >-
+      ansible.builtin.include_tasks: restore_archive.yml
+      vars:
+        restore_archive: "{{ vars[item ~ '_backup_path'] }}"
+        restore_include: >-
           {{ (backup_restore_include[item] | default([]))
           if item in mailserver_auto_restored else [] }}
-        remote_src: yes
       loop:
         - horde
         - ssl
