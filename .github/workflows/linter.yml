@@ -109,13 +109,11 @@ jobs:
             echo "event: ${EVENT_NAME}"
             echo "run: ${RUN_URL}"
             echo
-            echo '=== Excerpt: findings after each failed linter ==='
-            grep -n -A 40 'Found errors in' "$out/masked.log" \
-              | head -n 400 || true
-            echo
-            echo '=== Excerpt: error lines ==='
-            grep -n -e ERROR -e FAIL -e 'Error:' "$out/masked.log" \
-              | tail -n 120 || true
+            echo '=== Excerpt: findings of the failed linters ==='
+            awk '/Found errors in/ { show = 1 }
+              /ERRORS FOUND/ { show = 0 }
+              show && !/WARNING/ { print NR ": " $0 }' \
+              "$out/masked.log" | head -n 300 || true
             echo
             echo '=== Full log (masked) ==='
             cat "$out/masked.log"
