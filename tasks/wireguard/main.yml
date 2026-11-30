@@ -157,22 +157,24 @@
     wg_owner: "{{ item.owner }}"
     wg_cidr: "{{ item.cidr }}"
   loop: "{{ wg_clients }}"
-# yamllint disable rule:line-length
-# - name: Render PostfixAdmin web config templates
-#   tags:
-#     - postfixadmin
-#   ansible.builtin.template:
-#     src: "{{ item.src }}"
-#     dest: "{{ item.dest }}"
-#     mode: u=rw,og=r
-#     owner: root
-#     group: root
-#     backup: yes
-#   loop:
-#     - { src: "httpd/postfixadmin.conf.j2", dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}.conf" }
-#     - { src: "httpd/postfixadmin-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}-le-ssl.conf" }
-#   notify: Restart httpd
-# yamllint enable rule:line-length
+- name: Render the configs of the old PostfixAdmin address (redirect to Kolab)
+  tags:
+    - postfixadmin
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+  loop:
+    - src: httpd/postfixadmin.conf.j2
+      dest: >-
+        /etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}.conf
+    - src: httpd/postfixadmin-le-ssl.conf.j2
+      dest: >-
+        /etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}-le-ssl.conf
+  notify: Restart httpd
 - name: Render PowerAdmin web config templates
   tags:
     - dyndns
@@ -372,7 +374,7 @@
   tags:
     - wireguard
     - poweradmin
-    # - postfixadmin
+    - postfixadmin
   ansible.builtin.include_tasks: dns/add_dns_record.yml
   vars:
     record:
@@ -384,13 +386,13 @@
         {{ wireguard.ipv4_pool.split('/') | first | regex_replace('.0$', '.1')
         }}
   loop:
-    # - postfixadmin
+    - postfixadmin
     - poweradmin
 - name: Add admin VPN AAAA records
   tags:
     - wireguard
     - poweradmin
-    # - postfixadmin
+    - postfixadmin
   ansible.builtin.include_tasks: dns/add_dns_record.yml
   vars:
     record:
@@ -402,13 +404,13 @@
         {{ wireguard.ipv6_pool.split('/') | first | regex_replace(':0$', ':1')
         }}
   loop:
-    # - postfixadmin
+    - postfixadmin
     - poweradmin
 - name: Configure PowerDNS recursor to forward VPN domains
   tags:
     - wireguard
     - poweradmin
-    # - postfixadmin
+    - postfixadmin
   ansible.builtin.lineinfile:
     path: /etc/pdns-recursor/recursor.conf
     line: "forward-zones+=vpn.{{ mailserver_domain }}=127.0.0.1:5301"

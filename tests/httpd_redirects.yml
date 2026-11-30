@@ -1,0 +1,82 @@
+---
+# Tests for the Apache configs of the old PostfixAdmin address. PostfixAdmin
+# is removed; the two templates keep their old file names and now lead to the
+# Kolab web admin (https://kolab.<domain>/kolab-webadmin/), whose IP
+# restriction is set in tasks/wireguard/main.yml. The templates are rendered
+# with test data and the result is checked: no PostfixAdmin document root and
+# no LDAP login any more, a permanent redirect to the Kolab web admin, the
+# certificate lines kept, and the tasks that render the two files and create
+# the DNS records of the old address are active. Run it from the root of the
+# repository:
+#   ansible-playbook -i case_httpd, -c local tests/httpd_redirects.yml
+- name: Render and check the Apache configs of the old PostfixAdmin address
+  hosts: case_httpd
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_domain: suhan.cz
+    template_dir: "{{ playbook_dir }}/../templates/httpd"
+    task_dir: "{{ playbook_dir }}/../tasks"
+    render_dir: /tmp/httpd-redirects
+  tasks:
+    - name: Create the directory for the rendered files
+      ansible.builtin.file:
+        path: "{{ render_dir }}"
+        state: directory
+        mode: u=rwx
+    - name: Render the HTTP config of the old address
+      ansible.builtin.template:
+        src: "{{ template_dir }}/postfixadmin.conf.j2"
+        dest: "{{ render_dir }}/postfixadmin.conf"
+        mode: u=rw,og=r
+    - name: Render the HTTPS config of the old address
+      ansible.builtin.template:
+        src: "{{ template_dir }}/postfixadmin-le-ssl.conf.j2"
+        dest: "{{ render_dir }}/postfixadmin-le-ssl.conf"
+        mode: u=rw,og=r
+    - name: Check the HTTP config
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.file', render_dir ~
+          '/postfixadmin.conf') }}
+      ansible.builtin.assert:
+        that:
+          - "'ServerName postfixadmin.vpn.suhan.cz' in conf"
+          - "'ServerAlias postfixadmin.suhan.cz' in conf"
+          - "'https://%{SERVER_NAME}%{REQUEST_URI}' in conf"
+          - "'R=permanent' in conf"
+    - name: Check the HTTPS config
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.file', render_dir ~
+          '/postfixadmin-le-ssl.conf') }}
+      ansible.builtin.assert:
+        that:
+          - "'ServerName postfixadmin.vpn.suhan.cz' in conf"
+          - "'ServerAlias postfixadmin.suhan.cz' in conf"
+          - "'RewriteEngine on' in conf"
+          - "'https://kolab.suhan.cz/kolab-webadmin/' in conf"
+          - "'R=permanent' in conf"
+          - "'DocumentRoot' not in conf"
+          - "'/var/www/postfixadmin' not in conf"
+          - "'AuthLDAP' not in conf"
+          - "'Directory Manager' not in conf"
+          - >-
+            'SSLCertificateFile /etc/letsencrypt/certificates/suhan.cz.pem'
+            in conf
+          - >-
+            'SSLCertificateKeyFile /etc/letsencrypt/certificates/suhan.cz.key'
+            in conf
+    - name: Check the tasks that deploy the redirect and the DNS records
+      vars:
+        tasks_text: >-
+          {{ lookup('ansible.builtin.file', task_dir ~
+          '/wireguard/main.yml') }}
+      ansible.builtin.assert:
+        that:
+          - "'- src: httpd/postfixadmin.conf.j2' in tasks_text"
+          - "'- src: httpd/postfixadmin-le-ssl.conf.j2' in tasks_text"
+          - "'# - postfixadmin' not in tasks_text"
+          - >-
+            tasks_text.splitlines() | select('equalto', '    - postfixadmin')
+            | list | length == 6
