@@ -1,0 +1,110 @@
+---
+# Test of the backup and the restore of MariaDB with a real server and the real
+# backup service (job "Backup and restore of MariaDB" of
+# .github/workflows/tests.yml; the job installs the packages). The data is backed
+# up with the step of the role that runs before a deploy, a deploy is simulated
+# (a row is deleted and another written, a table is added) and the restore of
+# the role brings the data of the backup back. Never run this on a real server:
+# it replaces /var/lib/mysql. Run it as root:
+#   export ANSIBLE_ROLES_PATH=/roles
+#   ansible-playbook -i case_container, -c local \
+#     tests/backup_restore_mariadb.yml
+- name: Back up and restore MariaDB with the real server
+  hosts: case_container
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_hostname: mrak
+    mailserver_no_log: false
+    mariabackup_password: not-a-secret-test-value
+    users:
+      - name: bob
+  tasks:
+    - name: Start MariaDB
+      ansible.builtin.systemd_service:
+        name: mariadb
+        enabled: true
+        state: started
+    - name: Create the test data
+      ansible.builtin.command: >-
+        mysql -e "CREATE DATABASE backuptest;
+        CREATE TABLE backuptest.t (id INT PRIMARY KEY, val VARCHAR(40));
+        INSERT INTO backuptest.t VALUES (1, 'before the deploy')"
+      changed_when: true
+    - name: Create the backup user with the privileges of the role
+      ansible.builtin.command: >-
+        mysql -e "CREATE USER 'mariabackup'@'localhost'
+        IDENTIFIED BY '{{ mariabackup_password }}';
+        GRANT RELOAD, PROCESS, LOCK TABLES, REPLICATION CLIENT ON *.*
+        TO 'mariabackup'@'localhost'"
+      changed_when: true
+    - name: Back up and stop the services as the role does before a deploy
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backups/backup_before_deploy.yml
+    - name: Look for the backup of MariaDB
+      ansible.builtin.stat:
+        path: "{{ mailserver_backup_archives['mariadb'] }}"
+      register: mariadb_backup
+    - name: Look for the option file of the backup
+      ansible.builtin.stat:
+        path: /etc/mariabackup.cnf
+      register: mariadb_option_file
+    - name: Look for the state of MariaDB after the backup
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: systemctl is-active mariadb # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: mariadb_after_backup
+    - name: Check the backup of MariaDB
+      ansible.builtin.assert:
+        that:
+          - >-
+            mailserver_existing_services | map(attribute='name') | list ==
+            ['mariadb']
+          - mailserver_backup_created
+          - mariadb_backup.stat.isdir
+          - mariadb_option_file.stat.mode == '0600'
+          - mariadb_option_file.stat.pw_name == 'root'
+          - >-
+            mariabackup_password not in
+            lookup('ansible.builtin.file',
+            '/etc/systemd/system/mariadb-backup.service')
+          - mariadb_after_backup.stdout != 'active'
+    - name: Start MariaDB again for the simulated deploy
+      ansible.builtin.systemd_service:
+        name: mariadb
+        state: started
+    - name: Simulate the deploy
+      ansible.builtin.command: >-
+        mysql -e "DELETE FROM backuptest.t;
+        INSERT INTO backuptest.t VALUES (2, 'written by the deploy');
+        CREATE TABLE backuptest.extra (id INT)"
+      changed_when: true
+    - name: Restore the backup as the role does after a deploy
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backups/restore.yml
+    - name: Read the rows of the test table
+      ansible.builtin.command: >-
+        mysql -N -e "SELECT CONCAT(id, ':', val) FROM backuptest.t
+        ORDER BY id"
+      changed_when: false
+      register: mariadb_rows
+    - name: Read the tables of the test database
+      ansible.builtin.command: mysql -N -e "SHOW TABLES IN backuptest"
+      changed_when: false
+      register: mariadb_tables
+    - name: Look for the state of MariaDB after the restore
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: systemctl is-active mariadb # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: mariadb_after_restore
+    - name: Check the restored data
+      ansible.builtin.assert:
+        that:
+          - mailserver_auto_restored == ['mariadb']
+          - mariadb_rows.stdout_lines == ['1:before the deploy']
+          - mariadb_tables.stdout_lines == ['t']
+          - mariadb_after_restore.stdout == 'active'
