@@ -163,6 +163,13 @@ jobs:
             echo
             echo '=== journal of the container (last 300 lines) ==='
             docker exec mrak journalctl --no-pager -n 300 || true
+            echo
+            echo '=== dirsrv units ==='
+            docker exec mrak systemctl status 'dirsrv@*' --no-pager || true
+            docker exec mrak journalctl -u 'dirsrv@*' --no-pager -n 100 || true
+            echo
+            echo '=== dirsrv error logs ==='
+            docker exec mrak bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
@@ -181,8 +188,8 @@ jobs:
           {
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'systemd state' result/masked.log \
-              | tail -n 120 || true
+              -e 'Error:' -e 'systemd state' -e dirsrv -e slapd \
+              result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log
