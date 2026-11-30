@@ -9,6 +9,8 @@ Owner items of 2026-11-30 (corrected the same day), in this order:
 - [ ] very first, on the current `main` (2.6.3, #66 merged): confirm that backup and restore work for everything they are meant to cover, through Ansible, and add test cases for them in the OS containers the owner prefers (the CI tests use AlmaLinux 8 today); `main` gets this as release 2.7.0 (owner, 2026-11-30: the second part of the version number is raised, the second subversion flip); then merge the relevant parts (fixes and tests) into `feature/kolab` and check them here too
 - [ ] the backups made the Horde and Dovecot way (`main`) must be either compatible with the Kolab and Cyrus restore mechanisms, or come with the tools to convert them and restore them to the new system; checked on this branch as well
 
+Owner note (2026-11-30): `tasks/mariadb/fill_mariadb_data.yml` stays in the role even when no task calls it after the PostfixAdmin removal, because it may still be useful for the backup restore (it renders `mariadb/<db>.sql.j2` and imports it into a database as that database's user). Whether the restore should use it is not decided and not an item yet.
+
 Older items:
 
 - [x] each service creates its directory (`ExecStartPre=/usr/bin/mkdir -p /backup/<name>`); test starts without directories; passed on bd51374
