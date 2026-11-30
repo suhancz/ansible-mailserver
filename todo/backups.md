@@ -6,7 +6,7 @@ Backups failed on the old Horde setup (`main`) and must work on Kolab. Evidence 
 
 Owner items of 2026-11-30 (corrected the same day), in this order:
 
-- [ ] very first, on the current `main` (2.6.3, #66 merged): confirm that backup and restore work for everything they are meant to cover, through Ansible, and add test cases for them in the OS containers the owner prefers (the CI tests use AlmaLinux 8 today); `main` gets this as a release that raises the second part of the version number (the owner calls it the second subversion flip; the new number is not set); then merge the relevant parts (fixes and tests) into `feature/kolab` and check them here too
+- [ ] very first, on the current `main` (2.6.3, #66 merged): confirm that backup and restore work for everything they are meant to cover, through Ansible, and add test cases for them in the OS containers the owner prefers (the CI tests use AlmaLinux 8 today); `main` gets this as release 2.7.0 (owner, 2026-11-30: the second part of the version number is raised, the second subversion flip); then merge the relevant parts (fixes and tests) into `feature/kolab` and check them here too
 - [ ] the backups made the Horde and Dovecot way (`main`) must be either compatible with the Kolab and Cyrus restore mechanisms, or come with the tools to convert them and restore them to the new system; checked on this branch as well
 
 Older items:

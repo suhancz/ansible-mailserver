@@ -67,14 +67,13 @@ State in progress, done 0, in progress 3, to do 3:
 - 2026-11-29: the `setup-kolab` password arguments stay as they are; not raised again on this branch; a linter exception says no better way was found now and the current way works (decision in `memory/MEMORY.md`)
 - 2026-11-30: the `AGENTS.md` item in the instructions category is closed without proof for the files not yet read for plain-text mentions of `TODO.md` and `todo/` ([instructions](todo/instructions.md), detail in [the detail file](todo/instructions-agents-md.md))
 - 2026-11-30: the redirect configs of the old PostfixAdmin address keep the old file names, `templates/httpd/postfixadmin.conf.j2` and `postfixadmin-le-ssl.conf.j2` ([role](todo/role.md))
-- 2026-11-30: backups come first, in this order: confirm backup and restore on the current `main` for everything through Ansible, with test cases in the preferred OS containers, released from `main` with the second part of the version number raised; merge the relevant parts into `feature/kolab` and check them here; then Horde and Dovecot backups must be compatible with the Kolab and Cyrus restore or be convertible, also checked here ([backups](todo/backups.md))
+- 2026-11-30: backups come first, in this order: confirm backup and restore on the current `main` for everything through Ansible, with test cases in the preferred OS containers, released from `main` as 2.7.0; merge the relevant parts into `feature/kolab` and check them here; then Horde and Dovecot backups must be compatible with the Kolab and Cyrus restore or be convertible, also checked here ([backups](todo/backups.md))
 
 ## Open decisions
 
 Each is an item in its category file; none is a new item.
 
 - first release candidate `3.0.0-rc.1` and when to number the next ([release](todo/release.md))
-- the version number of the `main` release for the backups (the second part is raised, 2026-11-30; the number is not set) ([backups](todo/backups.md))
 - a `2.x` maintenance branch ([release](todo/release.md))
 - display name of administrator aliases that do not look like names, for example `info@` ([addresses](todo/addresses.md))
 - whether `.yamllint` should follow Prettier ([lint](todo/lint.md))
