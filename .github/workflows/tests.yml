@@ -1,0 +1,116 @@
+---
+name: Tests
+
+on: # yamllint disable-line rule:truthy
+  push:
+    paths:
+      - tasks/**
+      - templates/**
+      - files/**
+      - defaults/**
+      - handlers/**
+      - meta/**
+      - vars/**
+      - tests/**
+      - .github/workflows/tests.yml
+  # Every pull request runs all tests, whatever it changes
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  templates:
+    name: Backup service templates on AlmaLinux 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Render and check the templates in a minimal AlmaLinux 8 container
+        shell: bash
+        # The repository is mounted as the role ansible_mailserver. python3.12
+        # from AlmaLinux 8 runs the latest ansible-core. The test data
+        # contains no secrets.
+        env:
+          TEST_SCRIPT: |
+            microdnf -y install python3.12 python3.12-pip
+            python3.12 -m pip install --upgrade pip ansible-core
+            ansible-playbook -v -i case_backups, -c local \
+              -e ansible_python_interpreter=/usr/bin/python3.12 \
+              tests/backup_templates.yml
+        run: |
+          mkdir -p result
+          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
+            -w /roles/ansible_mailserver almalinux:8-minimal \
+            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/test-backup-templates.log
+      - name: Upload the log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-backup-templates-result
+          path: result/test-backup-templates.log
+          if-no-files-found: error
+
+  systemd:
+    name: Backups and restores in a systemd container on AlmaLinux 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Run the test in a container with systemd as PID 1
+        shell: bash
+        # The container is privileged and shares the cgroup tree of the runner,
+        # which systemd needs. The repository is mounted read-only as the role
+        # ansible_mailserver. Nothing is pinned: the latest ansible-core needs
+        # python3.12, which AlmaLinux 8 provides.
+        env:
+          TEST_SCRIPT: |
+            dnf -y install python3.12 python3.12-pip tar bzip2 findutils
+            python3.12 -m pip install --upgrade pip ansible-core
+            ansible-playbook -v -i case_container, -c local \
+              -e ansible_python_interpreter=/usr/bin/python3.12 \
+              tests/backups_functional.yml
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+            docker run -d --name mrak --privileged --cgroupns=host \
+              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+              -v "$PWD:/roles/ansible_mailserver:ro" \
+              quay.io/almalinuxorg/8-init:latest
+            for _ in $(seq 1 60); do
+              state="$(docker exec mrak systemctl is-system-running || true)"
+              case "$state" in
+                running | degraded) break ;;
+              esac
+              sleep 2
+            done
+            echo "systemd state: ${state}"
+            docker exec -w /roles/ansible_mailserver mrak \
+              bash -euxc "$TEST_SCRIPT"
+          } 2>&1 | tee result/test-backups-functional.log
+      - name: Add the journal of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/test-backups-functional.log
+          {
+            echo
+            echo '=== journal of the container (last 300 lines) ==='
+            docker exec mrak journalctl --no-pager -n 300 || true
+          } >> result/test-backups-functional.log 2>&1
+      - name: Upload the log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-backups-functional-result
+          path: result/test-backups-functional.log
+          if-no-files-found: error
