@@ -10,9 +10,11 @@
 # PostfixAdmin (owner rule: redirects to old services exist only where the old
 # service existed). A second play runs the detection of an earlier PostfixAdmin
 # on a clean host, with only the install directory and with only the Apache
-# config. A third play checks that the removed PostfixAdmin files stay removed
-# and that the cleaned files do not mention PostfixAdmin any more; the lists
-# grow with every removal step. Run it from the root of the repository:
+# config. A third play checks that the removed PostfixAdmin files stay removed,
+# that the cleaned files do not mention PostfixAdmin any more and that the
+# removed Postfix SQL map block and the postfix-mysql package do not come back;
+# the lists grow with every removal step. Run it from the root of the
+# repository:
 #   ansible-playbook -i case_httpd, -c local tests/httpd_redirects.yml
 - name: Render and check the Apache configs of the old PostfixAdmin address
   hosts: case_httpd
@@ -158,12 +160,27 @@
     role_dir: "{{ playbook_dir }}/.."
     removed_paths:
       - files/fail2ban/postfixadmin.conf
+      - tasks/mail/postfixadmin.yml
+      - templates/postfixadmin/config.local.php.j2
+      - templates/postfixadmin/fetchmail.conf.j2
+      - templates/mariadb/postfixadmin.sql.j2
+      - files/mariadb/postfixadmin_schema.sql
+      - templates/postfix/sql/mysql_virtual_alias_domain_catchall_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_alias_domain_mailbox_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_alias_domain_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_alias_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_domains_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_mailbox_maps.cf.j2
     clean_files:
       - tasks/security/fail2ban.yml
       - tasks/main.yml
       - tasks/httpd/main.yml
       - tasks/dns/pdns_recursor.yml
       - templates/pdns-recursor/basic.rpz.j2
+    forbidden_text:
+      - { file: tasks/mail/postfix.yml, text: mysql_virtual }
+      - { file: tasks/mail/postfix.yml, text: postfix/sql }
+      - { file: tasks/os/packages.yml, text: postfix-mysql }
   tasks:
     - name: Look for the removed files
       ansible.builtin.stat:
@@ -184,3 +201,11 @@
         that:
           - "'postfixadmin' not in text"
       loop: "{{ clean_files }}"
+    - name: Check that the removed Postfix SQL maps and package stay removed
+      vars:
+        text: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/' ~ item.file) }}
+      ansible.builtin.assert:
+        that:
+          - "item.text not in text"
+      loop: "{{ forbidden_text }}"
