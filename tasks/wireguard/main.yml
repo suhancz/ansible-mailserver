@@ -157,6 +157,12 @@
     wg_owner: "{{ item.owner }}"
     wg_cidr: "{{ item.cidr }}"
   loop: "{{ wg_clients }}"
+- name: Find out whether PostfixAdmin existed on this server
+  tags:
+    - wireguard
+    - poweradmin
+    - postfixadmin
+  ansible.builtin.import_tasks: wireguard/detect_legacy_postfixadmin.yml
 - name: Render the configs of the old PostfixAdmin address (redirect to Kolab)
   tags:
     - postfixadmin
@@ -174,6 +180,7 @@
     - src: httpd/postfixadmin-le-ssl.conf.j2
       dest: >-
         /etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}-le-ssl.conf
+  when: postfixadmin_legacy | bool
   notify: Restart httpd
 - name: Render PowerAdmin web config templates
   tags:
@@ -385,9 +392,9 @@
       content: >-
         {{ wireguard.ipv4_pool.split('/') | first | regex_replace('.0$', '.1')
         }}
-  loop:
-    - postfixadmin
-    - poweradmin
+  loop: >-
+    {{ (['postfixadmin'] if postfixadmin_legacy | bool else [])
+    + ['poweradmin'] }}
 - name: Add admin VPN AAAA records
   tags:
     - wireguard
@@ -403,9 +410,9 @@
       content: >-
         {{ wireguard.ipv6_pool.split('/') | first | regex_replace(':0$', ':1')
         }}
-  loop:
-    - postfixadmin
-    - poweradmin
+  loop: >-
+    {{ (['postfixadmin'] if postfixadmin_legacy | bool else [])
+    + ['poweradmin'] }}
 - name: Configure PowerDNS recursor to forward VPN domains
   tags:
     - wireguard
