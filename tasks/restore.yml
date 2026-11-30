@@ -1,0 +1,145 @@
+---
+# Restores the backups after the deploy. Imported at the very end of
+# tasks/main.yml with the tag always. mailserver_restore_backups switches the
+# restore on or off; unset, it follows mailserver_backup_created, which
+# tasks/backup_before_deploy.yml sets to true when it backed up services that
+# existed before the run. mailserver_restore_services (a list of names) limits
+# the services that are restored automatically. The archives of that step are
+# mapped to the <name>_backup_path variables of the restore block below; a
+# variable that the caller set wins and is restored completely. The services
+# that the step stopped are started at the end, restored or not.
+- name: Load the lists of the backup services
+  when: backup_restore_include is not defined
+  ansible.builtin.include_vars:
+    file: backup_services.yml
+- name: Decide whether the backups made before the deploy are restored
+  ansible.builtin.set_fact:
+    mailserver_restore_enabled: >-
+      {{ mailserver_restore_backups |
+      default(mailserver_backup_created | default(false)) | bool }}
+    mailserver_auto_restored: []
+- name: Use the backups made before the deploy for the restore
+  when:
+    - mailserver_restore_enabled | bool
+    - >-
+      item.key in (mailserver_restore_services |
+      default((mailserver_backup_archives | default({})).keys() | list))
+    - >-
+      item.key in ['mariadb', 'ldap'] or
+      item.key in backup_restore_include
+    - vars[item.key ~ '_backup_path'] is not defined
+  ansible.builtin.set_fact:
+    "{{ item.key }}_backup_path": "{{ item.value }}"
+    mailserver_auto_restored: "{{ mailserver_auto_restored + [item.key] }}"
+  loop: "{{ mailserver_backup_archives | default({}) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+- name: Restore backups
+  tags: restore
+  when: mariadb_backup_path is defined or ldap_backup_path is defined or opendkim_backup_path is defined or opendmarc_backup_path is defined or vsftpd_backup_path is defined or ssl_backup_path is defined or horde_backup_path is defined or dovecot_backup_path is defined or postfix_backup_path is defined or pdns_backup_path is defined or wg_vpn_backup_path is defined
+  block:
+    - name: Prepare MariaDB backup
+      when: mariadb_backup_path is defined
+      ansible.builtin.command: "mariabackup --prepare --target-dir={{ mariadb_backup_path }}"
+      register: prepare_mariabackup
+      changed_when: prepare_mariabackup.rc == 0
+    - name: Stop MariaDB
+      when: mariadb_backup_path is defined
+      ansible.builtin.systemd_service:
+        name: mariadb
+        state: stopped
+    - name: Erase data directory
+      when: mariadb_backup_path is defined
+      ansible.builtin.file:
+        path: /var/lib/mysql
+        state: absent
+    - name: Create data directory
+      when: mariadb_backup_path is defined
+      ansible.builtin.file:
+        path: /var/lib/mysql
+        state: directory
+        owner: mysql
+        group: mysql
+        mode: u=rwx,go=rx
+    - name: Restore MariaDB backup
+      when: mariadb_backup_path is defined
+      ansible.builtin.command: "mariabackup --copy-back --target-dir={{ mariadb_backup_path }}"
+      register: restore_mariabackup
+      changed_when: restore_mariabackup.rc == 0
+    - name: Ensure data directory permissions
+      when: mariadb_backup_path is defined
+      ansible.builtin.file:
+        path: /var/lib/mysql
+        state: directory
+        owner: mysql
+        group: mysql
+        recurse: yes
+    - name: Start MariaDB
+      when: mariadb_backup_path is defined
+      ansible.builtin.systemd_service:
+        name: mariadb
+        state: started
+    - name: Stop LDAP server
+      when: ldap_backup_path is defined
+      ansible.builtin.command: "dsctl {{ mailserver_hostname }} stop"
+      register: stop_ldap_server
+      changed_when: stop_ldap_server.rc == 0
+    - name: Prepare LDAP backup
+      when: ldap_backup_path is defined
+      ansible.builtin.unarchive:
+        src: "{{ ldap_backup_path }}"
+        dest: /
+        list_files: yes
+        remote_src: yes
+      register: ldap_backup_files
+    - name: Restore LDAP backup
+      when: ldap_backup_path is defined
+      ansible.builtin.command: "dsctl {{ mailserver_hostname }} bak2db /{{ ldap_backup_files.files[0] }}"
+      register: restore_ldap_server
+      changed_when: restore_ldap_server.rc == 0
+    - name: Start LDAP server
+      when: ldap_backup_path is defined
+      ansible.builtin.command: "dsctl {{ mailserver_hostname }} start"
+      register: start_ldap_server
+      changed_when: start_ldap_server.rc == 0
+    - name: Restore service tarball backups
+      ansible.builtin.include_tasks: restore_service_tarball_backup.yml
+      vars:
+        service: "{{ item }}"
+        service_backup_path: "{{ vars[item ~ '_backup_path'] }}"
+        restore_include: >-
+          {{ (backup_restore_include[item] | default([]))
+          if item in mailserver_auto_restored else [] }}
+      when: vars[item ~ '_backup_path'] is defined
+      loop:
+        - opendkim
+        - opendmarc
+        - vsftpd
+        - dovecot
+        - postfix
+        - pdns
+        - wg_vpn
+    - name: Restore non-service tarball backups
+      when: vars[item ~ '_backup_path'] is defined
+      ansible.builtin.unarchive:
+        src: "{{ vars[item ~ '_backup_path'] }}"
+        dest: /
+        include: >-
+          {{ (backup_restore_include[item] | default([]))
+          if item in mailserver_auto_restored else [] }}
+        remote_src: yes
+      loop:
+        - horde
+        - ssl
+- name: Start the services that were taken offline before the deploy
+  when:
+    - mailserver_backup_created | default(false) | bool
+    - item.unit is defined
+  # yamllint disable-line rule:line-length
+  ansible.builtin.command: "systemctl start {{ item.unit }}" # noqa command-instead-of-module
+  register: restore_start
+  changed_when: restore_start.rc == 0
+  failed_when: restore_start.rc not in [0, 5]
+  loop: "{{ mailserver_existing_services | default([]) | reverse | list }}"
+  loop_control:
+    label: "{{ item.name }}"

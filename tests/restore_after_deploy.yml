@@ -1,0 +1,200 @@
+---
+# Test of the restore after a deploy (tasks/restore.yml). It runs in a container
+# with systemd as PID 1 (job "Restore after a deploy" of
+# .github/workflows/tests.yml) and uses the role from ANSIBLE_ROLES_PATH. The
+# services are backed up with the step of the role that runs before a deploy,
+# a deploy is simulated (configuration files are overwritten, data files are
+# deleted) and the restore runs twice: with mailserver_restore_backups false
+# (nothing is restored, the stopped services are started) and with the default
+# (the data and the secrets are restored, the configuration files stay as the
+# deploy wrote them, the services that have nothing to restore are untouched).
+# MariaDB and LDAP are not covered here (they need real servers). Never run
+# this on a real server: it writes to /etc, /var and /home. Run it as root:
+#   export ANSIBLE_ROLES_PATH=/roles
+#   ansible-playbook -i case_container, -c local tests/restore_after_deploy.yml
+- name: Restore the data of the services after a simulated deploy
+  hosts: case_container
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../vars/backup_services.yml
+  vars:
+    marker: backup-test-marker
+    mailserver_hostname: mrak
+    mailserver_no_log: false
+    mariabackup_password: not-a-secret-test-value
+    users:
+      - name: bob
+    dummy_units:
+      - postfix
+      - dovecot
+      - opendmarc
+      - opendkim
+      - vsftpd
+      - pdns
+      - wg_vpn
+    config_files:
+      postfix:
+        - /etc/postfix/main.cf
+      dovecot:
+        - /etc/dovecot/dovecot.conf
+      opendmarc:
+        - /etc/opendmarc/ignore.hosts
+      opendkim:
+        - /etc/opendkim/KeyTable
+      vsftpd:
+        - /etc/vsftpd/vsftpd.conf
+      pdns:
+        - /etc/pdns/pdns.conf
+      wg_vpn:
+        - /etc/wireguard/helper/add-nat-routing.sh
+      horde:
+        - /etc/horde/conf.php
+    data_files:
+      postfix:
+        - /var/vmail/example.org/bob/Maildir/cur/1
+      opendkim:
+        - /etc/opendkim/keys/example.org/default.private
+      vsftpd:
+        - /home/bob/ftp/files/hello.txt
+      wg_vpn:
+        - /etc/wireguard/wg0.conf
+      ssl:
+        - /etc/letsencrypt/live/example.org/fullchain.pem
+    config_list: "{{ config_files | dict2items | subelements('value') }}"
+    data_list: "{{ data_files | dict2items | subelements('value') }}"
+  tasks:
+    - name: Install a dummy service for every unit
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item }}.service"
+        content: |
+          [Unit]
+          Description=Dummy service for the backup test
+          [Service]
+          ExecStart=/usr/bin/sleep infinity
+          [Install]
+          WantedBy=multi-user.target
+        owner: root
+        group: root
+        mode: u=rw,go=r
+      loop: "{{ dummy_units }}"
+    - name: Create the directories of the sample files
+      ansible.builtin.file:
+        path: "{{ item.1 | dirname }}"
+        state: directory
+        mode: u=rwx,go=rx
+      loop: "{{ config_list + data_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Create the sample files
+      ansible.builtin.copy:
+        dest: "{{ item.1 }}"
+        content: "{{ marker }} {{ item.0.key }}\n"
+        mode: u=rw,go=r
+      loop: "{{ config_list + data_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Start the dummy services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        daemon_reload: true
+        state: started
+      loop: "{{ dummy_units }}"
+    - name: Back up and stop the services as the role does before a deploy
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backup_before_deploy.yml
+    - name: Check that the backups were made
+      ansible.builtin.assert:
+        that:
+          - mailserver_backup_created
+    - name: Simulate the deploy, overwrite the configuration files
+      ansible.builtin.copy:
+        dest: "{{ item.1 }}"
+        content: "deployed\n"
+        mode: u=rw,go=r
+      loop: "{{ config_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Simulate the deploy, delete the data files
+      ansible.builtin.file:
+        path: "{{ item.1 }}"
+        state: absent
+      loop: "{{ data_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Run the restore with the switch off
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: restore.yml
+      vars:
+        mailserver_restore_backups: false
+    - name: Look for the data files after the run with the switch off
+      ansible.builtin.stat:
+        path: "{{ item.1 }}"
+      loop: "{{ data_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+      register: data_off
+    - name: Look for the state of the services after the run with the switch off
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ dummy_units }}"
+      register: units_off
+    - name: Check that nothing was restored but the services run again
+      ansible.builtin.assert:
+        that:
+          - not item.stat.exists
+      loop: "{{ data_off.results }}"
+      loop_control:
+        label: "{{ item.item.1 }}"
+    - name: Check that the stopped services were started
+      ansible.builtin.assert:
+        that:
+          - item.stdout == 'active'
+      loop: "{{ units_off.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Run the restore with the default of the switch
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: restore.yml
+    - name: Check the services that were restored
+      ansible.builtin.assert:
+        that:
+          - >-
+            mailserver_auto_restored | sort ==
+            ['opendkim', 'postfix', 'ssl', 'vsftpd', 'wg_vpn']
+    - name: Check that the data files are back
+      ansible.builtin.assert:
+        that:
+          - >-
+            (marker ~ ' ' ~ item.0.key) in
+            lookup('ansible.builtin.file', item.1)
+      loop: "{{ data_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Check that the configuration files stay as the deploy wrote them
+      ansible.builtin.assert:
+        that:
+          - "'deployed' in lookup('ansible.builtin.file', item.1)"
+          - "marker not in lookup('ansible.builtin.file', item.1)"
+      loop: "{{ config_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Look for the state of the services after the restore
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ dummy_units }}"
+      register: units_on
+    - name: Check that all services are running
+      ansible.builtin.assert:
+        that:
+          - item.stdout == 'active'
+      loop: "{{ units_on.results }}"
+      loop_control:
+        label: "{{ item.item }}"

@@ -82,3 +82,24 @@ backup_predeploy_services:
   - name: mariadb
     unit: mariadb
     detect: /var/lib/mysql
+
+# What tasks/restore.yml extracts from the backups made before a deploy: the
+# data and the secrets only, because the configuration files are written by
+# the role itself and a restore would revert them. The paths are the member
+# names of the archives (no leading slash). MariaDB and LDAP are restored
+# completely and are not listed here. A service that is not listed (dovecot,
+# horde, opendmarc, pdns) is not restored automatically. A backup that the
+# caller passes in <name>_backup_path is always restored completely.
+backup_restore_include:
+  postfix:
+    - var/vmail
+  ssl:
+    - etc/letsencrypt
+  opendkim:
+    - etc/opendkim/keys
+  wg_vpn:
+    - "etc/wireguard/{{ wireguard.interface }}.conf"
+    - etc/wireguard/clients
+  vsftpd: >-
+    {{ users | map(attribute='name') | map('regex_replace', '^', 'home/') |
+    map('regex_replace', '$', '/ftp/files') | list }}
