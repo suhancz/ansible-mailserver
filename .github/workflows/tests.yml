@@ -146,9 +146,41 @@ jobs:
           if-no-files-found: error
 
   systemd:
-    name: Backups and restores in a systemd container on AlmaLinux 8
+    name: ${{ matrix.title }} in a systemd container on AlmaLinux 8
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backups-functional
+            title: Backups and restores of the tarball services
+            playbook: tests/backups_functional.yml
+            prepare: "true"
+          - name: backup-before-deploy
+            title: Backup and stop before a deploy
+            playbook: tests/backup_before_deploy.yml
+            prepare: "true"
+          - name: restore-after-deploy
+            title: Restore after a deploy
+            playbook: tests/restore_after_deploy.yml
+            prepare: "true"
+          - name: backup-restore-mariadb
+            title: Backup and restore of MariaDB
+            playbook: tests/backup_restore_mariadb.yml
+            prepare: >-
+              dnf -y module enable mariadb:10.5 &&
+              dnf -y install mariadb-server mariadb-backup
+          - name: backup-restore-ldap
+            title: Backup and restore of LDAP
+            playbook: tests/backup_restore_ldap.yml
+            prepare: >-
+              dnf -y module enable 389-ds:1.4 &&
+              dnf -y install 389-ds-base openldap-clients
+          - name: backup-restore-vsftpd
+            title: Backup and restore of vsftpd
+            playbook: tests/backup_restore_vsftpd.yml
+            prepare: dnf -y install vsftpd
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -159,19 +191,25 @@ jobs:
         # The container is privileged and shares the cgroup tree of the runner,
         # which systemd needs. The repository is mounted read-only as the role
         # ansible_mailserver. Nothing is pinned: the latest ansible-core needs
-        # python3.12, which AlmaLinux 8 provides.
+        # python3.12, which AlmaLinux 8 provides. The prepare command of the
+        # matrix entry installs the real servers that the test needs. The
+        # shared memory is enlarged because the Directory Server wants about
+        # 1.2 GB of it for its database cache.
         env:
           TEST_SCRIPT: |
+            export ANSIBLE_ROLES_PATH=/roles
             dnf -y install python3.12 python3.12-pip tar bzip2 findutils
+            ${{ matrix.prepare }}
             python3.12 -m pip install --upgrade pip ansible-core
             ansible-playbook -v -i case_container, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
-              tests/backups_functional.yml
+              ${{ matrix.playbook }}
         run: |
           set -o pipefail
           mkdir -p result
           {
             docker run -d --name mrak --privileged --cgroupns=host \
+              --shm-size=2g \
               -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
               -v "$PWD:/roles/ansible_mailserver:ro" \
               quay.io/almalinuxorg/8-init:latest
@@ -196,10 +234,19 @@ jobs:
             echo
             echo '=== journal of the container (last 300 lines) ==='
             docker exec mrak journalctl --no-pager -n 300 || true
+            echo
+            echo '=== dirsrv units ==='
+            docker exec mrak systemctl status 'dirsrv@*' --no-pager || true
+            docker exec mrak journalctl -u 'dirsrv@*' --no-pager -n 100 || true
+            echo
+            echo '=== dirsrv error logs ==='
+            docker exec mrak bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
         shell: bash
+        env:
+          TEST_NAME: ${{ matrix.name }}
         # Only the masked log is uploaded; if masking fails, nothing of the
         # raw log is published
         run: |
@@ -212,17 +259,18 @@ jobs:
           {
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'systemd state' result/masked.log | tail -n 120 || true
+              -e 'Error:' -e 'systemd state' -e dirsrv -e slapd \
+              result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log
-          } > result/test-backups-functional.log
+          } > "result/test-${TEST_NAME}.log"
       - name: Upload the masked log
         if: ${{ always() }}
         uses: actions/upload-artifact@main
         with:
-          name: test-backups-functional-result
-          path: result/test-backups-functional.log
+          name: test-${{ matrix.name }}-result
+          path: result/test-${{ matrix.name }}.log
           if-no-files-found: error
 
   report:
