@@ -33,9 +33,10 @@ jobs:
 
     ############################################
     # Grant status permission for MULTI_STATUS #
+    # and write access for the lint log        #
     ############################################
     permissions:
-      contents: read
+      contents: write
       packages: read
       statuses: write
 
@@ -64,3 +65,46 @@ jobs:
           DEFAULT_BRANCH: main
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANSIBLE_DIRECTORY: .
+          CREATE_LOG_FILE: true
+          LOG_FILE: super-linter.log
+
+      ###########################################
+      # Publish the masked log on ci-results    #
+      ###########################################
+      - name: Publish the masked lint log
+        # Pull requests from forks only get a read-only token
+        if: >-
+          ${{ always() && (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository) }}
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        # Only the masked log is published; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          set -eu
+          touch super-linter.log
+          if ! bash tests/mask_log.sh < super-linter.log \
+            > masked.log; then
+            echo 'masking failed, log withheld' > masked.log
+          fi
+          mkdir publish-files
+          {
+            echo "branch: ${BRANCH_NAME}"
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            grep -n -e ERROR -e FAIL -e 'Error:' masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat masked.log
+          } > publish-files/lint.log
+          bash tests/publish_ci_log.sh publish-files \
+            "Lint results of ${COMMIT_SHA}"

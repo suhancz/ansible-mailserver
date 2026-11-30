@@ -124,7 +124,9 @@ jobs:
         # which systemd needs. The repository is mounted read-only as the role
         # ansible_mailserver. Nothing is pinned: the latest ansible-core needs
         # python3.12, which AlmaLinux 8 provides. The prepare command of the
-        # matrix entry installs the real servers that the test needs.
+        # matrix entry installs the real servers that the test needs. The
+        # shared memory is enlarged because the Directory Server wants about
+        # 1.2 GB of it for its database cache.
         env:
           TEST_SCRIPT: |
             export ANSIBLE_ROLES_PATH=/roles
@@ -139,6 +141,7 @@ jobs:
           mkdir -p result
           {
             docker run -d --name mrak --privileged --cgroupns=host \
+              --shm-size=2g \
               -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
               -v "$PWD:/roles/ansible_mailserver:ro" \
               quay.io/almalinuxorg/8-init:latest
