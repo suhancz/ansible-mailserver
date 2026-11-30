@@ -1,11 +1,15 @@
 result of all tests: failure
-tested commit: 9d61f73ff663370d00d67d6b7db6da202d69a5bb
+tested commit: 9ce76d9bb3ede7b4dc7c9a315ae21177428e5719
 branch: feature/backup-restore
-event: pull_request
-run: https://github.com/suhancz/ansible-mailserver/actions/runs/46503856746
+event: push
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/46505920854
 
 === Excerpt: failures and recap ===
 9:systemd state: running
+722:[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+730:fatal: [case_container]: FAILED! => {"changed": true, "cmd": ["dscreate", "from-file", "/tmp/mrak.inf"], "delta": "0:00:00.635696", "end": "2026-11-30 20:26:21.140468", "msg": "The command exited with a non-zero return code.", "rc": 1, "start": "2026-11-30 20:26:20.504772", "stderr": "Failed to check for container: Permission denied\nError: Command '['systemctl', 'start', 'dirsrv@mrak']' returned non-zero exit status 1.", "stderr_lines": ["Failed to check for container: Permission denied", "Error: Command '['systemctl', 'start', 'dirsrv@mrak']' returned non-zero exit status 1."], "stdout": "Starting installation ...\nValidate installation settings ...\nCreate file system structures ...\nselinux is disabled, will not relabel ports or files.", "stdout_lines": ["Starting installation ...", "Validate installation settings ...", "Create file system structures ...", "selinux is disabled, will not relabel ports or files."]}
+732:PLAY RECAP *********************************************************************
+733:case_container             : ok=1    changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
 
 === Full log (masked) ===
 Unable to find image 'quay.io/almalinuxorg/8-init:latest' locally
@@ -15,14 +19,14 @@ latest: Pulling from almalinuxorg/8-init
 5e0bd5095ea2: Pull complete
 Digest: sha256:15b41e7b938c647abf35cf2b6557e2a56206a6c1585658876271bfe28b18373e
 Status: Downloaded newer image for quay.io/almalinuxorg/8-init:latest
-44644d15805b3b411f5c0ef12614b07e8e24a52617eb49a4d2c6a6640d24691f
+8c072a95b0fb62573352f6a2991b0e976a6643f82f36bbdb46b8002a6f080027
 systemd state: running
 + export ANSIBLE_ROLES_PATH=/roles
 + ANSIBLE_ROLES_PATH=/roles
 + dnf -y install python3.12 python3.12-pip tar bzip2 findutils
-AlmaLinux 8 - BaseOS                             73 MB/s | 122 MB     00:01    
-AlmaLinux 8 - AppStream                          41 MB/s |  36 MB     00:00    
-AlmaLinux 8 - Extras                             71 kB/s |  24 kB     00:00    
+AlmaLinux 8 - BaseOS                             80 MB/s | 122 MB     00:01    
+AlmaLinux 8 - AppStream                          49 MB/s |  37 MB     00:00    
+AlmaLinux 8 - Extras                            126 kB/s |  24 kB     00:00    
 Package tar-2:1.30-13.el8_10.x86_64 is already installed.
 Package findutils-1:4.6.0-24.el8_10.x86_64 is already installed.
 Dependencies resolved.
@@ -47,15 +51,15 @@ Install  7 Packages
 Total download size: 17 M
 Installed size: 66 M
 Downloading Packages:
-(1/7): python3.12-3.12.16-2.el8_10.x86_64.rpm   442 kB/s |  32 kB     00:00    
-(2/7): mpdecimal-2.5.1-3.el8.x86_64.rpm         995 kB/s |  92 kB     00:00    
-(3/7): bzip2-1.0.6-28.el8_10.x86_64.rpm         633 kB/s |  59 kB     00:00    
-(4/7): python3.12-pip-wheel-23.2.1-4.el8.noarch  13 MB/s | 1.5 MB     00:00    
-(5/7): python3.12-pip-23.2.1-4.el8.noarch.rpm    23 MB/s | 3.2 MB     00:00    
-(6/7): python3.12-setuptools-68.2.2-5.el8_10.no  32 MB/s | 1.7 MB     00:00    
-(7/7): python3.12-libs-3.12.16-2.el8_10.x86_64.  35 MB/s |  10 MB     00:00    
+(1/7): python3.12-3.12.16-2.el8_10.x86_64.rpm   531 kB/s |  32 kB     00:00    
+(2/7): bzip2-1.0.6-28.el8_10.x86_64.rpm         768 kB/s |  59 kB     00:00    
+(3/7): mpdecimal-2.5.1-3.el8.x86_64.rpm         1.1 MB/s |  92 kB     00:00    
+(4/7): python3.12-pip-wheel-23.2.1-4.el8.noarch  16 MB/s | 1.5 MB     00:00    
+(5/7): python3.12-pip-23.2.1-4.el8.noarch.rpm    24 MB/s | 3.2 MB     00:00    
+(6/7): python3.12-setuptools-68.2.2-5.el8_10.no  30 MB/s | 1.7 MB     00:00    
+(7/7): python3.12-libs-3.12.16-2.el8_10.x86_64.  42 MB/s |  10 MB     00:00    
 --------------------------------------------------------------------------------
-Total                                            25 MB/s |  17 MB     00:00     
+Total                                            35 MB/s |  17 MB     00:00     
 Running transaction check
 Transaction check succeeded.
 Running transaction test
@@ -90,310 +94,958 @@ Installed:
   python3.12-setuptools-68.2.2-5.el8_10.noarch                                  
 
 Complete!
++ dnf -y module enable 389-ds:1.4
+Last metadata expiration check: 0:00:04 ago on Mon Nov 30 20:25:51 2026.
+Dependencies resolved.
+================================================================================
+ Package           Architecture     Version             Repository         Size
+================================================================================
+Enabling module streams:
+ 389-ds                             1.4                                        
+
+Transaction Summary
+================================================================================
+
+Complete!
 + dnf -y install 389-ds-base openldap-clients
-Last metadata expiration check: 0:00:04 ago on Mon Nov 30 20:14:28 2026.
-All matches were filtered out by modular filtering for argument: 389-ds-base
-Error: Unable to find a match: 389-ds-base
+Last metadata expiration check: 0:00:06 ago on Mon Nov 30 20:25:51 2026.
+Dependencies resolved.
+==================================================================================================
+ Package                        Arch    Version                                   Repo        Size
+==================================================================================================
+Installing:
+ 389-ds-base                    x86_64  1.4.3.39-29.module_el8.10.0+4322+8a209c82 appstream  3.2 M
+ openldap-clients               x86_64  2.4.46-21.el8_10                          baseos     202 k
+Installing dependencies:
+ 389-ds-base-libs               x86_64  1.4.3.39-29.module_el8.10.0+4322+8a209c82 appstream  1.5 M
+ checkpolicy                    x86_64  2.9-1.el8                                 baseos     347 k
+ cyrus-sasl-gssapi              x86_64  2.1.27-6.el8_5                            baseos      49 k
+ cyrus-sasl-md5                 x86_64  2.1.27-6.el8_5                            baseos      65 k
+ cyrus-sasl-plain               x86_64  2.1.27-6.el8_5                            baseos      46 k
+ diffutils                      x86_64  3.6-6.el8                                 baseos     361 k
+ groff-base                     x86_64  1.22.3-18.el8                             baseos     1.0 M
+ iproute                        x86_64  6.2.0-6.el8_10                            baseos     853 k
+ libbpf                         x86_64  0.5.0-1.el8                               baseos     136 k
+ libevent                       x86_64  2.1.8-11.el8_10                           baseos     254 k
+ libicu                         x86_64  60.3-2.el8_1                              baseos     8.8 M
+ libmnl                         x86_64  1.0.4-6.el8                               baseos      30 k
+ libpkgconf                     x86_64  1.4.2-1.el8                               baseos      35 k
+ libselinux-utils               x86_64  2.9-11.el8_10                             baseos     242 k
+ ncurses                        x86_64  6.1-10.20180224.el8                       baseos     386 k
+ nspr                           x86_64  4.39.0-3.el8_10                           appstream  143 k
+ nss                            x86_64  3.124.0-5.el8_10                          appstream  775 k
+ nss-softokn                    x86_64  3.124.0-5.el8_10                          appstream  557 k
+ nss-softokn-freebl             x86_64  3.124.0-5.el8_10                          appstream  458 k
+ nss-sysinit                    x86_64  3.124.0-5.el8_10                          appstream   77 k
+ nss-tools                      x86_64  3.124.0-5.el8_10                          appstream  604 k
+ nss-util                       x86_64  3.124.0-5.el8_10                          appstream  143 k
+ openssl                        x86_64  1:1.1.1k-18.el8_6                         baseos     711 k
+ openssl-perl                   x86_64  1:1.1.1k-18.el8_6                         baseos      84 k
+ perl-Algorithm-Diff            noarch  1.1903-9.el8                              baseos      51 k
+ perl-Archive-Tar               noarch  2.30-3.el8_10                             baseos      79 k
+ perl-Carp                      noarch  1.42-396.el8                              baseos      30 k
+ perl-Compress-Raw-Bzip2        x86_64  2.081-1.el8                               baseos      40 k
+ perl-Compress-Raw-Zlib         x86_64  2.081-1.el8                               baseos      68 k
+ perl-DB_File                   x86_64  1.842-1.el8                               appstream   83 k
+ perl-Data-Dumper               x86_64  2.167-399.el8                             baseos      58 k
+ perl-Digest                    noarch  1.17-395.el8                              baseos      27 k
+ perl-Digest-MD5                x86_64  2.55-396.el8                              baseos      37 k
+ perl-Encode                    x86_64  4:2.97-3.el8                              baseos     1.5 M
+ perl-Errno                     x86_64  1.28-423.el8_10.1                         baseos      76 k
+ perl-Exporter                  noarch  5.72-396.el8                              baseos      34 k
+ perl-File-Path                 noarch  2.15-2.el8                                baseos      38 k
+ perl-File-Temp                 noarch  0.230.600-1.el8                           baseos      62 k
+ perl-Getopt-Long               noarch  1:2.50-4.el8                              baseos      63 k
+ perl-HTTP-Tiny                 noarch  0.074-3.el8                               baseos      58 k
+ perl-IO                        x86_64  1.38-423.el8_10.1                         baseos     141 k
+ perl-IO-Compress               noarch  2.081-2.el8_10                            baseos     257 k
+ perl-IO-Socket-IP              noarch  0.39-5.el8                                baseos      47 k
+ perl-IO-Socket-SSL             noarch  2.066-4.module_el8.6.0+2811+fe6c84b0      appstream  297 k
+ perl-IO-Zlib                   noarch  1:1.10-423.el8_10.1                       baseos      80 k
+ perl-MIME-Base64               x86_64  3.15-396.el8                              baseos      30 k
+ perl-Mozilla-CA                noarch  20160104-7.module_el8.5.0+2812+ed912d05   appstream   14 k
+ perl-Net-SSLeay                x86_64  1.88-2.module_el8.6.0+2811+fe6c84b0       appstream  378 k
+ perl-PathTools                 x86_64  3.74-1.el8                                baseos      90 k
+ perl-Pod-Escapes               noarch  1:1.07-395.el8                            baseos      20 k
+ perl-Pod-Perldoc               noarch  3.28-396.el8                              baseos      86 k
+ perl-Pod-Simple                noarch  1:3.35-395.el8                            baseos     213 k
+ perl-Pod-Usage                 noarch  4:1.69-395.el8                            baseos      34 k
+ perl-Scalar-List-Utils         x86_64  3:1.49-2.el8                              baseos      68 k
+ perl-Socket                    x86_64  4:2.027-3.el8                             baseos      59 k
+ perl-Storable                  x86_64  1:3.11-3.el8                              baseos      98 k
+ perl-Term-ANSIColor            noarch  4.06-396.el8                              baseos      46 k
+ perl-Term-Cap                  noarch  1.17-395.el8                              baseos      23 k
+ perl-Text-Diff                 noarch  1.45-2.el8                                baseos      45 k
+ perl-Text-ParseWords           noarch  3.30-395.el8                              baseos      18 k
+ perl-Text-Tabs+Wrap            noarch  2013.0523-395.el8                         baseos      24 k
+ perl-Time-Local                noarch  1:1.280-1.el8                             baseos      33 k
+ perl-URI                       noarch  1.73-4.el8_10                             baseos     116 k
+ perl-Unicode-Normalize         x86_64  1.25-396.el8                              baseos      82 k
+ perl-constant                  noarch  1.33-396.el8                              baseos      25 k
+ perl-interpreter               x86_64  4:5.26.3-423.el8_10.1                     baseos     6.3 M
+ perl-libnet                    noarch  3.11-3.el8                                baseos     121 k
+ perl-libs                      x86_64  4:5.26.3-423.el8_10.1                     baseos     1.6 M
+ perl-macros                    x86_64  4:5.26.3-423.el8_10.1                     baseos      72 k
+ perl-parent                    noarch  1:0.237-1.el8                             baseos      20 k
+ perl-podlators                 noarch  4.11-1.el8                                baseos     118 k
+ perl-threads                   x86_64  1:2.21-2.el8                              baseos      61 k
+ perl-threads-shared            x86_64  1.58-2.el8                                baseos      47 k
+ pkgconf                        x86_64  1.4.2-1.el8                               baseos      38 k
+ pkgconf-m4                     noarch  1.4.2-1.el8                               baseos      17 k
+ pkgconf-pkg-config             x86_64  1.4.2-1.el8                               baseos      15 k
+ policycoreutils                x86_64  2.9-26.el8_10                             baseos     376 k
+ policycoreutils-python-utils   noarch  2.9-26.el8_10                             baseos     253 k
+ psmisc                         x86_64  23.1-5.el8                                baseos     150 k
+ python3-argcomplete            noarch  1.9.3-6.el8                               appstream   60 k
+ python3-audit                  x86_64  3.1.2-1.el8_10.1                          baseos      87 k
+ python3-cffi                   x86_64  1.11.5-6.el8                              baseos     237 k
+ python3-cryptography           x86_64  3.2.1-8.el8_10                            baseos     558 k
+ python3-dateutil               noarch  1:2.6.1-6.el8                             baseos     251 k
+ python3-distro                 noarch  1.4.0-2.module_el8.9.0+3700+efebe9fd      appstream   36 k
+ python3-ldap                   x86_64  3.3.1-2.el8                               appstream  229 k
+ python3-lib389                 noarch  1.4.3.39-29.module_el8.10.0+4322+8a209c82 appstream  1.0 M
+ python3-libselinux             x86_64  2.9-11.el8_10                             baseos     283 k
+ python3-libsemanage            x86_64  2.9-12.el8_10                             baseos     128 k
+ python3-ply                    noarch  3.9-9.el8                                 baseos     110 k
+ python3-policycoreutils        noarch  2.9-26.el8_10                             baseos     2.3 M
+ python3-pyasn1                 noarch  0.3.7-6.el8_10.2                          appstream  126 k
+ python3-pyasn1-modules         noarch  0.3.7-6.el8_10.2                          appstream  109 k
+ python3-pycparser              noarch  2.14-14.el8                               baseos     109 k
+ python3-setools                x86_64  4.3.0-5.el8                               baseos     626 k
+ python3-setuptools             noarch  39.2.0-9.el8_10                           baseos     162 k
+ python3-six                    noarch  1.11.0-8.el8                              baseos      38 k
+ rpm-plugin-selinux             x86_64  4.14.3-32.el8_10                          baseos      77 k
+ selinux-policy                 noarch  3.14.3-139.el8_10.2                       baseos     669 k
+ selinux-policy-minimum         noarch  3.14.3-139.el8_10.2                       baseos      13 M
+Installing weak dependencies:
+ bash-completion                noarch  1:2.7-5.el8                               baseos     273 k
+Enabling module streams:
+ perl                                   5.26                                                      
+ perl-IO-Socket-SSL                     2.066                                                     
+ perl-libwww-perl                       6.34                                                      
+ python36                               3.6                                                       
+
+Transaction Summary
+==================================================================================================
+Install  103 Packages
+
+Total download size: 55 M
+Installed size: 165 M
+Downloading Packages:
+(1/103): cyrus-sasl-gssapi-2.1.27-6.el8_5.x86_6 658 kB/s |  49 kB     00:00    
+(2/103): bash-completion-2.7-5.el8.noarch.rpm   2.2 MB/s | 273 kB     00:00    
+(3/103): cyrus-sasl-md5-2.1.27-6.el8_5.x86_64.r 1.4 MB/s |  65 kB     00:00    
+(4/103): checkpolicy-2.9-1.el8.x86_64.rpm       2.8 MB/s | 347 kB     00:00    
+(5/103): cyrus-sasl-plain-2.1.27-6.el8_5.x86_64 2.7 MB/s |  46 kB     00:00    
+(6/103): diffutils-3.6-6.el8.x86_64.rpm         9.9 MB/s | 361 kB     00:00    
+(7/103): libbpf-0.5.0-1.el8.x86_64.rpm          7.4 MB/s | 136 kB     00:00    
+(8/103): iproute-6.2.0-6.el8_10.x86_64.rpm       16 MB/s | 853 kB     00:00    
+(9/103): libevent-2.1.8-11.el8_10.x86_64.rpm     12 MB/s | 254 kB     00:00    
+(10/103): groff-base-1.22.3-18.el8.x86_64.rpm    11 MB/s | 1.0 MB     00:00    
+(11/103): libmnl-1.0.4-6.el8.x86_64.rpm         1.7 MB/s |  30 kB     00:00    
+(12/103): libpkgconf-1.4.2-1.el8.x86_64.rpm     2.0 MB/s |  35 kB     00:00    
+(13/103): libselinux-utils-2.9-11.el8_10.x86_64  13 MB/s | 242 kB     00:00    
+(14/103): ncurses-6.1-10.20180224.el8.x86_64.rp  18 MB/s | 386 kB     00:00    
+(15/103): openldap-clients-2.4.46-21.el8_10.x86 7.2 MB/s | 202 kB     00:00    
+(16/103): libicu-60.3-2.el8_1.x86_64.rpm         57 MB/s | 8.8 MB     00:00    
+(17/103): openssl-perl-1.1.1k-18.el8_6.x86_64.r 963 kB/s |  84 kB     00:00    
+(18/103): openssl-1.1.1k-18.el8_6.x86_64.rpm    6.9 MB/s | 711 kB     00:00    
+(19/103): perl-Algorithm-Diff-1.1903-9.el8.noar 3.1 MB/s |  51 kB     00:00    
+(20/103): perl-Archive-Tar-2.30-3.el8_10.noarch 4.8 MB/s |  79 kB     00:00    
+(21/103): perl-Carp-1.42-396.el8.noarch.rpm     1.8 MB/s |  30 kB     00:00    
+(22/103): perl-Compress-Raw-Bzip2-2.081-1.el8.x 2.3 MB/s |  40 kB     00:00    
+(23/103): perl-Compress-Raw-Zlib-2.081-1.el8.x8 4.0 MB/s |  68 kB     00:00    
+(24/103): perl-Data-Dumper-2.167-399.el8.x86_64 3.4 MB/s |  58 kB     00:00    
+(25/103): perl-Digest-1.17-395.el8.noarch.rpm   1.6 MB/s |  27 kB     00:00    
+(26/103): perl-Digest-MD5-2.55-396.el8.x86_64.r 2.2 MB/s |  37 kB     00:00    
+(27/103): perl-Errno-1.28-423.el8_10.1.x86_64.r 4.5 MB/s |  76 kB     00:00    
+(28/103): perl-Exporter-5.72-396.el8.noarch.rpm 2.0 MB/s |  34 kB     00:00    
+(29/103): perl-Encode-2.97-3.el8.x86_64.rpm      36 MB/s | 1.5 MB     00:00    
+(30/103): perl-File-Path-2.15-2.el8.noarch.rpm  2.3 MB/s |  38 kB     00:00    
+(31/103): perl-File-Temp-0.230.600-1.el8.noarch 3.8 MB/s |  62 kB     00:00    
+(32/103): perl-Getopt-Long-2.50-4.el8.noarch.rp 3.7 MB/s |  63 kB     00:00    
+(33/103): perl-HTTP-Tiny-0.074-3.el8.noarch.rpm 3.5 MB/s |  58 kB     00:00    
+(34/103): perl-IO-1.38-423.el8_10.1.x86_64.rpm  7.5 MB/s | 141 kB     00:00    
+(35/103): perl-IO-Compress-2.081-2.el8_10.noarc  14 MB/s | 257 kB     00:00    
+(36/103): perl-IO-Socket-IP-0.39-5.el8.noarch.r 2.6 MB/s |  47 kB     00:00    
+(37/103): perl-IO-Zlib-1.10-423.el8_10.1.noarch 4.8 MB/s |  80 kB     00:00    
+(38/103): perl-MIME-Base64-3.15-396.el8.x86_64. 1.8 MB/s |  30 kB     00:00    
+(39/103): perl-PathTools-3.74-1.el8.x86_64.rpm  5.3 MB/s |  90 kB     00:00    
+(40/103): perl-Pod-Escapes-1.07-395.el8.noarch. 1.2 MB/s |  20 kB     00:00    
+(41/103): perl-Pod-Perldoc-3.28-396.el8.noarch. 5.0 MB/s |  86 kB     00:00    
+(42/103): perl-Pod-Simple-3.35-395.el8.noarch.r  12 MB/s | 213 kB     00:00    
+(43/103): perl-Pod-Usage-1.69-395.el8.noarch.rp 2.0 MB/s |  34 kB     00:00    
+(44/103): perl-Scalar-List-Utils-1.49-2.el8.x86 3.8 MB/s |  68 kB     00:00    
+(45/103): perl-Socket-2.027-3.el8.x86_64.rpm    3.4 MB/s |  59 kB     00:00    
+(46/103): perl-Storable-3.11-3.el8.x86_64.rpm   5.4 MB/s |  98 kB     00:00    
+(47/103): perl-Term-ANSIColor-4.06-396.el8.noar 2.7 MB/s |  46 kB     00:00    
+(48/103): perl-Term-Cap-1.17-395.el8.noarch.rpm 1.3 MB/s |  23 kB     00:00    
+(49/103): perl-Text-Diff-1.45-2.el8.noarch.rpm  2.7 MB/s |  45 kB     00:00    
+(50/103): perl-Text-ParseWords-3.30-395.el8.noa 523 kB/s |  18 kB     00:00    
+(51/103): perl-Text-Tabs+Wrap-2013.0523-395.el8 698 kB/s |  24 kB     00:00    
+(52/103): perl-Time-Local-1.280-1.el8.noarch.rp 996 kB/s |  33 kB     00:00    
+(53/103): perl-Unicode-Normalize-1.25-396.el8.x 4.9 MB/s |  82 kB     00:00    
+(54/103): perl-URI-1.73-4.el8_10.noarch.rpm     6.1 MB/s | 116 kB     00:00    
+(55/103): perl-constant-1.33-396.el8.noarch.rpm 1.4 MB/s |  25 kB     00:00    
+(56/103): perl-libnet-3.11-3.el8.noarch.rpm     6.8 MB/s | 121 kB     00:00    
+(57/103): perl-libs-5.26.3-423.el8_10.1.x86_64.  45 MB/s | 1.6 MB     00:00    
+(58/103): perl-macros-5.26.3-423.el8_10.1.x86_6 3.5 MB/s |  72 kB     00:00    
+(59/103): perl-interpreter-5.26.3-423.el8_10.1.  70 MB/s | 6.3 MB     00:00    
+(60/103): perl-parent-0.237-1.el8.noarch.rpm    362 kB/s |  20 kB     00:00    
+(61/103): perl-podlators-4.11-1.el8.noarch.rpm  2.1 MB/s | 118 kB     00:00    
+(62/103): perl-threads-2.21-2.el8.x86_64.rpm    3.7 MB/s |  61 kB     00:00    
+(63/103): perl-threads-shared-1.58-2.el8.x86_64 2.8 MB/s |  47 kB     00:00    
+(64/103): pkgconf-1.4.2-1.el8.x86_64.rpm        2.3 MB/s |  38 kB     00:00    
+(65/103): pkgconf-m4-1.4.2-1.el8.noarch.rpm     1.0 MB/s |  17 kB     00:00    
+(66/103): pkgconf-pkg-config-1.4.2-1.el8.x86_64 928 kB/s |  15 kB     00:00    
+(67/103): policycoreutils-python-utils-2.9-26.e  14 MB/s | 253 kB     00:00    
+(68/103): policycoreutils-2.9-26.el8_10.x86_64.  10 MB/s | 376 kB     00:00    
+(69/103): psmisc-23.1-5.el8.x86_64.rpm          6.9 MB/s | 150 kB     00:00    
+(70/103): python3-audit-3.1.2-1.el8_10.1.x86_64 5.2 MB/s |  87 kB     00:00    
+(71/103): python3-cryptography-3.2.1-8.el8_10.x  18 MB/s | 558 kB     00:00    
+(72/103): python3-dateutil-2.6.1-6.el8.noarch.r  12 MB/s | 251 kB     00:00    
+(73/103): python3-cffi-1.11.5-6.el8.x86_64.rpm  6.6 MB/s | 237 kB     00:00    
+(74/103): python3-libselinux-2.9-11.el8_10.x86_ 9.6 MB/s | 283 kB     00:00    
+(75/103): python3-ply-3.9-9.el8.noarch.rpm      4.0 MB/s | 110 kB     00:00    
+(76/103): python3-libsemanage-2.9-12.el8_10.x86 4.2 MB/s | 128 kB     00:00    
+(77/103): python3-pycparser-2.14-14.el8.noarch. 5.9 MB/s | 109 kB     00:00    
+(78/103): python3-policycoreutils-2.9-26.el8_10  45 MB/s | 2.3 MB     00:00    
+(79/103): python3-setuptools-39.2.0-9.el8_10.no 4.9 MB/s | 162 kB     00:00    
+(80/103): python3-setools-4.3.0-5.el8.x86_64.rp  11 MB/s | 626 kB     00:00    
+(81/103): python3-six-1.11.0-8.el8.noarch.rpm   2.1 MB/s |  38 kB     00:00    
+(82/103): rpm-plugin-selinux-4.14.3-32.el8_10.x 3.5 MB/s |  77 kB     00:00    
+(83/103): 389-ds-base-1.4.3.39-29.module_el8.10  55 MB/s | 3.2 MB     00:00    
+(84/103): selinux-policy-3.14.3-139.el8_10.2.no 8.1 MB/s | 669 kB     00:00    
+(85/103): nspr-4.39.0-3.el8_10.x86_64.rpm       5.1 MB/s | 143 kB     00:00    
+(86/103): 389-ds-base-libs-1.4.3.39-29.module_e  34 MB/s | 1.5 MB     00:00    
+(87/103): selinux-policy-minimum-3.14.3-139.el8  61 MB/s |  13 MB     00:00    
+(88/103): nss-softokn-3.124.0-5.el8_10.x86_64.r 4.6 MB/s | 557 kB     00:00    
+(89/103): nss-3.124.0-5.el8_10.x86_64.rpm       5.2 MB/s | 775 kB     00:00    
+(90/103): nss-sysinit-3.124.0-5.el8_10.x86_64.r 4.6 MB/s |  77 kB     00:00    
+(91/103): nss-softokn-freebl-3.124.0-5.el8_10.x  18 MB/s | 458 kB     00:00    
+(92/103): nss-util-3.124.0-5.el8_10.x86_64.rpm  6.7 MB/s | 143 kB     00:00    
+(93/103): perl-DB_File-1.842-1.el8.x86_64.rpm   4.3 MB/s |  83 kB     00:00    
+(94/103): perl-IO-Socket-SSL-2.066-4.module_el8  14 MB/s | 297 kB     00:00    
+(95/103): perl-Mozilla-CA-20160104-7.module_el8 682 kB/s |  14 kB     00:00    
+(96/103): nss-tools-3.124.0-5.el8_10.x86_64.rpm  11 MB/s | 604 kB     00:00    
+(97/103): perl-Net-SSLeay-1.88-2.module_el8.6.0  19 MB/s | 378 kB     00:00    
+(98/103): python3-argcomplete-1.9.3-6.el8.noarc 3.0 MB/s |  60 kB     00:00    
+(99/103): python3-distro-1.4.0-2.module_el8.9.0 2.1 MB/s |  36 kB     00:00    
+(100/103): python3-ldap-3.3.1-2.el8.x86_64.rpm   11 MB/s | 229 kB     00:00    
+(101/103): python3-pyasn1-0.3.7-6.el8_10.2.noar 6.5 MB/s | 126 kB     00:00    
+(102/103): python3-lib389-1.4.3.39-29.module_el  29 MB/s | 1.0 MB     00:00    
+(103/103): python3-pyasn1-modules-0.3.7-6.el8_1 4.5 MB/s | 109 kB     00:00    
+--------------------------------------------------------------------------------
+Total                                            39 MB/s |  55 MB     00:01     
+Running transaction check
+Transaction check succeeded.
+Running transaction test
+Transaction test succeeded.
+Running transaction
+  Preparing        :                                                        1/1 
+  Installing       : nspr-4.39.0-3.el8_10.x86_64                          1/103 
+  Running scriptlet: nspr-4.39.0-3.el8_10.x86_64                          1/103 
+  Installing       : nss-util-3.124.0-5.el8_10.x86_64                     2/103 
+  Installing       : python3-libselinux-2.9-11.el8_10.x86_64              3/103 
+  Installing       : python3-pyasn1-0.3.7-6.el8_10.2.noarch               4/103 
+  Installing       : python3-six-1.11.0-8.el8.noarch                      5/103 
+  Installing       : openssl-1:1.1.1k-18.el8_6.x86_64                     6/103 
+  Installing       : python3-pyasn1-modules-0.3.7-6.el8_10.2.noarch       7/103 
+  Installing       : python3-ldap-3.3.1-2.el8.x86_64                      8/103 
+  Installing       : python3-libsemanage-2.9-12.el8_10.x86_64             9/103 
+  Installing       : libevent-2.1.8-11.el8_10.x86_64                     10/103 
+  Installing       : python3-dateutil-1:2.6.1-6.el8.noarch               11/103 
+  Installing       : python3-setools-4.3.0-5.el8.x86_64                  12/103 
+  Installing       : nss-softokn-freebl-3.124.0-5.el8_10.x86_64          13/103 
+  Installing       : nss-softokn-3.124.0-5.el8_10.x86_64                 14/103 
+  Installing       : nss-3.124.0-5.el8_10.x86_64                         15/103 
+  Installing       : nss-sysinit-3.124.0-5.el8_10.x86_64                 16/103 
+  Installing       : 389-ds-base-libs-1.4.3.39-29.module_el8.10.0+432    17/103 
+  Installing       : nss-tools-3.124.0-5.el8_10.x86_64                   18/103 
+  Installing       : python3-distro-1.4.0-2.module_el8.9.0+3700+efebe    19/103 
+  Installing       : python3-argcomplete-1.9.3-6.el8.noarch              20/103 
+  Installing       : python3-setuptools-39.2.0-9.el8_10.noarch           21/103 
+  Installing       : python3-ply-3.9-9.el8.noarch                        22/103 
+  Installing       : python3-pycparser-2.14-14.el8.noarch                23/103 
+  Installing       : python3-cffi-1.11.5-6.el8.x86_64                    24/103 
+  Installing       : python3-cryptography-3.2.1-8.el8_10.x86_64          25/103 
+  Installing       : python3-audit-3.1.2-1.el8_10.1.x86_64               26/103 
+  Installing       : psmisc-23.1-5.el8.x86_64                            27/103 
+  Installing       : pkgconf-m4-1.4.2-1.el8.noarch                       28/103 
+  Installing       : openldap-clients-2.4.46-21.el8_10.x86_64            29/103 
+  Installing       : ncurses-6.1-10.20180224.el8.x86_64                  30/103 
+  Installing       : libselinux-utils-2.9-11.el8_10.x86_64               31/103 
+  Installing       : libpkgconf-1.4.2-1.el8.x86_64                       32/103 
+  Installing       : pkgconf-1.4.2-1.el8.x86_64                          33/103 
+  Installing       : pkgconf-pkg-config-1.4.2-1.el8.x86_64               34/103 
+  Installing       : bash-completion-1:2.7-5.el8.noarch                  35/103 
+  Installing       : libmnl-1.0.4-6.el8.x86_64                           36/103 
+  Running scriptlet: libmnl-1.0.4-6.el8.x86_64                           36/103 
+  Installing       : libicu-60.3-2.el8_1.x86_64                          37/103 
+  Running scriptlet: libicu-60.3-2.el8_1.x86_64                          37/103 
+  Installing       : libbpf-0.5.0-1.el8.x86_64                           38/103 
+  Installing       : iproute-6.2.0-6.el8_10.x86_64                       39/103 
+  Installing       : groff-base-1.22.3-18.el8.x86_64                     40/103 
+  Installing       : perl-Digest-1.17-395.el8.noarch                     41/103 
+  Installing       : perl-Digest-MD5-2.55-396.el8.x86_64                 42/103 
+  Installing       : perl-Data-Dumper-2.167-399.el8.x86_64               43/103 
+  Installing       : perl-libnet-3.11-3.el8.noarch                       44/103 
+  Installing       : perl-URI-1.73-4.el8_10.noarch                       45/103 
+  Installing       : perl-Pod-Escapes-1:1.07-395.el8.noarch              46/103 
+  Installing       : perl-IO-Socket-IP-0.39-5.el8.noarch                 47/103 
+  Installing       : perl-Time-Local-1:1.280-1.el8.noarch                48/103 
+  Installing       : perl-Mozilla-CA-20160104-7.module_el8.5.0+2812+e    49/103 
+  Installing       : perl-IO-Socket-SSL-2.066-4.module_el8.6.0+2811+f    50/103 
+  Installing       : perl-Net-SSLeay-1.88-2.module_el8.6.0+2811+fe6c8    51/103 
+  Installing       : perl-Term-ANSIColor-4.06-396.el8.noarch             52/103 
+  Installing       : perl-Term-Cap-1.17-395.el8.noarch                   53/103 
+  Installing       : perl-File-Temp-0.230.600-1.el8.noarch               54/103 
+  Installing       : perl-HTTP-Tiny-0.074-3.el8.noarch                   55/103 
+  Installing       : perl-Pod-Simple-1:3.35-395.el8.noarch               56/103 
+  Installing       : perl-podlators-4.11-1.el8.noarch                    57/103 
+  Installing       : perl-Pod-Perldoc-3.28-396.el8.noarch                58/103 
+  Installing       : perl-Text-ParseWords-3.30-395.el8.noarch            59/103 
+  Installing       : perl-Pod-Usage-4:1.69-395.el8.noarch                60/103 
+  Installing       : perl-MIME-Base64-3.15-396.el8.x86_64                61/103 
+  Installing       : perl-Storable-1:3.11-3.el8.x86_64                   62/103 
+  Installing       : perl-Getopt-Long-1:2.50-4.el8.noarch                63/103 
+  Installing       : perl-Errno-1.28-423.el8_10.1.x86_64                 64/103 
+  Installing       : perl-Socket-4:2.027-3.el8.x86_64                    65/103 
+  Installing       : perl-Encode-4:2.97-3.el8.x86_64                     66/103 
+  Installing       : perl-Carp-1.42-396.el8.noarch                       67/103 
+  Installing       : perl-Exporter-5.72-396.el8.noarch                   68/103 
+  Installing       : perl-libs-4:5.26.3-423.el8_10.1.x86_64              69/103 
+  Installing       : perl-Scalar-List-Utils-3:1.49-2.el8.x86_64          70/103 
+  Installing       : perl-parent-1:0.237-1.el8.noarch                    71/103 
+  Installing       : perl-macros-4:5.26.3-423.el8_10.1.x86_64            72/103 
+  Installing       : perl-Text-Tabs+Wrap-2013.0523-395.el8.noarch        73/103 
+  Installing       : perl-Unicode-Normalize-1.25-396.el8.x86_64          74/103 
+  Installing       : perl-File-Path-2.15-2.el8.noarch                    75/103 
+  Installing       : perl-IO-1.38-423.el8_10.1.x86_64                    76/103 
+  Installing       : perl-PathTools-3.74-1.el8.x86_64                    77/103 
+  Installing       : perl-constant-1.33-396.el8.noarch                   78/103 
+  Installing       : perl-threads-1:2.21-2.el8.x86_64                    79/103 
+  Installing       : perl-threads-shared-1.58-2.el8.x86_64               80/103 
+  Installing       : perl-interpreter-4:5.26.3-423.el8_10.1.x86_64       81/103 
+  Installing       : openssl-perl-1:1.1.1k-18.el8_6.x86_64               82/103 
+  Installing       : perl-Algorithm-Diff-1.1903-9.el8.noarch             83/103 
+  Installing       : perl-Text-Diff-1.45-2.el8.noarch                    84/103 
+  Installing       : perl-Compress-Raw-Bzip2-2.081-1.el8.x86_64          85/103 
+  Installing       : perl-Compress-Raw-Zlib-2.081-1.el8.x86_64           86/103 
+  Installing       : perl-IO-Compress-2.081-2.el8_10.noarch              87/103 
+  Installing       : perl-IO-Zlib-1:1.10-423.el8_10.1.noarch             88/103 
+  Installing       : perl-Archive-Tar-2.30-3.el8_10.noarch               89/103 
+  Installing       : perl-DB_File-1.842-1.el8.x86_64                     90/103 
+  Installing       : diffutils-3.6-6.el8.x86_64                          91/103 
+  Running scriptlet: diffutils-3.6-6.el8.x86_64                          91/103 
+  Installing       : policycoreutils-2.9-26.el8_10.x86_64                92/103 
+  Running scriptlet: policycoreutils-2.9-26.el8_10.x86_64                92/103 
+  Installing       : cyrus-sasl-plain-2.1.27-6.el8_5.x86_64              93/103 
+  Installing       : cyrus-sasl-md5-2.1.27-6.el8_5.x86_64                94/103 
+  Installing       : cyrus-sasl-gssapi-2.1.27-6.el8_5.x86_64             95/103 
+  Installing       : checkpolicy-2.9-1.el8.x86_64                        96/103 
+  Installing       : python3-policycoreutils-2.9-26.el8_10.noarch        97/103 
+  Installing       : policycoreutils-python-utils-2.9-26.el8_10.noarc    98/103 
+  Installing       : rpm-plugin-selinux-4.14.3-32.el8_10.x86_64          99/103 
+  Installing       : selinux-policy-3.14.3-139.el8_10.2.noarch          100/103 
+  Running scriptlet: selinux-policy-3.14.3-139.el8_10.2.noarch          100/103 
+  Running scriptlet: selinux-policy-minimum-3.14.3-139.el8_10.2.noarc   101/103 
+  Installing       : selinux-policy-minimum-3.14.3-139.el8_10.2.noarc   101/103 
+  Running scriptlet: selinux-policy-minimum-3.14.3-139.el8_10.2.noarc   101/103 
+Error obtaining file context handle: No such file or directory
+
+  Installing       : 389-ds-base-1.4.3.39-29.module_el8.10.0+4322+8a2   102/103 
+  Running scriptlet: 389-ds-base-1.4.3.39-29.module_el8.10.0+4322+8a2   102/103 
+  Installing       : python3-lib389-1.4.3.39-29.module_el8.10.0+4322+   103/103 
+  Running scriptlet: nss-3.124.0-5.el8_10.x86_64                        103/103 
+  Running scriptlet: python3-lib389-1.4.3.39-29.module_el8.10.0+4322+   103/103 
+Couldn't write 'fq_codel' to 'net/core/default_qdisc', ignoring: No such file or directory
+
+  Verifying        : bash-completion-1:2.7-5.el8.noarch                   1/103 
+  Verifying        : checkpolicy-2.9-1.el8.x86_64                         2/103 
+  Verifying        : cyrus-sasl-gssapi-2.1.27-6.el8_5.x86_64              3/103 
+  Verifying        : cyrus-sasl-md5-2.1.27-6.el8_5.x86_64                 4/103 
+  Verifying        : cyrus-sasl-plain-2.1.27-6.el8_5.x86_64               5/103 
+  Verifying        : diffutils-3.6-6.el8.x86_64                           6/103 
+  Verifying        : groff-base-1.22.3-18.el8.x86_64                      7/103 
+  Verifying        : iproute-6.2.0-6.el8_10.x86_64                        8/103 
+  Verifying        : libbpf-0.5.0-1.el8.x86_64                            9/103 
+  Verifying        : libevent-2.1.8-11.el8_10.x86_64                     10/103 
+  Verifying        : libicu-60.3-2.el8_1.x86_64                          11/103 
+  Verifying        : libmnl-1.0.4-6.el8.x86_64                           12/103 
+  Verifying        : libpkgconf-1.4.2-1.el8.x86_64                       13/103 
+  Verifying        : libselinux-utils-2.9-11.el8_10.x86_64               14/103 
+  Verifying        : ncurses-6.1-10.20180224.el8.x86_64                  15/103 
+  Verifying        : openldap-clients-2.4.46-21.el8_10.x86_64            16/103 
+  Verifying        : openssl-1:1.1.1k-18.el8_6.x86_64                    17/103 
+  Verifying        : openssl-perl-1:1.1.1k-18.el8_6.x86_64               18/103 
+  Verifying        : perl-Algorithm-Diff-1.1903-9.el8.noarch             19/103 
+  Verifying        : perl-Archive-Tar-2.30-3.el8_10.noarch               20/103 
+  Verifying        : perl-Carp-1.42-396.el8.noarch                       21/103 
+  Verifying        : perl-Compress-Raw-Bzip2-2.081-1.el8.x86_64          22/103 
+  Verifying        : perl-Compress-Raw-Zlib-2.081-1.el8.x86_64           23/103 
+  Verifying        : perl-Data-Dumper-2.167-399.el8.x86_64               24/103 
+  Verifying        : perl-Digest-1.17-395.el8.noarch                     25/103 
+  Verifying        : perl-Digest-MD5-2.55-396.el8.x86_64                 26/103 
+  Verifying        : perl-Encode-4:2.97-3.el8.x86_64                     27/103 
+  Verifying        : perl-Errno-1.28-423.el8_10.1.x86_64                 28/103 
+  Verifying        : perl-Exporter-5.72-396.el8.noarch                   29/103 
+  Verifying        : perl-File-Path-2.15-2.el8.noarch                    30/103 
+  Verifying        : perl-File-Temp-0.230.600-1.el8.noarch               31/103 
+  Verifying        : perl-Getopt-Long-1:2.50-4.el8.noarch                32/103 
+  Verifying        : perl-HTTP-Tiny-0.074-3.el8.noarch                   33/103 
+  Verifying        : perl-IO-1.38-423.el8_10.1.x86_64                    34/103 
+  Verifying        : perl-IO-Compress-2.081-2.el8_10.noarch              35/103 
+  Verifying        : perl-IO-Socket-IP-0.39-5.el8.noarch                 36/103 
+  Verifying        : perl-IO-Zlib-1:1.10-423.el8_10.1.noarch             37/103 
+  Verifying        : perl-MIME-Base64-3.15-396.el8.x86_64                38/103 
+  Verifying        : perl-PathTools-3.74-1.el8.x86_64                    39/103 
+  Verifying        : perl-Pod-Escapes-1:1.07-395.el8.noarch              40/103 
+  Verifying        : perl-Pod-Perldoc-3.28-396.el8.noarch                41/103 
+  Verifying        : perl-Pod-Simple-1:3.35-395.el8.noarch               42/103 
+  Verifying        : perl-Pod-Usage-4:1.69-395.el8.noarch                43/103 
+  Verifying        : perl-Scalar-List-Utils-3:1.49-2.el8.x86_64          44/103 
+  Verifying        : perl-Socket-4:2.027-3.el8.x86_64                    45/103 
+  Verifying        : perl-Storable-1:3.11-3.el8.x86_64                   46/103 
+  Verifying        : perl-Term-ANSIColor-4.06-396.el8.noarch             47/103 
+  Verifying        : perl-Term-Cap-1.17-395.el8.noarch                   48/103 
+  Verifying        : perl-Text-Diff-1.45-2.el8.noarch                    49/103 
+  Verifying        : perl-Text-ParseWords-3.30-395.el8.noarch            50/103 
+  Verifying        : perl-Text-Tabs+Wrap-2013.0523-395.el8.noarch        51/103 
+  Verifying        : perl-Time-Local-1:1.280-1.el8.noarch                52/103 
+  Verifying        : perl-URI-1.73-4.el8_10.noarch                       53/103 
+  Verifying        : perl-Unicode-Normalize-1.25-396.el8.x86_64          54/103 
+  Verifying        : perl-constant-1.33-396.el8.noarch                   55/103 
+  Verifying        : perl-interpreter-4:5.26.3-423.el8_10.1.x86_64       56/103 
+  Verifying        : perl-libnet-3.11-3.el8.noarch                       57/103 
+  Verifying        : perl-libs-4:5.26.3-423.el8_10.1.x86_64              58/103 
+  Verifying        : perl-macros-4:5.26.3-423.el8_10.1.x86_64            59/103 
+  Verifying        : perl-parent-1:0.237-1.el8.noarch                    60/103 
+  Verifying        : perl-podlators-4.11-1.el8.noarch                    61/103 
+  Verifying        : perl-threads-1:2.21-2.el8.x86_64                    62/103 
+  Verifying        : perl-threads-shared-1.58-2.el8.x86_64               63/103 
+  Verifying        : pkgconf-1.4.2-1.el8.x86_64                          64/103 
+  Verifying        : pkgconf-m4-1.4.2-1.el8.noarch                       65/103 
+  Verifying        : pkgconf-pkg-config-1.4.2-1.el8.x86_64               66/103 
+  Verifying        : policycoreutils-2.9-26.el8_10.x86_64                67/103 
+  Verifying        : policycoreutils-python-utils-2.9-26.el8_10.noarc    68/103 
+  Verifying        : psmisc-23.1-5.el8.x86_64                            69/103 
+  Verifying        : python3-audit-3.1.2-1.el8_10.1.x86_64               70/103 
+  Verifying        : python3-cffi-1.11.5-6.el8.x86_64                    71/103 
+  Verifying        : python3-cryptography-3.2.1-8.el8_10.x86_64          72/103 
+  Verifying        : python3-dateutil-1:2.6.1-6.el8.noarch               73/103 
+  Verifying        : python3-libselinux-2.9-11.el8_10.x86_64             74/103 
+  Verifying        : python3-libsemanage-2.9-12.el8_10.x86_64            75/103 
+  Verifying        : python3-ply-3.9-9.el8.noarch                        76/103 
+  Verifying        : python3-policycoreutils-2.9-26.el8_10.noarch        77/103 
+  Verifying        : python3-pycparser-2.14-14.el8.noarch                78/103 
+  Verifying        : python3-setools-4.3.0-5.el8.x86_64                  79/103 
+  Verifying        : python3-setuptools-39.2.0-9.el8_10.noarch           80/103 
+  Verifying        : python3-six-1.11.0-8.el8.noarch                     81/103 
+  Verifying        : rpm-plugin-selinux-4.14.3-32.el8_10.x86_64          82/103 
+  Verifying        : selinux-policy-3.14.3-139.el8_10.2.noarch           83/103 
+  Verifying        : selinux-policy-minimum-3.14.3-139.el8_10.2.noarc    84/103 
+  Verifying        : 389-ds-base-1.4.3.39-29.module_el8.10.0+4322+8a2    85/103 
+  Verifying        : 389-ds-base-libs-1.4.3.39-29.module_el8.10.0+432    86/103 
+  Verifying        : nspr-4.39.0-3.el8_10.x86_64                         87/103 
+  Verifying        : nss-3.124.0-5.el8_10.x86_64                         88/103 
+  Verifying        : nss-softokn-3.124.0-5.el8_10.x86_64                 89/103 
+  Verifying        : nss-softokn-freebl-3.124.0-5.el8_10.x86_64          90/103 
+  Verifying        : nss-sysinit-3.124.0-5.el8_10.x86_64                 91/103 
+  Verifying        : nss-tools-3.124.0-5.el8_10.x86_64                   92/103 
+  Verifying        : nss-util-3.124.0-5.el8_10.x86_64                    93/103 
+  Verifying        : perl-DB_File-1.842-1.el8.x86_64                     94/103 
+  Verifying        : perl-IO-Socket-SSL-2.066-4.module_el8.6.0+2811+f    95/103 
+  Verifying        : perl-Mozilla-CA-20160104-7.module_el8.5.0+2812+e    96/103 
+  Verifying        : perl-Net-SSLeay-1.88-2.module_el8.6.0+2811+fe6c8    97/103 
+  Verifying        : python3-argcomplete-1.9.3-6.el8.noarch              98/103 
+  Verifying        : python3-distro-1.4.0-2.module_el8.9.0+3700+efebe    99/103 
+  Verifying        : python3-ldap-3.3.1-2.el8.x86_64                    100/103 
+  Verifying        : python3-lib389-1.4.3.39-29.module_el8.10.0+4322+   101/103 
+  Verifying        : python3-pyasn1-0.3.7-6.el8_10.2.noarch             102/103 
+  Verifying        : python3-pyasn1-modules-0.3.7-6.el8_10.2.noarch     103/103 
+
+Installed:
+  389-ds-base-1.4.3.39-29.module_el8.10.0+4322+8a209c82.x86_64                  
+  389-ds-base-libs-1.4.3.39-29.module_el8.10.0+4322+8a209c82.x86_64             
+  bash-completion-1:2.7-5.el8.noarch                                            
+  checkpolicy-2.9-1.el8.x86_64                                                  
+  cyrus-sasl-gssapi-2.1.27-6.el8_5.x86_64                                       
+  cyrus-sasl-md5-2.1.27-6.el8_5.x86_64                                          
+  cyrus-sasl-plain-2.1.27-6.el8_5.x86_64                                        
+  diffutils-3.6-6.el8.x86_64                                                    
+  groff-base-1.22.3-18.el8.x86_64                                               
+  iproute-6.2.0-6.el8_10.x86_64                                                 
+  libbpf-0.5.0-1.el8.x86_64                                                     
+  libevent-2.1.8-11.el8_10.x86_64                                               
+  libicu-60.3-2.el8_1.x86_64                                                    
+  libmnl-1.0.4-6.el8.x86_64                                                     
+  libpkgconf-1.4.2-1.el8.x86_64                                                 
+  libselinux-utils-2.9-11.el8_10.x86_64                                         
+  ncurses-6.1-10.20180224.el8.x86_64                                            
+  nspr-4.39.0-3.el8_10.x86_64                                                   
+  nss-3.124.0-5.el8_10.x86_64                                                   
+  nss-softokn-3.124.0-5.el8_10.x86_64                                           
+  nss-softokn-freebl-3.124.0-5.el8_10.x86_64                                    
+  nss-sysinit-3.124.0-5.el8_10.x86_64                                           
+  nss-tools-3.124.0-5.el8_10.x86_64                                             
+  nss-util-3.124.0-5.el8_10.x86_64                                              
+  openldap-clients-2.4.46-21.el8_10.x86_64                                      
+  openssl-1:1.1.1k-18.el8_6.x86_64                                              
+  openssl-perl-1:1.1.1k-18.el8_6.x86_64                                         
+  perl-Algorithm-Diff-1.1903-9.el8.noarch                                       
+  perl-Archive-Tar-2.30-3.el8_10.noarch                                         
+  perl-Carp-1.42-396.el8.noarch                                                 
+  perl-Compress-Raw-Bzip2-2.081-1.el8.x86_64                                    
+  perl-Compress-Raw-Zlib-2.081-1.el8.x86_64                                     
+  perl-DB_File-1.842-1.el8.x86_64                                               
+  perl-Data-Dumper-2.167-399.el8.x86_64                                         
+  perl-Digest-1.17-395.el8.noarch                                               
+  perl-Digest-MD5-2.55-396.el8.x86_64                                           
+  perl-Encode-4:2.97-3.el8.x86_64                                               
+  perl-Errno-1.28-423.el8_10.1.x86_64                                           
+  perl-Exporter-5.72-396.el8.noarch                                             
+  perl-File-Path-2.15-2.el8.noarch                                              
+  perl-File-Temp-0.230.600-1.el8.noarch                                         
+  perl-Getopt-Long-1:2.50-4.el8.noarch                                          
+  perl-HTTP-Tiny-0.074-3.el8.noarch                                             
+  perl-IO-1.38-423.el8_10.1.x86_64                                              
+  perl-IO-Compress-2.081-2.el8_10.noarch                                        
+  perl-IO-Socket-IP-0.39-5.el8.noarch                                           
+  perl-IO-Socket-SSL-2.066-4.module_el8.6.0+2811+fe6c84b0.noarch                
+  perl-IO-Zlib-1:1.10-423.el8_10.1.noarch                                       
+  perl-MIME-Base64-3.15-396.el8.x86_64                                          
+  perl-Mozilla-CA-20160104-7.module_el8.5.0+2812+ed912d05.noarch                
+  perl-Net-SSLeay-1.88-2.module_el8.6.0+2811+fe6c84b0.x86_64                    
+  perl-PathTools-3.74-1.el8.x86_64                                              
+  perl-Pod-Escapes-1:1.07-395.el8.noarch                                        
+  perl-Pod-Perldoc-3.28-396.el8.noarch                                          
+  perl-Pod-Simple-1:3.35-395.el8.noarch                                         
+  perl-Pod-Usage-4:1.69-395.el8.noarch                                          
+  perl-Scalar-List-Utils-3:1.49-2.el8.x86_64                                    
+  perl-Socket-4:2.027-3.el8.x86_64                                              
+  perl-Storable-1:3.11-3.el8.x86_64                                             
+  perl-Term-ANSIColor-4.06-396.el8.noarch                                       
+  perl-Term-Cap-1.17-395.el8.noarch                                             
+  perl-Text-Diff-1.45-2.el8.noarch                                              
+  perl-Text-ParseWords-3.30-395.el8.noarch                                      
+  perl-Text-Tabs+Wrap-2013.0523-395.el8.noarch                                  
+  perl-Time-Local-1:1.280-1.el8.noarch                                          
+  perl-URI-1.73-4.el8_10.noarch                                                 
+  perl-Unicode-Normalize-1.25-396.el8.x86_64                                    
+  perl-constant-1.33-396.el8.noarch                                             
+  perl-interpreter-4:5.26.3-423.el8_10.1.x86_64                                 
+  perl-libnet-3.11-3.el8.noarch                                                 
+  perl-libs-4:5.26.3-423.el8_10.1.x86_64                                        
+  perl-macros-4:5.26.3-423.el8_10.1.x86_64                                      
+  perl-parent-1:0.237-1.el8.noarch                                              
+  perl-podlators-4.11-1.el8.noarch                                              
+  perl-threads-1:2.21-2.el8.x86_64                                              
+  perl-threads-shared-1.58-2.el8.x86_64                                         
+  pkgconf-1.4.2-1.el8.x86_64                                                    
+  pkgconf-m4-1.4.2-1.el8.noarch                                                 
+  pkgconf-pkg-config-1.4.2-1.el8.x86_64                                         
+  policycoreutils-2.9-26.el8_10.x86_64                                          
+  policycoreutils-python-utils-2.9-26.el8_10.noarch                             
+  psmisc-23.1-5.el8.x86_64                                                      
+  python3-argcomplete-1.9.3-6.el8.noarch                                        
+  python3-audit-3.1.2-1.el8_10.1.x86_64                                         
+  python3-cffi-1.11.5-6.el8.x86_64                                              
+  python3-cryptography-3.2.1-8.el8_10.x86_64                                    
+  python3-dateutil-1:2.6.1-6.el8.noarch                                         
+  python3-distro-1.4.0-2.module_el8.9.0+3700+efebe9fd.noarch                    
+  python3-ldap-3.3.1-2.el8.x86_64                                               
+  python3-lib389-1.4.3.39-29.module_el8.10.0+4322+8a209c82.noarch               
+  python3-libselinux-2.9-11.el8_10.x86_64                                       
+  python3-libsemanage-2.9-12.el8_10.x86_64                                      
+  python3-ply-3.9-9.el8.noarch                                                  
+  python3-policycoreutils-2.9-26.el8_10.noarch                                  
+  python3-pyasn1-0.3.7-6.el8_10.2.noarch                                        
+  python3-pyasn1-modules-0.3.7-6.el8_10.2.noarch                                
+  python3-pycparser-2.14-14.el8.noarch                                          
+  python3-setools-4.3.0-5.el8.x86_64                                            
+  python3-setuptools-39.2.0-9.el8_10.noarch                                     
+  python3-six-1.11.0-8.el8.noarch                                               
+  rpm-plugin-selinux-4.14.3-32.el8_10.x86_64                                    
+  selinux-policy-3.14.3-139.el8_10.2.noarch                                     
+  selinux-policy-minimum-3.14.3-139.el8_10.2.noarch                             
+
+Complete!
++ python3.12 -m pip install --upgrade pip ansible-core
+Requirement already satisfied: pip in /usr/lib/python3.12/site-packages (23.2.1)
+Collecting pip
+  Obtaining dependency information for pip from https://files.pythonhosted.org/packages/07/25/ee8c38ae72d66b844ce8eb9711ba905dba21ca1a8a0c960057c41cd23337/pip-26.3-py3-none-any.whl.metadata
+  Downloading pip-26.3-py3-none-any.whl.metadata (4.6 kB)
+Collecting ansible-core
+  Obtaining dependency information for ansible-core from https://files.pythonhosted.org/packages/37/37/e4b8da68b1527620da53d53f5b7ce07b2fd694429a5a6aecd76b8ed95dde/ansible_core-2.21.7-py3-none-any.whl.metadata
+  Downloading ansible_core-2.21.7-py3-none-any.whl.metadata (7.8 kB)
+Collecting jinja2>=3.1.0 (from ansible-core)
+  Obtaining dependency information for jinja2>=3.1.0 from https://files.pythonhosted.org/packages/62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl.metadata
+  Downloading jinja2-3.1.6-py3-none-any.whl.metadata (2.9 kB)
+Collecting PyYAML>=5.1 (from ansible-core)
+  Obtaining dependency information for PyYAML>=5.1 from https://files.pythonhosted.org/packages/94/80/1d27f7084b983b7cfd1fb35e65a38276d9eddfdcdabc0922bb26cf9521bc/pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata
+  Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)
+Collecting cryptography (from ansible-core)
+  Obtaining dependency information for cryptography from https://files.pythonhosted.org/packages/1a/f1/b474e930c4d910328780e3940da76f5aa5cbc48ce1fc14e44d239d9ea9db/cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl.metadata
+  Downloading cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl.metadata (4.4 kB)
+Collecting packaging (from ansible-core)
+  Obtaining dependency information for packaging from https://files.pythonhosted.org/packages/ba/7b/5504f91c9c2733f693d7759e50ede5d27119d4da7e5836c46d3b5ff81d56/packaging-26.4-py3-none-any.whl.metadata
+  Downloading packaging-26.4-py3-none-any.whl.metadata (3.5 kB)
+Collecting resolvelib<2.0.0,>=0.8.0 (from ansible-core)
+  Obtaining dependency information for resolvelib<2.0.0,>=0.8.0 from https://files.pythonhosted.org/packages/e2/23/c941a0d0353681ca138489983c4309e0f5095dfd902e1357004f2357ddf2/resolvelib-1.2.1-py3-none-any.whl.metadata
+  Downloading resolvelib-1.2.1-py3-none-any.whl.metadata (3.7 kB)
+Collecting MarkupSafe>=2.0 (from jinja2>=3.1.0->ansible-core)
+  Obtaining dependency information for MarkupSafe>=2.0 from https://files.pythonhosted.org/packages/4f/a7/aeedb5140afa41fc74c225e9184ab96723a6e873b6ee1c9fede7283456d8/markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata
+  Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+Collecting cffi>=2.0.0 (from cryptography->ansible-core)
+  Obtaining dependency information for cffi>=2.0.0 from https://files.pythonhosted.org/packages/b1/db/dceb9dd5b231e1da801793f8acc9f3c52a7e1afe40bb1aae37e02b0faad5/cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata
+  Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (2.5 kB)
+Collecting pycparser (from cffi>=2.0.0->cryptography->ansible-core)
+  Obtaining dependency information for pycparser from https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl.metadata
+  Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
+Downloading pip-26.3-py3-none-any.whl (2.0 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 23.9 MB/s eta 0:00:00
+Downloading ansible_core-2.21.7-py3-none-any.whl (2.4 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 77.4 MB/s eta 0:00:00
+Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 85.9 MB/s eta 0:00:00
+Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (849 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 7.9 MB/s eta 0:00:00
+Downloading resolvelib-1.2.1-py3-none-any.whl (18 kB)
+Downloading cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl (4.8 MB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.8/4.8 MB 65.2 MB/s eta 0:00:00
+Downloading packaging-26.4-py3-none-any.whl (140 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 80.8 MB/s eta 0:00:00
+Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 111.7 MB/s eta 0:00:00
+Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
+Downloading pycparser-3.12-py3-none-any.whl (62 kB)
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 309.9 kB/s eta 0:00:00
+Installing collected packages: resolvelib, PyYAML, pycparser, pip, packaging, MarkupSafe, jinja2, cffi, cryptography, ansible-core
+Successfully installed MarkupSafe-3.0.4 PyYAML-6.0.4 ansible-core-2.21.7 cffi-2.1.1 cryptography-50.0.2 jinja2-3.1.6 packaging-26.4 pip-26.3 pycparser-3.12 resolvelib-1.2.1
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
++ ansible-playbook -v -i case_container, -c local -e ansible_python_interpreter=/usr/bin/python3.12 tests/backup_restore_ldap.yml
+No config file found; using defaults
+
+PLAY [Back up and restore the LDAP server with the real Directory Server] ******
+
+TASK [Write the setup file of the instance] ************************************
+changed: [case_container] => {"changed": true, "checksum": "c42a46655e369c37f4195533eadcb4f41f71dfe4", "dest": "/tmp/mrak.inf", "gid": 0, "group": "root", "md5sum": "e8f3be0d050238114364f6ca2f504dd8", "mode": "0600", "owner": "root", "size": 256, "src": "/root/.ansible/tmp/ansible-tmp-1796070379.7138033-729-176319674170532/.source.inf", "state": "file", "uid": 0}
+
+TASK [Create and start the instance] *******************************************
+[ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Origin: /roles/ansible_mailserver/tests/backup_restore_ldap.yml:43:7
+
+41           suffix = {{ ldap_base }}
+42           sample_entries = no
+43     - name: Create and start the instance
+         ^ column 7
+
+fatal: [case_container]: FAILED! => {"changed": true, "cmd": ["dscreate", "from-file", "/tmp/mrak.inf"], "delta": "0:00:00.635696", "end": "2026-11-30 20:26:21.140468", "msg": "The command exited with a non-zero return code.", "rc": 1, "start": "2026-11-30 20:26:20.504772", "stderr": "Failed to check for container: Permission denied\nError: Command '['systemctl', 'start', 'dirsrv@mrak']' returned non-zero exit status 1.", "stderr_lines": ["Failed to check for container: Permission denied", "Error: Command '['systemctl', 'start', 'dirsrv@mrak']' returned non-zero exit status 1."], "stdout": "Starting installation ...\nValidate installation settings ...\nCreate file system structures ...\nselinux is disabled, will not relabel ports or files.", "stdout_lines": ["Starting installation ...", "Validate installation settings ...", "Create file system structures ...", "selinux is disabled, will not relabel ports or files."]}
+
+PLAY RECAP *********************************************************************
+case_container             : ok=1    changed=1    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+
 
 === journal of the container (last 300 lines) ===
--- Logs begin at Mon 2026-11-30 20:14:10 UTC, end at Mon 2026-11-30 20:14:10 UTC. --
-Nov 30 20:14:10 44644d15805b kernel: Key type big_key registered
-Nov 30 20:14:10 44644d15805b kernel: Key type encrypted registered
-Nov 30 20:14:10 44644d15805b kernel: AppArmor: AppArmor sha256 policy hashing enabled
-Nov 30 20:14:10 44644d15805b kernel: ima: No TPM chip found, activating TPM-bypass!
-Nov 30 20:14:10 44644d15805b kernel: Loading compiled-in module X.509 certificates
-Nov 30 20:14:10 44644d15805b kernel: Loaded X.509 cert 'Build time autogenerated kernel key: dd116f842fdee7cdd617be16878910a083a467b8'
-Nov 30 20:14:10 44644d15805b kernel: ima: Allocated hash algorithm: sha256
-Nov 30 20:14:10 44644d15805b kernel: ima: No architecture policies found
-Nov 30 20:14:10 44644d15805b kernel: evm: Initialising EVM extended attributes:
-Nov 30 20:14:10 44644d15805b kernel: evm: security.selinux
-Nov 30 20:14:10 44644d15805b kernel: evm: security.SMACK64
-Nov 30 20:14:10 44644d15805b kernel: evm: security.SMACK64EXEC
-Nov 30 20:14:10 44644d15805b kernel: evm: security.SMACK64TRANSMUTE
-Nov 30 20:14:10 44644d15805b kernel: evm: security.SMACK64MMAP
-Nov 30 20:14:10 44644d15805b kernel: evm: security.apparmor
-Nov 30 20:14:10 44644d15805b kernel: evm: security.ima
-Nov 30 20:14:10 44644d15805b kernel: evm: security.capability
-Nov 30 20:14:10 44644d15805b kernel: evm: HMAC attrs: 0x1
-Nov 30 20:14:10 44644d15805b kernel: integrity: Loading X.509 certificate: UEFI:db
-Nov 30 20:14:10 44644d15805b kernel: integrity: Loaded X.509 cert 'Microsoft Windows Production PCA 2011: a92902398e16c49778cd90f99e4f9ae17c55af53'
-Nov 30 20:14:10 44644d15805b kernel: integrity: Loading X.509 certificate: UEFI:db
-Nov 30 20:14:10 44644d15805b kernel: integrity: Loaded X.509 cert 'Microsoft Corporation: Windows UEFI CA 2023: aefc5fbbbe055d8f8daa585473499417ab5a5272'
-Nov 30 20:14:10 44644d15805b kernel: PM:   Magic number: 2:577:246
-Nov 30 20:14:10 44644d15805b kernel: memory memory120: hash matches
-Nov 30 20:14:10 44644d15805b kernel: RAS: Correctable Errors collector initialized.
-Nov 30 20:14:10 44644d15805b kernel: clk: Disabling unused clocks
-Nov 30 20:14:10 44644d15805b kernel: PM: genpd: Disabling unused power domains
-Nov 30 20:14:10 44644d15805b kernel: nvme nvme0: 4/0/0 default/read/poll queues
-Nov 30 20:14:10 44644d15805b kernel: GPT:Primary header thinks Alt. header is not at the end of the disk.
-Nov 30 20:14:10 44644d15805b kernel: GPT:157286399 != 314572799
-Nov 30 20:14:10 44644d15805b kernel: GPT:Alternate GPT header not at the end of the disk.
-Nov 30 20:14:10 44644d15805b kernel: GPT:157286399 != 314572799
-Nov 30 20:14:10 44644d15805b kernel: GPT: Use GNU Parted to correct GPT errors.
-Nov 30 20:14:10 44644d15805b kernel:  nvme0n1: p1 p13 p14 p15
-Nov 30 20:14:10 44644d15805b kernel: md: Waiting for all devices to be available before autodetect
-Nov 30 20:14:10 44644d15805b kernel: md: If you don't use raid, use raid=noautodetect
-Nov 30 20:14:10 44644d15805b kernel: md: Autodetecting RAID arrays.
-Nov 30 20:14:10 44644d15805b kernel: md: autorun ...
-Nov 30 20:14:10 44644d15805b kernel: md: ... autorun DONE.
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs: Mount option(s) incompatible with ext3
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs: Mount option(s) incompatible with ext2
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p1): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p1): barriers disabled
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p1): mounted filesystem e35d8284-eb05-4a00-98b3-487a131894eb ro with writeback data mode. Quota mode: none.
-Nov 30 20:14:10 44644d15805b kernel: VFS: Mounted root (ext4 filesystem) readonly on device 259:1.
-Nov 30 20:14:10 44644d15805b kernel: devtmpfs: mounted
-Nov 30 20:14:10 44644d15805b kernel: VFS: Pivoted into new rootfs
-Nov 30 20:14:10 44644d15805b kernel: Freeing unused decrypted memory: 2028K
-Nov 30 20:14:10 44644d15805b kernel: Freeing unused kernel image (initmem) memory: 5344K
-Nov 30 20:14:10 44644d15805b kernel: Write protecting the kernel read-only data: 43008k
-Nov 30 20:14:10 44644d15805b kernel: Freeing unused kernel image (text/rodata gap) memory: 440K
-Nov 30 20:14:10 44644d15805b kernel: Freeing unused kernel image (rodata/data gap) memory: 1712K
-Nov 30 20:14:10 44644d15805b kernel: x86/mm: Checked W+X mappings: passed, no W+X pages found.
-Nov 30 20:14:10 44644d15805b kernel: Run /sbin/init as init process
-Nov 30 20:14:10 44644d15805b kernel:   with arguments:
-Nov 30 20:14:10 44644d15805b kernel:     /sbin/init
-Nov 30 20:14:10 44644d15805b kernel:   with environment:
-Nov 30 20:14:10 44644d15805b kernel:     HOME=/
-Nov 30 20:14:10 44644d15805b kernel:     TERM=linux
-Nov 30 20:14:10 44644d15805b systemd[1]: Inserted module 'autofs4'
-Nov 30 20:14:10 44644d15805b kernel: NET: Registered PF_VSOCK protocol family
-Nov 30 20:14:10 44644d15805b kernel: hv_vmbus: registering driver hv_sock
-Nov 30 20:14:10 44644d15805b kernel: hv_pci 00000001-7870-47b5-b203-907d12ca697e: PCI VMBus probing: Using version 0x10004
-Nov 30 20:14:10 44644d15805b kernel: hv_pci 00000001-7870-47b5-b203-907d12ca697e: PCI host bridge to bus 7870:00
-Nov 30 20:14:10 44644d15805b kernel: pci_bus 7870:00: root bus resource [mem 0xfc2000000-0xfc4007fff window]
-Nov 30 20:14:10 44644d15805b kernel: pci_bus 7870:00: No busn resource found for root bus, will use [bus 00-ff]
-Nov 30 20:14:10 44644d15805b kernel: pci 7870:00:00.0: [1414:00ba] type 00 class 0x020000 PCIe Endpoint
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd 259.9-0ubuntu0.1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
-Nov 30 20:14:10 44644d15805b systemd[1]: Detected virtualization microsoft.
-Nov 30 20:14:10 44644d15805b systemd[1]: Detected architecture x86-64.
-Nov 30 20:14:10 44644d15805b kernel: pci 7870:00:00.0: BAR 0 [mem 0xfc2000000-0xfc3ffffff 64bit pref]
-Nov 30 20:14:10 44644d15805b kernel: pci 7870:00:00.0: BAR 4 [mem 0xfc4000000-0xfc4007fff 64bit pref]
-Nov 30 20:14:10 44644d15805b kernel: pci 7870:00:00.0: enabling Extended Tags
-Nov 30 20:14:10 44644d15805b systemd[1]: Hostname set to <runnervm3lb7s>.
-Nov 30 20:14:10 44644d15805b kernel: pci_bus 7870:00: busn_res: [bus 00-ff] end is updated to 00
-Nov 30 20:14:10 44644d15805b kernel: pci 7870:00:00.0: BAR 0 [mem 0xfc2000000-0xfc3ffffff 64bit pref]: assigned
-Nov 30 20:14:10 44644d15805b kernel: pci 7870:00:00.0: BAR 4 [mem 0xfc4000000-0xfc4007fff 64bit pref]: assigned
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0: enabling device (0000 -> 0002)
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0: Microsoft Azure Network Adapter protocol version: 0.1.1
-Nov 30 20:14:10 44644d15805b kernel: hv_netvsc f8615163-0000-1000-2000-6045bd31aed5 eth0: VF registering: eth1
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 eth1: joined to eth0
-Nov 30 20:14:10 44644d15805b systemd[1]: bpf-restrict-fs: LSM BPF program attached
-Nov 30 20:14:10 44644d15805b systemd[1]: /usr/lib/systemd/system/system-xfs_scrub.slice:15: Support for option CPUAccounting= has been removed and it is ignored
-Nov 30 20:14:10 44644d15805b systemd[1]: /usr/lib/systemd/system/walinuxagent.service:21: Support for option CPUAccounting= has been removed and it is ignored
-Nov 30 20:14:10 44644d15805b systemd[1]: /usr/lib/systemd/system/xfs_scrub_all.service:26: Support for option CPUAccounting= has been removed and it is ignored
-Nov 30 20:14:10 44644d15805b systemd[1]: Queued start job for default target graphical.target.
-Nov 30 20:14:10 44644d15805b systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_fcopy.device - /sys/devices/virtual/misc/vmbus!hv_fcopy.
-Nov 30 20:14:10 44644d15805b systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_vss.device - /sys/devices/virtual/misc/vmbus!hv_vss.
-Nov 30 20:14:10 44644d15805b systemd[1]: Created slice azure.slice - Slice for Azure VM Agent and Extensions.
-Nov 30 20:14:10 44644d15805b systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
-Nov 30 20:14:10 44644d15805b systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
-Nov 30 20:14:10 44644d15805b systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
-Nov 30 20:14:10 44644d15805b systemd[1]: Created slice system-xfs_scrub.slice - xfs_scrub background service slice.
-Nov 30 20:14:10 44644d15805b systemd[1]: Created slice user.slice - User and Session Slice.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
-Nov 30 20:14:10 44644d15805b systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
-Nov 30 20:14:10 44644d15805b systemd[1]: Expecting device dev-disk-by\x2dlabel-BOOT.device - /dev/disk/by-label/BOOT...
-Nov 30 20:14:10 44644d15805b systemd[1]: Expecting device dev-disk-by\x2duuid-5353\x2d05B6.device - /dev/disk/by-uuid/5353-05B6...
-Nov 30 20:14:10 44644d15805b systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
-Nov 30 20:14:10 44644d15805b systemd[1]: Expecting device sys-devices-virtual-misc-vmbus\x21hv_kvp.device - /sys/devices/virtual/misc/vmbus!hv_kvp...
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target imports.target - Image Downloads.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target slices.target - Slice Units.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target snapd.mounts-pre.target - Mounting snaps.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target snapd.mounts.target - Mounted snaps.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target swap.target - Swaps.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target time-set.target - System Time Set.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on dm-event.socket - Device-mapper event daemon FIFOs.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on lvm2-lvmpolld.socket - LVM2 poll daemon socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on syslog.socket - Syslog Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-coredump.socket - Process Core Dump Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-networkd-varlink.socket - Network Management Varlink Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-networkd.socket - Network Management Netlink Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-resolved-monitor.socket - Resolve Monitor Varlink Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-resolved-varlink.socket - Resolve Service Varlink Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting systemd-journald.service - Journal Service...
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
-Nov 30 20:14:10 44644d15805b systemd[1]: ***@*** - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
-Nov 30 20:14:10 44644d15805b systemd-journald[166]: Collecting audit messages is disabled.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting modprobe@dm_multipath.service - Load Kernel Module dm_multipath...
-Nov 30 20:14:10 44644d15805b systemd[1]: ***@*** - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
-Nov 30 20:14:10 44644d15805b systemd[1]: ***@*** - Load Kernel Module fuse skipped, unmet condition check ConditionKernelModuleLoaded=!fuse
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
-Nov 30 20:14:10 44644d15805b kernel: pstore: Using crash dump compression: deflate
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting modprobe@nvme_fabrics.service - Load Kernel Module nvme_fabrics...
-Nov 30 20:14:10 44644d15805b systemd[1]: netplan-ovs-cleanup.service - OpenVSwitch configuration for cleanup skipped, unmet condition check ConditionFileIsExecutable=/usr/bin/ovs-vsctl
-Nov 30 20:14:10 44644d15805b kernel: pstore: Registered efi_pstore as persistent store backend
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting systemd-fsck-root.service - File System Check on Root Device...
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
-Nov 30 20:14:10 44644d15805b kernel: i2c_dev: i2c /dev entries driver
-Nov 30 20:14:10 44644d15805b systemd[1]: Started systemd-journald.service - Journal Service.
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p1): re-mounted e35d8284-eb05-4a00-98b3-487a131894eb r/w.
-Nov 30 20:14:10 44644d15805b systemd-journald[166]: Received client request to flush runtime journal.
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 ens1: renamed from eth1
-Nov 30 20:14:10 44644d15805b kernel: nvme nvme0: using unchecked data buffer
-Nov 30 20:14:10 44644d15805b kernel: hv_vmbus: registering driver hyperv_keyboard
-Nov 30 20:14:10 44644d15805b kernel: input: AT Translated Set 2 keyboard as /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/d34b2567-b9b6-42b9-8778-0a4ec0b955bf/serio0/input/input0
-Nov 30 20:14:10 44644d15805b kernel: hid: raw HID events driver (C) Jiri Kosina
-Nov 30 20:14:10 44644d15805b kernel: hv_vmbus: registering driver hyperv_drm
-Nov 30 20:14:10 44644d15805b kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Synthvid Version major 3, minor 5
-Nov 30 20:14:10 44644d15805b kernel: hv_vmbus: registering driver hid_hyperv
-Nov 30 20:14:10 44644d15805b kernel: Console: switching to colour dummy device 80x25
-Nov 30 20:14:10 44644d15805b kernel: input: Microsoft Vmbus HID-compliant Mouse as /devices/0006:045E:0621.0001/input/input1
-Nov 30 20:14:10 44644d15805b kernel: hid-hyperv 0006:045E:0621.0001: input: VIRTUAL HID v0.01 Mouse [Microsoft Vmbus HID-compliant Mouse] on 
-Nov 30 20:14:10 44644d15805b kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Registered 1 planes with drm panic
-Nov 30 20:14:10 44644d15805b kernel: [drm] Initialized hyperv_drm 1.0.0 for 5620e0c7-8062-4dce-aeb7-520c7ef76171 on minor 1
-Nov 30 20:14:10 44644d15805b kernel: Console: switching to colour frame buffer device 128x48
-Nov 30 20:14:10 44644d15805b kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] fb0: hyperv_drmdrmfb frame buffer device
-Nov 30 20:14:10 44644d15805b kernel: kvm_amd: TSC scaling supported
-Nov 30 20:14:10 44644d15805b kernel: kvm_amd: Nested Virtualization enabled
-Nov 30 20:14:10 44644d15805b kernel: kvm_amd: Nested Paging enabled
-Nov 30 20:14:10 44644d15805b kernel: kvm_amd: kvm_amd: Hyper-V enlightened NPT TLB flush enabled
-Nov 30 20:14:10 44644d15805b kernel: kvm_amd: kvm_amd: Hyper-V Direct TLB Flush enabled
-Nov 30 20:14:10 44644d15805b kernel: kvm_amd: Virtual VMLOAD VMSAVE supported
-Nov 30 20:14:10 44644d15805b kernel: kvm_amd: PMU virtualization is disabled
-Nov 30 20:14:10 44644d15805b kernel: hv_utils: KVP IC version 4.0
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p13): mounted filesystem 3312e900-936e-4190-941c-35a3a1610664 r/w with ordered data mode. Quota mode: none.
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.015:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=382 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.015:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=379 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.015:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=381 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.016:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=380 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.020:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=392 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.022:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=394 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.024:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=391 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.027:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=390 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069631.029:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="buildah" pid=399 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: /dev/sr0: Can't lookup blockdev
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 ens1: Configured vPort 0 PD 18 DB 16
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 ens1: Configured steering vPort 0 entries 64
-Nov 30 20:14:10 44644d15805b kernel: hv_netvsc f8615163-0000-1000-2000-6045bd31aed5 eth0: Data path switched to VF: ens1
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 mana_0: Port: 1 Link ACTIVE
-Nov 30 20:14:10 44644d15805b kernel: 8021q: 802.1Q VLAN Support v1.8
-Nov 30 20:14:10 44644d15805b kernel: cfg80211: Loading compiled-in X.509 certificates for regulatory database
-Nov 30 20:14:10 44644d15805b kernel: Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
-Nov 30 20:14:10 44644d15805b kernel: Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
-Nov 30 20:14:10 44644d15805b kernel: faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
-Nov 30 20:14:10 44644d15805b kernel: cfg80211: failed to load regulatory.db
-Nov 30 20:14:10 44644d15805b kernel: hv_netvsc f8615163-0000-1000-2000-6045bd31aed5 eth0: Data path switched from VF: ens1
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 ens1: Configured steering vPort 0 entries 64
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 mana_0: Port: 1 Link DOWN
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 ens1: Configured vPort 0 PD 18 DB 16
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 ens1: Configured steering vPort 0 entries 64
-Nov 30 20:14:10 44644d15805b kernel: hv_netvsc f8615163-0000-1000-2000-6045bd31aed5 eth0: Data path switched to VF: ens1
-Nov 30 20:14:10 44644d15805b kernel: mana 7870:00:00.0 mana_0: Port: 1 Link ACTIVE
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p1): resizing filesystem from 19370235 to 39031035 blocks
-Nov 30 20:14:10 44644d15805b kernel: EXT4-fs (nvme0n1p1): resized filesystem to 39031035
-Nov 30 20:14:10 44644d15805b kernel: ephemeral0: Can't lookup blockdev
-Nov 30 20:14:10 44644d15805b systemd-fstab-generator[854]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 20:14:10 44644d15805b kernel: ephemeral0: Can't lookup blockdev
-Nov 30 20:14:10 44644d15805b kernel: kauditd_printk_skb: 175 callbacks suppressed
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069636.105:186): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1007 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069636.136:187): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1120 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069636.138:188): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1120 comm="systemd-detect-" capability=38  capname="perfmon"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069636.138:189): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1120 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
-Nov 30 20:14:10 44644d15805b kernel: block nvme0n1: No UUID available providing old NGUID
-Nov 30 20:14:10 44644d15805b kernel: loop0: detected capacity change from 0 to 8
-Nov 30 20:14:10 44644d15805b kernel: NET: Registered PF_QIPCRTR protocol family
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069636.567:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1281 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: audit: type=1400 audit(1796069636.864:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1384 comm="apparmor_parser"
-Nov 30 20:14:10 44644d15805b kernel: Initializing XFRM netlink socket
-Nov 30 20:14:10 44644d15805b kernel: bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
-Nov 30 20:14:10 44644d15805b systemd-fstab-generator[1644]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 20:14:10 44644d15805b kernel: Adding 3145724k swap on /swapfile.  Priority:-1 extents:21 across:69722112k SS
-Nov 30 20:14:10 44644d15805b systemd-fstab-generator[1874]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 20:14:10 44644d15805b systemd-fstab-generator[1940]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 20:14:10 44644d15805b kernel: evm: overlay not supported
-Nov 30 20:14:10 44644d15805b kernel: docker0: port 1(veth2d938a8) entered blocking state
-Nov 30 20:14:10 44644d15805b kernel: docker0: port 1(veth2d938a8) entered disabled state
-Nov 30 20:14:10 44644d15805b kernel: veth2d938a8: entered allmulticast mode
-Nov 30 20:14:10 44644d15805b kernel: veth2d938a8: entered promiscuous mode
-Nov 30 20:14:10 44644d15805b kernel: eth0: renamed from vethd95c057
-Nov 30 20:14:10 44644d15805b kernel: docker0: port 1(veth2d938a8) entered blocking state
-Nov 30 20:14:10 44644d15805b kernel: docker0: port 1(veth2d938a8) entered forwarding state
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd 239 (239-82.el8_10.19) running in system mode. (+PAM +AUDIT +SELINUX +IMA -APPARMOR +SMACK +SYSVINIT +UTMP +LIBCRYPTSETUP +GCRYPT +GNUTLS +ACL +XZ +LZ4 +SECCOMP +BLKID +ELFUTILS +KMOD +IDN2 -IDN +PCRE2 default-hierarchy=legacy)
-Nov 30 20:14:10 44644d15805b systemd[1]: Detected virtualization microsoft.
-Nov 30 20:14:10 44644d15805b systemd[1]: Detected architecture x86-64.
-Nov 30 20:14:10 44644d15805b systemd[1]: Set hostname to <44644d15805b>.
-Nov 30 20:14:10 44644d15805b systemd[1]: Initializing machine ID from random generator.
-Nov 30 20:14:10 44644d15805b systemd[1]: Set up automount Arbitrary Executable File Formats File System Automount Point.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Swap.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on initctl Compatibility Named Pipe.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on Process Core Dump Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on Journal Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting Kernel Configuration File System...
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounting Kernel Debug File System...
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on Journal Socket (/dev/log).
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Journal Service...
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Remote File Systems.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Local File Systems.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Rebuild Dynamic Linker Cache...
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Rebuild Journal Catalog...
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Create System Users...
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Slices.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Apply Kernel Variables...
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Forward Password Requests to Wall Directory Watch.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Dispatch Password Requests to Console Directory Watch.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Paths.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Network is Online.
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounted Kernel Configuration File System.
-Nov 30 20:14:10 44644d15805b systemd[1]: Mounted Kernel Debug File System.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Rebuild Journal Catalog.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Create System Users.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Apply Kernel Variables.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Rebuild Dynamic Linker Cache.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Update is Completed...
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Update is Completed.
-Nov 30 20:14:10 44644d15805b systemd-journald[23]: Journal started
-Nov 30 20:14:10 44644d15805b systemd-journald[23]: Runtime journal (/run/log/journal/5c97bff800c34876b824187f6f5eb530) is 8.0M, max 799.1M, 791.1M free.
-Nov 30 20:14:10 44644d15805b systemd-sysctl[27]: Couldn't write 'fq_codel' to 'net/core/default_qdisc', ignoring: No such file or directory
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Journal Service.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Flush Journal to Persistent Storage...
-Nov 30 20:14:10 44644d15805b systemd-journald[23]: Runtime journal (/run/log/journal/5c97bff800c34876b824187f6f5eb530) is 8.0M, max 799.1M, 791.1M free.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Flush Journal to Persistent Storage.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Create Volatile Files and Directories...
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Create Volatile Files and Directories.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Update UTMP about System Boot/Shutdown...
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Update UTMP about System Boot/Shutdown.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target System Initialization.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started dnf makecache --timer.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Daily Cleanup of Temporary Directories.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Timers.
-Nov 30 20:14:10 44644d15805b systemd[1]: Listening on D-Bus System Message Bus Socket.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Sockets.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Basic ***
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Permit User Sessions...
-Nov 30 20:14:10 44644d15805b systemd[1]: Started D-Bus System Message Bus.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Permit User Sessions.
-Nov 30 20:14:10 44644d15805b systemd[1]: Reached target Multi-User System.
-Nov 30 20:14:10 44644d15805b systemd[1]: Starting Update UTMP about System Runlevel Changes...
-Nov 30 20:14:10 44644d15805b systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
-Nov 30 20:14:10 44644d15805b systemd[1]: Started Update UTMP about System Runlevel Changes.
-Nov 30 20:14:10 44644d15805b systemd[1]: Startup finished in 22.612s (kernel) + 111ms (userspace) = 22.724s.
+-- Logs begin at Mon 2026-11-30 20:25:30 UTC, end at Mon 2026-11-30 20:26:21 UTC. --
+Nov 30 20:25:30 8c072a95b0fb kernel: Freeing unused decrypted memory: 2028K
+Nov 30 20:25:30 8c072a95b0fb kernel: Freeing unused kernel image (initmem) memory: 5344K
+Nov 30 20:25:30 8c072a95b0fb kernel: Write protecting the kernel read-only data: 43008k
+Nov 30 20:25:30 8c072a95b0fb kernel: Freeing unused kernel image (text/rodata gap) memory: 440K
+Nov 30 20:25:30 8c072a95b0fb kernel: Freeing unused kernel image (rodata/data gap) memory: 1712K
+Nov 30 20:25:30 8c072a95b0fb kernel: x86/mm: Checked W+X mappings: passed, no W+X pages found.
+Nov 30 20:25:30 8c072a95b0fb kernel: Run /sbin/init as init process
+Nov 30 20:25:30 8c072a95b0fb kernel:   with arguments:
+Nov 30 20:25:30 8c072a95b0fb kernel:     /sbin/init
+Nov 30 20:25:30 8c072a95b0fb kernel:   with environment:
+Nov 30 20:25:30 8c072a95b0fb kernel:     HOME=/
+Nov 30 20:25:30 8c072a95b0fb kernel:     TERM=linux
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Inserted module 'autofs4'
+Nov 30 20:25:30 8c072a95b0fb kernel: NET: Registered PF_VSOCK protocol family
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_vmbus: registering driver hv_sock
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd 259.9-0ubuntu0.1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Detected virtualization microsoft.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Detected architecture x86-64.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Hostname set to <runnervm3lb7s>.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: bpf-restrict-fs: LSM BPF program attached
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: /usr/lib/systemd/system/system-xfs_scrub.slice:15: Support for option CPUAccounting= has been removed and it is ignored
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: /usr/lib/systemd/system/walinuxagent.service:21: Support for option CPUAccounting= has been removed and it is ignored
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: /usr/lib/systemd/system/xfs_scrub_all.service:26: Support for option CPUAccounting= has been removed and it is ignored
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Queued start job for default target graphical.target.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_vss.device - /sys/devices/virtual/misc/vmbus!hv_vss.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_fcopy.device - /sys/devices/virtual/misc/vmbus!hv_fcopy.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Created slice azure.slice - Slice for Azure VM Agent and Extensions.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Created slice system-xfs_scrub.slice - xfs_scrub background service slice.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Created slice user.slice - User and Session Slice.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Expecting device dev-disk-by\x2dlabel-BOOT.device - /dev/disk/by-label/BOOT...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Expecting device dev-disk-by\x2duuid-5353\x2d05B6.device - /dev/disk/by-uuid/5353-05B6...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Expecting device sys-devices-virtual-misc-vmbus\x21hv_kvp.device - /sys/devices/virtual/misc/vmbus!hv_kvp...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target imports.target - Image Downloads.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target slices.target - Slice Units.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target snapd.mounts-pre.target - Mounting snaps.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target snapd.mounts.target - Mounted snaps.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target swap.target - Swaps.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target time-set.target - System Time Set.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on dm-event.socket - Device-mapper event daemon FIFOs.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on lvm2-lvmpolld.socket - LVM2 poll daemon socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on syslog.socket - Syslog Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-coredump.socket - Process Core Dump Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-networkd-varlink.socket - Network Management Varlink Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-networkd.socket - Network Management Netlink Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-resolved-monitor.socket - Resolve Monitor Varlink Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-resolved-varlink.socket - Resolve Service Varlink Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting systemd-journald.service - Journal Service...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+Nov 30 20:25:30 8c072a95b0fb systemd-journald[164]: Collecting audit messages is disabled.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: ***@*** - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting modprobe@dm_multipath.service - Load Kernel Module dm_multipath...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: ***@*** - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: ***@*** - Load Kernel Module fuse skipped, unmet condition check ConditionKernelModuleLoaded=!fuse
+Nov 30 20:25:30 8c072a95b0fb kernel: pstore: Using crash dump compression: deflate
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting modprobe@nvme_fabrics.service - Load Kernel Module nvme_fabrics...
+Nov 30 20:25:30 8c072a95b0fb kernel: pstore: Registered efi_pstore as persistent store backend
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: netplan-ovs-cleanup.service - OpenVSwitch configuration for cleanup skipped, unmet condition check ConditionFileIsExecutable=/usr/bin/ovs-vsctl
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting systemd-fsck-root.service - File System Check on Root Device...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+Nov 30 20:25:30 8c072a95b0fb kernel: i2c_dev: i2c /dev entries driver
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started systemd-journald.service - Journal Service.
+Nov 30 20:25:30 8c072a95b0fb kernel: EXT4-fs (nvme0n1p1): re-mounted e35d8284-eb05-4a00-98b3-487a131894eb r/w.
+Nov 30 20:25:30 8c072a95b0fb systemd-journald[164]: Received client request to flush runtime journal.
+Nov 30 20:25:30 8c072a95b0fb kernel: nvme nvme0: using unchecked data buffer
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_vmbus: registering driver hyperv_drm
+Nov 30 20:25:30 8c072a95b0fb kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Synthvid Version major 3, minor 5
+Nov 30 20:25:30 8c072a95b0fb kernel: hid: raw HID events driver (C) Jiri Kosina
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_vmbus: registering driver hyperv_keyboard
+Nov 30 20:25:30 8c072a95b0fb kernel: Console: switching to colour dummy device 80x25
+Nov 30 20:25:30 8c072a95b0fb kernel: input: AT Translated Set 2 keyboard as /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/d34b2567-b9b6-42b9-8778-0a4ec0b955bf/serio0/input/input0
+Nov 30 20:25:30 8c072a95b0fb kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Registered 1 planes with drm panic
+Nov 30 20:25:30 8c072a95b0fb kernel: [drm] Initialized hyperv_drm 1.0.0 for 5620e0c7-8062-4dce-aeb7-520c7ef76171 on minor 1
+Nov 30 20:25:30 8c072a95b0fb kernel: Console: switching to colour frame buffer device 128x48
+Nov 30 20:25:30 8c072a95b0fb kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] fb0: hyperv_drmdrmfb frame buffer device
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_vmbus: registering driver hid_hyperv
+Nov 30 20:25:30 8c072a95b0fb kernel: input: Microsoft Vmbus HID-compliant Mouse as /devices/0006:045E:0621.0001/input/input1
+Nov 30 20:25:30 8c072a95b0fb kernel: hid-hyperv 0006:045E:0621.0001: input: VIRTUAL HID v0.01 Mouse [Microsoft Vmbus HID-compliant Mouse] on 
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0: enabling device (0000 -> 0002)
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0: firmware version: 16.30.5026
+Nov 30 20:25:30 8c072a95b0fb kernel: kvm_amd: TSC scaling supported
+Nov 30 20:25:30 8c072a95b0fb kernel: kvm_amd: Nested Virtualization enabled
+Nov 30 20:25:30 8c072a95b0fb kernel: kvm_amd: Nested Paging enabled
+Nov 30 20:25:30 8c072a95b0fb kernel: kvm_amd: kvm_amd: Hyper-V enlightened NPT TLB flush enabled
+Nov 30 20:25:30 8c072a95b0fb kernel: kvm_amd: kvm_amd: Hyper-V Direct TLB Flush enabled
+Nov 30 20:25:30 8c072a95b0fb kernel: kvm_amd: Virtual VMLOAD VMSAVE supported
+Nov 30 20:25:30 8c072a95b0fb kernel: kvm_amd: PMU virtualization is disabled
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_netvsc 7c1e52ec-611f-7c1e-52ec-611f7c1e52ec eth0: VF registering: eth1
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0 eth1: joined to eth0
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(256) RxCqeCmprss(0 basic)
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0 enP54417s1: renamed from eth1
+Nov 30 20:25:30 8c072a95b0fb kernel: MACsec IEEE 802.1AE
+Nov 30 20:25:30 8c072a95b0fb kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+Nov 30 20:25:30 8c072a95b0fb kernel: EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+Nov 30 20:25:30 8c072a95b0fb kernel: EXT4-fs (nvme0n1p13): mounted filesystem 3312e900-936e-4190-941c-35a3a1610664 r/w with ordered data mode. Quota mode: none.
+Nov 30 20:25:30 8c072a95b0fb kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 5 times, consider switching to WQ_UNBOUND
+Nov 30 20:25:30 8c072a95b0fb kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_utils: KVP IC version 4.0
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.097:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=389 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.097:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=385 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.098:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=388 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.098:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=387 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.103:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=393 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.104:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=392 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.105:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=394 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.109:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=397 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070309.109:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Xorg" pid=391 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: /dev/sr0: Can't lookup blockdev
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0 enP54417s1: Link up
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_netvsc 7c1e52ec-611f-7c1e-52ec-611f7c1e52ec eth0: Data path switched to VF: enP54417s1
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+Nov 30 20:25:30 8c072a95b0fb kernel: 8021q: 802.1Q VLAN Support v1.8
+Nov 30 20:25:30 8c072a95b0fb kernel: cfg80211: Loading compiled-in X.509 certificates for regulatory database
+Nov 30 20:25:30 8c072a95b0fb kernel: Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+Nov 30 20:25:30 8c072a95b0fb kernel: Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+Nov 30 20:25:30 8c072a95b0fb kernel: faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+Nov 30 20:25:30 8c072a95b0fb kernel: cfg80211: failed to load regulatory.db
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_netvsc 7c1e52ec-611f-7c1e-52ec-611f7c1e52ec eth0: Data path switched from VF: enP54417s1
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0 mlx5_0: Port: 1 Link DOWN
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0 enP54417s1: Link up
+Nov 30 20:25:30 8c072a95b0fb kernel: hv_netvsc 7c1e52ec-611f-7c1e-52ec-611f7c1e52ec eth0: Data path switched to VF: enP54417s1
+Nov 30 20:25:30 8c072a95b0fb kernel: mlx5_core d491:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+Nov 30 20:25:30 8c072a95b0fb kernel: EXT4-fs (nvme0n1p1): resizing filesystem from 19370235 to 39031035 blocks
+Nov 30 20:25:30 8c072a95b0fb kernel: EXT4-fs (nvme0n1p1): resized filesystem to 39031035
+Nov 30 20:25:30 8c072a95b0fb kernel: ephemeral0: Can't lookup blockdev
+Nov 30 20:25:30 8c072a95b0fb systemd-fstab-generator[865]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 20:25:30 8c072a95b0fb kernel: ephemeral0: Can't lookup blockdev
+Nov 30 20:25:30 8c072a95b0fb kernel: kauditd_printk_skb: 175 callbacks suppressed
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070314.710:186): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1033 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070314.814:187): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1140 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070314.818:188): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1140 comm="systemd-detect-" capability=38  capname="perfmon"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070314.819:189): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1140 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+Nov 30 20:25:30 8c072a95b0fb kernel: block nvme0n1: No UUID available providing old NGUID
+Nov 30 20:25:30 8c072a95b0fb kernel: loop0: detected capacity change from 0 to 8
+Nov 30 20:25:30 8c072a95b0fb kernel: NET: Registered PF_QIPCRTR protocol family
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070315.346:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1271 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: audit: type=1400 audit(1796070315.537:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1348 comm="apparmor_parser"
+Nov 30 20:25:30 8c072a95b0fb kernel: Initializing XFRM netlink socket
+Nov 30 20:25:30 8c072a95b0fb kernel: bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+Nov 30 20:25:30 8c072a95b0fb systemd-fstab-generator[1659]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 20:25:30 8c072a95b0fb kernel: Adding 3145724k swap on /swapfile.  Priority:-1 extents:21 across:69722112k SS
+Nov 30 20:25:30 8c072a95b0fb systemd-fstab-generator[1894]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 20:25:30 8c072a95b0fb systemd-fstab-generator[1964]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 20:25:30 8c072a95b0fb kernel: evm: overlay not supported
+Nov 30 20:25:30 8c072a95b0fb kernel: docker0: port 1(vethf0dd396) entered blocking state
+Nov 30 20:25:30 8c072a95b0fb kernel: docker0: port 1(vethf0dd396) entered disabled state
+Nov 30 20:25:30 8c072a95b0fb kernel: vethf0dd396: entered allmulticast mode
+Nov 30 20:25:30 8c072a95b0fb kernel: vethf0dd396: entered promiscuous mode
+Nov 30 20:25:30 8c072a95b0fb kernel: eth0: renamed from vethdf963d8
+Nov 30 20:25:30 8c072a95b0fb kernel: docker0: port 1(vethf0dd396) entered blocking state
+Nov 30 20:25:30 8c072a95b0fb kernel: docker0: port 1(vethf0dd396) entered forwarding state
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd 239 (239-82.el8_10.19) running in system mode. (+PAM +AUDIT +SELINUX +IMA -APPARMOR +SMACK +SYSVINIT +UTMP +LIBCRYPTSETUP +GCRYPT +GNUTLS +ACL +XZ +LZ4 +SECCOMP +BLKID +ELFUTILS +KMOD +IDN2 -IDN +PCRE2 default-hierarchy=legacy)
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Detected virtualization microsoft.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Detected architecture x86-64.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Set hostname to <8c072a95b0fb>.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Initializing machine ID from random generator.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Dispatch Password Requests to Console Directory Watch.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on initctl Compatibility Named Pipe.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Set up automount Arbitrary Executable File Formats File System Automount Point.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on Journal Socket (/dev/log).
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Swap.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Local File Systems.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Remote File Systems.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on Process Core Dump Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Network is Online.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Forward Password Requests to Wall Directory Watch.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Paths.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Slices.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on Journal Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Rebuild Journal Catalog...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Create System Users...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting Kernel Debug File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Apply Kernel Variables...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Rebuild Dynamic Linker Cache...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Journal Service...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounting Kernel Configuration File System...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Rebuild Journal Catalog.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Create System Users.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounted Kernel Debug File System.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Apply Kernel Variables.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Mounted Kernel Configuration File System.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Rebuild Dynamic Linker Cache.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Update is Completed...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Update is Completed.
+Nov 30 20:25:30 8c072a95b0fb systemd-journald[27]: Journal started
+Nov 30 20:25:30 8c072a95b0fb systemd-journald[27]: Runtime journal (/run/log/journal/11951cdff8064d06a2df49a456ff0e57) is 8.0M, max 799.1M, 791.1M free.
+Nov 30 20:25:30 8c072a95b0fb systemd-sysctl[25]: Couldn't write 'fq_codel' to 'net/core/default_qdisc', ignoring: No such file or directory
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Journal Service.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Flush Journal to Persistent Storage...
+Nov 30 20:25:30 8c072a95b0fb systemd-journald[27]: Runtime journal (/run/log/journal/11951cdff8064d06a2df49a456ff0e57) is 8.0M, max 799.1M, 791.1M free.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Flush Journal to Persistent Storage.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Create Volatile Files and Directories...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Create Volatile Files and Directories.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Update UTMP about System Boot/Shutdown...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Update UTMP about System Boot/Shutdown.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target System Initialization.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Listening on D-Bus System Message Bus Socket.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Sockets.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Daily Cleanup of Temporary Directories.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Basic ***
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Permit User Sessions...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started D-Bus System Message Bus.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started dnf makecache --timer.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Timers.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Permit User Sessions.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Reached target Multi-User System.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Starting Update UTMP about System Runlevel Changes...
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Started Update UTMP about System Runlevel Changes.
+Nov 30 20:25:30 8c072a95b0fb systemd[1]: Startup finished in 25.864s (kernel) + 132ms (userspace) = 25.996s.
+Nov 30 20:25:53 8c072a95b0fb kernel: hv_balloon: Max. dynamic memory size: 16384 MB
+Nov 30 20:26:04 8c072a95b0fb dbus-daemon[34]: [system] Reloaded configuration
+Nov 30 20:26:04 8c072a95b0fb dbus-daemon[34]: [system] Reloaded configuration
+Nov 30 20:26:14 8c072a95b0fb systemd[1]: Reloading.
+Nov 30 20:26:14 8c072a95b0fb groupadd[662]: group added to /etc/group: name=dirsrv, GID=389
+Nov 30 20:26:14 8c072a95b0fb groupadd[662]: group added to /etc/gshadow: name=dirsrv
+Nov 30 20:26:14 8c072a95b0fb groupadd[662]: new group: name=dirsrv, GID=389
+Nov 30 20:26:14 8c072a95b0fb useradd[670]: new user: name=dirsrv, UID=389, GID=389, home=/usr/share/dirsrv, shell=/sbin/nologin
+Nov 30 20:26:14 8c072a95b0fb systemd[1]: Reloading.
+Nov 30 20:26:19 8c072a95b0fb ansible-ansible.legacy.stat[739]: Invoked with path=/tmp/mrak.inf follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Nov 30 20:26:20 8c072a95b0fb ansible-ansible.legacy.copy[742]: Invoked with dest=/tmp/mrak.inf mode=u=rw,go= src=/root/.ansible/tmp/ansible-tmp-1796070379.7138033-729-176319674170532/.source.inf _original_basename=.39x29t2b follow=False checksum=c42a46655e369c37f4195533eadcb4f41f71dfe4 backup=False force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
+Nov 30 20:26:20 8c072a95b0fb ansible-ansible.legacy.command[755]: Invoked with cmd=dscreate from-file /tmp/mrak.inf creates=/etc/dirsrv/slapd-mrak _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True _raw_params=None argv=None chdir=None executable=None removes=None stdin=None
+Nov 30 20:26:20 8c072a95b0fb kernel: audit: type=1400 audit(1796070380.731:192): apparmor="DENIED" operation="open" class="file" profile="systemd-detect-virt" name="/proc/759/stat" pid=3220 comm="systemd-detect-" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+Nov 30 20:26:20 8c072a95b0fb kernel: audit: type=1400 audit(1796070380.731:193): apparmor="DENIED" operation="open" class="file" profile="systemd-detect-virt" name="/proc/1/sched" pid=3220 comm="systemd-detect-" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+Nov 30 20:26:20 8c072a95b0fb kernel: audit: type=1400 audit(1796070380.731:194): apparmor="DENIED" operation="open" class="file" profile="systemd-detect-virt" name="/proc/cmdline" pid=3220 comm="systemd-detect-" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+Nov 30 20:26:20 8c072a95b0fb kernel: audit: type=1400 audit(1796070380.731:195): apparmor="DENIED" operation="open" class="file" profile="systemd-detect-virt" name="/proc/1/sched" pid=3220 comm="systemd-detect-" requested_mask="r" denied_mask="r" fsuid=0 ouid=0
+Nov 30 20:26:20 8c072a95b0fb systemd[1]: Reloading.
+Nov 30 20:26:20 8c072a95b0fb systemd[1]: Created slice system-dirsrv.slice.
+Nov 30 20:26:20 8c072a95b0fb systemd[1]: Starting 389 Directory Server mrak....
+Nov 30 20:26:20 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:20.890876770 +0000] - NOTICE - slapd_system_isFIPS - Can not access /proc/sys/crypto/fips_enabled - assuming FIPS is OFF
+Nov 30 20:26:20 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:20.891728292 +0000] - NOTICE - slapd_system_isFIPS - Can not access /proc/sys/crypto/fips_enabled - assuming FIPS is OFF
+Nov 30 20:26:20 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:20.946154804 +0000] - NOTICE - slapd_system_isFIPS - Can not access /proc/sys/crypto/fips_enabled - assuming FIPS is OFF
+Nov 30 20:26:20 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:20.961885712 +0000] - INFO - main - 389-Directory/1.4.3.39 B2026.294.1932 starting up
+Nov 30 20:26:20 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:20.962172136 +0000] - INFO - main - Setting the maximum file descriptor limit to: 262144
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.081670776 +0000] - INFO - PBKDF2_SHA256 - Based on CPU performance, chose 3000 rounds
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.098633671 +0000] - INFO - bdb_config_upgrade_dse_info - create config entry from old config
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.101848970 +0000] - NOTICE - ldbm_back_start - found 16366632k physical memory
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.102120532 +0000] - NOTICE - ldbm_back_start - found 15240212k available
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.102340889 +0000] - NOTICE - ldbm_back_start - cache autosizing: db cache: 1022914k
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.102629968 +0000] - NOTICE - ldbm_back_start - total cache size: 1047464448 B;
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.103144671 +0000] - ERR - no_diskspace - No enough space left on device (/dev/shm/slapd-mrak) (67084288 bytes); at least 1152210892 bytes space is needed for db region files
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.103376976 +0000] - ERR - ldbm_back_start - Failed to init database, err=28 No space left on device
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.103576531 +0000] - ERR - plugin_dependency_startall - Failed to start database plugin ldbm database
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.105438993 +0000] - CRIT - dblayer_setup - dblayer_init failed
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.105696736 +0000] - ERR - ldbm_back_start - Failed to setup dblayer
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.105914328 +0000] - ERR - plugin_dependency_startall - Failed to start database plugin ldbm database
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.106099122 +0000] - ERR - plugin_dependency_startall - Failed to resolve plugin dependencies
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.106286570 +0000] - ERR - plugin_dependency_startall - object plugin Roles Plugin is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.106479256 +0000] - ERR - plugin_dependency_startall - accesscontrol plugin ACL Plugin is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.106662107 +0000] - ERR - plugin_dependency_startall - preoperation plugin ACL preoperation is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.106849695 +0000] - ERR - plugin_dependency_startall - object plugin Class of Service is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.107049842 +0000] - ERR - plugin_dependency_startall - object plugin Views is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.107249098 +0000] - ERR - plugin_dependency_startall - betxnpreoperation plugin 7-bit check is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.107422074 +0000] - ERR - plugin_dependency_startall - preoperation plugin Account Usability Plugin is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.107616633 +0000] - ERR - plugin_dependency_startall - betxnpreoperation plugin Auto Membership Plugin is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.107798663 +0000] - ERR - plugin_dependency_startall - preoperation plugin deref is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.107980943 +0000] - ERR - plugin_dependency_startall - preoperation plugin HTTP Client is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.108178135 +0000] - ERR - plugin_dependency_startall - betxnpreoperation plugin Linked Attributes is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.108355589 +0000] - ERR - plugin_dependency_startall - betxnpreoperation plugin Managed Entries is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.108536056 +0000] - ERR - plugin_dependency_startall - object plugin Multimaster Replication Plugin is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.108711106 +0000] - ERR - plugin_dependency_startall - extendedop plugin whoami is not started
+Nov 30 20:26:21 8c072a95b0fb ns-slapd[784]: [30/Nov/2026:20:26:21.108895659 +0000] - ERR - plugin_dependency_startall - database plugin ldbm database is not started
+Nov 30 20:26:21 8c072a95b0fb systemd[1]: ***@***: Main process exited, code=exited, status=1/FAILURE
+Nov 30 20:26:21 8c072a95b0fb systemd[1]: ***@***: Failed with result 'exit-code'.
+Nov 30 20:26:21 8c072a95b0fb systemd[1]: Failed to start 389 Directory Server mrak..
