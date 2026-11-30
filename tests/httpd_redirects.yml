@@ -6,8 +6,10 @@
 # with test data and the result is checked: no PostfixAdmin document root and
 # no LDAP login any more, a permanent redirect to the Kolab web admin, the
 # certificate lines kept, and the tasks that render the two files and create
-# the DNS records of the old address are active. Run it from the root of the
-# repository:
+# the DNS records of the old address are active. A second play checks that
+# the removed PostfixAdmin files stay removed and that the cleaned files do
+# not mention PostfixAdmin any more; the lists grow with every removal step.
+# Run it from the root of the repository:
 #   ansible-playbook -i case_httpd, -c local tests/httpd_redirects.yml
 - name: Render and check the Apache configs of the old PostfixAdmin address
   hosts: case_httpd
@@ -80,3 +82,34 @@
           - >-
             tasks_text.splitlines() | select('equalto', '    - postfixadmin')
             | list | length == 6
+
+- name: Check that the removed PostfixAdmin files stay removed
+  hosts: case_httpd
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    removed_paths:
+      - files/fail2ban/postfixadmin.conf
+    clean_files:
+      - tasks/security/fail2ban.yml
+  tasks:
+    - name: Look for the removed files
+      ansible.builtin.stat:
+        path: "{{ role_dir }}/{{ item }}"
+      loop: "{{ removed_paths }}"
+      register: removed_stat
+    - name: Check that none of them exists
+      ansible.builtin.assert:
+        that:
+          - >-
+            removed_stat.results | map(attribute='stat.exists') | select
+            | list | length == 0
+    - name: Check that the cleaned files do not mention PostfixAdmin
+      vars:
+        text: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/' ~ item) | lower }}
+      ansible.builtin.assert:
+        that:
+          - "'postfixadmin' not in text"
+      loop: "{{ clean_files }}"
