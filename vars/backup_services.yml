@@ -1,0 +1,45 @@
+---
+# The backup services that archive paths with tar. tasks/backups.yml loads
+# this file and renders templates/systemd/tarball-backup.service.j2 for every
+# entry; tests/backups_functional.yml reads the same file, so the role and its
+# test cannot drift apart. Fields: name (backup directory and unit name),
+# paths (archived with a trailing *), service (the backup waits for the unit),
+# unit (the unit name if it differs from name), mboxlist_dump (dump the Cyrus
+# mailbox list before the archive).
+backup_tarball_services:
+  - name: opendkim
+    service: true
+    paths:
+      - /etc/opendkim
+      - /etc/opendkim.conf
+  - name: opendmarc
+    service: true
+    paths:
+      - /etc/opendmarc
+      - /etc/opendmarc.conf
+  - name: horde
+    paths:
+      - /etc/horde
+  - name: dovecot
+    service: true
+    paths:
+      - /etc/dovecot
+  - name: postfix
+    service: true
+    paths:
+      - /etc/postfix
+      - /etc/mail/postfixadmin
+      - /var/vmail
+  - name: ssl
+    paths:
+      - /etc/letsencrypt
+  - name: pdns
+    service: true
+    paths:
+      - /etc/pdns
+      - /etc/pdns-recursor
+      - /etc/dnsdist
+  - name: wg_vpn
+    service: true
+    paths:
+      - /etc/wireguard
