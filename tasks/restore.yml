@@ -29,7 +29,7 @@
       item.key in backup_restore_include
     - vars[item.key ~ '_backup_path'] is not defined
   ansible.builtin.set_fact:
-    "{{ item.key }}_backup_path": "{{ item.value }}"
+    "{{ item.key }}_backup_path": "{{ item.value }}" # noqa var-naming[no-jinja]
     mailserver_auto_restored: "{{ mailserver_auto_restored + [item.key] }}"
   loop: "{{ mailserver_backup_archives | default({}) | dict2items }}"
   loop_control:
