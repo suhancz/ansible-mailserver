@@ -19,7 +19,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19, #22 and #23 merged; its `main` was green at b6edb96 (lint and tests read), the run of 91691cc is unread.
-- PostfixAdmin (2026-11-30, d1335f5, CI green): the old address redirects to the Kolab web admin, tested as text only; the removal of the rest is open, see [role](todo/role.md).
+- PostfixAdmin (2026-11-30, cb1a462, tests green, lint unread): the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested); the removal of the rest is open, see [role](todo/role.md).
 
 ## Categories
 
@@ -68,6 +68,7 @@ State in progress, done 0, in progress 3, to do 3:
 - 2026-11-30: the `AGENTS.md` item in the instructions category is closed without proof for the files not yet read for plain-text mentions of `TODO.md` and `todo/` ([instructions](todo/instructions.md), detail in [the detail file](todo/instructions-agents-md.md))
 - 2026-11-30: the redirect configs of the old PostfixAdmin address keep the old file names, `templates/httpd/postfixadmin.conf.j2` and `postfixadmin-le-ssl.conf.j2` ([role](todo/role.md))
 - 2026-11-30: backups come first, in this order: confirm backup and restore on the current `main` for everything through Ansible, with test cases in the preferred OS containers, released from `main` as 2.7.0; merge the relevant parts into `feature/kolab` and check them here; then Horde and Dovecot backups must be compatible with the Kolab and Cyrus restore or be convertible, also checked here ([backups](todo/backups.md))
+- 2026-11-30: redirects and links to old services exist only on a server where the old service existed before, not on new deployments; this holds for every migration in the repository, with a detection fact and a test on a clean host and an old host ([migration](todo/migration.md), first case in [role](todo/role.md))
 
 ## Open decisions
 
