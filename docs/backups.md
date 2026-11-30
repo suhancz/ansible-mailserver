@@ -85,7 +85,7 @@ You can change the behavior with three variables:
 Give the role the path of the photo. For example, to bring back the whole
 Postfix photo:
 
-```
+```bash
 ansible-playbook site.yml -e postfix_backup_path=/backup/postfix/postfix-2026-11-30T00:00+01:00.tar.bz2
 ```
 
