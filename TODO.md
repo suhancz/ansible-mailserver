@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 69, in progress 15, to do 69 (153 in total)
+- Items: done 70, in progress 14, to do 69 (153 in total)
 - Categories: done 1, in progress 8, not started 1
 
 ## Goal
@@ -19,7 +19,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19, #22 and #23 merged; its `main` was green at b6edb96 (lint and tests read), the run of 91691cc is unread.
-- PostfixAdmin (2026-11-30, 06727e6): tests green on 3626324 (`httpd-redirects` `ok=26 failed=0`); lint of 3626324 failed only on textlint with three terminology errors (two in my own notes about the first error, one older in `todo/migration.md`), fixed afterwards, result unread; the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested); the commented leftovers are removed; the removal of the rest is open, see [role](todo/role.md).
+- PostfixAdmin (2026-11-30, ddde3dc): removal closed by the owner without server proof; the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested in CI on 3626324 and 297500e); the install task, templates, schema and Postfix SQL maps are deleted; CI and lint of ddde3dc unread; old PostfixAdmin databases, users and directories on existing servers are not cleaned; see [role](todo/role.md).
 
 ## Categories
 
@@ -50,7 +50,7 @@ State in progress, done 4, in progress 0, to do 12:
 State in progress, done 12, in progress 1, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
-State in progress, done 0, in progress 3, to do 3:
+State in progress, done 1, in progress 2, to do 3:
 [role: items from the start](todo/role.md)
 
 ## Decisions of the owner
@@ -62,7 +62,7 @@ State in progress, done 0, in progress 3, to do 3:
 - 2026-11-28: read `ai-agent-config` first, local overrides in `AGENTS.md` win, no copies of shared rules here ([instructions](todo/instructions.md))
 - 2026-11-29: the lint items listed in [closed work](todo/closed.md) are closed without CI proof ([lint](todo/lint.md))
 - 2026-11-29: take only the shared logging helpers, the link check and their tests from `ai-agent-config`; keep the tab copy of the publishing helper ([lint](todo/lint.md))
-- 2026-11-29: remove PostfixAdmin from `feature/kolab` without changing `main` (pending, `025bf25`). Redirect the old Apache admin URL to Kolab admin and apply the admin-page IP restrictions from `main` to both URLs. Verify access from allowed and disallowed clients. Fetchmail was configured on `main`; live use and Kolab parity remain unverified ([role](todo/role.md)).
+- 2026-11-29: remove PostfixAdmin from `feature/kolab` without changing `main`. Redirect the old Apache admin URL to Kolab admin and apply the admin-page IP restrictions from `main` to both URLs. Verify access from allowed and disallowed clients. Fetchmail was configured on `main`; live use and Kolab parity remain unverified ([role](todo/role.md)).
 - 2026-11-29: work through the todo list, items in progress first, always the lowest hanging fruit; no new tasks of the agent's own unless explicitly necessary
 - 2026-11-29: the `setup-kolab` password arguments stay as they are; not raised again on this branch; a linter exception says no better way was found now and the current way works (decision in `memory/MEMORY.md`)
 - 2026-11-30: the `AGENTS.md` item in the instructions category is closed without proof for the files not yet read for plain-text mentions of `TODO.md` and `todo/` ([instructions](todo/instructions.md), detail in [the detail file](todo/instructions-agents-md.md))
@@ -70,6 +70,7 @@ State in progress, done 0, in progress 3, to do 3:
 - 2026-11-30: backups come first, in this order: confirm backup and restore on the current `main` for everything through Ansible, with test cases in the preferred OS containers, released from `main` as 2.7.0; merge the relevant parts into `feature/kolab` and check them here; then Horde and Dovecot backups must be compatible with the Kolab and Cyrus restore or be convertible, also checked here ([backups](todo/backups.md))
 - 2026-11-30: redirects and links to old services exist only on a server where the old service existed before, not on new deployments; this holds for every migration in the repository, with a detection fact and a test on a clean host and an old host ([migration](todo/migration.md), first case in [role](todo/role.md))
 - 2026-11-30: `tasks/mariadb/fill_mariadb_data.yml` stays in the role even without a caller after the PostfixAdmin removal, because it may be useful for the backup restore ([backups](todo/backups.md), [role](todo/role.md))
+- 2026-11-30: everything PostfixAdmin is removed except the conditional redirect, including the `postfix-mysql` package, and the removal item is closed without server proof ([role](todo/role.md))
 
 ## Open decisions
 
@@ -85,7 +86,7 @@ Each is an item in its category file; none is a new item.
 
 ## Findings of the task file review
 
-2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`), later also `ldap/add_admin_user_to_ldap_groups.yml` and `backups/restore_service_tarball_backup.yml`. Not read (44 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`), `mariadb` 3, `httpd` 2 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`.
+2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`), later also `ldap/add_admin_user_to_ldap_groups.yml` and `backups/restore_service_tarball_backup.yml`. Not read then (44 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`, the last one deleted on 2026-11-30), `mariadb` 3, `httpd` 2 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`.
 
 Likely bugs:
 
@@ -103,7 +104,7 @@ Secrets and security:
 Leftovers and checks:
 
 - `mail/spamassassin.yml` assumes Dovecot-era paths and tools (`/var/vmail`, `--username=vmail`, `/var/mail/SpamToJunk.sieve`, `sievec`); belongs to the Cyrus sieve item in [role](todo/role.md); the Razor registration commands run on every play
-- dead code: `mail/postfixadmin.yml` is commented out of `main.yml` (removal tracked in [role](todo/role.md)), the commented SQL block in `mail/postfix.yml`, the commented `dsconf` blocks in `ldap/main.yml`, a `TODO` in `kolab/add_kolab_user.yml`
+- dead code: the commented `dsconf` blocks in `ldap/main.yml` and a `TODO` in `kolab/add_kolab_user.yml`; the PostfixAdmin install task and the commented SQL block in `mail/postfix.yml` were removed on 2026-11-30 (see [role](todo/role.md))
 - order: Kolab runs before `mail/postfix.yml`, so `postconf -e` may overwrite what Kolab set in `main.cf`; check on a server
 - `kolab/add_kolab_user.yml` still writes `mail` and `alias` from `user.name` and `user.aliases`, not from the generated addresses (open item in [addresses](todo/addresses.md))
 
