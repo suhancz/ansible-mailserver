@@ -1,13 +1,10 @@
 ---
 # Extracts a tarball. With restore_include only the listed members that the
 # archive contains are extracted; an empty restore_include extracts everything.
+# unarchive in check mode returns no file list, so tar lists the members.
 - name: "List the members of {{ restore_archive }}" # noqa name[template] we need to be informative, even if we deviate from the standards
-  ansible.builtin.unarchive:
-    src: "{{ restore_archive }}"
-    dest: /
-    remote_src: yes
-    list_files: yes
-  check_mode: yes
+  # yamllint disable-line rule:line-length
+  ansible.builtin.command: "tar -tf {{ restore_archive | quote }}" # noqa command-instead-of-module
   register: restore_members
   changed_when: false
   when: restore_include | default([]) | length > 0
@@ -19,7 +16,7 @@
     restore_found: "{{ restore_found + [item] }}"
   loop: "{{ restore_include | default([]) }}"
   when: >-
-    restore_members.files |
+    restore_members.stdout_lines |
     select('match', '^' ~ (item | regex_escape) ~ '(/|$)') | list | length > 0
 - name: "Extract {{ restore_archive }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   when: restore_include | default([]) | length == 0 or restore_found | length > 0
