@@ -20,6 +20,9 @@
   loop: "{{ users }}"
   no_log: yes
   tags: always
+- name: Back up the existing services and take them offline
+  ansible.builtin.import_tasks: backup_before_deploy.yml
+  tags: always
 - name: Configure OS
   ansible.builtin.import_tasks: os.yml
   tags: os

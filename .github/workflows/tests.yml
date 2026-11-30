@@ -56,9 +56,19 @@ jobs:
           if-no-files-found: error
 
   systemd:
-    name: Backups and restores in a systemd container on AlmaLinux 8
+    name: ${{ matrix.title }} in a systemd container on AlmaLinux 8
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backups-functional
+            title: Backups and restores of the tarball services
+            playbook: tests/backups_functional.yml
+          - name: backup-before-deploy
+            title: Backup and stop before a deploy
+            playbook: tests/backup_before_deploy.yml
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -72,11 +82,12 @@ jobs:
         # python3.12, which AlmaLinux 8 provides.
         env:
           TEST_SCRIPT: |
+            export ANSIBLE_ROLES_PATH=/roles
             dnf -y install python3.12 python3.12-pip tar bzip2 findutils
             python3.12 -m pip install --upgrade pip ansible-core
             ansible-playbook -v -i case_container, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
-              tests/backups_functional.yml
+              ${{ matrix.playbook }}
         run: |
           set -o pipefail
           mkdir -p result
@@ -95,22 +106,22 @@ jobs:
             echo "systemd state: ${state}"
             docker exec -w /roles/ansible_mailserver mrak \
               bash -euxc "$TEST_SCRIPT"
-          } 2>&1 | tee result/test-backups-functional.log
+          } 2>&1 | tee result/test-${{ matrix.name }}.log
       - name: Add the journal of the container to the log
         if: ${{ always() }}
         shell: bash
         run: |
           mkdir -p result
-          touch result/test-backups-functional.log
+          touch result/test-${{ matrix.name }}.log
           {
             echo
             echo '=== journal of the container (last 300 lines) ==='
             docker exec mrak journalctl --no-pager -n 300 || true
-          } >> result/test-backups-functional.log 2>&1
+          } >> result/test-${{ matrix.name }}.log 2>&1
       - name: Upload the log
         if: ${{ always() }}
         uses: actions/upload-artifact@main
         with:
-          name: test-backups-functional-result
-          path: result/test-backups-functional.log
+          name: test-${{ matrix.name }}-result
+          path: result/test-${{ matrix.name }}.log
           if-no-files-found: error

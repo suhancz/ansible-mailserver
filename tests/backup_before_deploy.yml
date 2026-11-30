@@ -1,0 +1,202 @@
+---
+# Test of the step that backs up the existing services before a deploy and
+# stops them (tasks/backup_before_deploy.yml). It runs in a container with
+# systemd as PID 1 (job "Backup and stop before a deploy" of
+# .github/workflows/tests.yml) and uses the role from ANSIBLE_ROLES_PATH.
+# Three cases run in this order: a machine without any of the services (nothing
+# happens), a machine with the services (every service is backed up, the units
+# are stopped, no *_backup_path variable is set) and a failing backup (the run
+# stops before any service is stopped). MariaDB and LDAP are not covered here
+# (they need real servers). Never run this on a real server: it writes to /etc
+# and /var. Run it as root:
+#   export ANSIBLE_ROLES_PATH=/roles
+#   ansible-playbook -i case_container, -c local tests/backup_before_deploy.yml
+- name: Back up and stop the existing services before the changes
+  hosts: case_container
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../vars/backup_services.yml
+  vars:
+    marker: backup-test-marker
+    mailserver_hostname: mrak
+    mailserver_no_log: false
+    mariabackup_password: not-a-secret-test-value
+    users:
+      - name: bob
+    dummy_units:
+      - postfix
+      - dovecot
+      - opendmarc
+      - opendkim
+      - vsftpd
+      - pdns
+      - wg_vpn
+    sample_files:
+      postfix:
+        - /etc/postfix/main.cf
+        - /var/vmail/example.org/bob/Maildir/cur/1
+      dovecot:
+        - /etc/dovecot/dovecot.conf
+      opendmarc:
+        - /etc/opendmarc/ignore.hosts
+      opendkim:
+        - /etc/opendkim/KeyTable
+      vsftpd:
+        - /etc/vsftpd/vsftpd.conf
+        - /home/bob/ftp/hello.txt
+      pdns:
+        - /etc/pdns/pdns.conf
+      wg_vpn:
+        - /etc/wireguard/wg0.conf
+      horde:
+        - /etc/horde/conf.php
+      ssl:
+        - /etc/letsencrypt/live/example.org/fullchain.pem
+  tasks:
+    - name: Run the step on a machine without any of the services
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backup_before_deploy.yml
+    - name: Look for the backup service of postfix
+      ansible.builtin.stat:
+        path: /etc/systemd/system/postfix-backup.service
+      register: fresh_unit
+    - name: Check that nothing was done on the machine without services
+      ansible.builtin.assert:
+        that:
+          - mailserver_existing_services | length == 0
+          - not mailserver_backup_created
+          - mailserver_backup_archives | length == 0
+          - not fresh_unit.stat.exists
+    - name: Install a dummy service for every unit
+      ansible.builtin.copy:
+        dest: "/etc/systemd/system/{{ item }}.service"
+        content: |
+          [Unit]
+          Description=Dummy service for the backup test
+          [Service]
+          ExecStart=/usr/bin/sleep infinity
+          [Install]
+          WantedBy=multi-user.target
+        owner: root
+        group: root
+        mode: u=rw,go=r
+      loop: "{{ dummy_units }}"
+    - name: Create the directories of the sample files
+      ansible.builtin.file:
+        path: "{{ item.1 | dirname }}"
+        state: directory
+        mode: u=rwx,go=rx
+      loop: "{{ sample_files | dict2items | subelements('value') }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Create the sample files
+      ansible.builtin.copy:
+        dest: "{{ item.1 }}"
+        content: "{{ marker }} {{ item.0.key }}\n"
+        mode: u=rw,go=r
+      loop: "{{ sample_files | dict2items | subelements('value') }}"
+      loop_control:
+        label: "{{ item.1 }}"
+    - name: Start the dummy services
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        daemon_reload: true
+        state: started
+      loop: "{{ dummy_units }}"
+    - name: Run the step on a machine with the services
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backup_before_deploy.yml
+    - name: Check that every service was found and backed up
+      ansible.builtin.assert:
+        that:
+          - >-
+            mailserver_existing_services | map(attribute='name') | sort ==
+            sample_files.keys() | list | sort
+          - mailserver_backup_created
+          - >-
+            mailserver_backup_archives.keys() | list | sort ==
+            sample_files.keys() | list | sort
+    - name: List the content of the new backups
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "tar tjf {{ item.value }}" # noqa command-instead-of-module
+      changed_when: false
+      loop: "{{ mailserver_backup_archives | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: new_listings
+    - name: Check that every backup holds the sample files
+      ansible.builtin.assert:
+        that:
+          - >-
+            sample_files[item.item.key] | map('regex_replace', '^/', '') |
+            list | difference(item.stdout_lines) | length == 0
+        fail_msg: >-
+          The backup of {{ item.item.key }} misses sample files: {{
+          item.stdout_lines }}
+      loop: "{{ new_listings.results }}"
+      loop_control:
+        label: "{{ item.item.key }}"
+    - name: Look for the state of the dummy services
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ dummy_units }}"
+      register: units_after
+    - name: Check that the services are stopped
+      ansible.builtin.assert:
+        that:
+          - item.stdout != 'active'
+      loop: "{{ units_after.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Check that no variable of the restore block was set
+      ansible.builtin.assert:
+        that:
+          - vars[item ~ '_backup_path'] is not defined
+      loop: "{{ sample_files.keys() | list }}"
+    - name: Start the dummy services again
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+      loop: "{{ dummy_units }}"
+    - name: Remove the backup directory of postfix
+      ansible.builtin.file:
+        path: /backup/postfix
+        state: absent
+    - name: Put a file where the backup directory of postfix has to be
+      ansible.builtin.copy:
+        dest: /backup/postfix
+        content: "not a directory\n"
+        mode: u=rw,go=r
+    - name: Run the step with a backup that fails
+      block:
+        - name: Run the step
+          ansible.builtin.include_role:
+            name: ansible_mailserver
+            tasks_from: backup_before_deploy.yml
+        - name: Note that the step did not stop
+          ansible.builtin.set_fact:
+            step_stopped: false
+      rescue:
+        - name: Note that the step stopped
+          ansible.builtin.set_fact:
+            step_stopped: true
+    - name: Look for the state of the services after the failure
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ dummy_units }}"
+      register: units_failed
+    - name: Check that the run stopped before any service was stopped
+      ansible.builtin.assert:
+        that:
+          - step_stopped
+          - item.stdout == 'active'
+      loop: "{{ units_failed.results }}"
+      loop_control:
+        label: "{{ item.item }}"

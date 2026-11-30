@@ -1,5 +1,5 @@
 ---
-# The backup services that archive paths with tar. tasks/backups.yml loads
+# The backup services that archive paths with tar. tasks/backup_units.yml loads
 # this file and renders templates/systemd/tarball-backup.service.j2 for every
 # entry; tests/backups_functional.yml reads the same file, so the role and its
 # test cannot drift apart. Fields: name (backup directory and unit name),
@@ -43,3 +43,42 @@ backup_tarball_services:
     service: true
     paths:
       - /etc/wireguard
+
+# Every service that is backed up before a deploy (tasks/backup_before_deploy.yml).
+# name is the name of the backup service (<name>-backup.service), detect is a
+# path that exists only if the service was set up before, unit is the systemd
+# unit that is stopped after the backup (none for plain files). The order is
+# the order of the backups and of stopping: the front-ends first, the
+# databases last.
+backup_predeploy_services:
+  - name: postfix
+    unit: postfix
+    detect: /etc/postfix
+  - name: dovecot
+    unit: dovecot
+    detect: /etc/dovecot
+  - name: opendmarc
+    unit: opendmarc
+    detect: /etc/opendmarc
+  - name: opendkim
+    unit: opendkim
+    detect: /etc/opendkim
+  - name: vsftpd
+    unit: vsftpd
+    detect: /etc/vsftpd
+  - name: pdns
+    unit: pdns
+    detect: /etc/pdns
+  - name: wg_vpn
+    unit: wg_vpn
+    detect: /etc/wireguard
+  - name: horde
+    detect: /etc/horde
+  - name: ssl
+    detect: /etc/letsencrypt
+  - name: ldap
+    unit: "dirsrv@{{ mailserver_hostname }}"
+    detect: "/etc/dirsrv/slapd-{{ mailserver_hostname }}"
+  - name: mariadb
+    unit: mariadb
+    detect: /var/lib/mysql
