@@ -1,0 +1,105 @@
+---
+# The backup services that archive paths with tar. tasks/backup_units.yml loads
+# this file and renders templates/systemd/tarball-backup.service.j2 for every
+# entry; tests/backups_functional.yml reads the same file, so the role and its
+# test cannot drift apart. Fields: name (backup directory and unit name),
+# paths (archived with a trailing *), service (the backup waits for the unit),
+# unit (the unit name if it differs from name), mboxlist_dump (dump the Cyrus
+# mailbox list before the archive).
+backup_tarball_services:
+  - name: opendkim
+    service: true
+    paths:
+      - /etc/opendkim
+      - /etc/opendkim.conf
+  - name: opendmarc
+    service: true
+    paths:
+      - /etc/opendmarc
+      - /etc/opendmarc.conf
+  - name: horde
+    paths:
+      - /etc/horde
+  - name: dovecot
+    service: true
+    paths:
+      - /etc/dovecot
+  - name: postfix
+    service: true
+    paths:
+      - /etc/postfix
+      - /etc/mail/postfixadmin
+      - /var/vmail
+  - name: ssl
+    paths:
+      - /etc/letsencrypt
+  - name: pdns
+    service: true
+    paths:
+      - /etc/pdns
+      - /etc/pdns-recursor
+      - /etc/dnsdist
+  - name: wg_vpn
+    service: true
+    paths:
+      - /etc/wireguard
+
+# Every service that is backed up before a deploy (tasks/backup_before_deploy.yml).
+# name is the name of the backup service (<name>-backup.service), detect is a
+# path that exists only if the service was set up before, unit is the systemd
+# unit that is stopped after the backup (none for plain files). The order is
+# the order of the backups and of stopping: the front-ends first, the
+# databases last.
+backup_predeploy_services:
+  - name: postfix
+    unit: postfix
+    detect: /etc/postfix
+  - name: dovecot
+    unit: dovecot
+    detect: /etc/dovecot
+  - name: opendmarc
+    unit: opendmarc
+    detect: /etc/opendmarc
+  - name: opendkim
+    unit: opendkim
+    detect: /etc/opendkim
+  - name: vsftpd
+    unit: vsftpd
+    detect: /etc/vsftpd
+  - name: pdns
+    unit: pdns
+    detect: /etc/pdns
+  - name: wg_vpn
+    unit: wg_vpn
+    detect: /etc/wireguard
+  - name: horde
+    detect: /etc/horde
+  - name: ssl
+    detect: /etc/letsencrypt
+  - name: ldap
+    unit: "dirsrv@{{ mailserver_hostname }}"
+    detect: "/etc/dirsrv/slapd-{{ mailserver_hostname }}"
+  - name: mariadb
+    unit: mariadb
+    detect: /var/lib/mysql
+
+# What tasks/restore.yml extracts from the backups made before a deploy: the
+# data and the secrets only, because the configuration files are written by
+# the role itself and a restore would revert them. The paths are the member
+# names of the archives (no leading slash). MariaDB and LDAP are restored
+# completely and are not listed here. A service that is not listed (dovecot,
+# horde, opendmarc, pdns) is not restored automatically. A backup that the
+# caller passes in <name>_backup_path is always restored completely.
+backup_restore_include:
+  postfix:
+    - var/vmail
+  ssl:
+    - etc/letsencrypt
+  opendkim:
+    - etc/opendkim/keys
+  wg_vpn:
+    - "etc/wireguard/{{ wireguard.interface }}.conf"
+    - etc/wireguard/clients
+  vsftpd: >-
+    {{ users | map(attribute='name') | map('regex_replace', '^', 'home/') |
+    map('regex_replace', '$', '/ftp/files') | list }}

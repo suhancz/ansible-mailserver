@@ -20,6 +20,9 @@
   loop: "{{ users }}"
   no_log: yes
   tags: always
+- name: Back up the existing services and take them offline
+  ansible.builtin.import_tasks: backup_before_deploy.yml
+  tags: always
 - name: Configure OS
   ansible.builtin.import_tasks: os.yml
   tags: os
@@ -114,3 +117,6 @@
 - name: Configure fail2ban
   ansible.builtin.import_tasks: fail2ban.yml
   tags: fail2ban
+- name: Restore the backups made before the deploy
+  ansible.builtin.import_tasks: restore.yml
+  tags: always

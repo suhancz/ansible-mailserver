@@ -37,6 +37,11 @@ Role Variables
     public_dns: yes # boolean if the server also should act as a public DNS serving all the relevant records
     reset: no # boolean if mail data found on the server should be overwritten
     forgotten_mariadb_root_password: yes # boolean if MariaDB root password should be reset
+    mailserver_backup_before_deploy: yes # boolean (default yes) if existing services are backed up and stopped before anything is changed
+    mailserver_restore_backups: yes # boolean if the backups made before the deploy are restored after it; default: yes if services existed before the run
+    mailserver_restore_services: # list of services to restore automatically; default: all that were backed up before the deploy
+      - postfix
+      - ssl
     mariadb_backup_path # path to the MariaDB backups
     ldap_backup_path # path to the tarball containing LDAP backups
     opendkim_backup_path # path to the tarball containing OpenDKIM backups
@@ -57,6 +62,14 @@ Role Variables
       allowed_ips: # list of IP addresses to reach via VPN
       keepalive: # VPN keepalive in seconds
     httpd_pam_deny_users: # list of users who shouldn't authenticate against HTTPD using PAM
+
+Backups and restores
+--------------------
+
+The role backs up every service every day, backs up the services that already
+exist before it changes anything, and can restore their data after the deploy.
+A plain-language explanation of the whole flow, with the switches and the
+things to know, is in [docs/backups.md](docs/backups.md).
 
 Example Playbook
 ----------------

@@ -33,9 +33,10 @@ jobs:
 
     ############################################
     # Grant status permission for MULTI_STATUS #
+    # and write access for the lint log        #
     ############################################
     permissions:
-      contents: read
+      contents: write
       packages: read
       statuses: write
 
@@ -64,3 +65,58 @@ jobs:
           DEFAULT_BRANCH: main
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANSIBLE_DIRECTORY: .
+          CREATE_LOG_FILE: true
+          LOG_FILE: super-linter.log
+
+      ###########################################
+      # Publish the masked log on ci-results    #
+      ###########################################
+      - name: Publish the masked lint log
+        # Pull requests from forks only get a read-only token
+        if: >-
+          ${{ always() && (github.event_name != 'pull_request' ||
+          github.event.pull_request.head.repo.full_name == github.repository) }}
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        # Super-linter runs as root in Docker and leaves files of root in the
+        # workspace, so the owner is fixed first and the workspace is only
+        # read. Only the masked log is published; if masking fails, nothing of
+        # the raw log is published.
+        run: |
+          set -eu
+          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" || true
+          out="$(mktemp -d)"
+          if [ -r super-linter.log ]; then
+            source_log=super-linter.log
+          else
+            source_log=/dev/null
+          fi
+          if ! bash tests/mask_log.sh < "$source_log" \
+            > "$out/masked.log"; then
+            echo 'masking failed, log withheld' > "$out/masked.log"
+          fi
+          mkdir "$out/publish-files"
+          {
+            echo "branch: ${BRANCH_NAME}"
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            echo '=== Excerpt: findings of the failed linters ==='
+            awk '/Found errors in/ { show = 1 }
+              /ERRORS FOUND/ { show = 0 }
+              show && !/WARNING/ { print NR ": " $0 }' \
+              "$out/masked.log" | head -n 300 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat "$out/masked.log"
+          } > "$out/publish-files/lint.log"
+          bash tests/publish_ci_log.sh "$out/publish-files" \
+            "Lint results of ${COMMIT_SHA}"
