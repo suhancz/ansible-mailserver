@@ -1,18 +1,18 @@
 result of all tests: failure
 tested commit: 57531ca39b6611f51de2c6f221e517a678dcec95
 branch: feature/kolab-backup-port
-event: push
-run: https://github.com/suhancz/ansible-mailserver/actions/runs/46537611579
+event: pull_request
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/46537732751
 
 === Excerpt: failures and recap ===
-9:systemd state: running
-143:[ERROR]: Unable to retrieve file contents. Could not find or access '/roles/ansible_mailserver/tests/backup_units.yml' on the Ansible Controller: [Errno 2] No such file or directory: '/roles/ansible_mailserver/tests/backup_units.yml' If you are using a module and expect the file to exist on the remote, see the remote_src option.
-144:fatal: [case_container]: FAILED! => {"changed": false, "msg": "Unable to retrieve file contents. Could not find or access '/roles/ansible_mailserver/tests/backup_units.yml' on the Ansible Controller: [Errno 2] No such file or directory: '/roles/ansible_mailserver/tests/backup_units.yml'"}
-146:PLAY RECAP *********************************************************************
-147:case_container             : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
-453:=== dirsrv units ===
-456:=== dirsrv error logs ===
-457:tail: cannot open '/var/log/dirsrv/slapd-*/errors' for reading: No such file or directory
+10:systemd state: running
+144:[ERROR]: Unable to retrieve file contents. Could not find or access '/roles/ansible_mailserver/tests/backup_units.yml' on the Ansible Controller: [Errno 2] No such file or directory: '/roles/ansible_mailserver/tests/backup_units.yml' If you are using a module and expect the file to exist on the remote, see the remote_src option.
+145:fatal: [case_container]: FAILED! => {"changed": false, "msg": "Unable to retrieve file contents. Could not find or access '/roles/ansible_mailserver/tests/backup_units.yml' on the Ansible Controller: [Errno 2] No such file or directory: '/roles/ansible_mailserver/tests/backup_units.yml'"}
+147:PLAY RECAP *********************************************************************
+148:case_container             : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   
+454:=== dirsrv units ===
+457:=== dirsrv error logs ===
+458:tail: cannot open '/var/log/dirsrv/slapd-*/errors' for reading: No such file or directory
 
 === Full log (masked) ===
 Unable to find image 'quay.io/almalinuxorg/8-init:latest' locally
@@ -22,14 +22,15 @@ latest: Pulling from almalinuxorg/8-init
 5e0bd5095ea2: Pull complete
 Digest: sha256:15b41e7b938c647abf35cf2b6557e2a56206a6c1585658876271bfe28b18373e
 Status: Downloaded newer image for quay.io/almalinuxorg/8-init:latest
-5118cce87cfcc08893cd80c7be8869ad60af594fb2ca77f1b4941c07fec923dd
+f7adb1211dadd632c31fcd62be5204ad8cf684a9ada5233891cccded01f82a74
+Failed to connect to bus: No such file or directory
 systemd state: running
 + export ANSIBLE_ROLES_PATH=/roles
 + ANSIBLE_ROLES_PATH=/roles
 + dnf -y install python3.12 python3.12-pip tar bzip2 findutils
-AlmaLinux 8 - BaseOS                             23 MB/s | 122 MB     00:05    
-AlmaLinux 8 - AppStream                          28 MB/s |  37 MB     00:01    
-AlmaLinux 8 - Extras                             67 kB/s |  24 kB     00:00    
+AlmaLinux 8 - BaseOS                             21 MB/s | 122 MB     00:05    
+AlmaLinux 8 - AppStream                          21 MB/s |  37 MB     00:01    
+AlmaLinux 8 - Extras                             79 kB/s |  24 kB     00:00    
 Package tar-2:1.30-13.el8_10.x86_64 is already installed.
 Package findutils-1:4.6.0-24.el8_10.x86_64 is already installed.
 Dependencies resolved.
@@ -54,15 +55,15 @@ Install  7 Packages
 Total download size: 17 M
 Installed size: 66 M
 Downloading Packages:
-(1/7): python3.12-3.12.16-2.el8_10.x86_64.rpm   1.1 MB/s |  32 kB     00:00    
-(2/7): mpdecimal-2.5.1-3.el8.x86_64.rpm         2.5 MB/s |  92 kB     00:00    
-(3/7): bzip2-1.0.6-28.el8_10.x86_64.rpm         1.0 MB/s |  59 kB     00:00    
-(4/7): python3.12-pip-23.2.1-4.el8.noarch.rpm    30 MB/s | 3.2 MB     00:00    
-(5/7): python3.12-pip-wheel-23.2.1-4.el8.noarch  16 MB/s | 1.5 MB     00:00    
-(6/7): python3.12-setuptools-68.2.2-5.el8_10.no  62 MB/s | 1.7 MB     00:00    
-(7/7): python3.12-libs-3.12.16-2.el8_10.x86_64.  39 MB/s |  10 MB     00:00    
+(1/7): python3.12-3.12.16-2.el8_10.x86_64.rpm   702 kB/s |  32 kB     00:00    
+(2/7): bzip2-1.0.6-28.el8_10.x86_64.rpm         1.0 MB/s |  59 kB     00:00    
+(3/7): mpdecimal-2.5.1-3.el8.x86_64.rpm         1.5 MB/s |  92 kB     00:00    
+(4/7): python3.12-pip-wheel-23.2.1-4.el8.noarch  12 MB/s | 1.5 MB     00:00    
+(5/7): python3.12-pip-23.2.1-4.el8.noarch.rpm    17 MB/s | 3.2 MB     00:00    
+(6/7): python3.12-setuptools-68.2.2-5.el8_10.no  18 MB/s | 1.7 MB     00:00    
+(7/7): python3.12-libs-3.12.16-2.el8_10.x86_64.  19 MB/s |  10 MB     00:00    
 --------------------------------------------------------------------------------
-Total                                            21 MB/s |  17 MB     00:00     
+Total                                            17 MB/s |  17 MB     00:00     
 Running transaction check
 Transaction check succeeded.
 Running transaction test
@@ -131,23 +132,23 @@ Collecting pycparser (from cffi>=2.0.0->cryptography->ansible-core)
   Obtaining dependency information for pycparser from https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl.metadata
   Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)
 Downloading pip-26.3-py3-none-any.whl (2.0 MB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 11.6 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 33.0 MB/s eta 0:00:00
 Downloading ansible_core-2.21.7-py3-none-any.whl (2.4 MB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 91.7 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 102.9 MB/s eta 0:00:00
 Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 48.6 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 81.9 MB/s eta 0:00:00
 Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (849 kB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 189.6 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 161.9 MB/s eta 0:00:00
 Downloading resolvelib-1.2.1-py3-none-any.whl (18 kB)
 Downloading cryptography-50.0.2-cp311-abi3-manylinux_2_28_x86_64.whl (4.8 MB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.8/4.8 MB 84.8 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.8/4.8 MB 114.8 MB/s eta 0:00:00
 Downloading packaging-26.4-py3-none-any.whl (140 kB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 67.9 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 16.9 MB/s eta 0:00:00
 Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 117.8 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 99.0 MB/s eta 0:00:00
 Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)
 Downloading pycparser-3.12-py3-none-any.whl (62 kB)
-   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 4.3 MB/s eta 0:00:00
+   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 43.5 MB/s eta 0:00:00
 Installing collected packages: resolvelib, PyYAML, pycparser, pip, packaging, MarkupSafe, jinja2, cffi, cryptography, ansible-core
 Successfully installed MarkupSafe-3.0.4 PyYAML-6.0.4 ansible-core-2.21.7 cffi-2.1.1 cryptography-50.0.2 jinja2-3.1.6 packaging-26.4 pip-26.3 pycparser-3.12 resolvelib-1.2.1
 WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
@@ -165,307 +166,307 @@ case_container             : ok=0    changed=0    unreachable=0    failed=1    s
 
 
 === journal of the container (last 300 lines) ===
--- Logs begin at Mon 2026-11-30 23:33:23 UTC, end at Mon 2026-11-30 23:33:44 UTC. --
-Nov 30 23:33:23 5118cce87cfc kernel: ima: No TPM chip found, activating TPM-bypass!
-Nov 30 23:33:23 5118cce87cfc kernel: Loading compiled-in module X.509 certificates
-Nov 30 23:33:23 5118cce87cfc kernel: Loaded X.509 cert 'Build time autogenerated kernel key: dd116f842fdee7cdd617be16878910a083a467b8'
-Nov 30 23:33:23 5118cce87cfc kernel: ima: Allocated hash algorithm: sha256
-Nov 30 23:33:23 5118cce87cfc kernel: ima: No architecture policies found
-Nov 30 23:33:23 5118cce87cfc kernel: evm: Initialising EVM extended attributes:
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.selinux
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.SMACK64
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.SMACK64EXEC
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.SMACK64TRANSMUTE
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.SMACK64MMAP
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.apparmor
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.ima
-Nov 30 23:33:23 5118cce87cfc kernel: evm: security.capability
-Nov 30 23:33:23 5118cce87cfc kernel: evm: HMAC attrs: 0x1
-Nov 30 23:33:23 5118cce87cfc kernel: integrity: Loading X.509 certificate: UEFI:db
-Nov 30 23:33:23 5118cce87cfc kernel: integrity: Loaded X.509 cert 'Microsoft Windows Production PCA 2011: a92902398e16c49778cd90f99e4f9ae17c55af53'
-Nov 30 23:33:23 5118cce87cfc kernel: integrity: Loading X.509 certificate: UEFI:db
-Nov 30 23:33:23 5118cce87cfc kernel: integrity: Loaded X.509 cert 'Microsoft Corporation: Windows UEFI CA 2023: aefc5fbbbe055d8f8daa585473499417ab5a5272'
-Nov 30 23:33:23 5118cce87cfc kernel: PM:   Magic number: 2:207:556
-Nov 30 23:33:23 5118cce87cfc kernel: RAS: Correctable Errors collector initialized.
-Nov 30 23:33:23 5118cce87cfc kernel: clk: Disabling unused clocks
-Nov 30 23:33:23 5118cce87cfc kernel: PM: genpd: Disabling unused power domains
-Nov 30 23:33:23 5118cce87cfc kernel: nvme nvme0: 4/0/0 default/read/poll queues
-Nov 30 23:33:23 5118cce87cfc kernel: GPT:Primary header thinks Alt. header is not at the end of the disk.
-Nov 30 23:33:23 5118cce87cfc kernel: GPT:157286399 != 314572799
-Nov 30 23:33:23 5118cce87cfc kernel: GPT:Alternate GPT header not at the end of the disk.
-Nov 30 23:33:23 5118cce87cfc kernel: GPT:157286399 != 314572799
-Nov 30 23:33:23 5118cce87cfc kernel: GPT: Use GNU Parted to correct GPT errors.
-Nov 30 23:33:23 5118cce87cfc kernel:  nvme0n1: p1 p13 p14 p15
-Nov 30 23:33:23 5118cce87cfc kernel: md: Waiting for all devices to be available before autodetect
-Nov 30 23:33:23 5118cce87cfc kernel: md: If you don't use raid, use raid=noautodetect
-Nov 30 23:33:23 5118cce87cfc kernel: md: Autodetecting RAID arrays.
-Nov 30 23:33:23 5118cce87cfc kernel: md: autorun ...
-Nov 30 23:33:23 5118cce87cfc kernel: md: ... autorun DONE.
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs: Mount option(s) incompatible with ext3
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs: Mount option(s) incompatible with ext2
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p1): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p1): barriers disabled
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p1): mounted filesystem e35d8284-eb05-4a00-98b3-487a131894eb ro with writeback data mode. Quota mode: none.
-Nov 30 23:33:23 5118cce87cfc kernel: VFS: Mounted root (ext4 filesystem) readonly on device 259:1.
-Nov 30 23:33:23 5118cce87cfc kernel: devtmpfs: mounted
-Nov 30 23:33:23 5118cce87cfc kernel: VFS: Pivoted into new rootfs
-Nov 30 23:33:23 5118cce87cfc kernel: Freeing unused decrypted memory: 2028K
-Nov 30 23:33:23 5118cce87cfc kernel: Freeing unused kernel image (initmem) memory: 5344K
-Nov 30 23:33:23 5118cce87cfc kernel: Write protecting the kernel read-only data: 43008k
-Nov 30 23:33:23 5118cce87cfc kernel: Freeing unused kernel image (text/rodata gap) memory: 440K
-Nov 30 23:33:23 5118cce87cfc kernel: Freeing unused kernel image (rodata/data gap) memory: 1712K
-Nov 30 23:33:23 5118cce87cfc kernel: x86/mm: Checked W+X mappings: passed, no W+X pages found.
-Nov 30 23:33:23 5118cce87cfc kernel: Run /sbin/init as init process
-Nov 30 23:33:23 5118cce87cfc kernel:   with arguments:
-Nov 30 23:33:23 5118cce87cfc kernel:     /sbin/init
-Nov 30 23:33:23 5118cce87cfc kernel:   with environment:
-Nov 30 23:33:23 5118cce87cfc kernel:     HOME=/
-Nov 30 23:33:23 5118cce87cfc kernel:     TERM=linux
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Inserted module 'autofs4'
-Nov 30 23:33:23 5118cce87cfc kernel: NET: Registered PF_VSOCK protocol family
-Nov 30 23:33:23 5118cce87cfc kernel: hv_vmbus: registering driver hv_sock
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd 259.9-0ubuntu0.1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Detected virtualization microsoft.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Detected architecture x86-64.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Hostname set to <runnervm3lb7s>.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: bpf-restrict-fs: LSM BPF program attached
-Nov 30 23:33:23 5118cce87cfc systemd[1]: /usr/lib/systemd/system/system-xfs_scrub.slice:15: Support for option CPUAccounting= has been removed and it is ignored
-Nov 30 23:33:23 5118cce87cfc systemd[1]: /usr/lib/systemd/system/walinuxagent.service:21: Support for option CPUAccounting= has been removed and it is ignored
-Nov 30 23:33:23 5118cce87cfc systemd[1]: /usr/lib/systemd/system/xfs_scrub_all.service:26: Support for option CPUAccounting= has been removed and it is ignored
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Queued start job for default target graphical.target.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_vss.device - /sys/devices/virtual/misc/vmbus!hv_vss.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_fcopy.device - /sys/devices/virtual/misc/vmbus!hv_fcopy.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Created slice azure.slice - Slice for Azure VM Agent and Extensions.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Created slice system-xfs_scrub.slice - xfs_scrub background service slice.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Created slice user.slice - User and Session Slice.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Expecting device dev-disk-by\x2dlabel-BOOT.device - /dev/disk/by-label/BOOT...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Expecting device dev-disk-by\x2duuid-5353\x2d05B6.device - /dev/disk/by-uuid/5353-05B6...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Expecting device sys-devices-virtual-misc-vmbus\x21hv_kvp.device - /sys/devices/virtual/misc/vmbus!hv_kvp...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target imports.target - Image Downloads.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target slices.target - Slice Units.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target snapd.mounts-pre.target - Mounting snaps.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target snapd.mounts.target - Mounted snaps.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target swap.target - Swaps.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target time-set.target - System Time Set.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on dm-event.socket - Device-mapper event daemon FIFOs.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on lvm2-lvmpolld.socket - LVM2 poll daemon socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on syslog.socket - Syslog Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-coredump.socket - Process Core Dump Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-networkd-varlink.socket - Network Management Varlink Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-networkd.socket - Network Management Netlink Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-resolved-monitor.socket - Resolve Monitor Varlink Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-resolved-varlink.socket - Resolve Service Varlink Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting systemd-journald.service - Journal Service...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
-Nov 30 23:33:23 5118cce87cfc systemd-journald[165]: Collecting audit messages is disabled.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: ***@*** - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting modprobe@dm_multipath.service - Load Kernel Module dm_multipath...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: ***@*** - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: ***@*** - Load Kernel Module fuse skipped, unmet condition check ConditionKernelModuleLoaded=!fuse
-Nov 30 23:33:23 5118cce87cfc kernel: pstore: Using crash dump compression: deflate
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
-Nov 30 23:33:23 5118cce87cfc kernel: pstore: Registered efi_pstore as persistent store backend
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting modprobe@nvme_fabrics.service - Load Kernel Module nvme_fabrics...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: netplan-ovs-cleanup.service - OpenVSwitch configuration for cleanup skipped, unmet condition check ConditionFileIsExecutable=/usr/bin/ovs-vsctl
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting systemd-fsck-root.service - File System Check on Root Device...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
-Nov 30 23:33:23 5118cce87cfc kernel: i2c_dev: i2c /dev entries driver
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started systemd-journald.service - Journal Service.
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p1): re-mounted e35d8284-eb05-4a00-98b3-487a131894eb r/w.
-Nov 30 23:33:23 5118cce87cfc systemd-journald[165]: Received client request to flush runtime journal.
-Nov 30 23:33:23 5118cce87cfc kernel: nvme nvme0: using unchecked data buffer
-Nov 30 23:33:23 5118cce87cfc kernel: hv_vmbus: registering driver hyperv_drm
-Nov 30 23:33:23 5118cce87cfc kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Synthvid Version major 3, minor 5
-Nov 30 23:33:23 5118cce87cfc kernel: Console: switching to colour dummy device 80x25
-Nov 30 23:33:23 5118cce87cfc kernel: hid: raw HID events driver (C) Jiri Kosina
-Nov 30 23:33:23 5118cce87cfc kernel: hv_vmbus: registering driver hyperv_keyboard
-Nov 30 23:33:23 5118cce87cfc kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Registered 1 planes with drm panic
-Nov 30 23:33:23 5118cce87cfc kernel: [drm] Initialized hyperv_drm 1.0.0 for 5620e0c7-8062-4dce-aeb7-520c7ef76171 on minor 1
-Nov 30 23:33:23 5118cce87cfc kernel: input: AT Translated Set 2 keyboard as /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/d34b2567-b9b6-42b9-8778-0a4ec0b955bf/serio0/input/input0
-Nov 30 23:33:23 5118cce87cfc kernel: Console: switching to colour frame buffer device 128x48
-Nov 30 23:33:23 5118cce87cfc kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] fb0: hyperv_drmdrmfb frame buffer device
-Nov 30 23:33:23 5118cce87cfc kernel: hv_vmbus: registering driver hid_hyperv
-Nov 30 23:33:23 5118cce87cfc kernel: input: Microsoft Vmbus HID-compliant Mouse as /devices/0006:045E:0621.0001/input/input1
-Nov 30 23:33:23 5118cce87cfc kernel: hid-hyperv 0006:045E:0621.0001: input: VIRTUAL HID v0.01 Mouse [Microsoft Vmbus HID-compliant Mouse] on 
-Nov 30 23:33:23 5118cce87cfc kernel: hv_utils: KVP IC version 4.0
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0: enabling device (0000 -> 0002)
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0: firmware version: 16.30.5032
-Nov 30 23:33:23 5118cce87cfc kernel: kvm_amd: TSC scaling supported
-Nov 30 23:33:23 5118cce87cfc kernel: kvm_amd: Nested Virtualization enabled
-Nov 30 23:33:23 5118cce87cfc kernel: kvm_amd: Nested Paging enabled
-Nov 30 23:33:23 5118cce87cfc kernel: kvm_amd: kvm_amd: Hyper-V enlightened NPT TLB flush enabled
-Nov 30 23:33:23 5118cce87cfc kernel: kvm_amd: kvm_amd: Hyper-V Direct TLB Flush enabled
-Nov 30 23:33:23 5118cce87cfc kernel: kvm_amd: Virtual VMLOAD VMSAVE supported
-Nov 30 23:33:23 5118cce87cfc kernel: kvm_amd: PMU virtualization is disabled
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
-Nov 30 23:33:23 5118cce87cfc kernel: hv_netvsc 000d3ac4-6920-000d-3ac4-6920000d3ac4 eth0: VF registering: eth1
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0 eth1: joined to eth0
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(256) RxCqeCmprss(0 basic)
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0 enP24701s1: renamed from eth1
-Nov 30 23:33:23 5118cce87cfc kernel: MACsec IEEE 802.1AE
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
-Nov 30 23:33:23 5118cce87cfc kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p13): mounted filesystem 3312e900-936e-4190-941c-35a3a1610664 r/w with ordered data mode. Quota mode: none.
-Nov 30 23:33:23 5118cce87cfc kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 5 times, consider switching to WQ_UNBOUND
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.012:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=392 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.014:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=391 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.016:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=389 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.018:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=390 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.028:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=395 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.028:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=397 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.029:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=394 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.032:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=404 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.033:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=402 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: kauditd_printk_skb: 135 callbacks suppressed
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:146): apparmor="STATUS" operation="profile_load" profile="unconfined" name="unprivileged_userns" pid=558 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:147): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:148): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//apt_methods" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:149): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//apt_methods_gpgv" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:150): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//cloud_id" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:151): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//dpkg" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:152): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//ps" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:153): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache//ubuntu_distro_info" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:154): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache_systemctl" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081581.184:155): apparmor="STATUS" operation="profile_load" profile="unconfined" name="ubuntu_pro_esm_cache_systemd_detect_virt" pid=556 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: /dev/sr0: Can't lookup blockdev
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0 enP24701s1: Link up
-Nov 30 23:33:23 5118cce87cfc kernel: hv_netvsc 000d3ac4-6920-000d-3ac4-6920000d3ac4 eth0: Data path switched to VF: enP24701s1
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0 mlx5_0: Port: 1 Link ACTIVE
-Nov 30 23:33:23 5118cce87cfc kernel: 8021q: 802.1Q VLAN Support v1.8
-Nov 30 23:33:23 5118cce87cfc kernel: cfg80211: Loading compiled-in X.509 certificates for regulatory database
-Nov 30 23:33:23 5118cce87cfc kernel: Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
-Nov 30 23:33:23 5118cce87cfc kernel: Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
-Nov 30 23:33:23 5118cce87cfc kernel: faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
-Nov 30 23:33:23 5118cce87cfc kernel: cfg80211: failed to load regulatory.db
-Nov 30 23:33:23 5118cce87cfc kernel: hv_netvsc 000d3ac4-6920-000d-3ac4-6920000d3ac4 eth0: Data path switched from VF: enP24701s1
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0 mlx5_0: Port: 1 Link DOWN
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0 enP24701s1: Link up
-Nov 30 23:33:23 5118cce87cfc kernel: hv_netvsc 000d3ac4-6920-000d-3ac4-6920000d3ac4 eth0: Data path switched to VF: enP24701s1
-Nov 30 23:33:23 5118cce87cfc kernel: mlx5_core 607d:00:02.0 mlx5_0: Port: 1 Link ACTIVE
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p1): resizing filesystem from 19370235 to 39031035 blocks
-Nov 30 23:33:23 5118cce87cfc kernel: EXT4-fs (nvme0n1p1): resized filesystem to 39031035
-Nov 30 23:33:23 5118cce87cfc kernel: ephemeral0: Can't lookup blockdev
-Nov 30 23:33:23 5118cce87cfc systemd-fstab-generator[861]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 23:33:23 5118cce87cfc kernel: ephemeral0: Can't lookup blockdev
-Nov 30 23:33:23 5118cce87cfc kernel: kauditd_printk_skb: 30 callbacks suppressed
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081586.603:186): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1024 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081586.688:187): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1135 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081586.698:188): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1135 comm="systemd-detect-" capability=38  capname="perfmon"
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081586.698:189): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1135 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
-Nov 30 23:33:23 5118cce87cfc kernel: block nvme0n1: No UUID available providing old NGUID
-Nov 30 23:33:23 5118cce87cfc kernel: NET: Registered PF_QIPCRTR protocol family
-Nov 30 23:33:23 5118cce87cfc kernel: loop0: detected capacity change from 0 to 8
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081587.115:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1297 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: Adding 3145724k swap on /swapfile.  Priority:-1 extents:22 across:155107328k SS
-Nov 30 23:33:23 5118cce87cfc kernel: audit: type=1400 audit(1796081587.572:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1444 comm="apparmor_parser"
-Nov 30 23:33:23 5118cce87cfc kernel: Initializing XFRM netlink socket
-Nov 30 23:33:23 5118cce87cfc systemd-fstab-generator[1625]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 23:33:23 5118cce87cfc kernel: bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
-Nov 30 23:33:23 5118cce87cfc systemd-fstab-generator[1883]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 23:33:23 5118cce87cfc systemd-fstab-generator[1955]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
-Nov 30 23:33:23 5118cce87cfc kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
-Nov 30 23:33:23 5118cce87cfc kernel: evm: overlay not supported
-Nov 30 23:33:23 5118cce87cfc kernel: docker0: port 1(vethc5d593f) entered blocking state
-Nov 30 23:33:23 5118cce87cfc kernel: docker0: port 1(vethc5d593f) entered disabled state
-Nov 30 23:33:23 5118cce87cfc kernel: vethc5d593f: entered allmulticast mode
-Nov 30 23:33:23 5118cce87cfc kernel: vethc5d593f: entered promiscuous mode
-Nov 30 23:33:23 5118cce87cfc kernel: eth0: renamed from vetheb753fa
-Nov 30 23:33:23 5118cce87cfc kernel: docker0: port 1(vethc5d593f) entered blocking state
-Nov 30 23:33:23 5118cce87cfc kernel: docker0: port 1(vethc5d593f) entered forwarding state
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd 239 (239-82.el8_10.19) running in system mode. (+PAM +AUDIT +SELINUX +IMA -APPARMOR +SMACK +SYSVINIT +UTMP +LIBCRYPTSETUP +GCRYPT +GNUTLS +ACL +XZ +LZ4 +SECCOMP +BLKID +ELFUTILS +KMOD +IDN2 -IDN +PCRE2 default-hierarchy=legacy)
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Detected virtualization microsoft.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Detected architecture x86-64.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Set hostname to <5118cce87cfc>.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Initializing machine ID from random generator.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Set up automount Arbitrary Executable File Formats File System Automount Point.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Remote File Systems.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Dispatch Password Requests to Console Directory Watch.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Swap.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Forward Password Requests to Wall Directory Watch.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Paths.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on Journal Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting Kernel Debug File System...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Slices.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on initctl Compatibility Named Pipe.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Network is Online.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Local File Systems.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Rebuild Journal Catalog...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Apply Kernel Variables...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounting Kernel Configuration File System...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Rebuild Dynamic Linker Cache...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on Journal Socket (/dev/log).
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Journal Service...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on Process Core Dump Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Create System Users...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounted Kernel Debug File System.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Rebuild Journal Catalog.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Apply Kernel Variables.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Mounted Kernel Configuration File System.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Rebuild Dynamic Linker Cache.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Create System Users.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Update is Completed...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Update is Completed.
-Nov 30 23:33:23 5118cce87cfc systemd-journald[26]: Journal started
-Nov 30 23:33:23 5118cce87cfc systemd-journald[26]: Runtime journal (/run/log/journal/15142a4597364b7d926a3c1fd19dc205) is 8.0M, max 799.1M, 791.1M free.
-Nov 30 23:33:23 5118cce87cfc systemd-sysctl[23]: Couldn't write 'fq_codel' to 'net/core/default_qdisc', ignoring: No such file or directory
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Journal Service.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Flush Journal to Persistent Storage...
-Nov 30 23:33:23 5118cce87cfc systemd-journald[26]: Runtime journal (/run/log/journal/15142a4597364b7d926a3c1fd19dc205) is 8.0M, max 799.1M, 791.1M free.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Flush Journal to Persistent Storage.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Create Volatile Files and Directories...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Create Volatile Files and Directories.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Update UTMP about System Boot/Shutdown...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Update UTMP about System Boot/Shutdown.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target System Initialization.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started dnf makecache --timer.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Daily Cleanup of Temporary Directories.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Timers.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Listening on D-Bus System Message Bus Socket.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Sockets.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Basic ***
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Permit User Sessions...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started D-Bus System Message Bus.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Permit User Sessions.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Reached target Multi-User System.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Starting Update UTMP about System Runlevel Changes...
-Nov 30 23:33:23 5118cce87cfc systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Started Update UTMP about System Runlevel Changes.
-Nov 30 23:33:23 5118cce87cfc systemd[1]: Startup finished in 27.729s (kernel) + 118ms (userspace) = 27.847s.
-Nov 30 23:33:44 5118cce87cfc kernel: hv_balloon: Max. dynamic memory size: 16384 MB
+-- Logs begin at Mon 2026-11-30 23:34:11 UTC, end at Mon 2026-11-30 23:34:37 UTC. --
+Nov 30 23:34:11 f7adb1211dad kernel: Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (2021 v3): 100437bb6de6e469b581e61cd66bce3ef4ed53af'
+Nov 30 23:34:11 f7adb1211dad kernel: Loaded X.509 cert 'Canonical Ltd. Secure Boot Signing (Ubuntu Core 2019): c1d57b8f6b743f23ee41f4f7ee292f06eecadfb9'
+Nov 30 23:34:11 f7adb1211dad kernel: Demotion targets for Node 0: null
+Nov 30 23:34:11 f7adb1211dad kernel: Key type .fscrypt registered
+Nov 30 23:34:11 f7adb1211dad kernel: Key type fscrypt-provisioning registered
+Nov 30 23:34:11 f7adb1211dad kernel: Key type big_key registered
+Nov 30 23:34:11 f7adb1211dad kernel: pci_bus eb08:00: busn_res: [bus 00-ff] end is updated to 00
+Nov 30 23:34:11 f7adb1211dad kernel: pci eb08:00:02.0: BAR 0 [mem 0xfc0100000-0xfc01fffff 64bit pref]: assigned
+Nov 30 23:34:11 f7adb1211dad kernel: Key type encrypted registered
+Nov 30 23:34:11 f7adb1211dad kernel: AppArmor: AppArmor sha256 policy hashing enabled
+Nov 30 23:34:11 f7adb1211dad kernel: ima: No TPM chip found, activating TPM-bypass!
+Nov 30 23:34:11 f7adb1211dad kernel: Loading compiled-in module X.509 certificates
+Nov 30 23:34:11 f7adb1211dad kernel: Loaded X.509 cert 'Build time autogenerated kernel key: dd116f842fdee7cdd617be16878910a083a467b8'
+Nov 30 23:34:11 f7adb1211dad kernel: ima: Allocated hash algorithm: sha256
+Nov 30 23:34:11 f7adb1211dad kernel: ima: No architecture policies found
+Nov 30 23:34:11 f7adb1211dad kernel: evm: Initialising EVM extended attributes:
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.selinux
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.SMACK64
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.SMACK64EXEC
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.SMACK64TRANSMUTE
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.SMACK64MMAP
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.apparmor
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.ima
+Nov 30 23:34:11 f7adb1211dad kernel: evm: security.capability
+Nov 30 23:34:11 f7adb1211dad kernel: evm: HMAC attrs: 0x1
+Nov 30 23:34:11 f7adb1211dad kernel: integrity: Loading X.509 certificate: UEFI:db
+Nov 30 23:34:11 f7adb1211dad kernel: integrity: Loaded X.509 cert 'Microsoft Windows Production PCA 2011: a92902398e16c49778cd90f99e4f9ae17c55af53'
+Nov 30 23:34:11 f7adb1211dad kernel: integrity: Loading X.509 certificate: UEFI:db
+Nov 30 23:34:11 f7adb1211dad kernel: integrity: Loaded X.509 cert 'Microsoft Corporation: Windows UEFI CA 2023: aefc5fbbbe055d8f8daa585473499417ab5a5272'
+Nov 30 23:34:11 f7adb1211dad kernel: PM:   Magic number: 2:757:606
+Nov 30 23:34:11 f7adb1211dad kernel: nvme nvme0: hash matches
+Nov 30 23:34:11 f7adb1211dad kernel: RAS: Correctable Errors collector initialized.
+Nov 30 23:34:11 f7adb1211dad kernel: clk: Disabling unused clocks
+Nov 30 23:34:11 f7adb1211dad kernel: PM: genpd: Disabling unused power domains
+Nov 30 23:34:11 f7adb1211dad kernel: nvme nvme0: 4/0/0 default/read/poll queues
+Nov 30 23:34:11 f7adb1211dad kernel: GPT:Primary header thinks Alt. header is not at the end of the disk.
+Nov 30 23:34:11 f7adb1211dad kernel: GPT:157286399 != 314572799
+Nov 30 23:34:11 f7adb1211dad kernel: GPT:Alternate GPT header not at the end of the disk.
+Nov 30 23:34:11 f7adb1211dad kernel: GPT:157286399 != 314572799
+Nov 30 23:34:11 f7adb1211dad kernel: GPT: Use GNU Parted to correct GPT errors.
+Nov 30 23:34:11 f7adb1211dad kernel:  nvme0n1: p1 p13 p14 p15
+Nov 30 23:34:11 f7adb1211dad kernel: md: Waiting for all devices to be available before autodetect
+Nov 30 23:34:11 f7adb1211dad kernel: md: If you don't use raid, use raid=noautodetect
+Nov 30 23:34:11 f7adb1211dad kernel: md: Autodetecting RAID arrays.
+Nov 30 23:34:11 f7adb1211dad kernel: md: autorun ...
+Nov 30 23:34:11 f7adb1211dad kernel: md: ... autorun DONE.
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs: Mount option(s) incompatible with ext3
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs: Mount option(s) incompatible with ext2
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p1): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p1): barriers disabled
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p1): mounted filesystem e35d8284-eb05-4a00-98b3-487a131894eb ro with writeback data mode. Quota mode: none.
+Nov 30 23:34:11 f7adb1211dad kernel: VFS: Mounted root (ext4 filesystem) readonly on device 259:1.
+Nov 30 23:34:11 f7adb1211dad kernel: devtmpfs: mounted
+Nov 30 23:34:11 f7adb1211dad kernel: VFS: Pivoted into new rootfs
+Nov 30 23:34:11 f7adb1211dad kernel: Freeing unused decrypted memory: 2028K
+Nov 30 23:34:11 f7adb1211dad kernel: Freeing unused kernel image (initmem) memory: 5344K
+Nov 30 23:34:11 f7adb1211dad kernel: Write protecting the kernel read-only data: 43008k
+Nov 30 23:34:11 f7adb1211dad kernel: Freeing unused kernel image (text/rodata gap) memory: 440K
+Nov 30 23:34:11 f7adb1211dad kernel: Freeing unused kernel image (rodata/data gap) memory: 1712K
+Nov 30 23:34:11 f7adb1211dad kernel: x86/mm: Checked W+X mappings: passed, no W+X pages found.
+Nov 30 23:34:11 f7adb1211dad kernel: Run /sbin/init as init process
+Nov 30 23:34:11 f7adb1211dad kernel:   with arguments:
+Nov 30 23:34:11 f7adb1211dad kernel:     /sbin/init
+Nov 30 23:34:11 f7adb1211dad kernel:   with environment:
+Nov 30 23:34:11 f7adb1211dad kernel:     HOME=/
+Nov 30 23:34:11 f7adb1211dad kernel:     TERM=linux
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Inserted module 'autofs4'
+Nov 30 23:34:11 f7adb1211dad kernel: NET: Registered PF_VSOCK protocol family
+Nov 30 23:34:11 f7adb1211dad kernel: hv_vmbus: registering driver hv_sock
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd 259.9-0ubuntu0.1 running in system mode (+PAM +AUDIT +SELINUX +APPARMOR +IMA +IPE +SMACK +SECCOMP +GCRYPT -GNUTLS +OPENSSL +ACL +BLKID +CURL +ELFUTILS +FIDO2 +IDN2 -IDN +KMOD +LIBCRYPTSETUP +LIBCRYPTSETUP_PLUGINS +LIBFDISK +PCRE2 +PWQUALITY +P11KIT +QRENCODE +TPM2 +BZIP2 +LZ4 +XZ +ZLIB +ZSTD +BPF_FRAMEWORK +BTF -XKBCOMMON -UTMP +SYSVINIT +LIBARCHIVE)
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Detected virtualization microsoft.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Detected architecture x86-64.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Hostname set to <runnervm3lb7s>.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: bpf-restrict-fs: LSM BPF program attached
+Nov 30 23:34:11 f7adb1211dad systemd[1]: /usr/lib/systemd/system/system-xfs_scrub.slice:15: Support for option CPUAccounting= has been removed and it is ignored
+Nov 30 23:34:11 f7adb1211dad systemd[1]: /usr/lib/systemd/system/walinuxagent.service:21: Support for option CPUAccounting= has been removed and it is ignored
+Nov 30 23:34:11 f7adb1211dad systemd[1]: /usr/lib/systemd/system/xfs_scrub_all.service:26: Support for option CPUAccounting= has been removed and it is ignored
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Queued start job for default target graphical.target.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_vss.device - /sys/devices/virtual/misc/vmbus!hv_vss.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Unnecessary job was removed for sys-devices-virtual-misc-vmbus\x21hv_fcopy.device - /sys/devices/virtual/misc/vmbus!hv_fcopy.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Created slice azure.slice - Slice for Azure VM Agent and Extensions.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Created slice system-modprobe.slice - Slice /system/modprobe.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Created slice system-serial\x2dgetty.slice - Slice /system/serial-getty.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Created slice system-systemd\x2dfsck.slice - Slice /system/systemd-fsck.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Created slice system-xfs_scrub.slice - xfs_scrub background service slice.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Created slice user.slice - User and Session Slice.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started systemd-ask-password-wall.path - Forward Password Requests to Wall Directory Watch.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Set up automount proc-sys-fs-binfmt_misc.automount - Arbitrary Executable File Formats File System Automount Point.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Expecting device dev-disk-by\x2dlabel-BOOT.device - /dev/disk/by-label/BOOT...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Expecting device dev-disk-by\x2duuid-5353\x2d05B6.device - /dev/disk/by-uuid/5353-05B6...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Expecting device dev-ttyS0.device - /dev/ttyS0...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Expecting device sys-devices-virtual-misc-vmbus\x21hv_kvp.device - /sys/devices/virtual/misc/vmbus!hv_kvp...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target imports.target - Image Downloads.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target integritysetup.target - Local Integrity Protected Volumes.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target slices.target - Slice Units.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target snapd.mounts-pre.target - Mounting snaps.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target snapd.mounts.target - Mounted snaps.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target swap.target - Swaps.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target time-set.target - System Time Set.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target veritysetup.target - Local Verity Protected Volumes.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on dm-event.socket - Device-mapper event daemon FIFOs.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on lvm2-lvmpolld.socket - LVM2 poll daemon socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on syslog.socket - Syslog Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-ask-password.socket - Query the User Interactively for a Password.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-coredump.socket - Process Core Dump Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-creds.socket - Credential Encryption/Decryption.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-factory-reset.socket - Factory Reset Management.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-journald-dev-log.socket - Journal Socket (/dev/log).
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-journald.socket - Journal Sockets.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-mute-console.socket - Console Output Muting Service Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-networkd-varlink.socket - Network Management Varlink Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-networkd.socket - Network Management Netlink Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-pcrextend.socket - TPM PCR Measurements skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-pcrlock.socket - Make TPM PCR Policy skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-resolved-monitor.socket - Resolve Monitor Varlink Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-resolved-varlink.socket - Resolve Service Varlink Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-udevd-control.socket - udev Control Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-udevd-kernel.socket - udev Kernel Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on systemd-udevd-varlink.socket - udev Varlink Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting dev-hugepages.mount - Huge Pages File System...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting dev-mqueue.mount - POSIX Message Queue File System...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting sys-kernel-debug.mount - Kernel Debug File System...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting sys-kernel-tracing.mount - Kernel Trace File System...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting systemd-journald.service - Journal Service...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting keyboard-setup.service - Set the console keyboard layout...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting kmod-static-nodes.service - Create List of Static Device Nodes...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting lvm2-monitor.service - Monitoring of LVM2 mirrors, snapshots etc. using dmeventd or progress polling...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: ***@*** - Load Kernel Module configfs skipped, unmet condition check ConditionKernelModuleLoaded=!configfs
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting sys-kernel-config.mount - Kernel Configuration File System...
+Nov 30 23:34:11 f7adb1211dad systemd-journald[166]: Collecting audit messages is disabled.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting modprobe@dm_multipath.service - Load Kernel Module dm_multipath...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: ***@*** - Load Kernel Module drm skipped, unmet condition check ConditionKernelModuleLoaded=!drm
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting modprobe@efi_pstore.service - Load Kernel Module efi_pstore...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: ***@*** - Load Kernel Module fuse skipped, unmet condition check ConditionKernelModuleLoaded=!fuse
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting sys-fs-fuse-connections.mount - FUSE Control File System...
+Nov 30 23:34:11 f7adb1211dad kernel: pstore: Using crash dump compression: deflate
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting modprobe@nvme_fabrics.service - Load Kernel Module nvme_fabrics...
+Nov 30 23:34:11 f7adb1211dad kernel: pstore: Registered efi_pstore as persistent store backend
+Nov 30 23:34:11 f7adb1211dad systemd[1]: netplan-ovs-cleanup.service - OpenVSwitch configuration for cleanup skipped, unmet condition check ConditionFileIsExecutable=/usr/bin/ovs-vsctl
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting systemd-fsck-root.service - File System Check on Root Device...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-hibernate-clear.service - Clear Stale Hibernate Storage Info skipped, unmet condition check ConditionPathExists=/sys/firmware/efi/efivars/HibernateLocation-8cf2644b-4b0b-428f-9387-6d876050dc67
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting systemd-modules-load.service - Load Kernel Modules...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-pcrmachine.service - TPM PCR Machine ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-tpm2-setup-early.service - Early TPM SRK Setup skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-pcrnvdone.service - TPM PCR NvPCR Initialization Separator skipped, unmet condition check ConditionPathExists=/etc/initrd-release
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-pcrproduct.service - TPM NvPCR Product ID Measurement skipped, unmet condition check ConditionSecurity=measured-uki
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting systemd-udev-load-credentials.service - Load udev Rules from Credentials...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting systemd-udev-trigger.service - Coldplug All udev Devices...
+Nov 30 23:34:11 f7adb1211dad kernel: i2c_dev: i2c /dev entries driver
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started systemd-journald.service - Journal Service.
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p1): re-mounted e35d8284-eb05-4a00-98b3-487a131894eb r/w.
+Nov 30 23:34:11 f7adb1211dad systemd-journald[166]: Received client request to flush runtime journal.
+Nov 30 23:34:11 f7adb1211dad kernel: hv_vmbus: registering driver hyperv_keyboard
+Nov 30 23:34:11 f7adb1211dad kernel: input: AT Translated Set 2 keyboard as /devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/d34b2567-b9b6-42b9-8778-0a4ec0b955bf/serio0/input/input0
+Nov 30 23:34:11 f7adb1211dad kernel: hv_vmbus: registering driver hyperv_drm
+Nov 30 23:34:11 f7adb1211dad kernel: hid: raw HID events driver (C) Jiri Kosina
+Nov 30 23:34:11 f7adb1211dad kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Synthvid Version major 3, minor 5
+Nov 30 23:34:11 f7adb1211dad kernel: hv_vmbus: registering driver hid_hyperv
+Nov 30 23:34:11 f7adb1211dad kernel: input: Microsoft Vmbus HID-compliant Mouse as /devices/0006:045E:0621.0001/input/input1
+Nov 30 23:34:11 f7adb1211dad kernel: Console: switching to colour dummy device 80x25
+Nov 30 23:34:11 f7adb1211dad kernel: hid-hyperv 0006:045E:0621.0001: input: VIRTUAL HID v0.01 Mouse [Microsoft Vmbus HID-compliant Mouse] on 
+Nov 30 23:34:11 f7adb1211dad kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] Registered 1 planes with drm panic
+Nov 30 23:34:11 f7adb1211dad kernel: [drm] Initialized hyperv_drm 1.0.0 for 5620e0c7-8062-4dce-aeb7-520c7ef76171 on minor 1
+Nov 30 23:34:11 f7adb1211dad kernel: nvme nvme0: using unchecked data buffer
+Nov 30 23:34:11 f7adb1211dad kernel: Console: switching to colour frame buffer device 128x48
+Nov 30 23:34:11 f7adb1211dad kernel: hyperv_drm 5620e0c7-8062-4dce-aeb7-520c7ef76171: [drm] fb0: hyperv_drmdrmfb frame buffer device
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0: enabling device (0000 -> 0002)
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0: firmware version: 16.30.5034
+Nov 30 23:34:11 f7adb1211dad kernel: kvm_amd: TSC scaling supported
+Nov 30 23:34:11 f7adb1211dad kernel: kvm_amd: Nested Virtualization enabled
+Nov 30 23:34:11 f7adb1211dad kernel: kvm_amd: Nested Paging enabled
+Nov 30 23:34:11 f7adb1211dad kernel: kvm_amd: kvm_amd: Hyper-V enlightened NPT TLB flush enabled
+Nov 30 23:34:11 f7adb1211dad kernel: kvm_amd: kvm_amd: Hyper-V Direct TLB Flush enabled
+Nov 30 23:34:11 f7adb1211dad kernel: kvm_amd: Virtual VMLOAD VMSAVE supported
+Nov 30 23:34:11 f7adb1211dad kernel: kvm_amd: PMU virtualization is disabled
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0: Flow counters bulk query buffer size increased, bulk_query_len(8)
+Nov 30 23:34:11 f7adb1211dad kernel: hv_netvsc 6045bde8-e1ca-6045-bde8-e1ca6045bde8 eth0: VF registering: eth1
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0 eth1: joined to eth0
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0: MLX5E: StrdRq(1) RqSz(8) StrdSz(256) RxCqeCmprss(0 basic)
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0 enP60168s1: renamed from eth1
+Nov 30 23:34:11 f7adb1211dad kernel: MACsec IEEE 802.1AE
+Nov 30 23:34:11 f7adb1211dad kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 4 times, consider switching to WQ_UNBOUND
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p13): Supports (experimental) DIO atomic writes awu_min: 4096, awu_max: 4096
+Nov 30 23:34:11 f7adb1211dad kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 5 times, consider switching to WQ_UNBOUND
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p13): mounted filesystem 3312e900-936e-4190-941c-35a3a1610664 r/w with ordered data mode. Quota mode: none.
+Nov 30 23:34:11 f7adb1211dad kernel: hv_utils: KVP IC version 4.0
+Nov 30 23:34:11 f7adb1211dad kernel: workqueue: drm_fb_helper_damage_work hogged CPU for >10000us 7 times, consider switching to WQ_UNBOUND
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081633.985:2): apparmor="STATUS" operation="profile_load" profile="unconfined" name="QtWebEngineProcess" pid=399 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081633.986:3): apparmor="STATUS" operation="profile_load" profile="unconfined" name=4D6F6E676F444220436F6D70617373 pid=396 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081633.986:4): apparmor="STATUS" operation="profile_load" profile="unconfined" name="1password" pid=393 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081633.987:5): apparmor="STATUS" operation="profile_load" profile="unconfined" name="Discord" pid=394 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081633.995:6): apparmor="STATUS" operation="profile_load" profile="unconfined" name="balena-etcher" pid=405 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081634.002:7): apparmor="STATUS" operation="profile_load" profile="unconfined" name="babeld" pid=404 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081634.002:8): apparmor="STATUS" operation="profile_load" profile="unconfined" name="bfdd" pid=407 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081634.003:9): apparmor="STATUS" operation="profile_load" profile="unconfined" name="alsamixer" pid=403 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081634.005:10): apparmor="STATUS" operation="profile_load" profile="unconfined" name="brave" pid=409 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: /dev/sr0: Can't lookup blockdev
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0 enP60168s1: Link up
+Nov 30 23:34:11 f7adb1211dad kernel: hv_netvsc 6045bde8-e1ca-6045-bde8-e1ca6045bde8 eth0: Data path switched to VF: enP60168s1
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+Nov 30 23:34:11 f7adb1211dad kernel: 8021q: 802.1Q VLAN Support v1.8
+Nov 30 23:34:11 f7adb1211dad kernel: cfg80211: Loading compiled-in X.509 certificates for regulatory database
+Nov 30 23:34:11 f7adb1211dad kernel: Loaded X.509 cert 'sforshee: 00b28ddf47aef9cea7'
+Nov 30 23:34:11 f7adb1211dad kernel: Loaded X.509 cert 'wens: 61c038651aabdcf94bd0ac7ff06c7248db18c600'
+Nov 30 23:34:11 f7adb1211dad kernel: faux_driver regulatory: Direct firmware load for regulatory.db failed with error -2
+Nov 30 23:34:11 f7adb1211dad kernel: cfg80211: failed to load regulatory.db
+Nov 30 23:34:11 f7adb1211dad kernel: hv_netvsc 6045bde8-e1ca-6045-bde8-e1ca6045bde8 eth0: Data path switched from VF: enP60168s1
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0 mlx5_0: Port: 1 Link DOWN
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0 enP60168s1: Link up
+Nov 30 23:34:11 f7adb1211dad kernel: hv_netvsc 6045bde8-e1ca-6045-bde8-e1ca6045bde8 eth0: Data path switched to VF: enP60168s1
+Nov 30 23:34:11 f7adb1211dad kernel: mlx5_core eb08:00:02.0 mlx5_0: Port: 1 Link ACTIVE
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p1): resizing filesystem from 19370235 to 39031035 blocks
+Nov 30 23:34:11 f7adb1211dad kernel: EXT4-fs (nvme0n1p1): resized filesystem to 39031035
+Nov 30 23:34:11 f7adb1211dad kernel: ephemeral0: Can't lookup blockdev
+Nov 30 23:34:11 f7adb1211dad systemd-fstab-generator[864]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 23:34:11 f7adb1211dad kernel: ephemeral0: Can't lookup blockdev
+Nov 30 23:34:11 f7adb1211dad kernel: kauditd_printk_skb: 175 callbacks suppressed
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081637.782:186): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="rsyslogd" pid=1005 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081637.809:187): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/journal/socket" pid=1094 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081637.809:188): apparmor="DENIED" operation="capable" class="cap" profile="systemd-detect-virt" pid=1094 comm="systemd-detect-" capability=38  capname="perfmon"
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081637.809:189): apparmor="DENIED" operation="sendmsg" class="file" profile="systemd-detect-virt" name="/att/systemd-detect-virt/run/systemd/notify" pid=1094 comm="systemd-detect-" requested_mask="w" denied_mask="w" fsuid=0 ouid=0
+Nov 30 23:34:11 f7adb1211dad kernel: block nvme0n1: No UUID available providing old NGUID
+Nov 30 23:34:11 f7adb1211dad kernel: loop0: detected capacity change from 0 to 8
+Nov 30 23:34:11 f7adb1211dad kernel: NET: Registered PF_QIPCRTR protocol family
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081638.354:190): apparmor="STATUS" operation="profile_replace" info="same as current profile, skipping" profile="unconfined" name="/usr/lib/snapd/snap-confine" pid=1297 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: Adding 3145724k swap on /swapfile.  Priority:-1 extents:13 across:68083708k SS
+Nov 30 23:34:11 f7adb1211dad kernel: audit: type=1400 audit(1796081638.612:191): apparmor="STATUS" operation="profile_load" profile="unconfined" name="docker-default" pid=1431 comm="apparmor_parser"
+Nov 30 23:34:11 f7adb1211dad kernel: Initializing XFRM netlink socket
+Nov 30 23:34:11 f7adb1211dad kernel: bridge: filtering via arp/ip/ip6tables is no longer available by default. Update your scripts to load br_netfilter if you need this.
+Nov 30 23:34:11 f7adb1211dad systemd-fstab-generator[1768]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 23:34:11 f7adb1211dad systemd-fstab-generator[1854]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 23:34:11 f7adb1211dad systemd-fstab-generator[1941]: 'ephemeral0' is not a device path, ignoring x-systemd.device-timeout= option.
+Nov 30 23:34:11 f7adb1211dad kernel: evm: overlay not supported
+Nov 30 23:34:11 f7adb1211dad kernel: docker0: port 1(veth08755a1) entered blocking state
+Nov 30 23:34:11 f7adb1211dad kernel: docker0: port 1(veth08755a1) entered disabled state
+Nov 30 23:34:11 f7adb1211dad kernel: veth08755a1: entered allmulticast mode
+Nov 30 23:34:11 f7adb1211dad kernel: veth08755a1: entered promiscuous mode
+Nov 30 23:34:11 f7adb1211dad kernel: eth0: renamed from veth981ce65
+Nov 30 23:34:11 f7adb1211dad kernel: docker0: port 1(veth08755a1) entered blocking state
+Nov 30 23:34:11 f7adb1211dad kernel: docker0: port 1(veth08755a1) entered forwarding state
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd 239 (239-82.el8_10.19) running in system mode. (+PAM +AUDIT +SELINUX +IMA -APPARMOR +SMACK +SYSVINIT +UTMP +LIBCRYPTSETUP +GCRYPT +GNUTLS +ACL +XZ +LZ4 +SECCOMP +BLKID +ELFUTILS +KMOD +IDN2 -IDN +PCRE2 default-hierarchy=legacy)
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Detected virtualization microsoft.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Detected architecture x86-64.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Set hostname to <f7adb1211dad>.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Initializing machine ID from random generator.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Local File Systems.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on Journal Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting Kernel Debug File System...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Rebuild Journal Catalog...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on Process Core Dump Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Apply Kernel Variables...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Swap.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounting Kernel Configuration File System...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Network is Online.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Dispatch Password Requests to Console Directory Watch.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on Journal Socket (/dev/log).
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Journal Service...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Forward Password Requests to Wall Directory Watch.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Paths.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Create System Users...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Set up automount Arbitrary Executable File Formats File System Automount Point.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Remote File Systems.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Rebuild Dynamic Linker Cache...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on initctl Compatibility Named Pipe.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Slices.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounted Kernel Debug File System.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Rebuild Journal Catalog.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Apply Kernel Variables.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Mounted Kernel Configuration File System.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Create System Users.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Rebuild Dynamic Linker Cache.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Update is Completed...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Update is Completed.
+Nov 30 23:34:11 f7adb1211dad systemd-journald[25]: Journal started
+Nov 30 23:34:11 f7adb1211dad systemd-journald[25]: Runtime journal (/run/log/journal/fe7ade263e2a4a269ab7d5b63386b392) is 8.0M, max 799.1M, 791.1M free.
+Nov 30 23:34:11 f7adb1211dad systemd-sysctl[23]: Couldn't write 'fq_codel' to 'net/core/default_qdisc', ignoring: No such file or directory
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Flush Journal to Persistent Storage...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Journal Service.
+Nov 30 23:34:11 f7adb1211dad systemd-journald[25]: Runtime journal (/run/log/journal/fe7ade263e2a4a269ab7d5b63386b392) is 8.0M, max 799.1M, 791.1M free.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Flush Journal to Persistent Storage.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Create Volatile Files and Directories...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Create Volatile Files and Directories.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Update UTMP about System Boot/Shutdown...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Update UTMP about System Boot/Shutdown.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target System Initialization.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Daily Cleanup of Temporary Directories.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started dnf makecache --timer.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Timers.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Listening on D-Bus System Message Bus Socket.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Sockets.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Basic ***
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started D-Bus System Message Bus.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Permit User Sessions...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Permit User Sessions.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Reached target Multi-User System.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Starting Update UTMP about System Runlevel Changes...
+Nov 30 23:34:11 f7adb1211dad systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Started Update UTMP about System Runlevel Changes.
+Nov 30 23:34:11 f7adb1211dad systemd[1]: Startup finished in 22.808s (kernel) + 198ms (userspace) = 23.007s.
+Nov 30 23:34:37 f7adb1211dad kernel: hv_balloon: Max. dynamic memory size: 16384 MB
 
 === dirsrv units ===
 Failed to add filter for units: No data available
