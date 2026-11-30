@@ -85,26 +85,35 @@ jobs:
           RUN_URL: >-
             ${{ github.server_url }}/${{ github.repository
             }}/actions/runs/${{ github.run_id }}
-        # Only the masked log is published; if masking fails, nothing of the
-        # raw log is published
+        # Super-linter runs as root in Docker and leaves files of root in the
+        # workspace, so the owner is fixed first and the workspace is only
+        # read. Only the masked log is published; if masking fails, nothing of
+        # the raw log is published.
         run: |
           set -eu
-          touch super-linter.log
-          if ! bash tests/mask_log.sh < super-linter.log \
-            > masked.log; then
-            echo 'masking failed, log withheld' > masked.log
+          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" || true
+          out="$(mktemp -d)"
+          if [ -r super-linter.log ]; then
+            source_log=super-linter.log
+          else
+            source_log=/dev/null
           fi
-          mkdir publish-files
+          if ! bash tests/mask_log.sh < "$source_log" \
+            > "$out/masked.log"; then
+            echo 'masking failed, log withheld' > "$out/masked.log"
+          fi
+          mkdir "$out/publish-files"
           {
             echo "branch: ${BRANCH_NAME}"
             echo "tested commit: ${COMMIT_SHA}"
             echo "event: ${EVENT_NAME}"
             echo "run: ${RUN_URL}"
             echo
-            grep -n -e ERROR -e FAIL -e 'Error:' masked.log | tail -n 120 || true
+            grep -n -e ERROR -e FAIL -e 'Error:' "$out/masked.log" \
+              | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
-            cat masked.log
-          } > publish-files/lint.log
-          bash tests/publish_ci_log.sh publish-files \
+            cat "$out/masked.log"
+          } > "$out/publish-files/lint.log"
+          bash tests/publish_ci_log.sh "$out/publish-files" \
             "Lint results of ${COMMIT_SHA}"
