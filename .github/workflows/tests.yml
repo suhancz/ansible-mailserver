@@ -58,7 +58,7 @@ jobs:
   systemd:
     name: ${{ matrix.title }} in a systemd container on AlmaLinux 8
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -66,12 +66,29 @@ jobs:
           - name: backups-functional
             title: Backups and restores of the tarball services
             playbook: tests/backups_functional.yml
+            prepare: "true"
           - name: backup-before-deploy
             title: Backup and stop before a deploy
             playbook: tests/backup_before_deploy.yml
+            prepare: "true"
           - name: restore-after-deploy
             title: Restore after a deploy
             playbook: tests/restore_after_deploy.yml
+            prepare: "true"
+          - name: backup-restore-mariadb
+            title: Backup and restore of MariaDB
+            playbook: tests/backup_restore_mariadb.yml
+            prepare: >-
+              dnf -y module enable mariadb:10.5 &&
+              dnf -y install mariadb-server mariadb-backup
+          - name: backup-restore-ldap
+            title: Backup and restore of LDAP
+            playbook: tests/backup_restore_ldap.yml
+            prepare: dnf -y install 389-ds-base openldap-clients
+          - name: backup-restore-vsftpd
+            title: Backup and restore of vsftpd
+            playbook: tests/backup_restore_vsftpd.yml
+            prepare: dnf -y install vsftpd
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -82,11 +99,13 @@ jobs:
         # The container is privileged and shares the cgroup tree of the runner,
         # which systemd needs. The repository is mounted read-only as the role
         # ansible_mailserver. Nothing is pinned: the latest ansible-core needs
-        # python3.12, which AlmaLinux 8 provides.
+        # python3.12, which AlmaLinux 8 provides. The prepare command of the
+        # matrix entry installs the real servers that the test needs.
         env:
           TEST_SCRIPT: |
             export ANSIBLE_ROLES_PATH=/roles
             dnf -y install python3.12 python3.12-pip tar bzip2 findutils
+            ${{ matrix.prepare }}
             python3.12 -m pip install --upgrade pip ansible-core
             ansible-playbook -v -i case_container, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
