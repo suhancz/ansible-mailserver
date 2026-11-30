@@ -9,7 +9,7 @@
     state: stopped
 - name: "Restore {{ service }} backup" # noqa name[template]
   when: service_backup_path is defined
-  ansible.builtin.include_tasks: restore_archive.yml
+  ansible.builtin.include_tasks: backups/restore_archive.yml
   vars:
     restore_archive: "{{ service_backup_path }}"
 - name: "Start {{ service }}" # noqa name[template]

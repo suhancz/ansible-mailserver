@@ -110,7 +110,7 @@
       register: start_ldap_server
       changed_when: start_ldap_server.rc == 0
     - name: Restore service tarball backups
-      ansible.builtin.include_tasks: restore_service_tarball_backup.yml
+      ansible.builtin.include_tasks: backups/restore_service_tarball_backup.yml
       vars:
         service: "{{ {'cyrus-imap': 'cyrus-imapd', 'cyrus-imap-data': 'cyrus-imapd'}.get(item, item) }}"
         service_backup_path: "{{ vars[(item | replace('-', '_')) ~ '_backup_path'] }}"
@@ -129,7 +129,7 @@
         - wg_vpn
     - name: Restore non-service tarball backups
       when: vars[item ~ '_backup_path'] is defined
-      ansible.builtin.include_tasks: restore_archive.yml
+      ansible.builtin.include_tasks: backups/restore_archive.yml
       vars:
         restore_archive: "{{ vars[item ~ '_backup_path'] }}"
         restore_include: >-
