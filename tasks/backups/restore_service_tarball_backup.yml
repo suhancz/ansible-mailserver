@@ -9,10 +9,9 @@
     state: stopped
 - name: "Restore {{ service }} backup" # noqa name[template]
   when: service_backup_path is defined
-  ansible.builtin.unarchive:
-    src: "{{ service_backup_path }}"
-    dest: /
-    remote_src: yes
+  ansible.builtin.include_tasks: restore_archive.yml
+  vars:
+    restore_archive: "{{ service_backup_path }}"
 - name: "Start {{ service }}" # noqa name[template]
   ansible.builtin.systemd_service:
     name: "{{ service }}"
