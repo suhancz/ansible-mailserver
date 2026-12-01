@@ -8,6 +8,8 @@
 # (nothing is restored, the stopped services are started) and with the default
 # (the data and the secrets are restored, the configuration files stay as the
 # deploy wrote them, the services that have nothing to restore are untouched).
+# Then the four Cyrus restore conditions run (tests/restore_cyrus_case.yml):
+# no restore path, only the config path, only the data path and both paths.
 # MariaDB and LDAP are not covered here (they need real servers). Never run
 # this on a real server: it writes to /etc, /var and /home. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
@@ -67,6 +69,11 @@
         - /etc/letsencrypt/live/example.org/fullchain.pem
     config_list: "{{ config_files | dict2items | subelements('value') }}"
     data_list: "{{ data_files | dict2items | subelements('value') }}"
+    restore_cases:
+      - {name: neither path, config: false, data: false}
+      - {name: config path only, config: true, data: false}
+      - {name: data path only, config: false, data: true}
+      - {name: both paths, config: true, data: true}
   tasks:
     - name: Install a dummy service for every unit
       ansible.builtin.copy:
@@ -203,3 +210,14 @@
       loop: "{{ units_on.results }}"
       loop_control:
         label: "{{ item.item }}"
+    - name: Check that both Cyrus archives were made before the cases
+      ansible.builtin.assert:
+        that:
+          - "'cyrus-imap' in mailserver_backup_archives"
+          - "'cyrus-imap-data' in mailserver_backup_archives"
+    - name: Run the Cyrus restore conditions
+      ansible.builtin.include_tasks: restore_cyrus_case.yml
+      loop: "{{ restore_cases }}"
+      loop_control:
+        loop_var: restore_case
+        label: "{{ restore_case.name }}"
