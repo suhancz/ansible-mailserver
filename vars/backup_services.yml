@@ -5,7 +5,8 @@
 # test cannot drift apart. Fields: name (backup directory and unit name),
 # paths (archived with a trailing *), service (the backup waits for the unit),
 # unit (the unit name if it differs from name), mboxlist_dump (dump the Cyrus
-# mailbox list before the archive).
+# mailbox list before the archive), incremental (weekly full archive plus
+# daily incremental ones, see files/mailserver-incremental-backup.sh).
 backup_tarball_services:
   - name: opendkim
     service: true
@@ -26,6 +27,7 @@ backup_tarball_services:
       - /etc/dovecot
   - name: postfix
     service: true
+    incremental: true
     paths:
       - /etc/postfix
       - /etc/mail/postfixadmin
