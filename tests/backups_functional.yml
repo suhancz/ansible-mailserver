@@ -26,6 +26,7 @@
     users:
       - name: bob
     template_dir: "{{ playbook_dir }}/../templates/systemd"
+    script_dir: "{{ playbook_dir }}/../files"
     vsftpd_service:
       name: vsftpd
       service: true
@@ -102,7 +103,7 @@
         label: "{{ item.1 }}"
     - name: Install the incremental backup script
       ansible.builtin.copy:
-        src: "{{ playbook_dir }}/../files/mailserver-incremental-backup.sh"
+        src: "{{ script_dir }}/mailserver-incremental-backup.sh"
         dest: /usr/local/sbin/mailserver-incremental-backup
         owner: root
         group: root
