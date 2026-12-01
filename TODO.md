@@ -6,8 +6,8 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 73, in progress 11, to do 69 (153 in total)
-- Categories: done 1, in progress 8, not started 1
+- Items: done 73, in progress 11, to do 75 (159 in total)
+- Categories: done 1, in progress 8, not started 2
 
 ## Goal
 
@@ -24,6 +24,9 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - CI timeout (2026-12-01): the `tests.yml` job limits (10, 20 and 5 min) are closed by the owner without a run that shows the cutoff; the manual smoke test was removed unrun (edee83b); see [ci](todo/ci.md).
 
 ## Categories
+
+State not started, done 0, in progress 0, to do 6 (top priority, owner, 2026-12-01):
+[kolab-native: use Kolab-native features instead of custom code](todo/kolab-native.md)
 
 State in progress, done 4, in progress 0, to do 17:
 [tests: a CI test per change, area tests](todo/tests.md)
@@ -74,6 +77,7 @@ State in progress, done 1, in progress 2, to do 3:
 - 2026-11-30: `tasks/mariadb/fill_mariadb_data.yml` stays in the role even without a caller after the PostfixAdmin removal, because it may be useful for the backup restore ([backups](todo/backups.md), [role](todo/role.md))
 - 2026-11-30: everything PostfixAdmin is removed except the conditional redirect, including the `postfix-mysql` package, and the removal item is closed without server proof ([role](todo/role.md))
 - 2026-12-01: the `tests.yml` job timeout item is closed without a run that shows the cutoff ([ci](todo/ci.md))
+- 2026-12-01: top priority: wherever the role has custom code and Kolab has a native equivalent, use the native one instead ([kolab-native](todo/kolab-native.md))
 
 ## Open decisions
 
