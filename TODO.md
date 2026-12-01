@@ -20,6 +20,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working.
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19, #22 and #23 merged; its `main` was green at b6edb96 (lint and tests read), the run of 91691cc is unread.
 - PostfixAdmin (2026-11-30, ddde3dc): removal closed by the owner without server proof; the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested in CI on 3626324 and 297500e); the install task, templates, schema and Postfix SQL maps are deleted; CI and lint of ddde3dc unread; old PostfixAdmin databases, users and directories on existing servers are not cleaned; see [role](todo/role.md).
+- Cyrus restore conditions (2026-12-01, 5d3f4f7): a test of four cases (no restore path, config path only, data path only, both paths) is committed in `tests/restore_after_deploy.yml` and `tests/restore_cyrus_case.yml`. It was never run, and its CI and lint are unread. The Black fix 69d071f and the Dovecot to Cyrus plan in [the plan](todo/dovecot-to-cyrus.md) (3aa4006) are also unread. The backups item stays in progress; see [recent CI](todo/recent-ci.md).
 
 ## Categories
 
