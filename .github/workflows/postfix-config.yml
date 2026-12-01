@@ -209,6 +209,7 @@ jobs:
               'Configure postfix',
               'Configure Postfix main.cf',
               'Set up HELO access whitelist',
+              'Set up RBL whitelist',
           ]
           selected = []
           for name in names:
@@ -239,7 +240,8 @@ jobs:
             "mailserver_domain": "example.test",
             "mailserver_hostname": "mail",
             "authorized_submit_users": ["alice", "bob"],
-            "helo_access": [{"key": "foo", "value": "OK"}]
+            "helo_access": [{"key": "foo", "value": "OK"}],
+            "rbl_override": [{"key": "verifier.port25.com", "value": "OK"}]
           }
           JSON
           cat > "$tmp/probe.py" <<'PY'
@@ -303,6 +305,7 @@ jobs:
             exit 1
           fi
           [[ "$(postmap -q foo hash:/etc/postfix/helo_access)" == OK ]]
+          [[ "$(postmap -q verifier.port25.com hash:/etc/postfix/rbl_override)" == OK ]]
           postconf -e 'smtpd_milters =' 'non_smtpd_milters =' 'content_filter =' \
             'smtpd_delay_reject = no' 'inet_protocols = ipv4' \
             "maillog_file = $log"
