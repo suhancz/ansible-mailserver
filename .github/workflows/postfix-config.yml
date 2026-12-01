@@ -1,0 +1,74 @@
+---
+name: Postfix LDAP map regression
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [feature/kolab]
+    paths:
+      - .github/workflows/postfix-config.yml
+      - tasks/kolab/main.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  postfix-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: almalinux:8
+    steps:
+      - name: Install test dependencies
+        run: |
+          dnf -y install git python3.11 python3.11-pip postfix
+          python3.11 -m pip install 'ansible-core>=2.19,<2.20'
+      - name: Check out the tested commit
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+      - name: Test the actual Kolab cleanup task
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          python3.11 - "$tmp/cleanup.yml" <<'PY'
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          tasks = yaml.safe_load(Path('tasks/kolab/main.yml').read_text())
+          name = 'Remove the self-referencing domain line from mydestination_3.cf'
+          matches = [task for task in tasks if task.get('name') == name]
+          if len(matches) != 1:
+              raise SystemExit(f'Expected one cleanup task, found {len(matches)}')
+          Path(sys.argv[1]).write_text(yaml.safe_dump(matches))
+          PY
+          cat > "$tmp/test.yml" <<'YAML'
+          ---
+          - name: Exercise Postfix LDAP map cleanup
+            hosts: localhost
+            connection: local
+            gather_facts: false
+            vars:
+              ansible_python_interpreter: /usr/bin/python3.11
+            tasks:
+              - name: Apply the production cleanup task
+                ansible.builtin.import_tasks: cleanup.yml
+            handlers:
+              - name: Restart postfix
+                ansible.builtin.debug:
+                  msg: Restart intentionally skipped in this configuration test
+          YAML
+          map=/etc/postfix/ldap/mydestination_3.cf
+          install -d /etc/postfix/ldap
+          printf '%s\n' 'server_host = localhost' > "$tmp/expected"
+          cp "$tmp/expected" "$map"
+          printf '%s\n' "domain = ldap:$map" >> "$map"
+          postconf -h mail_version
+          ansible-playbook -i localhost, "$tmp/test.yml"
+          cmp "$tmp/expected" "$map"
+          ansible-playbook -i localhost, "$tmp/test.yml" | tee "$tmp/second-run.log"
+          grep -Eq '^localhost[[:space:]]*:.*changed=0[[:space:]]' "$tmp/second-run.log"
+          cmp "$tmp/expected" "$map"
