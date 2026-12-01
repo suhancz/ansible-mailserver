@@ -73,10 +73,18 @@
     config_list: "{{ config_files | dict2items | subelements('value') }}"
     data_list: "{{ data_files | dict2items | subelements('value') }}"
     restore_cases:
-      - {name: neither path, config: false, data: false}
-      - {name: config path only, config: true, data: false}
-      - {name: data path only, config: false, data: true}
-      - {name: both paths, config: true, data: true}
+      - name: neither path
+        config: false
+        data: false
+      - name: config path only
+        config: true
+        data: false
+      - name: data path only
+        config: false
+        data: true
+      - name: both paths
+        config: true
+        data: true
   tasks:
     - name: Install a dummy service for every unit
       ansible.builtin.copy:
