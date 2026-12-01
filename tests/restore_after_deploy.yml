@@ -8,8 +8,11 @@
 # (nothing is restored, the stopped services are started) and with the default
 # (the data and the secrets are restored, the configuration files stay as the
 # deploy wrote them, the services that have nothing to restore are untouched).
-# Then the four Cyrus restore conditions run (tests/restore_cyrus_case.yml):
-# no restore path, only the config path, only the data path and both paths.
+# After the run with the switch off, the four Cyrus restore conditions run
+# (tests/restore_cyrus_case.yml): no restore path, only the config path, only
+# the data path and both paths. They must run before the restore with the
+# default of the switch: that run sets the <name>_backup_path facts, which
+# last for the rest of the play and would restore the Cyrus data in every case.
 # MariaDB and LDAP are not covered here (they need real servers). Never run
 # this on a real server: it writes to /etc, /var and /home. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
@@ -168,6 +171,28 @@
       loop: "{{ units_off.results }}"
       loop_control:
         label: "{{ item.item }}"
+    - name: Check that both Cyrus archives were made before the cases
+      ansible.builtin.assert:
+        that:
+          - "'cyrus-imap' in mailserver_backup_archives"
+          - "'cyrus-imap-data' in mailserver_backup_archives"
+    - name: Run the Cyrus restore conditions
+      ansible.builtin.include_tasks: restore_cyrus_case.yml
+      loop: "{{ restore_cases }}"
+      loop_control:
+        loop_var: restore_case
+        label: "{{ restore_case.name }}"
+    - name: Bring the Cyrus configuration back to the deployed state
+      ansible.builtin.copy:
+        dest: "{{ item }}"
+        content: "deployed\n"
+        mode: u=rw,go=r
+      loop: "{{ config_files['cyrus-imap'] }}"
+    - name: Delete the Cyrus data files again
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ data_files['cyrus-imap-data'] }}"
     - name: Run the restore with the default of the switch
       ansible.builtin.include_role:
         name: ansible_mailserver
@@ -210,14 +235,3 @@
       loop: "{{ units_on.results }}"
       loop_control:
         label: "{{ item.item }}"
-    - name: Check that both Cyrus archives were made before the cases
-      ansible.builtin.assert:
-        that:
-          - "'cyrus-imap' in mailserver_backup_archives"
-          - "'cyrus-imap-data' in mailserver_backup_archives"
-    - name: Run the Cyrus restore conditions
-      ansible.builtin.include_tasks: restore_cyrus_case.yml
-      loop: "{{ restore_cases }}"
-      loop_control:
-        loop_var: restore_case
-        label: "{{ restore_case.name }}"
