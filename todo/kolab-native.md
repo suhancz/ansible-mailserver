@@ -14,7 +14,7 @@ First findings, not proven:
 
 ## Inventory of custom code (first pass, 2026-12-01)
 
-Read whole: `tasks/kolab/main.yml`, `tasks/mail/dkim.yml`, `tasks/mail/spamassassin.yml`, and earlier `tasks/mail/postfix.yml`. Only listed by file name, not read: the other directories under `tasks/`, `templates/` and `files/`; their rows are guesses from names and sizes. The native candidates come from the Kolab documentation and are not checked on Kolab 16.
+Read whole: `tasks/kolab/main.yml`, `tasks/mail/dkim.yml`, `tasks/mail/spamassassin.yml`, and earlier `tasks/mail/postfix.yml`. Only listed by filename, not read: the other directories under `tasks/`, `templates/` and `files/`; their rows are guesses from names and sizes. The native candidates come from the Kolab documentation and are not checked on Kolab 16.
 
 Custom code with a possible native equivalent:
 
