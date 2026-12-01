@@ -9,8 +9,6 @@
 # A failing backup stops the run before anything is stopped or changed.
 # mailserver_backup_before_deploy (default true) switches the step off. The
 # backups are restored by restore.yml of this directory at the end of the run.
-# The incremental services (postfix) get a full archive here, so the backup
-# of this step can be restored on its own.
 - name: Load the lists of the backup services
   when: backup_predeploy_services is not defined
   ansible.builtin.include_vars:
@@ -43,11 +41,6 @@
         mode: u=rw,go=
         modification_time: now
         access_time: now
-    - name: Make the incremental backups start a new full archive
-      ansible.builtin.file:
-        path: /run/mailserver-backup-force-full
-        state: touch
-        mode: u=rw,go=
     - name: Run the backup service of every existing service
       # yamllint disable-line rule:line-length
       ansible.builtin.command: "systemctl start {{ item.name }}-backup.service" # noqa command-instead-of-module
@@ -55,10 +48,6 @@
       loop: "{{ mailserver_existing_services }}"
       loop_control:
         label: "{{ item.name }}"
-    - name: Remove the force-full flag
-      ansible.builtin.file:
-        path: /run/mailserver-backup-force-full
-        state: absent
     - name: Find the new backup of every existing service
       ansible.builtin.shell: >-
         set -o pipefail;

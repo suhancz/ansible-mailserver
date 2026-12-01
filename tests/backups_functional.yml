@@ -8,8 +8,6 @@
 # restored with the restore task file of the role. The list of the services is
 # the one of the role (vars/backup_services.yml); this file only adds the
 # sample files per service and the vsftpd service, which has its own template.
-# Services with incremental: true get a full archive on the first run and an
-# incremental one on the second; they are restored from the newest full one.
 # MariaDB and LDAP are not covered yet (they need real servers). Never run this
 # on a real server: it writes to /etc and /var. Run it from the root of the
 # repository, as root:
@@ -26,7 +24,6 @@
     users:
       - name: bob
     template_dir: "{{ playbook_dir }}/../templates/systemd"
-    script_dir: "{{ playbook_dir }}/../files"
     vsftpd_service:
       name: vsftpd
       service: true
@@ -108,13 +105,6 @@
       loop: "{{ tarball_services | subelements('files') }}"
       loop_control:
         label: "{{ item.1 }}"
-    - name: Install the incremental backup script
-      ansible.builtin.copy:
-        src: "{{ script_dir }}/mailserver-incremental-backup.sh"
-        dest: /usr/local/sbin/mailserver-incremental-backup
-        owner: root
-        group: root
-        mode: u=rwx,go=
     - name: Install the real backup service templates
       ansible.builtin.template:
         src: >-
@@ -164,26 +154,9 @@
       loop: "{{ tarball_services }}"
       loop_control:
         label: "{{ item.name }}"
-    - name: Find the incremental archives of the incremental services
-      ansible.builtin.find:
-        paths: "/backup/{{ item.name }}"
-        patterns: "*.incr.tar.bz2"
-      loop: >-
-        {{ tarball_services | selectattr('incremental', 'defined') |
-        selectattr('incremental') | list }}
-      loop_control:
-        label: "{{ item.name }}"
-      register: incremental_archives
-    - name: Assert that the second run made an incremental archive
-      ansible.builtin.assert:
-        that:
-          - item.matched >= 1
-      loop: "{{ incremental_archives.results }}"
-      loop_control:
-        label: "{{ item.item.name }}"
     - name: Find the newest archive of every service
       # yamllint disable-line rule:line-length
-      ansible.builtin.shell: "set -o pipefail; ls -t /backup/{{ item.name }}/*{{ '.full' if item.incremental | default(false) else '' }}.tar.bz2 | head -n 1" # noqa command-instead-of-module
+      ansible.builtin.shell: "set -o pipefail; ls -t /backup/{{ item.name }}/*.tar.bz2 | head -n 1" # noqa command-instead-of-module
       args:
         executable: /bin/bash
       changed_when: false

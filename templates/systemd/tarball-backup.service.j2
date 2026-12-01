@@ -12,13 +12,7 @@ ExecStartPre=/usr/bin/mkdir -p /backup/{{ item.name }}
 {% if item.mboxlist_dump is defined and item.mboxlist_dump %}
 ExecStartPre=-/usr/sbin/runuser -u cyrus -- /bin/sh -c '/usr/lib/cyrus-imapd/ctl_mboxlist -d > /var/lib/imap/mailboxes.dump.json'
 {% endif %}
-{% if item.incremental | default(false) %}
-Environment=FULL_EVERY_DAYS={{ backup_full_every_days | default(7) }}
-Environment=KEEP_DAYS={{ backup_incremental_retention_days | default(2) }}
-ExecStart=/usr/local/sbin/mailserver-incremental-backup {{ item.name }} {{ item.paths | join('* ') }}*
-{% else %}
 ExecStart=/bin/sh -c '/usr/bin/tar cjvf /backup/{{ item.name }}/{{ item.name }}-`/usr/bin/date -Iminutes`.tar.bz2 --ignore-failed-read {{ item.paths|join("* ") }}* && /usr/bin/find /backup/{{ item.name }}/ -mindepth 1 -maxdepth 1 -mtime +7 -exec /usr/bin/rm -rf {} +'
-{% endif %}
 StandardOutput=journal
 
 [Install]
