@@ -77,7 +77,7 @@ def collect(root, mask=mask_text):
     entries = []
     used = {}
     for path in sorted(pathlib.Path(root).rglob(PREFIX + "*.json")):
-        group = slug(path.stem[len(PREFIX):])
+        group = slug(path.stem[len(PREFIX) :])
         text = path.read_text(errors="replace")
         for item in records(text):
             used[group] = used.get(group, 0) + 1
@@ -105,9 +105,15 @@ def write(entries, out, targets):
     for entry in entries:
         base = "linters/" + entry["name"]
         body = (
-            "command: " + entry["command"] + "\nexit: " + entry["exit"]
-            + "\n\n=== stdout ===\n" + entry["stdout"]
-            + "\n=== stderr ===\n" + entry["stderr"] + "\n"
+            "command: "
+            + entry["command"]
+            + "\nexit: "
+            + entry["exit"]
+            + "\n\n=== stdout ===\n"
+            + entry["stdout"]
+            + "\n=== stderr ===\n"
+            + entry["stderr"]
+            + "\n"
         )
         (out / (base + ".log")).write_text(body, encoding="utf-8")
         (out / (base + ".json")).write_text(
@@ -136,16 +142,24 @@ def write(entries, out, targets):
         "=== failed linters ===",
     ]
     lines += [
-        item["name"] + " (" + item["tool"] + ") exit " + item["exit"]
-        + " -> lint/" + item["log"]
+        item["name"]
+        + " ("
+        + item["tool"]
+        + ") exit "
+        + item["exit"]
+        + " -> lint/"
+        + item["log"]
         for item in failed
     ] or ["none"]
     if targets:
         lines += ["", "=== checked targets ==="]
         for target in targets:
             found = sorted(
-                {e["tool"] + " exit " + e["exit"] for e in entries
-                 if target in e["command"]}
+                {
+                    e["tool"] + " exit " + e["exit"]
+                    for e in entries
+                    if target in e["command"]
+                }
             )
             lines.append(target + ": " + (", ".join(found) or "not confirmed"))
     (out / "lint.log").write_text("\n".join(lines) + "\n", encoding="utf-8")
