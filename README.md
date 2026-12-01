@@ -42,6 +42,8 @@ Role Variables
     mailserver_restore_services: # list of services to restore automatically; default: all that were backed up before the deploy
       - postfix
       - ssl
+    backup_full_every_days: 7 # days between the complete (full) postfix backups; the days in between get incremental archives
+    backup_incremental_retention_days: 2 # days an old postfix backup chain is kept after the next full archive
     mariadb_backup_path # path to the MariaDB backups
     ldap_backup_path # path to the tarball containing LDAP backups
     opendkim_backup_path # path to the tarball containing OpenDKIM backups
@@ -50,7 +52,7 @@ Role Variables
     ssl_backup_path # path to the tarball containing SSL-related backups
     horde_backup_path # path to the tarball containing Horde backups
     dovecot_backup_path # path to the tarball containing Dovecot backups
-    postfix_backup_path # path to the tarball containing Postfix backups
+    postfix_backup_path # path to the tarball containing Postfix backups (use a .full.tar.bz2 archive; an .incr.tar.bz2 archive alone is not a restore point)
     pdns_backup_path # path to the tarball containing PowerDNS backups
     wg_vpn_backup_path # path to the tarball containing WireGuard backups
     wireguard: # wireguard configuration for admin access
@@ -68,8 +70,10 @@ Backups and restores
 
 The role backs up every service every day, backs up the services that already
 exist before it changes anything, and can restore their data after the deploy.
-A plain-language explanation of the whole flow, with the switches and the
-things to know, is in [docs/backups.md](docs/backups.md).
+Postfix, whose mail store is by far the biggest backup, takes a full archive
+once a week and incremental ones on the other days (see section 7 of the
+guide). A plain-language explanation of the whole flow, with the switches and
+the things to know, is in [docs/backups.md](docs/backups.md).
 
 Example Playbook
 ----------------
