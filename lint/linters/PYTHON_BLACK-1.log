@@ -1,0 +1,104 @@
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/files/misc/ascii_name.py /github/workspace/templates/dyndns/dynamic_dns_client.py.j2 /github/workspace/tests/check_links.py /github/workspace/tests/split_lint_log.py /github/workspace/tests/test_ascii_name.py /github/workspace/tests/test_check_links.py /github/workspace/tests/test_split_lint_log.py
+exit: 1
+
+=== stdout ===
+--- /github/workspace/templates/dyndns/dynamic_dns_client.py.j2	2026-12-01 12:00:24.860286+00:00
++++ /github/workspace/templates/dyndns/dynamic_dns_client.py.j2	2026-12-01 12:00:45.959340+00:00
+@@ -6,39 +6,75 @@
+ from requests.auth import HTTPBasicAuth
+ 
+ # change these values if not given by arguments to the script
+ login = "{{ wg_configs[dyndns_item]['owner'] | default('dyndns') }}"
+ password = "***"
+-dyndns = socket.gethostname().split('.', 1)[0].lower() + "{% if wg_configs[dyndns_item]['owner'] is defined %}.{{ wg_configs[dyndns_item]['owner'] }}{% endif %}.dyndns.{{ mailserver_domain }}"
+-dyndns_server = 'https://dyndns.{{ mailserver_domain }}'
+-ip_lookup_url = 'https://clientip.{{ mailserver_domain }}'
++dyndns = (
++    socket.gethostname().split(".", 1)[0].lower()
++    + "{% if wg_configs[dyndns_item]['owner'] is defined %}.{{ wg_configs[dyndns_item]['owner'] }}{% endif %}.dyndns.{{ mailserver_domain }}"
++)
++dyndns_server = "https://dyndns.{{ mailserver_domain }}"
++ip_lookup_url = "https://clientip.{{ mailserver_domain }}"
+ verbose = 1
+ 
+-ipv4 = ''
+-ipv6 = ''
++ipv4 = ""
++ipv6 = ""
+ 
+ orig_getaddrinfo = socket.getaddrinfo
++
++
+ def getaddrinfoIPv6(host, port, family=0, type=0, proto=0, flags=0):
+-    return orig_getaddrinfo(host=host, port=port, family=socket.AF_INET6, type=type, proto=proto, flags=flags)
++    return orig_getaddrinfo(
++        host=host,
++        port=port,
++        family=socket.AF_INET6,
++        type=type,
++        proto=proto,
++        flags=flags,
++    )
++
+ 
+ def getaddrinfoIPv4(host, port, family=0, type=0, proto=0, flags=0):
+-    return orig_getaddrinfo(host=host, port=port, family=socket.AF_INET, type=type, proto=proto, flags=flags)
++    return orig_getaddrinfo(
++        host=host, port=port, family=socket.AF_INET, type=type, proto=proto, flags=flags
++    )
+ 
+-with patch('socket.getaddrinfo', side_effect=getaddrinfoIPv6):
++
++with patch("socket.getaddrinfo", side_effect=getaddrinfoIPv6):
+     r = requests.get(ip_lookup_url, allow_redirects=True)
+     ipv6 = r.text
+ 
+-with patch('socket.getaddrinfo', side_effect=getaddrinfoIPv4):
++with patch("socket.getaddrinfo", side_effect=getaddrinfoIPv4):
+     r = requests.get(ip_lookup_url, allow_redirects=True)
+     ipv4 = r.text
+ 
+ if verbose:
+-    print ("Updating the IP address (" + ipv4 + ") now ...")
+-response = requests.get(dyndns_server + "?hostname=" + dyndns + "&myip=" + ipv4 + "&verbose=" + str(verbose), auth = HTTPBasicAuth(login, password), allow_redirects=True)
++    print("Updating the IP address (" + ipv4 + ") now ...")
++response = requests.get(
++    dyndns_server
++    + "?hostname="
++    + dyndns
++    + "&myip="
++    + ipv4
++    + "&verbose="
++    + str(verbose),
++    auth=HTTPBasicAuth(login, password),
++    allow_redirects=True,
++)
+ if verbose:
+-    print ("Status: " + response.text)
++    print("Status: " + response.text)
+ 
+ if verbose:
+-    print ("Updating the IP address (" + ipv6 + ") now ...")
+-response = requests.get(dyndns_server + "?hostname=" + dyndns + "&myip=" + ipv6 + "&verbose=" + str(verbose), auth = HTTPBasicAuth(login, password), allow_redirects=True)
++    print("Updating the IP address (" + ipv6 + ") now ...")
++response = requests.get(
++    dyndns_server
++    + "?hostname="
++    + dyndns
++    + "&myip="
++    + ipv6
++    + "&verbose="
++    + str(verbose),
++    auth=HTTPBasicAuth(login, password),
++    allow_redirects=True,
++)
+ if verbose:
+-    print ("Status: " + response.text)
++    print("Status: " + response.text)
+
+=== stderr ===
+would reformat /github/workspace/templates/dyndns/dynamic_dns_client.py.j2
+
+Oh no! 💥 💔 💥
+1 file would be reformatted, 6 files would be left unchanged.
+
