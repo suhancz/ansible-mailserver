@@ -1,10 +1,13 @@
 result of the test: success
-tested commit: c43e3c0a02c876e266b506bf74226b643c933a7a
+tested commit: a4c45357317d71ed306951af26a3004efd47cb79
 branch: feature/kolab
 event: push
-run: https://github.com/suhancz/ansible-mailserver/actions/runs/46660951532
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/46666181742
 
 === Excerpt: failures and recap ===
+24:localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+26:=== Test: main.cf settings ===
+54:changed: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org\n'})
 62:changed: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
 69:PLAY RECAP *********************************************************************
 70:localhost                  : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
@@ -38,17 +41,11 @@ run: https://github.com/suhancz/ansible-mailserver/actions/runs/46660951532
 173:ok: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
 175:TASK [Create HELO access whitelist] ********************************************
 178:TASK [Generate HELO access database] *******************************************
-186:PLAY RECAP *********************************************************************
-187:localhost                  : ok=5    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
-189:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-190:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-191:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-192:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-193:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-194:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-195:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-196:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-197:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+192:PLAY RECAP *********************************************************************
+193:localhost                  : ok=7    changed=5    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+195:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+196:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+197:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
 198:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
 199:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
 200:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
@@ -82,49 +79,52 @@ run: https://github.com/suhancz/ansible-mailserver/actions/runs/46660951532
 228:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
 229:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
 230:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-231:HELO a..b: 250 mail.example.test / MAIL ***@***: 250 2.1.0 Ok
+231:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
 232:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-233:HELO a..b: 501 5.5.2 <a..b>: Helo command rejected: Invalid name / MAIL : 
-234:HELO bar: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname / MAIL : 
-235:HELO foo: 250 mail.example.test / MAIL ***@***: 450 4.1.8 <***@***>: Sender address rejected: Domain not found
-236:--- Postfix log (last 40 lines) ---
-237:Dec 01 13:53:25 mail postfix/postfix-script[2848]: fatal: the Postfix mail system is not running
-238:Dec 01 13:53:28 mail postfix/postfix-script[2918]: starting the Postfix mail system
-239:Dec 01 13:53:28 mail postfix/master[2920]: daemon started -- version 3.5.8, configuration /etc/postfix
-240:Dec 01 13:53:28 mail postfix/smtpd[2926]: error: open database /etc/postfix/rbl_override.db: No such file or directory
-241:Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-242:Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-243:Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-244:Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-245:Dec 01 13:53:28 mail postfix/smtpd[2926]: connect from localhost[127.0.0.1]
-246:Dec 01 13:53:28 mail postfix/smtpd[2926]: lost connection after CONNECT from localhost[127.0.0.1]
-247:Dec 01 13:53:28 mail postfix/smtpd[2926]: disconnect from localhost[127.0.0.1] commands=0/0
-248:Dec 01 13:53:30 mail postfix/postfix-script[2937]: refreshing the Postfix mail system
-249:Dec 01 13:53:30 mail postfix/master[2920]: reload -- version 3.5.8, configuration /etc/postfix
-250:Dec 01 13:53:32 mail postfix/smtpd[2947]: error: open database /etc/postfix/rbl_override.db: No such file or directory
-251:Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-252:Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-253:Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-254:Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-255:Dec 01 13:53:32 mail postfix/smtpd[2947]: connect from localhost[127.0.0.1]
-256:Dec 01 13:53:32 mail postfix/smtpd[2947]: disconnect from localhost[127.0.0.1] helo=1 mail=1 quit=1 commands=3
-257:Dec 01 13:53:34 mail postfix/postfix-script[2960]: refreshing the Postfix mail system
-258:Dec 01 13:53:34 mail postfix/master[2920]: reload -- version 3.5.8, configuration /etc/postfix
-259:Dec 01 13:53:36 mail postfix/smtpd[2970]: error: open database /etc/postfix/rbl_override.db: No such file or directory
-260:Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-261:Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-262:Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-263:Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-264:Dec 01 13:53:36 mail postfix/smtpd[2970]: connect from localhost[127.0.0.1]
-265:Dec 01 13:53:36 mail postfix/smtpd[2970]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 501 5.5.2 <a..b>: Helo command rejected: Invalid name; proto=SMTP helo=<a..b>
-266:Dec 01 13:53:36 mail postfix/smtpd[2970]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-267:Dec 01 13:53:36 mail postfix/smtpd[2970]: connect from localhost[127.0.0.1]
-268:Dec 01 13:53:36 mail postfix/smtpd[2970]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname; proto=SMTP helo=<bar>
-269:Dec 01 13:53:36 mail postfix/smtpd[2970]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-270:Dec 01 13:53:36 mail postfix/smtpd[2970]: connect from localhost[127.0.0.1]
-271:Dec 01 13:53:36 mail postfix/smtpd[2970]: NOQUEUE: reject: MAIL from localhost[127.0.0.1]: 450 4.1.8 <***@***>: Sender address rejected: Domain not found; from=<***@***> proto=SMTP helo=<foo>
-272:Dec 01 13:53:36 mail postfix/smtpd[2970]: disconnect from localhost[127.0.0.1] helo=1 mail=0/1 quit=1 commands=2/3
-273:Dec 01 13:53:36 mail postfix/postfix-script[2987]: stopping the Postfix mail system
+233:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+234:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+235:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+236:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+237:HELO a..b: 250 mail.example.test / MAIL ***@***: 250 2.1.0 Ok
+238:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+239:HELO a..b: 501 5.5.2 <a..b>: Helo command rejected: Invalid name / MAIL : 
+240:HELO bar: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname / MAIL : 
+241:HELO foo: 250 mail.example.test / MAIL ***@***: 450 4.1.8 <***@***>: Sender address rejected: Domain not found
+242:--- Postfix log (last 40 lines) ---
+243:Dec 01 14:21:10 mail postfix/postfix-script[2880]: fatal: the Postfix mail system is not running
+244:Dec 01 14:21:13 mail postfix/postfix-script[2950]: starting the Postfix mail system
+245:Dec 01 14:21:13 mail postfix/master[2952]: daemon started -- version 3.5.8, configuration /etc/postfix
+246:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
+247:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
+248:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
+249:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
+250:Dec 01 14:21:15 mail postfix/smtpd[2958]: connect from localhost[127.0.0.1]
+251:Dec 01 14:21:15 mail postfix/smtpd[2958]: lost connection after CONNECT from localhost[127.0.0.1]
+252:Dec 01 14:21:15 mail postfix/smtpd[2958]: disconnect from localhost[127.0.0.1] commands=0/0
+253:Dec 01 14:21:15 mail postfix/postfix-script[2969]: refreshing the Postfix mail system
+254:Dec 01 14:21:15 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
+255:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
+256:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
+257:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
+258:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
+259:Dec 01 14:21:17 mail postfix/smtpd[2979]: connect from localhost[127.0.0.1]
+260:Dec 01 14:21:17 mail postfix/smtpd[2979]: disconnect from localhost[127.0.0.1] helo=1 mail=1 quit=1 commands=3
+261:Dec 01 14:21:19 mail postfix/postfix-script[2992]: refreshing the Postfix mail system
+262:Dec 01 14:21:19 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
+263:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
+264:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
+265:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
+266:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
+267:Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
+268:Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 501 5.5.2 <a..b>: Helo command rejected: Invalid name; proto=SMTP helo=<a..b>
+269:Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
+270:Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
+271:Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname; proto=SMTP helo=<bar>
+272:Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
+273:Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
+274:Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: MAIL from localhost[127.0.0.1]: 450 4.1.8 <***@***>: Sender address rejected: Domain not found; from=<***@***> proto=SMTP helo=<foo>
+275:Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=1 mail=0/1 quit=1 commands=2/3
+276:Dec 01 14:21:21 mail postfix/postfix-script[3019]: stopping the Postfix mail system
 
 === Full log (masked) ===
 === Test: Kolab cleanup task ===
@@ -307,13 +307,19 @@ changed: [localhost] => (item={'key': 'foo', 'value': 'OK'})
 TASK [Generate HELO access database] *******************************************
 changed: [localhost]
 
+TASK [Create RBL whitelist] ****************************************************
+changed: [localhost] => (item={'key': 'verifier.port25.com', 'value': 'OK'})
+
+TASK [Generate RBL database] ***************************************************
+changed: [localhost]
+
 RUNNING HANDLER [Restart postfix] **********************************************
 ok: [localhost] => {
     "msg": "Restart intentionally skipped in this configuration test"
 }
 
 PLAY RECAP *********************************************************************
-localhost                  : ok=5    changed=3    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+localhost                  : ok=7    changed=5    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
@@ -363,40 +369,37 @@ HELO a..b: 501 5.5.2 <a..b>: Helo command rejected: Invalid name / MAIL :
 HELO bar: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname / MAIL : 
 HELO foo: 250 mail.example.test / MAIL ***@***: 450 4.1.8 <***@***>: Sender address rejected: Domain not found
 --- Postfix log (last 40 lines) ---
-Dec 01 13:53:25 mail postfix/postfix-script[2848]: fatal: the Postfix mail system is not running
-Dec 01 13:53:28 mail postfix/postfix-script[2918]: starting the Postfix mail system
-Dec 01 13:53:28 mail postfix/master[2920]: daemon started -- version 3.5.8, configuration /etc/postfix
-Dec 01 13:53:28 mail postfix/smtpd[2926]: error: open database /etc/postfix/rbl_override.db: No such file or directory
-Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-Dec 01 13:53:28 mail postfix/smtpd[2926]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-Dec 01 13:53:28 mail postfix/smtpd[2926]: connect from localhost[127.0.0.1]
-Dec 01 13:53:28 mail postfix/smtpd[2926]: lost connection after CONNECT from localhost[127.0.0.1]
-Dec 01 13:53:28 mail postfix/smtpd[2926]: disconnect from localhost[127.0.0.1] commands=0/0
-Dec 01 13:53:30 mail postfix/postfix-script[2937]: refreshing the Postfix mail system
-Dec 01 13:53:30 mail postfix/master[2920]: reload -- version 3.5.8, configuration /etc/postfix
-Dec 01 13:53:32 mail postfix/smtpd[2947]: error: open database /etc/postfix/rbl_override.db: No such file or directory
-Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-Dec 01 13:53:32 mail postfix/smtpd[2947]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-Dec 01 13:53:32 mail postfix/smtpd[2947]: connect from localhost[127.0.0.1]
-Dec 01 13:53:32 mail postfix/smtpd[2947]: disconnect from localhost[127.0.0.1] helo=1 mail=1 quit=1 commands=3
-Dec 01 13:53:34 mail postfix/postfix-script[2960]: refreshing the Postfix mail system
-Dec 01 13:53:34 mail postfix/master[2920]: reload -- version 3.5.8, configuration /etc/postfix
-Dec 01 13:53:36 mail postfix/smtpd[2970]: error: open database /etc/postfix/rbl_override.db: No such file or directory
-Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-Dec 01 13:53:36 mail postfix/smtpd[2970]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-Dec 01 13:53:36 mail postfix/smtpd[2970]: connect from localhost[127.0.0.1]
-Dec 01 13:53:36 mail postfix/smtpd[2970]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 501 5.5.2 <a..b>: Helo command rejected: Invalid name; proto=SMTP helo=<a..b>
-Dec 01 13:53:36 mail postfix/smtpd[2970]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-Dec 01 13:53:36 mail postfix/smtpd[2970]: connect from localhost[127.0.0.1]
-Dec 01 13:53:36 mail postfix/smtpd[2970]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname; proto=SMTP helo=<bar>
-Dec 01 13:53:36 mail postfix/smtpd[2970]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-Dec 01 13:53:36 mail postfix/smtpd[2970]: connect from localhost[127.0.0.1]
-Dec 01 13:53:36 mail postfix/smtpd[2970]: NOQUEUE: reject: MAIL from localhost[127.0.0.1]: 450 4.1.8 <***@***>: Sender address rejected: Domain not found; from=<***@***> proto=SMTP helo=<foo>
-Dec 01 13:53:36 mail postfix/smtpd[2970]: disconnect from localhost[127.0.0.1] helo=1 mail=0/1 quit=1 commands=2/3
-Dec 01 13:53:36 mail postfix/postfix-script[2987]: stopping the Postfix mail system
+Dec 01 14:21:10 mail postfix/postfix-script[2880]: fatal: the Postfix mail system is not running
+Dec 01 14:21:13 mail postfix/postfix-script[2950]: starting the Postfix mail system
+Dec 01 14:21:13 mail postfix/master[2952]: daemon started -- version 3.5.8, configuration /etc/postfix
+Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
+Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
+Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
+Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
+Dec 01 14:21:15 mail postfix/smtpd[2958]: connect from localhost[127.0.0.1]
+Dec 01 14:21:15 mail postfix/smtpd[2958]: lost connection after CONNECT from localhost[127.0.0.1]
+Dec 01 14:21:15 mail postfix/smtpd[2958]: disconnect from localhost[127.0.0.1] commands=0/0
+Dec 01 14:21:15 mail postfix/postfix-script[2969]: refreshing the Postfix mail system
+Dec 01 14:21:15 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
+Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
+Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
+Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
+Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
+Dec 01 14:21:17 mail postfix/smtpd[2979]: connect from localhost[127.0.0.1]
+Dec 01 14:21:17 mail postfix/smtpd[2979]: disconnect from localhost[127.0.0.1] helo=1 mail=1 quit=1 commands=3
+Dec 01 14:21:19 mail postfix/postfix-script[2992]: refreshing the Postfix mail system
+Dec 01 14:21:19 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
+Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
+Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
+Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
+Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
+Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
+Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 501 5.5.2 <a..b>: Helo command rejected: Invalid name; proto=SMTP helo=<a..b>
+Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
+Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
+Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname; proto=SMTP helo=<bar>
+Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
+Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
+Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: MAIL from localhost[127.0.0.1]: 450 4.1.8 <***@***>: Sender address rejected: Domain not found; from=<***@***> proto=SMTP helo=<foo>
+Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=1 mail=0/1 quit=1 commands=2/3
+Dec 01 14:21:21 mail postfix/postfix-script[3019]: stopping the Postfix mail system
