@@ -3,13 +3,13 @@
 # usage: mailserver-incremental-backup NAME PATH...   (PATH may end in *)
 # FULL_EVERY_DAYS: a new full archive after this many days (default 7)
 # KEEP_DAYS: a chain (full + incrementals) is removed once the next full is
-#            older than this many days (default 5)
+#            older than this many days (default 2)
 # /run/mailserver-backup-force-full forces a full archive (pre-deploy backup).
 set -euo pipefail
 export LC_ALL=C
 name=$1; shift
 full_days=${FULL_EVERY_DAYS:-7}
-keep_days=${KEEP_DAYS:-5}
+keep_days=${KEEP_DAYS:-2}
 dir=/backup/$name
 state=/var/lib/mailserver-backup
 snar=$state/$name.snar
