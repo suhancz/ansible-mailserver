@@ -15,11 +15,20 @@ state=/var/lib/mailserver-backup
 snar=$state/$name.snar
 mkdir -p "$dir" "$state"
 
+# Sorted archive names; $1 = full or any (full and incr)
+list_archives() {
+  if [ "$1" = full ]; then
+    find "$dir" -mindepth 1 -maxdepth 1 -name '*.full.tar.bz2' -printf '%f\n' | sort
+  else
+    find "$dir" -mindepth 1 -maxdepth 1 \( -name '*.full.tar.bz2' -o -name '*.incr.tar.bz2' \) -printf '%f\n' | sort
+  fi
+}
+
 paths=()
 for p in "$@"; do for f in $p; do paths+=("$f"); done; done
 
 ts=$(date -Iminutes)
-newest_full=$(ls -1 "$dir" | grep -E '\.full\.tar\.bz2$' | sort | tail -n 1 || true)
+newest_full=$(list_archives full | tail -n 1 || true)
 mode=incr
 if [ -e /run/mailserver-backup-force-full ] || [ -z "$newest_full" ] \
    || [ ! -e "$snar" ] \
@@ -41,7 +50,7 @@ mv "$out.part" "$out"
 mv "$tmp" "$snar"
 
 # Retention: drop a chain only when the NEXT full is older than keep_days
-mapfile -t fulls < <(ls -1 "$dir" | grep -E '\.full\.tar\.bz2$' | sort)
+mapfile -t fulls < <(list_archives full)
 for ((i = 0; i < ${#fulls[@]} - 1; i++)); do
   cur=${fulls[i]}; next=${fulls[i+1]}
   if [ -n "$(find "$dir/$next" -mmin +$((keep_days * 1440)))" ]; then
@@ -49,7 +58,7 @@ for ((i = 0; i < ${#fulls[@]} - 1; i++)); do
       if [[ "$f" > "$cur" || "$f" == "$cur" ]] && [[ "$f" < "$next" ]]; then
         rm -f -- "$dir/$f"
       fi
-    done < <(ls -1 "$dir" | grep -E '\.(full|incr)\.tar\.bz2$')
+    done < <(list_archives any)
   fi
 done
 # Old-style single archives
