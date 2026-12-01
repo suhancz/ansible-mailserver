@@ -17,13 +17,15 @@ Plain notes, not counted items.
 
 - The lint of `b3b5fd8` failed on one `NATURAL_LANGUAGE` finding in `TODO.md`, fixed in `3d5b968`. After the line-length fix for `tests/kolab_aliases.yml` in `005c539`, the [PR lint for `005c539`](https://github.com/suhancz/ansible-mailserver/actions/runs/46320954000) reports success with no yamllint warning in its excerpt, and `test-kolab-aliases.log` reports success with `ok=9 failed=0`. The connector cut the full logs off, so only the excerpts were read. Details are in [lint](lint.md).
 
-## Pending: CI not read (2026-12-01)
+## Results read on 2026-12-01
 
-Plain notes, not counted items. Nothing here is verified, and no item is closed on these commits.
+Plain notes, not counted items. For all of them only the log header and the recap excerpt were read; the connector cuts the middle of the logs off.
 
-- `ce9e27a`: 1 of 38 linter runs failed on Black formatting in `tests/split_lint_log.py` and `tests/test_split_lint_log.py`. The test results of that commit were not verified. The formatting-only fix is `69d071f`; its CI is unread.
-- `3aa4006`: adds [the Dovecot to Cyrus migration plan](dovecot-to-cyrus.md), documentation only. Its CI is unread.
-- `5d3f4f7`: extends `tests/restore_after_deploy.yml` and adds `tests/restore_cyrus_case.yml` for the Cyrus restore conditions (neither path, config path only, data path only, both paths). It was never run, not even locally, and its CI and lint are unread. It tests archive selection with dummy files and services, not mailbox recovery. If the config-path-only case fails, check first whether the `cyrus-imap` archive also holds data files. The backups item stays in progress until this run passes; see [backups](backups.md).
+- `ce9e27a`: 1 of 38 linter runs failed on Black formatting in `tests/split_lint_log.py` and `tests/test_split_lint_log.py`. The formatting-only fix is `69d071f`; its test and lint results were not read.
+- `3aa4006`: adds [the Dovecot to Cyrus migration plan](dovecot-to-cyrus.md), documentation only. Its lint result was not read.
+- `5d3f4f7`: the Cyrus restore-condition test failed in the job "Restore after a deploy" ([run](https://github.com/suhancz/ansible-mailserver/actions/runs/46576805268)): `ok=130 failed=1`, an assertion failure. The failing task name was not visible in the cut-off log. Reading the code showed the likely cause: the restore with the default of the switch sets the `<name>_backup_path` facts, which last for the rest of the play, so the Cyrus data was restored in every case.
+- `29e7cf8`: the fix moves the four cases before the default restore. [Tests](https://github.com/suhancz/ansible-mailserver/actions/runs/46580270587) passed with `ok=155 failed=0`. [Lint](https://github.com/suhancz/ansible-mailserver/actions/runs/46580270610) failed: 1 of 10 linter runs, `YAML_PRETTIER` on `tests/restore_after_deploy.yml`. The log does not show the change that Prettier wants.
+- `f81676d`: the four cases are written as block mappings. [Tests](https://github.com/suhancz/ansible-mailserver/actions/runs/46581847178) passed (`ok=155 failed=0 skipped=105`) and [lint](https://github.com/suhancz/ansible-mailserver/actions/runs/46581847099) passed (10 linter runs, 0 failed). This closes the restore-conditions item in [backups](backups.md). The test uses dummy services and sample files, so it does not show that a mailbox can be recovered.
 
 ## Closed on 2026-11-30
 
