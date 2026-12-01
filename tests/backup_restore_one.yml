@@ -12,8 +12,9 @@
 # yamllint disable-line rule:line-length
 - name: "Restore the service with the restore task file of the role {{ item.0.name }}"
   when: item.0.service | default(false)
-  ansible.builtin.include_tasks: >-
-    {{ playbook_dir }}/../tasks/backups/restore_service_tarball_backup.yml
+  ansible.builtin.include_role:
+    name: ansible_mailserver
+    tasks_from: backups/restore_service_tarball_backup.yml
   vars:
     service: "{{ item.0.unit | default(item.0.name) }}"
     service_backup_path: "{{ item.1.stdout }}"

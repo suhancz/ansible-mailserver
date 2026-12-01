@@ -31,6 +31,9 @@
       chars=ascii_letters,digits')) }}
   no_log: yes
   tags: always
+- name: Back up the existing services and take them offline
+  ansible.builtin.import_tasks: backups/backup_before_deploy.yml
+  tags: always
 - name: Configure OS
   ansible.builtin.import_tasks: os/main.yml
   tags: os
@@ -134,3 +137,6 @@
   tags:
     - fail2ban
     - security
+- name: Restore the backups made before the deploy
+  ansible.builtin.import_tasks: backups/restore.yml
+  tags: always

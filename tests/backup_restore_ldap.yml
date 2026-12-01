@@ -1,0 +1,138 @@
+---
+# Test of the backup and the restore of the LDAP server with a real 389
+# Directory Server and the real backup service (job "Backup and restore of
+# LDAP" of .github/workflows/tests.yml; the job installs the packages). The
+# instance is named after the host name, as in the role. The data is backed up
+# with the step of the role that runs before a deploy, a deploy is simulated
+# (an entry is deleted and another added) and the restore of the role brings
+# the data of the backup back. Never run this on a real server. Run it as root:
+#   export ANSIBLE_ROLES_PATH=/roles
+#   ansible-playbook -i case_container, -c local tests/backup_restore_ldap.yml
+- name: Back up and restore the LDAP server with the real Directory Server
+  hosts: case_container
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_hostname: mrak
+    mailserver_no_log: false
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
+    mariabackup_password: not-a-secret-test-value
+    users:
+      - name: bob
+    ldap_password: not-a-secret-test-value
+    ldap_base: dc=example,dc=org
+    ldap_url: ldap://localhost:389
+    ldap_bind: >-
+      -x -H {{ ldap_url }} -D "cn=Directory Manager" -w {{ ldap_password }}
+  tasks:
+    - name: Write the setup file of the instance
+      ansible.builtin.copy:
+        dest: /tmp/mrak.inf
+        mode: u=rw,go=
+        content: |
+          [general]
+          config_version = 2
+          full_machine_name = localhost.localdomain
+          [slapd]
+          instance_name = {{ mailserver_hostname }}
+          root_password = {{ ldap_password }}
+          self_sign_cert = False
+          [backend-userroot]
+          create_suffix_entry = True
+          suffix = {{ ldap_base }}
+          sample_entries = no
+    - name: Create and start the instance
+      ansible.builtin.command:
+        cmd: dscreate from-file /tmp/mrak.inf
+        creates: "/etc/dirsrv/slapd-{{ mailserver_hostname }}"
+    - name: Add the test entries
+      ansible.builtin.command:
+        cmd: "ldapadd {{ ldap_bind }}"
+        stdin: |
+          dn: ou=people,{{ ldap_base }}
+          objectClass: top
+          objectClass: organizationalUnit
+          ou: people
+
+          dn: uid=alice,ou=people,{{ ldap_base }}
+          objectClass: top
+          objectClass: person
+          objectClass: organizationalPerson
+          objectClass: inetOrgPerson
+          uid: alice
+          cn: Alice
+          sn: Test
+      changed_when: true
+    - name: Back up and stop the services as the role does before a deploy
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backups/backup_before_deploy.yml
+    - name: List the content of the backup
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "tar tjf {{ mailserver_backup_archives['ldap'] }}" # noqa command-instead-of-module
+      changed_when: false
+      register: ldap_listing
+    - name: Look for the state of the instance after the backup
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active dirsrv@{{ mailserver_hostname }}" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: ldap_after_backup
+    - name: Check the backup of the LDAP server
+      ansible.builtin.assert:
+        that:
+          - >-
+            mailserver_existing_services | map(attribute='name') | list ==
+            ['ldap']
+          - mailserver_backup_created
+          - >-
+            mailserver_backup_archives['ldap'] is
+            match('/backup/ldap/LDAP_backup[.].*[.]tar[.]bz2')
+          - >-
+            ldap_listing.stdout_lines |
+            select('search', 'slapd-' ~ mailserver_hostname ~ '/bak/') |
+            list | length > 0
+          - ldap_after_backup.stdout != 'active'
+    - name: Start the instance again for the simulated deploy
+      ansible.builtin.command: "systemctl start dirsrv@{{ mailserver_hostname }}"
+      changed_when: true
+    - name: Simulate the deploy, delete an entry
+      ansible.builtin.command: >-
+        ldapdelete {{ ldap_bind }} "uid=alice,ou=people,{{ ldap_base }}"
+      changed_when: true
+    - name: Simulate the deploy, add an entry
+      ansible.builtin.command:
+        cmd: "ldapadd {{ ldap_bind }}"
+        stdin: |
+          dn: uid=carol,ou=people,{{ ldap_base }}
+          objectClass: top
+          objectClass: person
+          objectClass: organizationalPerson
+          objectClass: inetOrgPerson
+          uid: carol
+          cn: Carol
+          sn: Test
+      changed_when: true
+    - name: Restore the backup as the role does after a deploy
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backups/restore.yml
+    - name: Search the entries of the test directory
+      ansible.builtin.command: >-
+        ldapsearch -LLL {{ ldap_bind }} -b ou=people,{{ ldap_base }}
+        "(uid=*)" uid
+      changed_when: false
+      register: ldap_entries
+    - name: Look for the state of the instance after the restore
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active dirsrv@{{ mailserver_hostname }}" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: ldap_after_restore
+    - name: Check the restored data
+      ansible.builtin.assert:
+        that:
+          - mailserver_auto_restored == ['ldap']
+          - "'uid: alice' in ldap_entries.stdout_lines"
+          - "'uid: carol' not in ldap_entries.stdout_lines"
+          - ldap_after_restore.stdout == 'active'

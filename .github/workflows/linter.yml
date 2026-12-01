@@ -21,14 +21,17 @@ name: Lint Code Base
 # runs when modes and line endings are correct. A file that is only sourced or
 # read has no shebang and stays 100644.
 #
-# Lint log: the lint job saves the log of Super-Linter, masks it with
-# tests/mask_log.sh and the job report-lint adds it as lint.log to the branch
+# Lint log: the lint job saves the log and the JSON worker results of
+# Super-Linter. tests/split_lint_log.py masks them with tests/mask_log.sh and
+# writes one file per linter run. The job report-lint adds them to the branch
 # ci-results with tests/publish_ci_log.sh, which keeps the history of the
-# branch, so that the findings can be read without opening the Actions page.
-# The top of lint.log lists which worker records name
-# meta/main.yml and the two WireGuard templates (or says not confirmed), then
-# the linters that failed with their whole output (read from the JSON worker
-# results of Super-Linter), then the result lines, then other findings.
+# branch, so that the findings can be read without opening the Actions page:
+# - lint.log: result, commit, failed linters and whether the worker records
+#   name meta/main.yml and the two WireGuard templates (or not confirmed)
+# - lint/index.json: one entry per linter run with its exit code
+# - lint/linters/NAME.log and NAME.json: the masked output of one run
+# - lint/super-linter.log: the masked full log
+# The folder lint is replaced by every run.
 #
 # Documentation:
 # https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions
@@ -289,7 +292,7 @@ jobs:
           set -u
           # Super-Linter runs as root and leaves its files owned by root
           sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null
-          mkdir -p lint-result
+          mkdir -p lint-result/out
           : > lint-result/raw.log
           for file in super-linter.log super-linter-summary.md; do
             if [[ -f "$file" ]]; then
@@ -297,137 +300,28 @@ jobs:
               cat "$file" >> lint-result/raw.log
             fi
           done
-          if [[ -d super-linter-output ]]; then
-            while IFS= read -r -d '' file; do
-              printf '\n=== %s ===\n' "$file" >> lint-result/raw.log
-              cat "$file" >> lint-result/raw.log
-            done < <(find super-linter-output -type f -print0 | sort -z)
-          fi
           esc="$(printf '\033')"
           sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/raw.log \
             > lint-result/plain.log
           if ! bash tests/mask_log.sh < lint-result/plain.log \
-            > lint-result/masked.log; then
-            echo 'masking failed, log withheld' > lint-result/masked.log
+            > lint-result/out/super-linter.log; then
+            echo 'masking failed, log withheld' \
+              > lint-result/out/super-linter.log
           fi
-          python3 - <<'PY' > lint-result/failed.raw 2>&1
-          import json
-          import pathlib
-
-          root = pathlib.Path("super-linter-output")
-
-
-          def records(text):
-              try:
-                  data = json.loads(text)
-              except ValueError:
-                  data = []
-                  for line in text.splitlines():
-                      line = line.strip()
-                      if line.startswith("{"):
-                          try:
-                              data.append(json.loads(line))
-                          except ValueError:
-                              pass
-              if isinstance(data, dict):
-                  data = [data]
-              return [item for item in data if isinstance(item, dict)]
-
-
-          for path in sorted(root.rglob("super-linter-worker-results-*.json")):
-              for item in records(path.read_text(errors="replace")):
-                  if str(item.get("Exitval", 0)) != "0":
-                      print(
-                          "=== FAILED "
-                          + str(item.get("Command"))
-                          + " exit "
-                          + str(item.get("Exitval"))
-                      )
-                      print(item.get("Stdout") or "")
-                      print(item.get("Stderr") or "")
-          PY
-          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/failed.raw \
-            > lint-result/failed.plain
-          if ! bash tests/mask_log.sh < lint-result/failed.plain \
-            > lint-result/failed.log; then
-            echo 'masking failed, output withheld' > lint-result/failed.log
+          python3 tests/split_lint_log.py super-linter-output lint-result/out \
+            --target meta/main.yml \
+            --target templates/wireguard/add-nat-routing.sh.j2 \
+            --target templates/wireguard/remove-nat-routing.sh.j2
+          if [[ ! -f lint-result/out/lint.log ]]; then
+            echo 'no worker results found' > lint-result/out/lint.log
           fi
-          python3 - <<'PY' > lint-result/checked.raw 2>&1
-          import json
-          import pathlib
-
-          root = pathlib.Path("super-linter-output")
-          targets = [
-              "meta/main.yml",
-              "templates/wireguard/add-nat-routing.sh.j2",
-              "templates/wireguard/remove-nat-routing.sh.j2",
-          ]
-
-
-          def records(text):
-              try:
-                  data = json.loads(text)
-              except ValueError:
-                  data = []
-                  for line in text.splitlines():
-                      line = line.strip()
-                      if line.startswith("{"):
-                          try:
-                              data.append(json.loads(line))
-                          except ValueError:
-                              pass
-              if isinstance(data, dict):
-                  data = [data]
-              return [item for item in data if isinstance(item, dict)]
-
-
-          seen = {target: set() for target in targets}
-          for path in sorted(root.rglob("super-linter-worker-results-*.json")):
-              for item in records(path.read_text(errors="replace")):
-                  command = str(item.get("Command"))
-                  tool = " ".join(command.split()[:1])
-                  for target in targets:
-                      if target in command:
-                          seen[target].add(
-                              tool + " exit " + str(item.get("Exitval"))
-                          )
-          for target in targets:
-              found = ", ".join(sorted(seen[target]))
-              print(target + ": " + (found or "not confirmed"))
-          PY
-          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/checked.raw \
-            > lint-result/checked.plain
-          if ! bash tests/mask_log.sh < lint-result/checked.plain \
-            > lint-result/checked.log; then
-            echo 'masking failed, output withheld' > lint-result/checked.log
-          fi
-          {
-            echo '=== Excerpt: checked files (worker records) ==='
-            cat lint-result/checked.log
-            echo
-            echo '=== Excerpt: failed linters and their output ==='
-            head -n 600 lint-result/failed.log
-            echo
-            echo '=== Excerpt: Super-Linter result lines ==='
-            grep -n -i -e 'super-linter summary' -e 'linted successfully' \
-              -e 'successfully linted' -e 'failed checks:' \
-              lint-result/masked.log \
-              | grep -v '^[0-9]*:{' | head -n 60
-            echo
-            echo '=== Excerpt: other findings, warnings last ==='
-            grep -n -i -e error -e fail -e violation -e warn \
-              lint-result/masked.log | grep -v '^[0-9]*:{' | head -n 100
-            echo
-            echo '=== Full log (masked) ==='
-            cat lint-result/masked.log
-          } > lint-result/lint.log
           exit 0
       - name: Upload the masked lint log
         if: ${{ always() }}
         uses: actions/upload-artifact@main # zizmor: ignore[unpinned-uses]
         with:
           name: lint-log
-          path: lint-result/lint.log
+          path: lint-result/out
           if-no-files-found: warn
 
   report-lint:
@@ -457,6 +351,7 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_LOG_CLEAN: lint
           LINT_RESULT: ${{ needs.lint.result }}
           COMMIT_SHA: ${{ needs.check-permissions.outputs.sha }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
@@ -466,7 +361,9 @@ jobs:
             github.run_id }}
         run: |
           set -eu
-          mkdir publish-files
+          mkdir -p publish-files/lint
+          cp -R result/. publish-files/lint/
+          rm -f publish-files/lint/lint.log
           {
             echo "result of the lint job: ${LINT_RESULT}"
             echo "linted commit: ${COMMIT_SHA}"

@@ -4,7 +4,9 @@
 # Every file under SOURCE_DIR is copied to the same relative path on the branch.
 # Environment: GITHUB_TOKEN and GITHUB_REPOSITORY select the remote, or set
 # CI_LOG_REMOTE directly. CI_LOG_BRANCH (default ci-results) and
-# CI_LOG_ATTEMPTS (default 3) tune the branch and the retries.
+# CI_LOG_ATTEMPTS (default 3) tune the branch and the retries. CI_LOG_CLEAN
+# lists paths on the branch (separated by spaces) that are removed before the
+# copy, so files of an earlier run do not stay next to the current ones.
 set -eu
 
 source_dir="${1:?usage: publish-ci-log.sh SOURCE_DIR COMMIT_MESSAGE}"
@@ -12,6 +14,7 @@ message="${2:?usage: publish-ci-log.sh SOURCE_DIR COMMIT_MESSAGE}"
 branch="${CI_LOG_BRANCH:-ci-results}"
 attempts="${CI_LOG_ATTEMPTS:-3}"
 remote="${CI_LOG_REMOTE:-}"
+clean="${CI_LOG_CLEAN:-}"
 if [ -z "$remote" ]; then
 	remote="https://x-access-token:${GITHUB_TOKEN:?GITHUB_TOKEN is not set}@github.com/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}.git"
 fi
@@ -33,6 +36,9 @@ while [ "$attempt" -le "$attempts" ]; do
 	else
 		git symbolic-ref HEAD "refs/heads/${branch}"
 	fi
+	for stale in $clean; do
+		rm -rf -- "./${stale}"
+	done
 	cp -R "$source_dir"/. .
 	git add -A
 	if git diff --cached --quiet; then
