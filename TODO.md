@@ -6,8 +6,8 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 73, in progress 11, to do 75 (159 in total)
-- Categories: done 1, in progress 8, not started 2
+- Items: done 73, in progress 12, to do 74 (159 in total)
+- Categories: done 1, in progress 9, not started 1
 
 ## Goal
 
@@ -22,10 +22,11 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - PostfixAdmin (2026-11-30, ddde3dc): removal closed by the owner without server proof; the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested in CI on 3626324 and 297500e); the install task, templates, schema and Postfix SQL maps are deleted; CI and lint of ddde3dc unread; old PostfixAdmin databases, users and directories on existing servers are not cleaned; see [role](todo/role.md).
 - Cyrus restore conditions (2026-12-01): the four-case test (no restore path, config path only, data path only, both paths) in `tests/restore_after_deploy.yml` and `tests/restore_cyrus_case.yml` passed in CI on f81676d (tests and lint); the item is closed in [backups](todo/backups.md). The test uses dummy services and sample files, so the mailbox restore items stay open. Results of 69d071f (Black fix) and 3aa4006 (the [Dovecot to Cyrus plan](todo/dovecot-to-cyrus.md)) are unread; see [recent CI](todo/recent-ci.md).
 - CI timeout (2026-12-01): the `tests.yml` job limits (10, 20 and 5 min) are closed by the owner without a run that shows the cutoff; the manual smoke test was removed unrun (edee83b); see [ci](todo/ci.md).
+- Kolab-native (2026-12-01): top priority of the owner; a first inventory of custom code with possible native equivalents is in [kolab-native](todo/kolab-native.md); it is partial and its native candidates are not checked on Kolab 16.
 
 ## Categories
 
-State not started, done 0, in progress 0, to do 6 (top priority, owner, 2026-12-01):
+State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-01):
 [kolab-native: use Kolab-native features instead of custom code](todo/kolab-native.md)
 
 State in progress, done 4, in progress 0, to do 17:
