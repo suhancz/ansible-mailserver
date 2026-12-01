@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 71, in progress 13, to do 69 (153 in total)
+- Items: done 72, in progress 12, to do 69 (153 in total)
 - Categories: done 1, in progress 8, not started 1
 
 ## Goal
@@ -48,7 +48,7 @@ State not started, done 0, in progress 0, to do 9:
 State in progress, done 4, in progress 0, to do 12:
 [addresses: address scheme and username leftovers](todo/addresses.md)
 
-State in progress, done 12, in progress 1, to do 1:
+State in progress, done 13, in progress 0, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
 State in progress, done 1, in progress 2, to do 3:
