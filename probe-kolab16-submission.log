@@ -1,29 +1,64 @@
-result of the probe: failure
-tested commit: 04156cafda9acc900dff992b5795a78f1415b416
+result of the probe: success
+tested commit: d23db4008d6fd4f7d0b2388d2e49d71745d70198
 branch: feature/kolab
 event: push
-run: https://github.com/suhancz/ansible-mailserver/actions/runs/46841609340
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/46842084093
 
 === Excerpt: failures and findings ===
-167:+ grep -rInEA 18 '--include=*.py' '--include=*master.cf*' '--include=*main.cf*' -- 'submission_policy|submission[[:space:]]+inet|smtpd_(sender|recipient|relay|data|end_of_data)_restrictions' payload
-170:+ echo 'No submission settings found in this RPM.'
-171:No submission settings found in this RPM.
+132:+ echo '##### kolab-16.0.1-50.1.el8.kolab_16.x86_64'
+134:##### kolab-16.0.1-50.1.el8.kolab_16.x86_64
+136:=== files with Postfix, master, submission or smtp in the path ===
+137:+ echo '=== files with Postfix, master, submission or smtp in the path ==='
+140:+ grep -i -e postfix -e master -e submission -e smtp
+149:+ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-16.0.1-50.1.el8.kolab_16.x86_64
+152:##### kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64
+154:+ echo '##### kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64'
+157:=== files with Postfix, master, submission or smtp in the path ===
+158:+ echo '=== files with Postfix, master, submission or smtp in the path ==='
+161:+ grep -i -e postfix -e master -e submission -e smtp
+169:+ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64
+172:##### kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64
+175:+ echo '##### kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64'
+178:=== files with Postfix, master, submission or smtp in the path ===
+179:+ echo '=== files with Postfix, master, submission or smtp in the path ==='
+182:+ grep -i -e postfix -e master -e submission -e smtp
+190:+ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64
+195:##### kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch
+196:+ echo '##### kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch'
+199:=== files with Postfix, master, submission or smtp in the path ===
+200:+ echo '=== files with Postfix, master, submission or smtp in the path ==='
+203:+ grep -i -e postfix -e master -e submission -e smtp
+211:+ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch
+216:##### kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch
+217:+ echo '##### kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch'
+220:=== files with Postfix, master, submission or smtp in the path ===
+221:+ echo '=== files with Postfix, master, submission or smtp in the path ==='
+224:+ grep -i -e postfix -e master -e submission -e smtp
+232:+ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch
+235:##### pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
+238:+ echo '##### pykolab-0.9.0.8-2.7.el8.kolab_16.noarch'
+241:=== files with Postfix, master, submission or smtp in the path ===
+242:+ echo '=== files with Postfix, master, submission or smtp in the path ==='
+245:+ grep -i -e postfix -e master -e submission -e smtp
+253:+ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
+257:##### kolab.conf Postfix lines
+258:+ echo '##### kolab.conf Postfix lines'
 
 === Full log (masked) ===
 Unable to find image 'almalinux:8' locally
 8: Pulling from library/almalinux
 451a768cf333: Pulling fs layer
+451a768cf333: Download complete
 ad8b9a05bca8: Download complete
 fe1bf7d49846: Download complete
-451a768cf333: Download complete
 451a768cf333: Pull complete
 Digest: sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
 Status: Downloaded newer image for almalinux:8
 + set -euo pipefail
 + dnf -y install dnf-plugins-core cpio curl
-AlmaLinux 8 - BaseOS                             93 MB/s | 123 MB     00:01    
-AlmaLinux 8 - AppStream                          65 MB/s |  37 MB     00:00    
-AlmaLinux 8 - Extras                             88 kB/s |  24 kB     00:00    
+AlmaLinux 8 - BaseOS                            188 MB/s | 123 MB     00:00    
+AlmaLinux 8 - AppStream                         106 MB/s |  37 MB     00:00    
+AlmaLinux 8 - Extras                            112 kB/s |  24 kB     00:00    
 Package curl-7.61.1-34.el8_10.18.x86_64 is already installed.
 Dependencies resolved.
 ================================================================================
@@ -43,12 +78,12 @@ Upgrade  2 Packages
 
 Total download size: 990 k
 Downloading Packages:
-(1/4): dnf-plugins-core-4.0.21-25.el8.noarch.rp 1.6 MB/s |  75 kB     00:00    
-(2/4): cpio-2.12-11.el8.x86_64.rpm              3.3 MB/s | 265 kB     00:00    
-(3/4): curl-7.61.1-34.el8_10.21.x86_64.rpm      4.2 MB/s | 355 kB     00:00    
-(4/4): libcurl-minimal-7.61.1-34.el8_10.21.x86_ 6.7 MB/s | 295 kB     00:00    
+(1/4): dnf-plugins-core-4.0.21-25.el8.noarch.rp 3.4 MB/s |  75 kB     00:00    
+(2/4): cpio-2.12-11.el8.x86_64.rpm              8.2 MB/s | 265 kB     00:00    
+(3/4): curl-7.61.1-34.el8_10.21.x86_64.rpm       10 MB/s | 355 kB     00:00    
+(4/4): libcurl-minimal-7.61.1-34.el8_10.21.x86_  13 MB/s | 295 kB     00:00    
 --------------------------------------------------------------------------------
-Total                                           4.1 MB/s | 990 kB     00:00     
+Total                                           4.3 MB/s | 990 kB     00:00     
 Running transaction check
 Transaction check succeeded.
 Running transaction test
@@ -78,8 +113,8 @@ Complete!
 + mirror=https://mirror.apheleia-it.ch/repos/Kolab:/16
 + rpm --import https://mirror.apheleia-it.ch/repos/Kolab:/16/key.asc
 + dnf -y --setopt=localpkg_gpgcheck=1 install https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el8.rpm
-Last metadata expiration check: 0:00:04 ago on Wed Dec  2 08:29:10 2026.
-kolab-16-for-el8.rpm                             19 kB/s |  10 kB     00:00    
+Last metadata expiration check: 0:00:04 ago on Wed Dec  2 08:32:08 2026.
+kolab-16-for-el8.rpm                             21 kB/s |  10 kB     00:00    
 Dependencies resolved.
 ================================================================================
  Package             Arch      Version                    Repository       Size
@@ -97,9 +132,9 @@ Total size: 35 k
 Total download size: 24 k
 Installed size: 35 k
 Downloading Packages:
-epel-release-8-21.el8.noarch.rpm                526 kB/s |  24 kB     00:00    
+epel-release-8-21.el8.noarch.rpm                1.7 MB/s |  24 kB     00:00    
 --------------------------------------------------------------------------------
-Total                                           139 kB/s |  24 kB     00:00     
+Total                                           128 kB/s |  24 kB     00:00     
 Running transaction check
 Transaction check succeeded.
 Running transaction test
@@ -127,58 +162,152 @@ baseos                AlmaLinux 8 - BaseOS
 epel                  Extra Packages for Enterprise Linux 8 - x86_64
 extras                AlmaLinux 8 - Extras
 kolab-16              Enterprise Linux 8 Kolab 16 Packages
-+ echo '=== Kolab-related packages in the repository ==='
-+ dnf repoquery --qf '%{name}-%{version}-%{release}' 'pykolab*' 'kolab*'
-=== Kolab-related packages in the repository ===
-+ sort -u
-+ head -n 80
-Enterprise Linux 8 Kolab 16 Packages            138 kB/s | 185 kB     00:01    
-Extra Packages for Enterprise Linux 8 - x86_64   12 MB/s |  14 MB     00:01    
-Last metadata expiration check: 0:00:01 ago on Wed Dec  2 08:29:19 2026.
-kolab-16-release-16.8-17.6.el8.kolab_16
-kolab-16.0.1-50.1.el8.kolab_16
-kolab-autoconf-1.3.5-3.32.el8.kolab_16
-kolab-cli-0.9.0.8-2.7.el8.kolab_16
-kolab-conf-16.0.1-50.1.el8.kolab_16
-kolab-freebusy-1.1.2.6-1.24.el8.kolab_16
-kolab-imap-16.0.1-50.1.el8.kolab_16
-kolab-ldap-16.0.1-50.1.el8.kolab_16
-kolab-mta-16.0.1-50.1.el8.kolab_16
-kolab-release-16.8-17.6.el8.kolab_16
-kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16
-kolab-schema-3.3-1.14.el8.kolab_16
-kolab-server-0.9.0.8-2.7.el8.kolab_16
-kolab-syncroton-2.5.0.7-2.1.el8.kolab_16
-kolab-webadmin-3.2.16-7.1.el8.kolab_16
-kolab-webclient-16.0.1-50.1.el8.kolab_16
-pykolab-0.9.0.8-2.7.el8.kolab_16
-pykolab-telemetry-0.9.0.8-2.7.el8.kolab_16
-pykolab-xml-0.9.0.8-2.7.el8.kolab_16
 ++ mktemp -d
-+ work=/tmp/tmp.3xuJqnygUP
-+ cd /tmp/tmp.3xuJqnygUP
-+ dnf download pykolab
-Last metadata expiration check: 0:00:08 ago on Wed Dec  2 08:29:19 2026.
-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch.rpm     258 kB/s | 227 kB     00:00    
-+ found=0
++ work=/tmp/tmp.qLuNNm0PH2
++ cd /tmp/tmp.qLuNNm0PH2
++ dnf download pykolab kolab-mta kolab-conf kolab-server kolab-saslauthd kolab
+Enterprise Linux 8 Kolab 16 Packages            126 kB/s | 185 kB     00:01    
+Extra Packages for Enterprise Linux 8 - x86_64  5.3 MB/s |  14 MB     00:02    
+(1/6): kolab-mta-16.0.1-50.1.el8.kolab_16.x86_6  20 kB/s | 9.9 kB     00:00    
+(2/6): kolab-conf-16.0.1-50.1.el8.kolab_16.x86_  19 kB/s | 9.7 kB     00:00    
+(3/6): kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16 113 kB/s |  37 kB     00:00    
+(4/6): kolab-server-0.9.0.8-2.7.el8.kolab_16.no 117 kB/s |  39 kB     00:00    
+(5/6): kolab-16.0.1-50.1.el8.kolab_16.x86_64.rp  60 kB/s | 9.9 kB     00:00    
+(6/6): pykolab-0.9.0.8-2.7.el8.kolab_16.noarch. 200 kB/s | 227 kB     00:01    
 + for package in *.rpm
++ name=kolab-16.0.1-50.1.el8.kolab_16.x86_64
++ echo '##### kolab-16.0.1-50.1.el8.kolab_16.x86_64'
++ rpm --checksig kolab-16.0.1-50.1.el8.kolab_16.x86_64.rpm
+##### kolab-16.0.1-50.1.el8.kolab_16.x86_64
+kolab-16.0.1-50.1.el8.kolab_16.x86_64.rpm: digests signatures OK
+=== files with Postfix, master, submission or smtp in the path ===
++ echo '=== files with Postfix, master, submission or smtp in the path ==='
++ head -n 60
++ rpm -qlp kolab-16.0.1-50.1.el8.kolab_16.x86_64.rpm
++ grep -i -e postfix -e master -e submission -e smtp
++ true
++ mkdir payload-kolab-16.0.1-50.1.el8.kolab_16.x86_64
++ rpm2cpio kolab-16.0.1-50.1.el8.kolab_16.x86_64.rpm
++ cd payload-kolab-16.0.1-50.1.el8.kolab_16.x86_64
++ cpio -id --quiet --no-absolute-filenames
+=== content matches ===
++ echo '=== content matches ==='
++ head -n 120
++ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-16.0.1-50.1.el8.kolab_16.x86_64
++ true
++ for package in *.rpm
+##### kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64
++ name=kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64
++ echo '##### kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64'
++ rpm --checksig kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64.rpm
+kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64.rpm: digests signatures OK
+=== files with Postfix, master, submission or smtp in the path ===
++ echo '=== files with Postfix, master, submission or smtp in the path ==='
++ head -n 60
++ rpm -qlp kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64.rpm
++ grep -i -e postfix -e master -e submission -e smtp
++ true
++ mkdir payload-kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64
++ rpm2cpio kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64.rpm
++ cd payload-kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64
++ cpio -id --quiet --no-absolute-filenames
++ echo '=== content matches ==='
+=== content matches ===
++ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-conf-16.0.1-50.1.el8.kolab_16.x86_64
++ head -n 120
++ true
+##### kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64
++ for package in *.rpm
++ name=kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64
++ echo '##### kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64'
++ rpm --checksig kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64.rpm
+kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64.rpm: digests signatures OK
+=== files with Postfix, master, submission or smtp in the path ===
++ echo '=== files with Postfix, master, submission or smtp in the path ==='
++ rpm -qlp kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64.rpm
++ head -n 60
++ grep -i -e postfix -e master -e submission -e smtp
++ true
++ mkdir payload-kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64
++ rpm2cpio kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64.rpm
++ cd payload-kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64
++ cpio -id --quiet --no-absolute-filenames
++ echo '=== content matches ==='
+=== content matches ===
++ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-mta-16.0.1-50.1.el8.kolab_16.x86_64
++ head -n 120
++ true
++ for package in *.rpm
++ name=kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch
+##### kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch
++ echo '##### kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch'
++ rpm --checksig kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
+kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch.rpm: digests signatures OK
+=== files with Postfix, master, submission or smtp in the path ===
++ echo '=== files with Postfix, master, submission or smtp in the path ==='
++ head -n 60
++ rpm -qlp kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
++ grep -i -e postfix -e master -e submission -e smtp
++ true
++ mkdir payload-kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch
++ rpm2cpio kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
++ cd payload-kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch
++ cpio -id --quiet --no-absolute-filenames
+=== content matches ===
++ echo '=== content matches ==='
++ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-saslauthd-0.9.0.8-2.7.el8.kolab_16.noarch
++ head -n 120
++ true
++ for package in *.rpm
++ name=kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch
+##### kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch
++ echo '##### kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch'
++ rpm --checksig kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
+kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch.rpm: digests signatures OK
+=== files with Postfix, master, submission or smtp in the path ===
++ echo '=== files with Postfix, master, submission or smtp in the path ==='
++ head -n 60
++ rpm -qlp kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
++ grep -i -e postfix -e master -e submission -e smtp
++ true
++ mkdir payload-kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch
++ rpm2cpio kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
++ cd payload-kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch
++ cpio -id --quiet --no-absolute-filenames
++ echo '=== content matches ==='
+=== content matches ===
++ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-kolab-server-0.9.0.8-2.7.el8.kolab_16.noarch
++ head -n 120
++ true
+##### pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
++ for package in *.rpm
++ name=pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
++ echo '##### pykolab-0.9.0.8-2.7.el8.kolab_16.noarch'
 + rpm --checksig pykolab-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
 pykolab-0.9.0.8-2.7.el8.kolab_16.noarch.rpm: digests signatures OK
-+ rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' pykolab-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
-+ mkdir payload
+=== files with Postfix, master, submission or smtp in the path ===
++ echo '=== files with Postfix, master, submission or smtp in the path ==='
++ head -n 60
++ rpm -qlp pykolab-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
++ grep -i -e postfix -e master -e submission -e smtp
++ true
++ mkdir payload-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
 + rpm2cpio pykolab-0.9.0.8-2.7.el8.kolab_16.noarch.rpm
-+ cd payload
++ cd payload-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
 + cpio -id --quiet --no-absolute-filenames
-=== files that mention Postfix ===
-+ echo '=== files that mention Postfix ==='
-+ grep -rIl -i postfix payload
-+ head -n 40
-payload/usr/share/doc/pykolab/kolab.conf
-payload/etc/kolab/kolab.conf
-+ grep -rInEA 18 '--include=*.py' '--include=*master.cf*' '--include=*main.cf*' -- 'submission_policy|submission[[:space:]]+inet|smtpd_(sender|recipient|relay|data|end_of_data)_restrictions' payload
-+ rm -r payload
-+ '[' 0 -ne 1 ']'
-+ echo 'No submission settings found in this RPM.'
-No submission settings found in this RPM.
-+ exit 1
+=== content matches ===
++ echo '=== content matches ==='
++ grep -rInE 'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' payload-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch
++ head -n 120
+payload-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch/usr/share/doc/pykolab/kolab.conf:333:[kolab_smtp_access_policy]
+payload-pykolab-0.9.0.8-2.7.el8.kolab_16.noarch/etc/kolab/kolab.conf:333:[kolab_smtp_access_policy]
+##### kolab.conf Postfix lines
++ echo '##### kolab.conf Postfix lines'
++ find . -path '*etc/kolab/kolab.conf' -exec grep -n -i -B2 -A2 postfix '{}' +
+184-; privileges only, but should be able to read all relevant parts of the tree.
+185-;
+186:; These credentials are used by, among others, Postfix, Wallace, programs that
+187-; need to find the user DN before binding as the user (including the webadmin
+188-; API, Roundcube, Syncroton).
+Package-source evidence only: setup-kolab was not run.
++ echo 'Package-source evidence only: setup-kolab was not run.'
