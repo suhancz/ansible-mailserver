@@ -83,6 +83,17 @@ repos() (
 
 packages() (
 	set -eu
+	echo '=== enabled module streams ==='
+	dnf module list --enabled
+	echo '=== strict install of kolab alone: shows the real dependency problem ==='
+	rc=0
+	dnf -y install kolab || rc=$?
+	echo "strict install of kolab rc=${rc}"
+	if [ "$rc" -ne 0 ]; then
+		echo '=== retry of kolab with --allowerasing ==='
+		dnf -y install --allowerasing kolab || true
+	fi
+	echo '=== the other packages of the role, skipping what cannot be installed ==='
 	dnf -y install --setopt=strict=0 kolab php-kolabformat php72-php-fpm \
 		libkolabxml libkolab php-kolab php72-php-pecl-memcache postfix \
 		postfix-ldap postfix-perl-scripts mailx mariadb-server mariadb \

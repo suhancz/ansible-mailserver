@@ -59,7 +59,8 @@ jobs:
         if: ${{ always() }}
         shell: bash
         # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
+        # raw log is published. The summary is short enough to be read in
+        # one piece, the full log is not.
         run: |
           mkdir -p result
           touch result/full.log
@@ -75,16 +76,44 @@ jobs:
             echo '=== Full log (masked) ==='
             cat result/masked.log
           } > result/probe.log
-      - name: Upload the masked log
+          {
+            echo '=== Stages ==='
+            grep -n -e '#####' -e 'systemd state' result/masked.log || true
+            echo
+            echo '=== Problems and errors, with context ==='
+            { grep -n -i -B2 -A12 -e 'Problem' -e 'error:' -e 'Skipping' \
+              -e 'No match for argument' -e 'conflicts' \
+              -e 'nothing provides' -e ' rc=' result/masked.log ||
+              true; } | head -n 300
+            echo
+            echo '=== Stage setup-kolab ==='
+            sed -n '/##### STAGE: setup-kolab/,/##### STAGE: services/p' \
+              result/masked.log | head -n 200
+            echo
+            echo '=== Stages services and snapshot after setup-kolab ==='
+            sed -n '/##### STAGE: services/,/##### STAGE: kolab-facts/p' \
+              result/masked.log | head -n 150
+            echo
+            echo '=== Stages kolab-facts and role-settings ==='
+            sed -n '/##### STAGE: kolab-facts/,/##### STAGE: snapshot-after/p' \
+              result/masked.log | head -n 100
+            echo
+            echo '=== Stage role-diff ==='
+            sed -n '/##### STAGE: role-diff/,/##### STAGE: logs/p' \
+              result/masked.log | head -n 150
+          } > result/probe-summary.log
+      - name: Upload the masked logs
         if: ${{ always() }}
         uses: actions/upload-artifact@main
         with:
           name: probe-result
-          path: result/probe.log
+          path: |
+            result/probe.log
+            result/probe-summary.log
           if-no-files-found: error
 
   report:
-    name: Publish the probe log on the ci-results branch
+    name: Publish the probe logs on the ci-results branch
     needs: probe
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -96,12 +125,12 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
-      - name: Download the log
+      - name: Download the logs
         uses: actions/download-artifact@main
         with:
           name: probe-result
           path: result
-      - name: Add the log to the ci-results branch history
+      - name: Add the logs to the ci-results branch history
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -115,15 +144,18 @@ jobs:
         run: |
           set -eu
           mkdir publish-files
-          {
-            echo "probe: ${PROBE}"
-            echo "result of the probe: ${PROBE_RESULT}"
-            echo "tested commit: ${COMMIT_SHA}"
-            echo "branch: ${BRANCH_NAME}"
-            echo "event: ${EVENT_NAME}"
-            echo "run: ${RUN_URL}"
-            echo
-            cat result/probe.log
-          } > "publish-files/probe-${PROBE%.sh}.log"
+          for kind in probe probe-summary; do
+            target="${kind/probe/probe-${PROBE%.sh}}"
+            {
+              echo "probe: ${PROBE}"
+              echo "result of the probe: ${PROBE_RESULT}"
+              echo "tested commit: ${COMMIT_SHA}"
+              echo "branch: ${BRANCH_NAME}"
+              echo "event: ${EVENT_NAME}"
+              echo "run: ${RUN_URL}"
+              echo
+              cat "result/${kind}.log"
+            } > "publish-files/${target}.log"
+          done
           bash tests/publish_ci_log.sh publish-files \
             "Probe ${PROBE} of ${COMMIT_SHA}"
