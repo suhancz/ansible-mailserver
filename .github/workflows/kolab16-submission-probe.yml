@@ -31,35 +31,29 @@ jobs:
             dnf -y --setopt=localpkg_gpgcheck=1 install \
               "$mirror/kolab-16-for-el8.rpm"
             dnf repolist
-            echo '=== Kolab-related packages in the repository ==='
-            dnf repoquery --qf '%{name}-%{version}-%{release}' \
-              'pykolab*' 'kolab*' | sort -u | head -n 80
             work=$(mktemp -d)
             cd "$work"
-            dnf download pykolab
-            found=0
+            dnf download pykolab kolab-mta kolab-conf kolab-server \
+              kolab-saslauthd kolab
             for package in *.rpm; do
+              name="${package%.rpm}"
+              echo "##### ${name}"
               rpm --checksig "$package"
-              rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' \
-                "$package"
-              mkdir payload
+              echo '=== files with Postfix, master, submission or smtp in the path ==='
+              { rpm -qlp "$package" |
+                grep -i -e postfix -e master -e submission -e smtp ||
+                true; } | head -n 60
+              mkdir "payload-${name}"
               rpm2cpio "$package" |
-                (cd payload && cpio -id --quiet --no-absolute-filenames)
-              echo '=== files that mention Postfix ==='
-              grep -rIl -i postfix payload | head -n 40 || true
-              if grep -rInEA 18 \
-                --include='*.py' --include='*master.cf*' \
-                --include='*main.cf*' -- \
-                'submission_policy|submission[[:space:]]+inet|smtpd_(sender|recipient|relay|data|end_of_data)_restrictions' \
-                payload; then
-                found=1
-              fi
-              rm -r payload
+                (cd "payload-${name}" && cpio -id --quiet --no-absolute-filenames)
+              echo '=== content matches ==='
+              { grep -rInE \
+                'submission|smtpd_[a-z_]*restrictions|smtp_access_policy|master\.cf|main\.cf' \
+                "payload-${name}" || true; } | head -n 120
             done
-            if [ "$found" -ne 1 ]; then
-              echo 'No submission settings found in this RPM.' >&2
-              exit 1
-            fi
+            echo '##### kolab.conf Postfix lines'
+            find . -path '*etc/kolab/kolab.conf' -exec \
+              grep -n -i -B2 -A2 postfix {} + || true
             echo 'Package-source evidence only: setup-kolab was not run.'
         run: |
           set -o pipefail
@@ -80,7 +74,7 @@ jobs:
           fi
           {
             echo '=== Excerpt: failures and findings ==='
-            grep -n -e 'No submission' -e submission -e restrictions \
+            grep -n -e '#####' -e submission -e restrictions \
               -e 'Error' -e 'error:' -e 'No match' result/masked.log |
               tail -n 120 || true
             echo
