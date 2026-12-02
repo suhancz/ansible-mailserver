@@ -1,0 +1,129 @@
+---
+name: Probe in a systemd container
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [feature/kolab]
+    paths:
+      - .github/workflows/probe.yml
+      - tests/probes/**
+  workflow_dispatch:
+    inputs:
+      script:
+        description: Probe script in tests/probes/ to run
+        required: true
+        default: kolab_fresh_install.sh
+
+permissions:
+  contents: read
+
+env:
+  PROBE: ${{ inputs.script || 'kolab_fresh_install.sh' }}
+
+jobs:
+  probe:
+    name: Run the probe on AlmaLinux 8 with systemd
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Run the probe in a container with systemd as PID 1
+        shell: bash
+        # Same container setup as the systemd tests. The hostname is the
+        # one of the test domain; the repository is mounted read-only as the
+        # role ansible_mailserver.
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+            docker run -d --name mrak --privileged --cgroupns=host \
+              --shm-size=2g --hostname mail.example.test \
+              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+              -v "$PWD:/roles/ansible_mailserver:ro" \
+              quay.io/almalinuxorg/8-init:latest
+            for _ in $(seq 1 60); do
+              state="$(docker exec mrak systemctl is-system-running || true)"
+              case "$state" in
+                running | degraded) break ;;
+              esac
+              sleep 2
+            done
+            echo "systemd state: ${state}"
+            docker exec -w /roles/ansible_mailserver mrak \
+              bash "tests/probes/${PROBE}"
+          } 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: stages and failures ==='
+            grep -n -e '#####' -e 'systemd state' -e 'No match' \
+              result/masked.log | tail -n 150 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > result/probe.log
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: probe-result
+          path: result/probe.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the probe log on the ci-results branch
+    needs: probe
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          name: probe-result
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROBE_RESULT: ${{ needs.probe.result }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir publish-files
+          {
+            echo "probe: ${PROBE}"
+            echo "result of the probe: ${PROBE_RESULT}"
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            cat result/probe.log
+          } > "publish-files/probe-${PROBE%.sh}.log"
+          bash tests/publish_ci_log.sh publish-files \
+            "Probe ${PROBE} of ${COMMIT_SHA}"
