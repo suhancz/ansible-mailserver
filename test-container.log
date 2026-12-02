@@ -1,364 +1,304 @@
 result of all tests: success
-tested commit: 64d82e53b8cc87569e84f4a065d87806f773e727
+tested commit: 24d2651a29444a117f636de561dcbb973fc53894
 branch: feature/kolab
-event: pull_request
-run: https://github.com/suhancz/ansible-mailserver/actions/runs/46900291660
+event: push
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/46903131651
 
 === Excerpt: failures and recap ===
-103:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "firstname": "Ágnes",
-104:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name": "agnes",
-105:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name_input": "",
-106:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "password": "***",
-107:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "surname": "Kovács"
-108:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     }
-109:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-110:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that no two users share a username] ***********
-111:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => {
-112:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-113:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed"
-114:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-115:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Use the users with effective names from now on] *****
-116:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-117:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***
-118:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-119:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************
-120:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Alice)
-121:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Example)
-122:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-123:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Kovács)
-124:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Remember the converted names] ***********************
-125:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-126:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Work out the addresses and display names of every user] ***
-127:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: fatal: [localhost]: FAILED! => {"msg": "The task includes an option with an undefined variable. The error was: Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined. Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined\n\nThe error appears to be in '/opt/ansible/roles/ansible_mailserver/tasks/misc/generate_addresses.yml': line 72, column 3, but may\nbe elsewhere in the file depending on the exact syntax problem.\n\nThe offending line appears to be:\n\n# yamllint disable rule:line-length\n- name: Work out the addresses and display names of every user\n  ^ here\n"}
-128:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: PLAY RECAP *********************************************************************
-129:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: localhost                  : ok=13   changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
-130:Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-131:Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
-136:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:                 "name": "Phone"
-137:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             }
-138:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         ]
-139:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     }
-140:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: }
-141:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes) => {
-142:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-143:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "changed": false,
-144:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-145:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "user_item": {
-146:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "firstname": "Ágnes",
-147:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "password": "***",
-148:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "surname": "Kovács"
-149:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     }
-150:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: }
-151:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Install the EPEL repository] ************************
-152:Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: [WARNING]: Collection community.dns does not support Ansible version 2.16.20
-155:Dec 02 14:18:23 testhost.example.test mailserver-converge[60]: changed: [localhost]
-156:Dec 02 14:18:23 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Install the Unidecode package] **********************
-158:Dec 02 14:18:31 testhost.example.test mailserver-converge[60]: changed: [localhost]
-159:Dec 02 14:18:31 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
-160:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice)
-161:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-162:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Start with an empty list of users with effective names] ***
-163:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-164:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Derive effective usernames] *************************
-165:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice)
-166:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-167:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that the usernames are valid POSIX names] *****
-168:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice) => {
-169:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-170:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-171:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-172:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "user_item": {
-173:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "aliases": [
-174:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-175:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-176:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-177:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***"
-178:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         ],
-179:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "display_name": "Alice Example",
-180:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "firstname": "Alice",
-181:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "imap_dedup": true,
-182:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name": "alice",
-183:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name_input": "alice",
-184:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "password": "***",
-185:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "surname": "Example",
-186:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "vpn": [
-187:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             {
-188:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:                 "name": "Laptop"
-189:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             },
-190:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             {
-191:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:                 "name": "Phone"
-192:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             }
-193:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         ]
-194:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     }
-195:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-196:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=agnes) => {
-197:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-198:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-199:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-200:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "user_item": {
-201:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "firstname": "Ágnes",
-202:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name": "agnes",
-203:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name_input": "",
-204:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "password": "***",
-205:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "surname": "Kovács"
-206:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     }
-207:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-208:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that no two users share a username] ***********
-209:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => {
-210:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-211:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed"
-212:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-213:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Use the users with effective names from now on] *****
-214:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-215:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***
-216:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-217:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************
-218:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Alice)
-219:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Example)
-220:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-221:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Kovács)
-222:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Remember the converted names] ***********************
-223:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-224:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Work out the addresses and display names of every user] ***
-225:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: fatal: [localhost]: FAILED! => {"msg": "The task includes an option with an undefined variable. The error was: Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined. Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined\n\nThe error appears to be in '/opt/ansible/roles/ansible_mailserver/tasks/misc/generate_addresses.yml': line 72, column 3, but may\nbe elsewhere in the file depending on the exact syntax problem.\n\nThe offending line appears to be:\n\n# yamllint disable rule:line-length\n- name: Work out the addresses and display names of every user\n  ^ here\n"}
-226:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: PLAY RECAP *********************************************************************
-227:Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: localhost                  : ok=13   changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
-228:Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-229:Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+9:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+10:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]:   from cryptography.hazmat.primitives.asymmetric.dsa import (
+11:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: PLAY [Configure this container with the mail server role] **********************
+12:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Gather facts] ***************************************
+14:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost]
+15:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***
+16:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=alice) => {
+17:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+18:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+19:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+20:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+21:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "aliases": [
+22:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+23:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+24:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+25:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***"
+26:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ],
+27:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "display_name": "Alice Example",
+28:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Alice",
+29:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "imap_dedup": true,
+30:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "name": "alice",
+31:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+32:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Example",
+33:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "vpn": [
+34:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+35:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Laptop"
+36:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             },
+37:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+38:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Phone"
+39:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             }
+40:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ]
+41:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+42:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+43:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=Ágnes) => {
+44:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+45:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+46:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+47:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+48:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Ágnes",
+49:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+50:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Kovács"
+51:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+52:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+53:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the EPEL repository] ************************
+55:Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: changed: [localhost]
+56:Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the Unidecode package] **********************
+58:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: changed: [localhost]
+59:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
+60:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: [ERROR]: Task failed: Action failed: non-zero return code
+61:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/misc/normalize_users.yml:53:3
+62:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 51         name: Unidecode
+63:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 52         executable: pip3
+64:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 53 - name: Convert the usernames to plain Latin ASCII
+65:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]:      ^ column 3
+66:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=alice) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"aliases": ["***@***", "***@***", "***@***", "***@***"], "display_name": "Alice Example", "firstname": "Alice", "imap_dedup": true, "name": "alice", "password": "***", "surname": "Example", "vpn": [{"name": "Laptop"}, {"name": "Phone"}]}}
+67:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=Ágnes) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"firstname": "Ágnes", "password": "***", "surname": "Kovács"}}
+68:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: PLAY RECAP *********************************************************************
+69:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: localhost                  : ok=4    changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
+70:Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+71:Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+106:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+107:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]:   from cryptography.hazmat.primitives.asymmetric.dsa import (
+108:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: PLAY [Configure this container with the mail server role] **********************
+109:Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Gather facts] ***************************************
+111:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost]
+112:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***
+113:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=alice) => {
+114:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+115:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+116:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+117:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+118:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "aliases": [
+119:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+120:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+121:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+122:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***"
+123:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ],
+124:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "display_name": "Alice Example",
+125:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Alice",
+126:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "imap_dedup": true,
+127:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "name": "alice",
+128:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+129:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Example",
+130:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "vpn": [
+131:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+132:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Laptop"
+133:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             },
+134:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+135:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Phone"
+136:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             }
+137:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ]
+138:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+139:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+140:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=Ágnes) => {
+141:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+142:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+143:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+144:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+145:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Ágnes",
+146:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+147:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Kovács"
+148:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+149:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+150:Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the EPEL repository] ************************
+153:Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: changed: [localhost]
+154:Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the Unidecode package] **********************
+156:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: changed: [localhost]
+157:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
+158:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: [ERROR]: Task failed: Action failed: non-zero return code
+159:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/misc/normalize_users.yml:53:3
+160:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 51         name: Unidecode
+161:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 52         executable: pip3
+162:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 53 - name: Convert the usernames to plain Latin ASCII
+163:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]:      ^ column 3
+164:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=alice) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"aliases": ["***@***", "***@***", "***@***", "***@***"], "display_name": "Alice Example", "firstname": "Alice", "imap_dedup": true, "name": "alice", "password": "***", "surname": "Example", "vpn": [{"name": "Laptop"}, {"name": "Phone"}]}}
+165:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=Ágnes) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"firstname": "Ágnes", "password": "***", "surname": "Kovács"}}
+166:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: PLAY RECAP *********************************************************************
+167:Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: localhost                  : ok=4    changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
+168:Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+169:Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
 
 === Full log (masked) ===
-f062570f92898f1690f1a01f81220e7896e089777d79c02534e82a4a87062248
+a709d460219cbc059f6eaf16fd530f9bd24601cfefe7bc7ddc9f09a5a44786cb
 mailserver-converge.service: inactive
 mailserver-converge.service: activating
 mailserver-converge.service: failed
 
 === mailserver-converge.service (last 300 lines) ===
--- Logs begin at Wed 2026-12-02 14:18:01 UTC, end at Wed 2026-12-02 14:18:32 UTC. --
-Dec 02 14:18:01 testhost.example.test systemd[1]: Starting Configure the mail server with the Ansible role...
-Dec 02 14:18:01 testhost.example.test mailserver-converge[60]: [WARNING]: Collection community.general does not support Ansible version
-Dec 02 14:18:01 testhost.example.test mailserver-converge[60]: 2.16.20
-Dec 02 14:18:01 testhost.example.test mailserver-converge[60]: [WARNING]: Collection community.crypto does not support Ansible version 2.16.20
-Dec 02 14:18:01 testhost.example.test mailserver-converge[60]: PLAY [Configure this container with the mail server role] **********************
-Dec 02 14:18:01 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Gather facts] ***************************************
-Dec 02 14:18:02 testhost.example.test ansible-ansible.builtin.setup[75]: Invoked with gather_subset=['all'] gather_timeout=10 filter=[] fact_path=/etc/ansible/facts.d
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice) => {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "user_item": {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "aliases": [
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             "***@***"
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         ],
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "display_name": "Alice Example",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "firstname": "Alice",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "imap_dedup": true,
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "name": "alice",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "password": "***",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "surname": "Example",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "vpn": [
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:                 "name": "Laptop"
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             },
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:                 "name": "Phone"
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         ]
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes) => {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "user_item": {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "firstname": "Ágnes",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "password": "***",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "surname": "Kovács"
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Install the EPEL repository] ************************
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: [WARNING]: Collection community.dns does not support Ansible version 2.16.20
-Dec 02 14:18:02 testhost.example.test ansible-ansible.legacy.dnf[108]: Invoked with name=['epel-release'] state=present allow_downgrade=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_repoquery=True install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 allowerasing=False nobest=False use_backend=auto conf_file=None disable_excludes=None download_dir=None list=None releasever=None
-Dec 02 14:18:23 testhost.example.test mailserver-converge[60]: changed: [localhost]
-Dec 02 14:18:23 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Install the Unidecode package] **********************
-Dec 02 14:18:23 testhost.example.test platform-python[190]: ansible-ansible.legacy.dnf Invoked with name=['python3-unidecode'] state=present allow_downgrade=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_repoquery=True install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 allowerasing=False nobest=False use_backend=auto conf_file=None disable_excludes=None download_dir=None list=None releasever=None
-Dec 02 14:18:31 testhost.example.test mailserver-converge[60]: changed: [localhost]
-Dec 02 14:18:31 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Start with an empty list of users with effective names] ***
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Derive effective usernames] *************************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that the usernames are valid POSIX names] *****
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice) => {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "user_item": {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "aliases": [
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         ],
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "display_name": "Alice Example",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "firstname": "Alice",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "imap_dedup": true,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name": "alice",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name_input": "alice",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "password": "***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "surname": "Example",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "vpn": [
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:                 "name": "Laptop"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             },
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:                 "name": "Phone"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         ]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=agnes) => {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "user_item": {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "firstname": "Ágnes",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name": "agnes",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name_input": "",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "password": "***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "surname": "Kovács"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that no two users share a username] ***********
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Use the users with effective names from now on] *****
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Alice)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Example)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Kovács)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Remember the converted names] ***********************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Work out the addresses and display names of every user] ***
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: fatal: [localhost]: FAILED! => {"msg": "The task includes an option with an undefined variable. The error was: Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined. Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined\n\nThe error appears to be in '/opt/ansible/roles/ansible_mailserver/tasks/misc/generate_addresses.yml': line 72, column 3, but may\nbe elsewhere in the file depending on the exact syntax problem.\n\nThe offending line appears to be:\n\n# yamllint disable rule:line-length\n- name: Work out the addresses and display names of every user\n  ^ here\n"}
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: PLAY RECAP *********************************************************************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: localhost                  : ok=13   changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
-Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
-Dec 02 14:18:32 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
+-- Logs begin at Wed 2026-12-02 14:31:50 UTC, end at Wed 2026-12-02 14:32:20 UTC. --
+Dec 02 14:31:50 testhost.example.test systemd[1]: Starting Configure the mail server with the Ansible role...
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]:   from cryptography.hazmat.primitives.asymmetric.dsa import (
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: PLAY [Configure this container with the mail server role] **********************
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Gather facts] ***************************************
+Dec 02 14:31:52 testhost.example.test ansible-ansible.builtin.setup[74]: Invoked with gather_subset=['all'] gather_timeout=10 filter=[] fact_path=/etc/ansible/facts.d
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost]
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=alice) => {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "aliases": [
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ],
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "display_name": "Alice Example",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Alice",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "imap_dedup": true,
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "name": "alice",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Example",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "vpn": [
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Laptop"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             },
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Phone"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ]
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=Ágnes) => {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Ágnes",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Kovács"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the EPEL repository] ************************
+Dec 02 14:31:52 testhost.example.test ansible-ansible.legacy.dnf[107]: Invoked with name=['epel-release'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
+Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: changed: [localhost]
+Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the Unidecode package] **********************
+Dec 02 14:32:13 testhost.example.test ansible-ansible.legacy.dnf[190]: Invoked with name=['python3-unidecode'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: changed: [localhost]
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: [ERROR]: Task failed: Action failed: non-zero return code
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/misc/normalize_users.yml:53:3
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 51         name: Unidecode
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 52         executable: pip3
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 53 - name: Convert the usernames to plain Latin ASCII
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]:      ^ column 3
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=alice) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"aliases": ["***@***", "***@***", "***@***", "***@***"], "display_name": "Alice Example", "firstname": "Alice", "imap_dedup": true, "name": "alice", "password": "***", "surname": "Example", "vpn": [{"name": "Laptop"}, {"name": "Phone"}]}}
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=Ágnes) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"firstname": "Ágnes", "password": "***", "surname": "Kovács"}}
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: PLAY RECAP *********************************************************************
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: localhost                  : ok=4    changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
+Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+Dec 02 14:32:20 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
 
 === journal of the container (last 100 lines) ===
--- Logs begin at Wed 2026-12-02 14:18:01 UTC, end at Wed 2026-12-02 14:18:32 UTC. --
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:                 "name": "Phone"
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:             }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         ]
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes) => {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     "user_item": {
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "firstname": "Ágnes",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "password": "***",
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:         "surname": "Kovács"
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Install the EPEL repository] ************************
-Dec 02 14:18:02 testhost.example.test mailserver-converge[60]: [WARNING]: Collection community.dns does not support Ansible version 2.16.20
-Dec 02 14:18:02 testhost.example.test ansible-ansible.legacy.dnf[108]: Invoked with name=['epel-release'] state=present allow_downgrade=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_repoquery=True install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 allowerasing=False nobest=False use_backend=auto conf_file=None disable_excludes=None download_dir=None list=None releasever=None
-Dec 02 14:18:23 testhost.example.test systemd[1]: Reloading.
-Dec 02 14:18:23 testhost.example.test mailserver-converge[60]: changed: [localhost]
-Dec 02 14:18:23 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Install the Unidecode package] **********************
-Dec 02 14:18:23 testhost.example.test platform-python[190]: ansible-ansible.legacy.dnf Invoked with name=['python3-unidecode'] state=present allow_downgrade=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_repoquery=True install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 allowerasing=False nobest=False use_backend=auto conf_file=None disable_excludes=None download_dir=None list=None releasever=None
-Dec 02 14:18:31 testhost.example.test mailserver-converge[60]: changed: [localhost]
-Dec 02 14:18:31 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Start with an empty list of users with effective names] ***
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Derive effective usernames] *************************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that the usernames are valid POSIX names] *****
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=alice) => {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "user_item": {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "aliases": [
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             "***@***"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         ],
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "display_name": "Alice Example",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "firstname": "Alice",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "imap_dedup": true,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name": "alice",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name_input": "alice",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "password": "***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "surname": "Example",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "vpn": [
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:                 "name": "Laptop"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             },
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:                 "name": "Phone"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:             }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         ]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=agnes) => {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "ansible_loop_var": "user_item",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "user_item": {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "firstname": "Ágnes",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name": "agnes",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "name_input": "",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "password": "***",
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:         "surname": "Kovács"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Check that no two users share a username] ***********
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => {
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "changed": false,
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]:     "msg": "All assertions passed"
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: }
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Use the users with effective names from now on] *****
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Alice)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Example)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Ágnes)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost] => (item=Kovács)
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Remember the converted names] ***********************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: ok: [localhost]
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: TASK [ansible_mailserver : Work out the addresses and display names of every user] ***
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: fatal: [localhost]: FAILED! => {"msg": "The task includes an option with an undefined variable. The error was: Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined. Unable to look up a name or access an attribute in template string ({{ address_users_json | from_json }}).\nMake sure your variable name does not contain invalid characters like '-': the JSON object must be str, bytes or bytearray, not AnsibleUndefined. the JSON object must be str, bytes or bytearray, not AnsibleUndefined\n\nThe error appears to be in '/opt/ansible/roles/ansible_mailserver/tasks/misc/generate_addresses.yml': line 72, column 3, but may\nbe elsewhere in the file depending on the exact syntax problem.\n\nThe offending line appears to be:\n\n# yamllint disable rule:line-length\n- name: Work out the addresses and display names of every user\n  ^ here\n"}
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: PLAY RECAP *********************************************************************
-Dec 02 14:18:32 testhost.example.test mailserver-converge[60]: localhost                  : ok=13   changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
-Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-Dec 02 14:18:32 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
-Dec 02 14:18:32 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
-Dec 02 14:18:32 testhost.example.test systemd[1]: Reached target Multi-User System.
-Dec 02 14:18:32 testhost.example.test systemd[1]: Starting Update UTMP about System Runlevel Changes...
-Dec 02 14:18:32 testhost.example.test systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
-Dec 02 14:18:32 testhost.example.test systemd[1]: Started Update UTMP about System Runlevel Changes.
-Dec 02 14:18:32 testhost.example.test systemd[1]: Startup finished in 31.578s.
+-- Logs begin at Wed 2026-12-02 14:31:50 UTC, end at Wed 2026-12-02 14:32:20 UTC. --
+Dec 02 14:31:50 testhost.example.test kernel: veth91473df (unregistering): left promiscuous mode
+Dec 02 14:31:50 testhost.example.test kernel: docker0: port 1(veth91473df) entered disabled state
+Dec 02 14:31:50 testhost.example.test kernel: docker0: port 1(veth2dc1d19) entered blocking state
+Dec 02 14:31:50 testhost.example.test kernel: docker0: port 1(veth2dc1d19) entered disabled state
+Dec 02 14:31:50 testhost.example.test kernel: veth2dc1d19: entered allmulticast mode
+Dec 02 14:31:50 testhost.example.test kernel: veth2dc1d19: entered promiscuous mode
+Dec 02 14:31:50 testhost.example.test kernel: eth0: renamed from vethc14a644
+Dec 02 14:31:50 testhost.example.test kernel: docker0: port 1(veth2dc1d19) entered blocking state
+Dec 02 14:31:50 testhost.example.test kernel: docker0: port 1(veth2dc1d19) entered forwarding state
+Dec 02 14:31:50 testhost.example.test systemd-journald[19]: Journal started
+Dec 02 14:31:50 testhost.example.test systemd-journald[19]: Runtime journal (/run/log/journal/ec3536d8714f44b882e5662311b1c60f) is 8.0M, max 785.0M, 777.0M free.
+Dec 02 14:31:50 testhost.example.test systemd-sysctl[15]: Couldn't write 'fq_codel' to 'net/core/default_qdisc', ignoring: No such file or directory
+Dec 02 14:31:50 testhost.example.test systemd[1]: Starting Flush Journal to Persistent Storage...
+Dec 02 14:31:50 testhost.example.test systemd-journald[19]: Runtime journal (/run/log/journal/ec3536d8714f44b882e5662311b1c60f) is 8.0M, max 785.0M, 777.0M free.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Started Flush Journal to Persistent Storage.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Starting Create Volatile Files and Directories...
+Dec 02 14:31:50 testhost.example.test systemd[1]: Started Create Volatile Files and Directories.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Starting Update UTMP about System Boot/Shutdown...
+Dec 02 14:31:50 testhost.example.test systemd[1]: Started Update UTMP about System Boot/Shutdown.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Reached target System Initialization.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Started Daily Cleanup of Temporary Directories.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Started dnf makecache --timer.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Reached target Timers.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Listening on D-Bus System Message Bus Socket.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Reached target Sockets.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Reached target Basic ***
+Dec 02 14:31:50 testhost.example.test systemd[1]: Starting Configure the mail server with the Ansible role...
+Dec 02 14:31:50 testhost.example.test systemd[1]: Starting Permit User Sessions...
+Dec 02 14:31:50 testhost.example.test systemd[1]: Started D-Bus System Message Bus.
+Dec 02 14:31:50 testhost.example.test systemd[1]: Started Permit User Sessions.
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]:   from cryptography.hazmat.primitives.asymmetric.dsa import (
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: PLAY [Configure this container with the mail server role] **********************
+Dec 02 14:31:51 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Gather facts] ***************************************
+Dec 02 14:31:52 testhost.example.test ansible-ansible.builtin.setup[74]: Invoked with gather_subset=['all'] gather_timeout=10 filter=[] fact_path=/etc/ansible/facts.d
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost]
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=alice) => {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "aliases": [
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             "***@***"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ],
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "display_name": "Alice Example",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Alice",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "imap_dedup": true,
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "name": "alice",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Example",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "vpn": [
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Laptop"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             },
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:                 "name": "Phone"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:             }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         ]
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: ok: [localhost] => (item=Ágnes) => {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "ansible_loop_var": "user_item",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "changed": false,
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "msg": "All assertions passed",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     "user_item": {
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "firstname": "Ágnes",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "password": "***",
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:         "surname": "Kovács"
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]:     }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: }
+Dec 02 14:31:52 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the EPEL repository] ************************
+Dec 02 14:31:52 testhost.example.test ansible-ansible.legacy.dnf[107]: Invoked with name=['epel-release'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
+Dec 02 14:32:12 testhost.example.test systemd[1]: Reloading.
+Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: changed: [localhost]
+Dec 02 14:32:12 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Install the Unidecode package] **********************
+Dec 02 14:32:13 testhost.example.test ansible-ansible.legacy.dnf[190]: Invoked with name=['python3-unidecode'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: changed: [localhost]
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: [ERROR]: Task failed: Action failed: non-zero return code
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/misc/normalize_users.yml:53:3
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 51         name: Unidecode
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 52         executable: pip3
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: 53 - name: Convert the usernames to plain Latin ASCII
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]:      ^ column 3
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=alice) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"aliases": ["***@***", "***@***", "***@***", "***@***"], "display_name": "Alice Example", "firstname": "Alice", "imap_dedup": true, "name": "alice", "password": "***", "surname": "Example", "vpn": [{"name": "Laptop"}, {"name": "Phone"}]}}
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: failed: [localhost] (item=Ágnes) => {"ansible_loop_var": "user_item", "changed": false, "changed_when_result": false, "msg": "non-zero return code", "rc": 2, "stderr": "Unidecode is required (python3-unidecode or pip install Unidecode)\n", "stderr_lines": ["Unidecode is required (python3-unidecode or pip install Unidecode)"], "stdout": "", "stdout_lines": [], "user_item": {"firstname": "Ágnes", "password": "***", "surname": "Kovács"}}
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: PLAY RECAP *********************************************************************
+Dec 02 14:32:20 testhost.example.test mailserver-converge[59]: localhost                  : ok=4    changed=2    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0
+Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+Dec 02 14:32:20 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+Dec 02 14:32:20 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
+Dec 02 14:32:20 testhost.example.test systemd[1]: Reached target Multi-User System.
+Dec 02 14:32:20 testhost.example.test systemd[1]: Starting Update UTMP about System Runlevel Changes...
+Dec 02 14:32:20 testhost.example.test systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
+Dec 02 14:32:20 testhost.example.test systemd[1]: Started Update UTMP about System Runlevel Changes.
+Dec 02 14:32:20 testhost.example.test systemd[1]: Startup finished in 30.151s.
