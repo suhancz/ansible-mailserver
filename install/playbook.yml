@@ -1,0 +1,31 @@
+---
+# The playbook of install.sh: it runs the role against this machine.
+# The variables come from the same kind of files as on any Ansible setup: every
+# *.yml, *.yaml and *.json file in mailserver_install_config_dir (Ansible Vault
+# files work too), loaded like a directory of group_vars, after the optional
+# file of generated passwords (mailserver_install_secrets_file), so a value that
+# the administrator sets wins. They are variables, not extra vars, so the role
+# can change `users` with set_fact as usual. Extra vars (-e) are given to
+# install.sh and reach Ansible as files.
+- name: Install the mail server with the role
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  pre_tasks:
+    - name: Load the file of generated passwords
+      ansible.builtin.include_vars:
+        file: "{{ mailserver_install_secrets_file }}"
+      when: mailserver_install_secrets_file is defined
+      no_log: true
+    - name: Load the variable files of the administrator
+      ansible.builtin.include_vars:
+        dir: "{{ mailserver_install_config_dir }}"
+        depth: 1
+        extensions:
+          - yml
+          - yaml
+          - json
+      when: mailserver_install_has_files | bool
+      no_log: true
+  roles:
+    - ansible_mailserver

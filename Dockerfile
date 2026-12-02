@@ -5,21 +5,18 @@
 FROM quay.io/almalinuxorg/8-init:latest
 
 ENV container=docker
-# pip selects the newest ansible-core compatible with the controller Python.
-# The role runs its helper scripts with the interpreter of Ansible (Python 3.12),
-# not with the system Python 3.6 that the RPM packages of the role are built for,
-# so the Python libraries that those scripts import are installed for 3.12 here.
-RUN dnf -y install python3.12 python3.12-pip git tar bzip2 findutils \
-    && python3.12 -m pip install --no-cache-dir ansible-core Unidecode \
-    && dnf clean all
 
-COPY collections/requirements.yml /tmp/requirements.yml
-RUN ansible-galaxy collection install -r /tmp/requirements.yml \
-      -p /usr/share/ansible/collections \
-    && rm -f /tmp/requirements.yml
+# The tooling comes from the install script of the role, the same as on a
+# server: Python 3.12, the latest ansible-core (the role runs its helper
+# scripts with the Python of Ansible, so Unidecode is installed for it too) and
+# the collections. Only the script and the collection list are copied first, so
+# the layer stays cached when other files change.
+COPY install.sh /tmp/install/install.sh
+COPY collections/requirements.yml /tmp/install/collections/requirements.yml
+RUN bash /tmp/install/install.sh --tooling-only \
+    && rm -rf /tmp/install
 
 COPY . /opt/ansible/roles/ansible_mailserver
-COPY docker/playbook.yml /opt/ansible/playbook.yml
 COPY docker/mailserver-converge.sh /usr/local/sbin/mailserver-converge
 COPY docker/mailserver-converge.service /etc/systemd/system/mailserver-converge.service
 

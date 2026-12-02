@@ -1,5 +1,5 @@
 #!/bin/bash
-# Runs the Ansible role against this container. It is started by
+# Runs the install script of the role against this container. It is started by
 # mailserver-converge.service on every start of the container and does nothing
 # when the input did not change since the last successful run in this
 # container. See docs/container.md.
@@ -16,16 +16,8 @@ state_dir=/var/lib/mailserver-state
 secrets_file="${state_dir}/secrets.yml"
 marker=/etc/mailserver-converged.sha256
 # One `-e` of ansible-playbook: a JSON or YAML mapping, or @file. The service
-# passes it on from the environment of the container.
+# passes it on from the environment of the container; install.sh reads it.
 extra_vars="${MAILSERVER_EXTRA_VARS:-}"
-extra_file=""
-
-cleanup() {
-	if [ -n "${extra_file}" ]; then
-		rm -f "${extra_file}"
-	fi
-}
-trap cleanup EXIT
 
 hide_input() {
 	systemctl unset-environment MAILSERVER_EXTRA_VARS 2>/dev/null || true
@@ -57,7 +49,7 @@ install -d -m 0700 "${state_dir}"
 
 # The role generates these passwords into /tmp when they are not set, which is
 # lost with the container. They are created once here, kept on the persistent
-# volume of the state directory and loaded by the playbook before the variables
+# volume of the state directory and loaded by install.sh before the variables
 # of the administrator, which win.
 if [ ! -s "${secrets_file}" ]; then
 	umask 077
@@ -81,36 +73,14 @@ if [ -f "${marker}" ] && [ "$(cat "${marker}")" = "${current}" ]; then
 	exit 0
 fi
 
-export ANSIBLE_ROLES_PATH=/opt/ansible/roles
-export ANSIBLE_LOCALHOST_WARNING=False
-export ANSIBLE_INVENTORY_UNPARSED_WARNING=False
-
-# A password file for Ansible Vault is optional
-args=()
-if [ -f "${config_dir}/vault-password" ]; then
-	args+=(--vault-password-file "${config_dir}/vault-password")
-fi
 if [ -n "${extra_vars}" ]; then
 	echo 'Using extra vars from MAILSERVER_EXTRA_VARS'
-	if [ "${extra_vars:0:1}" = '@' ]; then
-		args+=(-e "${extra_vars}")
-	else
-		# Not on the command line, which other users can read in /proc
-		extra_file="$(mktemp /run/mailserver-extra-vars.XXXXXX)"
-		printf '%s' "${extra_vars}" >"${extra_file}"
-		args+=(-e "@${extra_file}")
-	fi
 fi
 
-# Modern ansible-core runs modules on Python 3.12; its DNF helper can use
-# the older system interpreter for the distribution's DNF bindings.
-# What belongs to the container is set last, so it wins; the variables of the
-# role come from the playbook (files) and MAILSERVER_EXTRA_VARS.
-ansible-playbook -i localhost, -c local \
-	"${args[@]}" \
-	-e ansible_python_interpreter=/usr/bin/python3.12 \
-	-e '{"mailserver_container": true}' \
-	/opt/ansible/playbook.yml
+# The tooling is in the image (install.sh --tooling-only at build time)
+bash /opt/ansible/roles/ansible_mailserver/install.sh \
+	--container --skip-tooling \
+	--config "${config_dir}" --secrets-file "${secrets_file}"
 
 echo "${current}" >"${marker}"
 hide_input
