@@ -15,6 +15,13 @@
 - name: Load the list of the tarball backup services
   ansible.builtin.include_vars:
     file: backup_services.yml
+- name: Install the incremental backup script
+  ansible.builtin.copy:
+    src: mailserver-incremental-backup.sh
+    dest: /usr/local/sbin/mailserver-incremental-backup
+    owner: root
+    group: root
+    mode: u=rwx,go=
 - name: Create systemd tarball backup services
   ansible.builtin.template:
     src: "systemd/tarball-backup.service.j2"
