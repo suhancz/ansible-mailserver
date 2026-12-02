@@ -277,83 +277,27 @@ jobs:
 
   container:
     name: Deployment in a container on AlmaLinux 8 (not blocking yet)
-    # The long job starts last, so the results of the quick blockers come
-    # first: after the tests and the systemd tests (needs), and after the lint
-    # of the same commit (waited for in the first step). It is skipped when one
-    # of them failed.
-    needs:
-      - tests
-      - systemd
+    # The long job. It starts at once, in parallel with the other jobs, and no
+    # other job waits for it: the report job needs only the tests, and the log
+    # of this job is published by report-container.
     runs-on: ubuntu-latest
-    timeout-minutes: 200
-    permissions:
-      contents: read
-      # Reads the runs of the lint workflow
-      actions: read
+    timeout-minutes: 150
+    outputs:
+      deploy: ${{ steps.deploy.outcome }}
     # Not blocking yet: the role is not fully adapted to containers, so this job
     # is expected to fail at first and must not fail the workflow. Before the
-    # merge of the pull request: remove continue-on-error, add the job to the
-    # result of the report job (todo/ci.md)
+    # merge of the pull request: remove continue-on-error (todo/ci.md)
     continue-on-error: true
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
         with:
           persist-credentials: false
-      - name: Wait for the lint of the same commit
-        id: lint
-        shell: bash
-        # The lint is another workflow, which needs cannot reach: wait until
-        # every lint run of the commit has finished (at most 40 minutes) and go
-        # on only if its lint job passed. A lint job that was skipped because a
-        # bot commit repairs file modes counts as not passed: the repaired
-        # commit is tested by its own run.
-        env:
-          GH_TOKEN: ${{ github.token }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-        run: |
-          set -euo pipefail
-          mkdir -p result
-          proceed=false
-          runs='[]'
-          deadline=$((SECONDS + 40 * 60))
-          while [ "$SECONDS" -lt "$deadline" ]; do
-            runs="$(gh run list --repo "$GITHUB_REPOSITORY" \
-              --workflow linter.yml --commit "$COMMIT_SHA" \
-              --json databaseId,status)"
-            total="$(jq length <<< "$runs")"
-            open="$(jq '[.[] | select(.status != "completed")] | length' \
-              <<< "$runs")"
-            echo "lint runs: ${total}, not finished: ${open}"
-            if [ "$total" -gt 0 ] && [ "$open" -eq 0 ]; then
-              proceed=true
-              break
-            fi
-            sleep 30
-          done
-          if [ "$proceed" = true ]; then
-            for id in $(jq -r '.[].databaseId' <<< "$runs"); do
-              result="$(gh run view "$id" --repo "$GITHUB_REPOSITORY" \
-                --json jobs --jq \
-                '.jobs[] | select(.name == "Lint Code Base") | .conclusion')"
-              echo "lint run ${id}: ${result:-no lint job}"
-              [ "$result" = success ] || proceed=false
-            done
-          fi
-          echo "proceed=${proceed}" >> "$GITHUB_OUTPUT"
-          if [ "$proceed" != true ]; then
-            {
-              echo 'The container deployment did not run: the lint of'
-              echo "commit ${COMMIT_SHA} did not pass in time, or it was"
-              echo 'skipped because a bot commit repairs file modes.'
-            } | tee result/full.log
-          fi
       - name: Build the image
-        if: ${{ steps.lint.outputs.proceed == 'true' }}
         shell: bash
         run: docker build -t ansible-mailserver:ci .
       - name: Deploy, recreate the container on its volumes and check the data
-        if: ${{ steps.lint.outputs.proceed == 'true' }}
+        id: deploy
         shell: bash
         # The script deploys tests/extra_vars.json in a privileged systemd
         # container, then removes the container and starts a new one on the
@@ -363,7 +307,7 @@ jobs:
           mkdir -p result
           bash tests/container_deploy.sh 2>&1 | tee result/full.log
       - name: Add the journal of the container to the log
-        if: ${{ always() && steps.lint.outputs.proceed == 'true' }}
+        if: ${{ always() }}
         shell: bash
         run: |
           mkdir -p result
@@ -395,7 +339,7 @@ jobs:
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
               -e 'Error:' -e 'mailserver-converge' -e 'survived' \
-              -e 'did not run' result/masked.log | tail -n 120 || true
+              result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log
@@ -410,10 +354,10 @@ jobs:
 
   report:
     name: Publish the logs on the ci-results branch
+    # Does not wait for the container job
     needs:
       - tests
       - systemd
-      - container
     # Pull requests from forks only get a read-only token
     if: >-
       ${{ always() && (github.event_name != 'pull_request' ||
@@ -438,7 +382,6 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The container job is not part of the result until it is blocking
           TEST_RESULT: >-
             ${{ (needs.tests.result == 'success' &&
             needs.systemd.result == 'success') && 'success' || 'failure' }}
@@ -466,3 +409,59 @@ jobs:
           done
           bash tests/publish_ci_log.sh publish-files \
             "CI results of ${COMMIT_SHA}"
+
+  report-container:
+    name: Publish the container log on the ci-results branch
+    needs: container
+    # Pull requests from forks only get a read-only token
+    if: >-
+      ${{ always() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          pattern: test-container-result
+          merge-multiple: true
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The job result is always success (continue-on-error), so the
+          # outcome of the deploy step says what happened
+          DEPLOY_RESULT: ${{ needs.container.outputs.deploy }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          if [ ! -f result/test-container.log ]; then
+            echo 'The container job left no log (cancelled or timed out).'
+            exit 0
+          fi
+          mkdir publish-files
+          {
+            echo "result of the container deployment: ${DEPLOY_RESULT:-none}" \
+              '(not blocking yet)'
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            cat result/test-container.log
+          } > publish-files/test-container.log
+          bash tests/publish_ci_log.sh publish-files \
+            "Container deployment log of ${COMMIT_SHA}"
