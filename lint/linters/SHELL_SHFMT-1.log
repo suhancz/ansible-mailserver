@@ -1,0 +1,176 @@
+command: shfmt --apply-ignore --diff /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/docker/mailserver-converge.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/tests/publish_ci_log.sh /github/workspace/tests/container_deploy.sh /github/workspace/templates/wireguard/remove-nat-routing.sh.j2 /github/workspace/tests/mask_log.sh
+exit: 1
+
+=== stdout ===
+diff /github/workspace/files/mailserver-incremental-backup.sh.orig /github/workspace/files/mailserver-incremental-backup.sh
+--- /github/workspace/files/mailserver-incremental-backup.sh.orig
++++ /github/workspace/files/mailserver-incremental-backup.sh
+@@ -7,7 +7,8 @@
+ # /run/mailserver-backup-force-full forces a full archive (pre-deploy backup).
+ set -euo pipefail
+ export LC_ALL=C
+-name=$1; shift
++name=$1
++shift
+ full_days=${FULL_EVERY_DAYS:-7}
+ keep_days=${KEEP_DAYS:-2}
+ dir=/backup/$name
+@@ -17,11 +18,11 @@
+ 
+ # Sorted archive names; $1 = full or any (full and incr)
+ list_archives() {
+-  if [ "$1" = full ]; then
+-    find "$dir" -mindepth 1 -maxdepth 1 -name '*.full.tar.bz2' -printf '%f\n' | sort
+-  else
+-    find "$dir" -mindepth 1 -maxdepth 1 \( -name '*.full.tar.bz2' -o -name '*.incr.tar.bz2' \) -printf '%f\n' | sort
+-  fi
++	if [ "$1" = full ]; then
++		find "$dir" -mindepth 1 -maxdepth 1 -name '*.full.tar.bz2' -printf '%f\n' | sort
++	else
++		find "$dir" -mindepth 1 -maxdepth 1 \( -name '*.full.tar.bz2' -o -name '*.incr.tar.bz2' \) -printf '%f\n' | sort
++	fi
+ }
+ 
+ paths=()
+@@ -30,10 +31,10 @@
+ ts=$(date -Iminutes)
+ newest_full=$(list_archives full | tail -n 1 || true)
+ mode=incr
+-if [ -e /run/mailserver-backup-force-full ] || [ -z "$newest_full" ] \
+-   || [ ! -e "$snar" ] \
+-   || [ -n "$(find "$dir/$newest_full" -mmin +$((full_days * 1440 - 120)))" ]; then
+-  mode=full
++if [ -e /run/mailserver-backup-force-full ] || [ -z "$newest_full" ] ||
++	[ ! -e "$snar" ] ||
++	[ -n "$(find "$dir/$newest_full" -mmin +$((full_days * 1440 - 120)))" ]; then
++	mode=full
+ fi
+ 
+ out=$dir/$name-$ts.$mode.tar.bz2
+@@ -42,9 +43,10 @@
+ 
+ rc=0
+ tar --create --bzip2 --verbose --ignore-failed-read \
+-    --listed-incremental="$tmp" --file="$out.part" "${paths[@]}" || rc=$?
+-if [ "$rc" -gt 1 ]; then          # 1 = "file changed as we read it"
+-  rm -f "$out.part" "$tmp"; exit "$rc"
++	--listed-incremental="$tmp" --file="$out.part" "${paths[@]}" || rc=$?
++if [ "$rc" -gt 1 ]; then # 1 = "file changed as we read it"
++	rm -f "$out.part" "$tmp"
++	exit "$rc"
+ fi
+ mv "$out.part" "$out"
+ mv "$tmp" "$snar"
+@@ -52,15 +54,16 @@
+ # Retention: drop a chain only when the NEXT full is older than keep_days
+ mapfile -t fulls < <(list_archives full)
+ for ((i = 0; i < ${#fulls[@]} - 1; i++)); do
+-  cur=${fulls[i]}; next=${fulls[i+1]}
+-  if [ -n "$(find "$dir/$next" -mmin +$((keep_days * 1440)))" ]; then
+-    while read -r f; do
+-      if [[ "$f" > "$cur" || "$f" == "$cur" ]] && [[ "$f" < "$next" ]]; then
+-        rm -f -- "$dir/$f"
+-      fi
+-    done < <(list_archives any)
+-  fi
++	cur=${fulls[i]}
++	next=${fulls[i + 1]}
++	if [ -n "$(find "$dir/$next" -mmin +$((keep_days * 1440)))" ]; then
++		while read -r f; do
++			if [[ "$f" > "$cur" || "$f" == "$cur" ]] && [[ "$f" < "$next" ]]; then
++				rm -f -- "$dir/$f"
++			fi
++		done < <(list_archives any)
++	fi
+ done
+ # Old-style single archives
+ find "$dir" -mindepth 1 -maxdepth 1 -name '*.tar.bz2' \
+-  ! -name '*.full.tar.bz2' ! -name '*.incr.tar.bz2' -mtime +"$keep_days" -delete
++	! -name '*.full.tar.bz2' ! -name '*.incr.tar.bz2' -mtime +"$keep_days" -delete
+diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspace/tests/probes/kolab_fresh_install.sh
+--- /github/workspace/tests/probes/kolab_fresh_install.sh.orig
++++ /github/workspace/tests/probes/kolab_fresh_install.sh
+@@ -21,7 +21,7 @@
+ php74=/opt/remi/php74/root/usr/bin/php
+ failed=()
+ 
+-cat > /tmp/apply_role_postfix.py << 'PY'
++cat >/tmp/apply_role_postfix.py <<'PY'
+ import subprocess
+ import sys
+ 
+@@ -95,7 +95,7 @@
+ 	if [ -f /etc/selinux/config ]; then
+ 		sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
+ 	else
+-		echo 'SELINUX=disabled' > /etc/selinux/config
++		echo 'SELINUX=disabled' >/etc/selinux/config
+ 	fi
+ 	grep '^SELINUX=' /etc/selinux/config
+ 	getenforce || true
+@@ -108,12 +108,12 @@
+ 	dnf module list php
+ 	echo "=== dry run of the kolab install per php stream (target: ${php_target}) ==="
+ 	for stream in "$php_target" remi-8.3 remi-8.4; do
+-		dnf -y module reset php > /dev/null 2>&1
+-		if ! dnf -y module enable "php:${stream}" > /dev/null 2>&1; then
++		dnf -y module reset php >/dev/null 2>&1
++		if ! dnf -y module enable "php:${stream}" >/dev/null 2>&1; then
+ 			echo "php:${stream}: stream not available"
+ 			continue
+ 		fi
+-		dnf --assumeno install kolab > /tmp/dry-run.out 2>&1
++		dnf --assumeno install kolab >/tmp/dry-run.out 2>&1
+ 		if grep -q -e 'Problem' -e 'Error:' /tmp/dry-run.out; then
+ 			echo "php:${stream}: kolab does NOT resolve"
+ 			grep -m1 -A4 'Problem' /tmp/dry-run.out
+@@ -207,7 +207,7 @@
+ 		--mysqlrootpw="${mysql_root_pw}" \
+ 		--directory-manager-pwd="${ldap_admin_pw}" \
+ 		--fqdn="${fqdn}" --domain="${domain}" \
+-		> /tmp/setup-kolab.out 2>&1 || rc=$?
++		>/tmp/setup-kolab.out 2>&1 || rc=$?
+ 	tail -n 150 /tmp/setup-kolab.out
+ 	echo "setup-kolab rc=${rc}"
+ 	[ "$rc" -eq 0 ]
+@@ -248,8 +248,8 @@
+ 	label="$1"
+ 	dir="${snap}/${label}"
+ 	mkdir -p "$dir"
+-	postconf -n > "${dir}/main.cf.effective"
+-	sed '/^#/d;/^$/d' /etc/postfix/master.cf > "${dir}/master.cf"
++	postconf -n >"${dir}/main.cf.effective"
++	sed '/^#/d;/^$/d' /etc/postfix/master.cf >"${dir}/master.cf"
+ 	echo "=== ${label}: global restriction parameters ==="
+ 	postconf smtpd_client_restrictions smtpd_helo_restrictions \
+ 		smtpd_sender_restrictions smtpd_recipient_restrictions \
+@@ -320,7 +320,7 @@
+ 	curl -fsSL -o /var/www/html/0x0/index.php \
+ 		https://raw.githubusercontent.com/Rouji/single_php_filehost/master/index.php
+ 	chown -R apache:apache /var/www/html/0x0
+-	printf '<?php echo PHP_VERSION . " " . php_ini_loaded_file() . "\\n";' > /var/www/html/which-php.php
++	printf '<?php echo PHP_VERSION . " " . php_ini_loaded_file() . "\\n";' >/var/www/html/which-php.php
+ 	curl -fsSL -o /tmp/piwigo.zip \
+ 		https://github.com/Piwigo/Piwigo/archive/refs/tags/16.5.0.zip
+ 	rm -rf /tmp/piwigo-src
+@@ -328,7 +328,7 @@
+ 	mkdir -p /var/www/piwigo
+ 	cp -a /tmp/piwigo-src/*/. /var/www/piwigo/
+ 	chown -R apache:apache /var/www/piwigo
+-	printf 'Alias /piwigo /var/www/piwigo\n<Directory /var/www/piwigo>\n  Require all granted\n</Directory>\n' > /etc/httpd/conf.d/zz-probe-piwigo.conf
++	printf 'Alias /piwigo /var/www/piwigo\n<Directory /var/www/piwigo>\n  Require all granted\n</Directory>\n' >/etc/httpd/conf.d/zz-probe-piwigo.conf
+ 	echo '=== php handler files of Apache ==='
+ 	ls -l /etc/httpd/conf.d/php*.conf
+ 	httpd -t
+@@ -351,7 +351,7 @@
+ 	grep -o -i -E 'piwigo|php version[^<]*|missing[^<]*' /tmp/piwigo-install.html |
+ 		sort | uniq -c | head -n 10
+ 	echo '=== filehost: upload through Apache ==='
+-	echo probe > /tmp/probe.txt
++	echo probe >/tmp/probe.txt
+ 	curl -fsS -F 'file=@/tmp/probe.txt' http://127.0.0.1/0x0/index.php
+ 	ls -l /var/www/html/0x0/files
+ )
+
+=== stderr ===
+
