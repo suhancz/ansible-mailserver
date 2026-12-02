@@ -5,12 +5,9 @@
 FROM quay.io/almalinuxorg/8-init:latest
 
 ENV container=docker
-# The role runs against the system Python of AlmaLinux 8 (it has the dnf bindings),
-# which ansible-core 2.16 still supports as a target
-ARG ANSIBLE_CORE_SPEC="ansible-core>=2.16,<2.17"
-
+# pip selects the newest ansible-core compatible with the controller Python.
 RUN dnf -y install python3.12 python3.12-pip git tar bzip2 findutils \
-    && python3.12 -m pip install --no-cache-dir "${ANSIBLE_CORE_SPEC}" \
+    && python3.12 -m pip install --no-cache-dir ansible-core \
     && dnf clean all
 
 COPY collections/requirements.yml /tmp/requirements.yml

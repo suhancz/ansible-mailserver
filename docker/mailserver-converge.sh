@@ -34,8 +34,10 @@ export ANSIBLE_ROLES_PATH=/opt/ansible/roles
 export ANSIBLE_LOCALHOST_WARNING=False
 export ANSIBLE_INVENTORY_UNPARSED_WARNING=False
 
+# Modern ansible-core runs modules on Python 3.12; its DNF helper can use
+# the older system interpreter for the distribution's DNF bindings.
 ansible-playbook -i localhost, -c local \
-	-e ansible_python_interpreter=/usr/libexec/platform-python \
+	-e ansible_python_interpreter=/usr/bin/python3.12 \
 	-e '{"mailserver_container": true}' \
 	-e "@${secrets_file}" -e "@${vars_file}" \
 	/opt/ansible/playbook.yml
