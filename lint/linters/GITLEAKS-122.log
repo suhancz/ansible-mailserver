@@ -1,9 +1,17 @@
-command: gitleaks directory --no-banner --redact --config /action/lib/.automation/.gitleaks.toml --verbose /github/workspace/tests/backup_before_deploy.yml
-exit: 0
+command: gitleaks directory --no-banner --redact --config /action/lib/.automation/.gitleaks.toml --verbose /github/workspace/tests/extra_vars.json
+exit: 1
 
 === stdout ===
+Finding:     "password": "***"
+Secret:      "***"
+RuleID:      generic-api-key
+Entropy:     3.616875
+File:        /github/workspace/tests/extra_vars.json
+Line:        11
+Fingerprint: /github/workspace/tests/extra_vars.json:generic-api-key:"***"
+
 
 === stderr ===
-3:10PM INF scanned ~7626 bytes (7.63 KB) in 19.5ms
-3:10PM INF no leaks found
+3:16PM INF scanned ~952 bytes (952 bytes) in 32.8ms
+3:16PM WRN leaks found: 1
 
