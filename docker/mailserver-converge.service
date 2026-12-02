@@ -1,0 +1,15 @@
+[Unit]
+Description=Configure the mail server with the Ansible role
+Documentation=file:///opt/ansible/roles/ansible_mailserver/docs/container.md
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/config/vars.yml
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+ExecStart=/usr/local/sbin/mailserver-converge
+
+[Install]
+WantedBy=multi-user.target

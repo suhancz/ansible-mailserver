@@ -1,0 +1,79 @@
+# Running the mail server in a container
+
+The whole deployment can run in one container. The [Dockerfile](../Dockerfile) builds an AlmaLinux 8 image with systemd as PID 1, Ansible and this role. When the container starts, a systemd service runs the role against the container itself, so the container is configured by the same code as a server. The same image is meant for the tests of the role.
+
+Status: this is the first version. The files are written from the role and from the documentation of the container tools, but no full deployment has run in a container yet, so every statement marked "check" is not verified.
+
+## How it works
+
+1. The image holds the tooling only. No mail software is installed at build time.
+2. At the first start, [mailserver-converge.service](../docker/mailserver-converge.service) runs [mailserver-converge.sh](../docker/mailserver-converge.sh). The script runs the role with the variables of the file `/config/vars.yml`. Installing and configuring the whole suite can take a long time; follow it with the commands below.
+3. The script creates the generated passwords of the role (MariaDB root, backup user, PowerDNS) once and keeps them in the persistent directory `/var/lib/mailserver-state`. Without that, a new container would generate different passwords than the ones in the persistent databases.
+4. At every later start the script only runs the role again when `/config/vars.yml` changed or the container is new.
+5. The script sets the variable `mailserver_container` to true. It is false by default and is not detected, so a server is never mistaken for a container. In a container the role skips what the container runtime does instead: the firewall (publish the ports instead), the host name (start the container with the full host name), the kernel modules, IPv6 settings, the reboot and the file integrity check (AIDE). If you run the role in a container without the script, set `mailserver_container: true` yourself.
+
+## What the host needs
+
+- Docker with Compose, or Podman. Podman starts a systemd container without extra options; Docker needs the options of the [compose example](../docker-compose.yml): writable cgroup tree, `cgroup: host`, tmpfs for `/run`, `/run/lock` and `/tmp`, and the stop signal `SIGRTMIN+3`.
+- A privileged container. The CI jobs of the role run systemd containers this way. A smaller set of capabilities (for example `SYS_ADMIN`, `NET_ADMIN` and `/dev/fuse` for the WireGuard and BindFS parts) is not tested yet (check).
+- The kernel modules `wireguard`, `iptable_nat` and `ip6table_nat` loaded on the host, because a container cannot load them (check).
+- A network with IPv6, because the role writes the IPv6 address of the server into DNS records (check).
+- The DNS records, including the reverse record, for the host name of the container. They are the same as for a server.
+
+## Deploy
+
+1. Copy [vars.example.yml](../docker/vars.example.yml) to `config/vars.yml` and replace every value. The variables are described in the [README](../README.md#role-variables). The file contains passwords: keep it out of the repository and readable by you only.
+2. Set the full host name in `docker-compose.yml` (`hostname: kolab1.example.org`). It has to be `mailserver_hostname` plus `mailserver_domain`, otherwise the run stops with a message.
+3. Build and start: `docker compose up -d --build`.
+4. Follow the first configuration: `docker compose exec mailserver journalctl -u mailserver-converge -f`.
+5. When the service has finished, the container is healthy (`docker compose ps`). Log in as described in [Logging in to the server](logging-in.md).
+
+An error stops the service with the failed task in the journal. Fix `config/vars.yml` and run `docker compose exec mailserver systemctl restart mailserver-converge`.
+
+## Persistent storage
+
+The container itself is disposable: the installed packages and everything outside the mounted directories are lost when the container is removed. The directories below have to be on persistent storage (the named volumes of the compose example, or bind mounts). The backup lists of the role ([backup_services.yml](../vars/backup_services.yml)) are the source of the paths.
+
+### Data that must survive
+
+| Directory | Content |
+| --- | --- |
+| `/var/lib/mysql` | MariaDB: Kolab, Roundcube and PowerDNS databases |
+| `/var/lib/dirsrv` and `/etc/dirsrv` | The LDAP directory (users, aliases, groups) |
+| `/var/lib/imap` and `/var/spool/imap` | Cyrus IMAP: the mailboxes and the mailbox list |
+| `/var/spool/postfix` and `/var/vmail` | The mail queue and the mail directories of Postfix |
+| `/etc/letsencrypt` | Certificates and the ACME account |
+| `/etc/opendkim` | DKIM keys (they have to match the DNS records) |
+| `/etc/wireguard` | The VPN keys and the client configurations |
+| `/home` | The home directories: FTP files, WebDAV data and VPN downloads of the users (check the WebDAV root) |
+| `/var/lib/mailserver-state` | The generated passwords of the role |
+| `/backup` | The backups of the role; use storage that is separate from the rest |
+
+### Configuration with generated secrets
+
+The role writes these files again at every run, but they also contain secrets that were generated at the first setup and are stored in the LDAP directory too. If the directory survives and these files do not, the services cannot log in to each other.
+
+| Directory | Content |
+| --- | --- |
+| `/etc/kolab`, `/etc/roundcubemail`, `/etc/iRony`, `/etc/kolab-freebusy` | Kolab, Roundcube and the DAV services |
+| `/etc/postfix` | Postfix |
+| `/etc/opendmarc` | OpenDMARC |
+
+### Optional
+
+`/etc/pdns`, `/etc/pdns-recursor` and `/etc/dnsdist` (DNS, with `public_dns: "yes"`), `/etc/imap` and `/etc/cyrus-imap` (Cyrus configuration), and the data of Redis, ElasticSearch, MongoDB and ClamAV (check the paths of the packages) can be rebuilt by the role. Mount them to avoid downloading and indexing again.
+
+## Operations
+
+- Logs of the setup: `docker compose exec mailserver journalctl -u mailserver-converge`.
+- Run the role again: `docker compose exec mailserver systemctl restart mailserver-converge` (it runs only when the variables changed; delete `/etc/mailserver-converged.sha256` in the container to force it).
+- Update the role: `docker compose up -d --build`. The new container finds the mounted data, the role backs the existing services up before it changes anything and restores them afterwards, as it does on a server. Test this on a copy of the volumes first (check).
+- The backup services of the role write to `/backup`; copy that volume off the host.
+
+## Tests
+
+The systemd tests of the role run in containers of the same kind. A CI job that builds this image, deploys the test variables ([extra_vars.json](../tests/extra_vars.json)) and checks the services is the next step; until it exists the container deployment is untested.
+
+## Not yet adapted
+
+The role was written for servers. The tasks for fail2ban, the WireGuard kernel module and sysctl tasks and the BindFS mounts were not changed for containers and may need the host settings above or further guards (check).

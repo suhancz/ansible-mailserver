@@ -5,8 +5,11 @@
     daemon_reload: yes
     enabled: yes
     state: started
+  # In a container the runtime publishes the ports, there is no firewalld
+  when: not (mailserver_container | default(false) | bool)
 # yamllint disable-line rule:line-length
 - name: "Open Firewall for {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: not (mailserver_container | default(false) | bool)
   block:
     - name: "Open firewall for numeric port {{ mailserver_firewall_port }}"
       ansible.posix.firewalld:

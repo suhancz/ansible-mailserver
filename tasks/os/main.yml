@@ -2,6 +2,9 @@
 - name: Check SELinux status
   ansible.builtin.command: getenforce
   changed_when: getenforce.rc == 0
+  # A container image has no SELinux tools; the host decides there
+  failed_when: >-
+    getenforce.rc != 0 and not (mailserver_container | default(false) | bool)
   register: getenforce
   tags: always
 # yamllint disable-line rule:line-length
@@ -10,6 +13,16 @@
     hostnamectl set-hostname {{ mailserver_hostname }}.{{ mailserver_domain }}
   register: set_hostname
   changed_when: set_hostname.rc == 0
+  when: not (mailserver_container | default(false) | bool)
+- name: Check the host name of the container
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_nodename == mailserver_hostname ~ '.' ~ mailserver_domain
+    fail_msg: >-
+      Start the container with the full host name {{ mailserver_hostname }}.{{
+      mailserver_domain }} (hostname in docker-compose.yml)
+  when: mailserver_container | default(false) | bool
 - name: Add hostnames to /etc/hosts
   ansible.builtin.lineinfile:
     path: /etc/hosts
@@ -22,13 +35,17 @@
     group: root
     state: present
     backup: yes
+    # /etc/hosts is a bind mount in a container and cannot be replaced
+    unsafe_writes: "{{ mailserver_container | default(false) | bool }}"
   loop:
     - 127.0.0.1 localhost.localdomain localhost
     - ::1 localhost6.localdomain6 localhost6
   tags: kolab
 
 - name: Enable IPv6
-  when: ansible_default_ipv6.address is not defined
+  when: >-
+    ansible_default_ipv6.address is not defined and not
+    (mailserver_container | default(false) | bool)
   block:
     - name: Enable IPv6 via sysctl
       ansible.posix.sysctl:
@@ -87,6 +104,7 @@
   community.general.modprobe:
     name: ip_conntrack
     state: present
+  when: not (mailserver_container | default(false) | bool)
   tags: wireguard
 - name: Set up cron mailto
   ansible.builtin.cron:
@@ -107,4 +125,5 @@
   tags: ssl
 - name: Configure AIDE
   ansible.builtin.import_tasks: security/aide.yml
+  when: not (mailserver_container | default(false) | bool)
   tags: aide

@@ -1,33 +1,39 @@
-# checkov:skip=CKV_DOCKER_2: no need for health check
-# checkov:skip=CKV_DOCKER_3: no need for special user
-# checkov:skip=CKV_DOCKER_7: I prefer the latest, like it, or not ;)
-# hadolint ignore=DL3007
+# Image of the whole mail server deployment. The image only holds the tooling:
+# systemd as PID 1, Ansible and this role. The services themselves are installed
+# and configured by the role when the container starts (docker/mailserver-converge.sh),
+# so the container is configured exactly like a server. See docs/container.md.
 FROM quay.io/almalinuxorg/8-init:latest
-ENV container docker
 
-WORKDIR /
+ENV container=docker
+# The role runs against the system Python of AlmaLinux 8 (it has the dnf bindings),
+# which ansible-core 2.16 still supports as a target
+ARG ANSIBLE_CORE_SPEC="ansible-core>=2.16,<2.17"
 
-# hadolint ignore=SC2154
-RUN "(cd /lib/systemd/system/sysinit.target.wants/; for i in ; do [ $i == systemd-tmpfiles-setup.service ] || rm -f $i; done);"
+RUN dnf -y install python3.12 python3.12-pip git tar bzip2 findutils \
+    && python3.12 -m pip install --no-cache-dir "${ANSIBLE_CORE_SPEC}" \
+    && dnf clean all
 
-RUN rm -rf /lib/systemd/system/multi-user.target.wants/ \
-&& rm -rf /etc/systemd/system/.wants/ \
-&& rm -rf /lib/systemd/system/local-fs.target.wants/ \
-&& rm -f /lib/systemd/system/sockets.target.wants/udev \
-&& rm -f /lib/systemd/system/sockets.target.wants/initctl \
-&& rm -rf /lib/systemd/system/basic.target.wants/ \
-&& rm -f /lib/systemd/system/anaconda.target.wants/*
+COPY collections/requirements.yml /tmp/requirements.yml
+RUN ansible-galaxy collection install -r /tmp/requirements.yml \
+      -p /usr/share/ansible/collections \
+    && rm -f /tmp/requirements.yml
 
-# hadolint ignore=DL3041
-RUN dnf -y install dnf-plugin-config-manager epel-release \
-&& dnf config-manager --set-enabled powertools \
-&& rpm --import /etc/pki/rpm-gpg/RPM-GPG-KEY-EPEL-8 \
-&& dnf module enable -y 389-ds:1.4/default \
-&& dnf module enable -y mariadb:10.3 \
-&& rpm --import https://mirror.apheleia-it.ch/repos/Kolab:/16/key.asc \
-&& rpm -Uvh https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el8.rpm \
-&& dnf update --allowerasing -y \
-&& dnf -y install kolab \
-&& dnf clean all
-VOLUME [ “/sys/fs/cgroup” ]
+COPY . /opt/ansible/roles/ansible_mailserver
+COPY docker/playbook.yml /opt/ansible/playbook.yml
+COPY docker/mailserver-converge.sh /usr/local/sbin/mailserver-converge
+COPY docker/mailserver-converge.service /etc/systemd/system/mailserver-converge.service
+
+RUN chmod 0755 /usr/local/sbin/mailserver-converge \
+    && systemctl enable mailserver-converge.service
+
+# Mail (SMTP, submission, SMTPS, IMAP, IMAPS, POP3, POP3S, ManageSieve), web, FTP,
+# DNS and WireGuard; publish only what you use
+EXPOSE 25 465 587 143 993 110 995 4190 80 443 21 53/tcp 53/udp 25472/udp
+
+# Healthy when the first-start configuration is done and the main services run
+HEALTHCHECK --start-period=90m --interval=60s --timeout=20s \
+  CMD systemctl is-active --quiet mailserver-converge.service postfix cyrus-imapd httpd mariadb
+
+# systemd shuts down on SIGRTMIN+3, not on SIGTERM
+STOPSIGNAL SIGRTMIN+3
 CMD ["/usr/sbin/init"]
