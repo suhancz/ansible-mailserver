@@ -1,0 +1,46 @@
+---
+name: Kolab 16 submission defaults probe
+
+on:
+  push:
+    branches: [feature/kolab]
+    paths: [.github/workflows/kolab16-submission-probe.yml]
+
+permissions: {}
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    container: almalinux:8
+    timeout-minutes: 10
+    steps:
+      - name: Inspect Kolab 16 RPM payloads without starting services
+        shell: bash
+        run: |
+          set -euo pipefail
+          dnf -y install dnf-plugins-core cpio curl
+          mirror=https://mirror.apheleia-it.ch/repos/Kolab:/16
+          rpm --import "$mirror/key.asc"
+          dnf -y --setopt=localpkg_gpgcheck=1 install "$mirror/kolab-16-for-el8.rpm"
+          dnf repolist
+          work=$(mktemp -d)
+          cd "$work"
+          dnf download pykolab
+          found=0
+          for package in *.rpm; do
+            rpm --checksig "$package"
+            rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$package"
+            mkdir payload
+            rpm2cpio "$package" | (cd payload && cpio -id --quiet --no-absolute-filenames)
+            if grep -rInEA 18 --include='*.py' --include='*master.cf*' \
+              --include='*main.cf*' -- \
+              'submission_policy|submission[[:space:]]+inet|smtpd_(sender|recipient|relay|data|end_of_data)_restrictions' payload; then
+              found=1
+            fi
+            rm -r payload
+          done
+          if [ "$found" -ne 1 ]; then
+            echo 'No submission settings found in this RPM; inspect the Kolab package split.' >&2
+            exit 1
+          fi
+          echo 'Package-source evidence only: setup-kolab was not run and no listener was started.'
