@@ -250,23 +250,26 @@
     backup: yes
     create: yes
 # yamllint enable rule:line-length
-- name: Enable the php:remi-7.2 DNF module
+# Kolab's Roundcube needs PHP 7.4 or newer, and mrak runs 7.4 (Piwigo and the
+# file host work on it), so the system PHP comes from php:remi-7.4. The
+# side-by-side php74 packages are installed further down.
+- name: Enable the php:remi-7.4 DNF module
   tags:
     - always
   block:
-    - name: Enable the php:remi-7.2 DNF module
-      ansible.builtin.command: dnf module enable php:remi-7.2 -y
-      register: enable_php72_module
-      changed_when: enable_php72_module.rc == 0
+    - name: Enable the php:remi-7.4 DNF module
+      ansible.builtin.command: dnf module enable php:remi-7.4 -y
+      register: enable_php74_module
+      changed_when: enable_php74_module.rc == 0
   rescue:
     - name: Reset the php DNF module
       ansible.builtin.command: dnf module reset php -y
       register: reset_php_module
       changed_when: reset_php_module.rc == 0
-    - name: Enable the php:remi-7.2 DNF module
-      ansible.builtin.command: dnf module enable php:remi-7.2 -y
-      register: enable_php72_module
-      changed_when: enable_php72_module.rc == 0
+    - name: Enable the php:remi-7.4 DNF module
+      ansible.builtin.command: dnf module enable php:remi-7.4 -y
+      register: enable_php74_module
+      changed_when: enable_php74_module.rc == 0
 - name: Install packages
   tags:
     - always
@@ -408,12 +411,10 @@
       - imapsync
       - aide
       - kolab
-      - php-kolabformat
-      - php72-php-fpm
+      - php-fpm
       - libkolabxml
       - libkolab
-      - php-kolab
-      - php72-php-pecl-memcache
+      - php-pecl-memcache
       - sssd
       - sssd-ldap
       - oddjob-mkhomedir
@@ -424,13 +425,73 @@
       - openldap-servers
       - nss-pam-ldapd
     state: latest # noqa package-latest I do prefer fresh stuff ;)
-- name: Install packages for PowerAdmin
+# The Kolab repository builds php-kolabformat for another PHP version, so it
+# may not install on php:remi-7.4. mrak runs without it too. Missing is only
+# a warning.
+- name: Install the Kolab PHP extension
   tags:
+    - always
+  ansible.builtin.dnf:
+    name:
+      - php-kolabformat
+      - php-kolab
+    skip_broken: yes
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Check that the Kolab PHP extension is installed
+  tags:
+    - always
+  ansible.builtin.command: rpm -q php-kolabformat
+  register: kolab_php_extension_check
+  changed_when: false
+  failed_when: false
+- name: Warn if the Kolab PHP extension is missing
+  when: kolab_php_extension_check.rc != 0
+  tags:
+    - always
+  ansible.builtin.debug:
+    msg: >-
+      php-kolabformat could not be installed for the enabled PHP module. The
+      Kolab calendar, task and note objects may not work in Roundcube.
+# The same PHP 7.4 packages as on main (without the Horde parts), side by
+# side with the system PHP. Piwigo, the file host and PowerAdmin run on it.
+- name: Install the PHP 7.4 packages of the web applications
+  tags:
+    - php
     - poweradmin
-  ansible.builtin.package:
+  ansible.builtin.dnf:
     name:
       - php74-php-fpm
+      - php74-php-tidy
+      - php74-php
+      - php74-php-ldap
+      - php74-php-mysql
+      - php74-php-odbc
+      - php74-php-mcrypt
+      - php74-php-mhash
+      - php74-php-pecl-mysql
+      - php74-php-pecl-mysql-xdevapi
+      - php74-php-pecl-crypto
+      - php74-php-pecl-geoip
+      - php74-php-pecl-pam
+      - php74-php-pecl-imagick
+      - php74-php-pecl-memcache
+      - php74-php-pecl-http
+      - php74-php-imap
+      - php74-php-mbstring
+      - php74-php-mysqlnd
+      - php74-php-gd
+      - php74-php-opcache
+      - php74-php-json
+      - php74-php-curl
+      - php74-php-zip
+      - php74-php-xml
+      - php74-php-bz2
+      - php74-php-intl
+      - php74-php-gmp
+      - php74-php-cli
+    enablerepo: remi
     state: latest # noqa package-latest I do prefer fresh stuff ;)
+  notify: Restart php-fpm
 # - name: Reset the PHP DNF module
 #   ansible.builtin.command: dnf module reset php -y
 #   tags:
