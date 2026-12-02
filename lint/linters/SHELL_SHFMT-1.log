@@ -1,4 +1,4 @@
-command: shfmt --apply-ignore --diff /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/publish_ci_log.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
+command: shfmt --apply-ignore --diff /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/docker/mailserver-converge.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/tests/publish_ci_log.sh /github/workspace/templates/wireguard/remove-nat-routing.sh.j2 /github/workspace/tests/mask_log.sh /github/workspace/tests/probes/kolab_fresh_install.sh
 exit: 1
 
 === stdout ===
@@ -87,6 +87,52 @@ diff /github/workspace/files/mailserver-incremental-backup.sh.orig /github/works
  find "$dir" -mindepth 1 -maxdepth 1 -name '*.tar.bz2' \
 -  ! -name '*.full.tar.bz2' ! -name '*.incr.tar.bz2' -mtime +"$keep_days" -delete
 +	! -name '*.full.tar.bz2' ! -name '*.incr.tar.bz2' -mtime +"$keep_days" -delete
+diff /github/workspace/docker/mailserver-converge.sh.orig /github/workspace/docker/mailserver-converge.sh
+--- /github/workspace/docker/mailserver-converge.sh.orig
++++ /github/workspace/docker/mailserver-converge.sh
+@@ -16,18 +16,18 @@
+ # lost with the container. They are created once here, kept on the persistent
+ # volume of the state directory and handed to the role as variables.
+ if [ ! -s "${secrets_file}" ]; then
+-  umask 077
+-  for name in powerdns_db_password powerdns_api_key mysql_root_password \
+-    mariabackup_password; do
+-    value="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-32)"
+-    echo "${name}: \"${value}\""
+-  done > "${secrets_file}"
++	umask 077
++	for name in powerdns_db_password powerdns_api_key mysql_root_password \
++		mariabackup_password; do
++		value="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-32)"
++		echo "${name}: \"${value}\""
++	done >"${secrets_file}"
+ fi
+ 
+ current="$(cat "${vars_file}" "${secrets_file}" | sha256sum | cut -d' ' -f1)"
+ if [ -f "${marker}" ] && [ "$(cat "${marker}")" = "${current}" ]; then
+-  echo 'The container is already configured with these variables'
+-  exit 0
++	echo 'The container is already configured with these variables'
++	exit 0
+ fi
+ 
+ export ANSIBLE_ROLES_PATH=/opt/ansible/roles
+@@ -35,9 +35,9 @@
+ export ANSIBLE_INVENTORY_UNPARSED_WARNING=False
+ 
+ ansible-playbook -i localhost, -c local \
+-  -e ansible_python_interpreter=/usr/libexec/platform-python \
+-  -e '{"mailserver_container": true}' \
+-  -e "@${secrets_file}" -e "@${vars_file}" \
+-  /opt/ansible/playbook.yml
+-
+-echo "${current}" > "${marker}"
++	-e ansible_python_interpreter=/usr/libexec/platform-python \
++	-e '{"mailserver_container": true}' \
++	-e "@${secrets_file}" -e "@${vars_file}" \
++	/opt/ansible/playbook.yml
++
++echo "${current}" >"${marker}"
 diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspace/tests/probes/kolab_fresh_install.sh
 --- /github/workspace/tests/probes/kolab_fresh_install.sh.orig
 +++ /github/workspace/tests/probes/kolab_fresh_install.sh
