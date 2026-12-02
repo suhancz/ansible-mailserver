@@ -6,8 +6,11 @@ FROM quay.io/almalinuxorg/8-init:latest
 
 ENV container=docker
 # pip selects the newest ansible-core compatible with the controller Python.
+# The role runs its helper scripts with the interpreter of Ansible (Python 3.12),
+# not with the system Python 3.6 that the RPM packages of the role are built for,
+# so the Python libraries that those scripts import are installed for 3.12 here.
 RUN dnf -y install python3.12 python3.12-pip git tar bzip2 findutils \
-    && python3.12 -m pip install --no-cache-dir ansible-core \
+    && python3.12 -m pip install --no-cache-dir ansible-core Unidecode \
     && dnf clean all
 
 COPY collections/requirements.yml /tmp/requirements.yml
