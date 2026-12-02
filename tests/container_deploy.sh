@@ -1,0 +1,90 @@
+# shellcheck shell=bash
+# Deploys the role in a container built from the Dockerfile, removes the
+# container and starts a new one on the same volumes, and checks the services
+# and the data after both starts (job "Deployment in a container" of
+# .github/workflows/tests.yml). Never run this on a real server. Run it from the
+# root of the repository, with Docker and jq, after building the image:
+#   docker build -t ansible-mailserver:ci . && bash tests/container_deploy.sh
+set -euo pipefail
+
+image=ansible-mailserver:ci
+name=testhost
+wait_minutes=60
+host="$(jq -r '.mailserver_hostname + "." + .mailserver_domain' \
+	tests/extra_vars.json)"
+
+# The directories of docs/container.md that have to be persistent
+paths=(
+	/var/lib/mysql /var/lib/dirsrv /etc/dirsrv /var/lib/imap /var/spool/imap
+	/var/spool/postfix /var/vmail /etc/letsencrypt /etc/opendkim
+	/etc/wireguard /home /var/lib/mailserver-state /backup /etc/kolab
+	/etc/roundcubemail /etc/iRony /etc/kolab-freebusy /etc/postfix
+	/etc/opendmarc
+)
+volume_args=()
+for path in "${paths[@]}"; do
+	volume_args+=(-v "ci-$(echo "${path#/}" | tr '/' '-'):${path}")
+done
+
+start_container() {
+	docker run -d --name "${name}" --hostname "${host}" --privileged \
+		--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
+		--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
+		-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+		-v "${PWD}/config:/config:ro" \
+		"${volume_args[@]}" "${image}"
+}
+
+wait_converged() {
+	local deadline state running
+	deadline=$((SECONDS + wait_minutes * 60))
+	while [ "${SECONDS}" -lt "${deadline}" ]; do
+		running="$(docker inspect -f '{{.State.Running}}' "${name}")"
+		if [ "${running}" != true ]; then
+			echo 'The container stopped' >&2
+			return 1
+		fi
+		state="$(docker exec "${name}" systemctl is-active \
+			mailserver-converge.service || true)"
+		echo "mailserver-converge.service: ${state}"
+		case "${state}" in
+		active) return 0 ;;
+		failed) return 1 ;;
+		esac
+		sleep 30
+	done
+	echo 'The configuration did not finish in time' >&2
+	return 1
+}
+
+check_services() {
+	docker exec "${name}" systemctl is-active postfix cyrus-imapd httpd mariadb
+}
+
+markers=(
+	/home/persistence-marker
+	/var/lib/mysql/persistence-marker
+	/var/lib/imap/persistence-marker
+)
+
+mkdir -p config
+cp tests/extra_vars.json config/vars.yml
+
+start_container
+wait_converged
+check_services
+docker exec "${name}" touch "${markers[@]}"
+secrets_before="$(docker exec "${name}" \
+	sha256sum /var/lib/mailserver-state/secrets.yml)"
+
+docker stop --time 120 "${name}"
+docker rm "${name}"
+
+start_container
+wait_converged
+check_services
+docker exec "${name}" ls "${markers[@]}"
+secrets_after="$(docker exec "${name}" \
+	sha256sum /var/lib/mailserver-state/secrets.yml)"
+[ "${secrets_before}" = "${secrets_after}" ]
+echo 'The data and the generated passwords survived the new container'

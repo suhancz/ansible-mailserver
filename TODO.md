@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 73, in progress 12, to do 74 (159 in total)
+- Items: done 73, in progress 13, to do 76 (162 in total)
 - Categories: done 1, in progress 9, not started 1
 
 ## Goal
@@ -23,6 +23,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - Cyrus restore conditions (2026-12-01): the four-case test (no restore path, config path only, data path only, both paths) in `tests/restore_after_deploy.yml` and `tests/restore_cyrus_case.yml` passed in CI on f81676d (tests and lint); the item is closed in [backups](todo/backups.md). The test uses dummy services and sample files, so the mailbox restore items stay open. Results of 69d071f (Black fix) and 3aa4006 (the [Dovecot to Cyrus plan](todo/dovecot-to-cyrus.md)) are unread; see [recent CI](todo/recent-ci.md).
 - CI timeout (2026-12-01): the `tests.yml` job limits (10, 20 and 5 min) are closed by the owner without a run that shows the cutoff; the manual smoke test was removed unrun (edee83b); see [ci](todo/ci.md).
 - Kolab-native (2026-12-01): top priority of the owner; a first inventory of custom code with possible native equivalents is in [kolab-native](todo/kolab-native.md); it is partial and its native candidates are not checked on Kolab 16.
+- Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c) and have never run. The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md).
 
 ## Categories
 
@@ -32,7 +33,7 @@ State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-
 State in progress, done 4, in progress 0, to do 17:
 [tests: a CI test per change, area tests](todo/tests.md)
 
-State in progress, done 9, in progress 0, to do 3:
+State in progress, done 9, in progress 1, to do 5:
 [ci: CI first, test containers, timeouts](todo/ci.md)
 
 State done, done 9, in progress 0, to do 0:
@@ -79,6 +80,7 @@ State in progress, done 1, in progress 2, to do 3:
 - 2026-11-30: everything PostfixAdmin is removed except the conditional redirect, including the `postfix-mysql` package, and the removal item is closed without server proof ([role](todo/role.md))
 - 2026-12-01: the `tests.yml` job timeout item is closed without a run that shows the cutoff ([ci](todo/ci.md))
 - 2026-12-01: top priority: wherever the role has custom code and Kolab has a native equivalent, use the native one instead ([kolab-native](todo/kolab-native.md))
+- 2026-12-02: the container deployment test job is not blocking until the end; making it blocking is a condition for the merge of PR #65 ([ci](todo/ci.md))
 
 ## Open decisions
 
@@ -91,6 +93,7 @@ Each is an item in its category file; none is a new item.
 - when to drop the `/var/vmail` archive from the `postfix` backup ([backups](todo/backups.md))
 - when to move from `ansible.mysql` to `ansible.mariadb` ([lint](todo/lint.md))
 - information needed from the owner: whether the server has a volume or filesystem with snapshots ([backups](todo/backups.md)), and whether the Cyrillic and Greek name tables suit the family's names ([addresses](todo/addresses.md))
+- how the `Dockerfile` can follow the rule to never pin `ansible-core` while the role runs on the Python 3.6 of AlmaLinux 8 ([ci](todo/ci.md))
 
 ## Findings of the task file review
 
@@ -123,4 +126,4 @@ Leftovers and checks:
 
 ## Resume prompt
 
-In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items. Build the full deployment in a container (request 2) only when all else is done, then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.
+In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items. The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.
