@@ -3,15 +3,47 @@
 # mailserver-converge.service on every start of the container and does nothing
 # when the input did not change since the last successful run in this
 # container. See docs/container.md.
+#
+# The input (the variable files in /config and MAILSERVER_EXTRA_VARS) is only
+# needed while the role runs. When the run has succeeded, or the container is
+# already configured, /config is unmounted and the environment variable is
+# removed from the environment that systemd gives to the services, so nothing
+# of the input stays reachable in the running container.
 set -euo pipefail
 
 config_dir=/config
 state_dir=/var/lib/mailserver-state
 secrets_file="${state_dir}/secrets.yml"
 marker=/etc/mailserver-converged.sha256
-# The value of one `-e` of ansible-playbook: key=value pairs, JSON, YAML or
-# @file. The service passes it on from the environment of the container.
+# One `-e` of ansible-playbook: a JSON or YAML mapping, or @file. The service
+# passes it on from the environment of the container.
 extra_vars="${MAILSERVER_EXTRA_VARS:-}"
+extra_file=""
+
+cleanup() {
+	if [ -n "${extra_file}" ]; then
+		rm -f "${extra_file}"
+	fi
+}
+trap cleanup EXIT
+
+hide_input() {
+	systemctl unset-environment MAILSERVER_EXTRA_VARS 2>/dev/null || true
+	if mountpoint -q "${config_dir}"; then
+		umount "${config_dir}" ||
+			echo "Could not unmount ${config_dir}; it stays reachable" >&2
+	elif find "${config_dir}" -maxdepth 1 -type f -print -quit 2>/dev/null |
+		grep -q .; then
+		echo "${config_dir} is not a mount: its files stay in the container" >&2
+	fi
+}
+
+# The input was hidden after the first run of this container
+if [ -f "${marker}" ] && ! mountpoint -q "${config_dir}" &&
+	[ -z "${extra_vars}" ]; then
+	echo 'The input is hidden; recreate the container to apply changes'
+	exit 0
+fi
 
 if [ -z "$(find "${config_dir}" -maxdepth 1 -type f \
 	\( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) -print -quit)" ] &&
@@ -36,6 +68,8 @@ if [ ! -s "${secrets_file}" ]; then
 	done >"${secrets_file}"
 fi
 
+# The hash covers the generated passwords, which are random, so it does not
+# help to guess the passwords of the administrator
 current="$({
 	find "${config_dir}" -maxdepth 1 -type f -print0 | sort -z |
 		xargs -0 cat "${secrets_file}"
@@ -43,6 +77,7 @@ current="$({
 } | sha256sum | cut -d' ' -f1)"
 if [ -f "${marker}" ] && [ "$(cat "${marker}")" = "${current}" ]; then
 	echo 'The container is already configured with this input'
+	hide_input
 	exit 0
 fi
 
@@ -57,7 +92,14 @@ if [ -f "${config_dir}/vault-password" ]; then
 fi
 if [ -n "${extra_vars}" ]; then
 	echo 'Using extra vars from MAILSERVER_EXTRA_VARS'
-	args+=(-e "${extra_vars}")
+	if [ "${extra_vars:0:1}" = '@' ]; then
+		args+=(-e "${extra_vars}")
+	else
+		# Not on the command line, which other users can read in /proc
+		extra_file="$(mktemp /run/mailserver-extra-vars.XXXXXX)"
+		printf '%s' "${extra_vars}" >"${extra_file}"
+		args+=(-e "@${extra_file}")
+	fi
 fi
 
 # Modern ansible-core runs modules on Python 3.12; its DNF helper can use
@@ -71,3 +113,4 @@ ansible-playbook -i localhost, -c local \
 	/opt/ansible/playbook.yml
 
 echo "${current}" >"${marker}"
+hide_input

@@ -72,6 +72,21 @@ check_extra_vars() {
 	grep -q 'Using extra vars from MAILSERVER_EXTRA_VARS' <<<"${journal}"
 }
 
+# After the setup the input must not be reachable in the container any more:
+# not the variable files, and not the extra vars in the environment of systemd
+check_input_hidden() {
+	local environment
+	if docker exec "${name}" test -e /config/vars.yml; then
+		echo '/config/vars.yml is still reachable' >&2
+		return 1
+	fi
+	environment="$(docker exec "${name}" systemctl show-environment)"
+	if grep -q MAILSERVER_EXTRA_VARS <<<"${environment}"; then
+		echo 'MAILSERVER_EXTRA_VARS is still in the environment of systemd' >&2
+		return 1
+	fi
+}
+
 markers=(
 	/home/persistence-marker
 	/var/lib/mysql/persistence-marker
@@ -84,6 +99,7 @@ cp tests/extra_vars.json config/vars.yml
 start_container
 wait_converged
 check_extra_vars
+check_input_hidden
 check_services
 docker exec "${name}" touch "${markers[@]}"
 secrets_before="$(docker exec "${name}" \
@@ -94,6 +110,7 @@ docker rm "${name}"
 
 start_container
 wait_converged
+check_input_hidden
 check_services
 docker exec "${name}" ls "${markers[@]}"
 secrets_after="$(docker exec "${name}" \
