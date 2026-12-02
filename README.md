@@ -45,6 +45,13 @@ Mailserver suite on RPM-based distros
     public_dns: yes # boolean if the server also should act as a public DNS serving all the relevant records
     reset: no # boolean if mail data found on the server should be overwritten
     forgotten_mariadb_root_password: yes # boolean if MariaDB root password should be reset
+    mailserver_backup_before_deploy: yes # boolean (default yes) if existing services are backed up and stopped before anything is changed
+    mailserver_restore_backups: yes # boolean if the backups made before the deploy are restored after it; default: yes if services existed before the run
+    mailserver_restore_services: # list of services to restore automatically; default: all that were backed up before the deploy
+      - postfix
+      - ssl
+    backup_full_every_days: 7 # days between the complete (full) postfix backups; the days in between get incremental archives
+    backup_incremental_retention_days: 2 # days an old postfix backup chain is kept after the next full archive
     mariadb_backup_path # path to the MariaDB backups
     ldap_backup_path # path to the tarball containing LDAP backups
     opendkim_backup_path # path to the tarball containing OpenDKIM backups
