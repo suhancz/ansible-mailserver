@@ -2,8 +2,11 @@
 # Fresh Kolab 16 install probe. It runs inside the systemd AlmaLinux 8
 # container of .github/workflows/probe.yml and follows the order of the role:
 # repositories, packages, MariaDB, setup-kolab, then the Postfix settings of
-# tasks/kolab/main.yml and tasks/mail/postfix.yml. Every stage is logged and a
-# failed stage does not stop the later ones. All passwords are test dummies.
+# tasks/kolab/main.yml and tasks/mail/postfix.yml. The host is set up like
+# mrak: SELinux disabled, system PHP from the module php:remi-7.4 and the
+# side-by-side php74 FPM. At the end Piwigo and the single file filehost are
+# tried on that PHP. Every stage is logged and a failed stage does not stop
+# the later ones. All passwords are test dummies.
 # Not part of the probe: DNS, SSL, WireGuard, backups, ElasticSearch and the
 # other services of the role, and the LDAP files of the Postfix patch.
 set -uo pipefail
@@ -14,6 +17,8 @@ domain=example.test
 mysql_root_pw=ProbeMysqlRoot1
 ldap_admin_pw=ProbeLdapAdmin1
 snap=/tmp/snapshots
+php_target="${PHP_STREAM:-remi-7.4}"
+php74=/opt/remi/php74/root/usr/bin/php
 failed=()
 
 cat > /tmp/apply_role_postfix.py << 'PY'
@@ -53,15 +58,19 @@ else:
     sys.exit("task not found: " + name)
 PY
 
+# The functions are subshells with set -e. They must not be called from an
+# if or a ||, because that switches set -e off inside them.
 stage() {
-	local name="$1"
+	local name="$1" rc
 	shift
 	echo
 	echo "##### STAGE: ${name}"
-	if "$@"; then
+	"$@"
+	rc=$?
+	if [ "$rc" -eq 0 ]; then
 		echo "##### STAGE OK: ${name}"
 	else
-		echo "##### STAGE FAILED (rc=$?): ${name}"
+		echo "##### STAGE FAILED (rc=${rc}): ${name}"
 		failed+=("$name")
 	fi
 }
@@ -80,14 +89,25 @@ repos() (
 	dnf repolist
 )
 
+host_setup() (
+	set -eu
+	mkdir -p /etc/selinux
+	if [ -f /etc/selinux/config ]; then
+		sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
+	else
+		echo 'SELINUX=disabled' > /etc/selinux/config
+	fi
+	grep '^SELINUX=' /etc/selinux/config
+	getenforce || true
+)
+
 php_stream() (
 	set -u
+	ok=no
 	echo '=== php module streams available ==='
 	dnf module list php
-	echo '=== which php stream lets kolab install (dry run, nothing is installed) ==='
-	chosen=
-	for stream in remi-7.2 7.3 remi-7.3 remi-7.4 remi-8.0 remi-8.1 remi-8.2 \
-		remi-8.3 remi-8.4 remi-8.5; do
+	echo "=== dry run of the kolab install per php stream (target: ${php_target}) ==="
+	for stream in "$php_target" remi-8.3 remi-8.4; do
 		dnf -y module reset php > /dev/null 2>&1
 		if ! dnf -y module enable "php:${stream}" > /dev/null 2>&1; then
 			echo "php:${stream}: stream not available"
@@ -99,44 +119,72 @@ php_stream() (
 			grep -m1 -A4 'Problem' /tmp/dry-run.out
 		else
 			echo "php:${stream}: kolab resolves"
-			case "$stream" in
-				remi-7.2) ;;
-				*) [ -n "$chosen" ] || chosen="$stream" ;;
-			esac
+			[ "$stream" != "$php_target" ] || ok=yes
 		fi
 	done
-	echo "chosen php stream (first one of 7.3 or newer that resolves): ${chosen:-none}"
 	dnf -y module reset php
-	[ -n "$chosen" ] || exit 1
-	dnf -y module enable "php:${chosen}"
-	echo "$chosen" > /tmp/php-stream
+	[ "$ok" = yes ] || exit 1
+	dnf -y module enable "php:${php_target}"
+	echo "enabled php stream: ${php_target}"
 )
 
 packages() (
 	set -eu
 	echo '=== enabled module streams ==='
 	dnf module list --enabled
-	echo '=== strict install of kolab alone: shows a dependency problem ==='
-	dnf -y install kolab
-	echo '=== the other packages of the role, skipping what cannot be installed ==='
-	dnf -y install --setopt=strict=0 kolab php-kolabformat php72-php-fpm \
-		libkolabxml libkolab php-kolab php72-php-pecl-memcache postfix \
-		postfix-ldap postfix-perl-scripts mailx mariadb-server mariadb \
-		python3-mysqlclient httpd mod_ssl mod_ldap memcached redis \
-		pypolicyd-spf postgrey opendkim opendkim-tools opendmarc \
-		spamassassin spamass-milter amavisd-milter clamav-milter \
+	echo '=== strict install of kolab alone, with retries for mirror errors ==='
+	ok=no
+	for attempt in 1 2 3; do
+		if dnf -y install kolab; then
+			ok=yes
+			break
+		fi
+		echo "dnf install kolab failed (attempt ${attempt})"
+		sleep 20
+	done
+	echo "strict install of kolab: ${ok}"
+	echo '=== the other packages of the role and the php74 set of mrak ==='
+	dnf -y install --setopt=strict=0 kolab php-kolabformat libkolabxml \
+		libkolab php-kolab postfix postfix-ldap postfix-perl-scripts mailx \
+		mariadb-server mariadb python3-mysqlclient httpd mod_ssl mod_ldap \
+		memcached redis pypolicyd-spf postgrey opendkim opendkim-tools \
+		opendmarc spamassassin spamass-milter amavisd-milter clamav-milter \
 		clamav-update cyrus-sasl-ldap openldap openldap-clients \
 		openldap-servers sssd sssd-ldap oddjob-mkhomedir nss-pam-ldapd \
-		bind-utils python3-pyyaml
-	rpm -q kolab kolab-mta postfix mariadb-server
+		bind-utils python3-pyyaml unzip php-fpm php-pecl-memcache \
+		php74-php-fpm php74-php-gd php74-php-pecl-imagick \
+		php74-php-mysqlnd php74-php-mbstring php74-php-xml php74-php-intl \
+		php74-php-zip php74-php-curl php74-php-json php74-php-opcache \
+		php74-php-cli php74-php-ldap php74-php-pecl-memcache
+	rpm -q kolab kolab-mta postfix mariadb-server php-fpm php74-php-fpm
 )
 
 versions() (
 	grep PRETTY_NAME /etc/os-release
 	rpm -qa | grep -i -e '^kolab' -e pykolab -e '^postfix' -e 389-ds \
 		-e cyrus-imapd -e wallace -e mariadb-server -e '^php-kolab' \
-		-e '^php-common' -e '^roundcubemail' |
+		-e '^php-common' -e '^php74-php-common' -e '^roundcubemail' |
 		sort
+	echo '=== versions the Kolab repository offers ==='
+	dnf repoquery --showduplicates \
+		--qf '%{name}-%{version}-%{release} (%{repoid})' kolab \
+		roundcubemail pykolab kolab-cli postfix-kolab php-kolabformat \
+		'kolab-*release*' | sort -u
+	echo '=== Kolab release directories on the mirror ==='
+	curl -fsSL https://mirror.apheleia-it.ch/repos/ |
+		grep -o 'Kolab:/[^"/ <]*' | sort -u || true
+	true
+)
+
+php_check() (
+	php -v | head -n 1
+	"$php74" -v | head -n 1
+	rpm -q php-kolabformat php-kolab libkolab libkolabxml || true
+	php -m | grep -i kolab || echo 'no kolab extension in the system php'
+	for bin in php "$php74"; do
+		echo "roundcube autoload with ${bin}:"
+		"$bin" -r 'require "/usr/share/roundcubemail/vendor/autoload.php"; echo "ok\n";' 2>&1 | head -n 5
+	done
 	true
 )
 
@@ -167,7 +215,7 @@ setup_kolab() (
 
 services() (
 	for unit in mariadb postfix cyrus-imapd kolabd kolab-saslauthd wallace \
-		httpd php72-php-fpm php-fpm memcached; do
+		httpd php-fpm php74-php-fpm memcached; do
 		echo "${unit}: $(systemctl is-active "$unit" 2>&1)"
 	done
 	systemctl list-units 'dirsrv@*' --no-legend --no-pager
@@ -235,6 +283,17 @@ kolab_facts() (
 	true
 )
 
+kolab_static() (
+	echo '=== files of postfix-kolab ==='
+	rpm -ql postfix-kolab | head -n 60
+	file="$(rpm -ql kolab-cli | grep 'setup_mta.py$' | head -n 1)"
+	echo "=== Postfix related lines of ${file} ==="
+	grep -n -i -E 'submission|master|smtpd_|restriction|policy|postconf|main\.cf|template' "$file" | head -n 200
+	echo '=== templates shipped for Postfix ==='
+	rpm -ql kolab-cli | grep -i -E 'postfix|master|main\.cf|template' | head -n 40
+	true
+)
+
 role_settings() (
 	set -eu
 	python3 /tmp/apply_role_postfix.py "${role_dir}/tasks/kolab/main.yml" \
@@ -254,6 +313,49 @@ role_diff() (
 		"${snap}/after-role-settings/master.cf" || true
 )
 
+apps() (
+	set -eu
+	systemctl enable --now php74-php-fpm php-fpm
+	mkdir -p /var/www/html/0x0/files
+	curl -fsSL -o /var/www/html/0x0/index.php \
+		https://raw.githubusercontent.com/Rouji/single_php_filehost/master/index.php
+	chown -R apache:apache /var/www/html/0x0
+	printf '<?php echo PHP_VERSION . " " . php_ini_loaded_file() . "\\n";' > /var/www/html/which-php.php
+	curl -fsSL -o /tmp/piwigo.zip \
+		https://github.com/Piwigo/Piwigo/archive/refs/tags/16.5.0.zip
+	rm -rf /tmp/piwigo-src
+	unzip -q -o /tmp/piwigo.zip -d /tmp/piwigo-src
+	mkdir -p /var/www/piwigo
+	cp -a /tmp/piwigo-src/*/. /var/www/piwigo/
+	chown -R apache:apache /var/www/piwigo
+	printf 'Alias /piwigo /var/www/piwigo\n<Directory /var/www/piwigo>\n  Require all granted\n</Directory>\n' > /etc/httpd/conf.d/zz-probe-piwigo.conf
+	echo '=== php handler files of Apache ==='
+	ls -l /etc/httpd/conf.d/php*.conf
+	httpd -t
+	systemctl enable httpd
+	systemctl restart httpd
+	echo '=== which PHP serves .php files in Apache ==='
+	curl -fsS http://127.0.0.1/which-php.php
+	echo '=== Piwigo 16.5.0: syntax check of all files with php74 ==='
+	bad="$(find /var/www/piwigo -name '*.php' -print0 |
+		xargs -0 -n 1 -P 8 "$php74" -l 2>&1 | grep -v '^No syntax errors' || true)"
+	if [ -n "$bad" ]; then
+		echo "$bad" | head -n 20
+		echo 'syntax problems found'
+		exit 1
+	fi
+	echo 'no syntax errors'
+	curl -s -o /tmp/piwigo-install.html \
+		-w 'piwigo install.php http code: %{http_code}\n' \
+		http://127.0.0.1/piwigo/install.php
+	grep -o -i -E 'piwigo|php version[^<]*|missing[^<]*' /tmp/piwigo-install.html |
+		sort | uniq -c | head -n 10
+	echo '=== filehost: upload through Apache ==='
+	echo probe > /tmp/probe.txt
+	curl -fsS -F 'file=@/tmp/probe.txt' http://127.0.0.1/0x0/index.php
+	ls -l /var/www/html/0x0/files
+)
+
 logs() (
 	echo '=== maillog (last 80 lines) ==='
 	tail -n 80 /var/log/maillog 2>&1
@@ -262,24 +364,30 @@ logs() (
 	tail -n 60 /var/log/kolab/pykolab.log 2>&1
 	echo '=== dirsrv errors ==='
 	tail -n 60 /var/log/dirsrv/slapd-*/errors 2>&1
+	echo '=== httpd error log (last 40 lines) ==='
+	tail -n 40 /var/log/httpd/error_log 2>&1
 	echo '=== journal (last 150 lines) ==='
 	journalctl --no-pager -n 150 2>&1
 	true
 )
 
 stage repositories repos
+stage host-setup host_setup
 stage php-stream php_stream
 stage packages packages
 stage versions versions
+stage php-check php_check
 stage network network
 stage mariadb mariadb
 stage setup-kolab setup_kolab
 stage services services
 stage snapshot-after-setup-kolab snapshot after-setup-kolab
 stage kolab-facts kolab_facts
+stage kolab-static kolab_static
 stage role-settings role_settings
 stage snapshot-after-role-settings snapshot after-role-settings
 stage role-diff role_diff
+stage apps apps
 stage logs logs
 
 echo
