@@ -76,23 +76,48 @@ repos() (
 	dnf -y --nogpgcheck install \
 		https://rpms.remirepo.net/enterprise/remi-release-8.rpm
 	dnf config-manager --set-enable powertools
-	dnf -y module enable php:remi-7.2
 	dnf -y copr enable @389ds/389-directory-server
 	dnf repolist
+)
+
+php_stream() (
+	set -u
+	echo '=== php module streams available ==='
+	dnf module list php
+	echo '=== which php stream lets kolab install (dry run, nothing is installed) ==='
+	chosen=
+	for stream in remi-7.2 7.3 remi-7.3 remi-7.4 remi-8.0 remi-8.1 remi-8.2 \
+		remi-8.3 remi-8.4 remi-8.5; do
+		dnf -y module reset php > /dev/null 2>&1
+		if ! dnf -y module enable "php:${stream}" > /dev/null 2>&1; then
+			echo "php:${stream}: stream not available"
+			continue
+		fi
+		dnf --assumeno install kolab > /tmp/dry-run.out 2>&1
+		if grep -q -e 'Problem' -e 'Error:' /tmp/dry-run.out; then
+			echo "php:${stream}: kolab does NOT resolve"
+			grep -m1 -A4 'Problem' /tmp/dry-run.out
+		else
+			echo "php:${stream}: kolab resolves"
+			case "$stream" in
+				remi-7.2) ;;
+				*) [ -n "$chosen" ] || chosen="$stream" ;;
+			esac
+		fi
+	done
+	echo "chosen php stream (first one of 7.3 or newer that resolves): ${chosen:-none}"
+	dnf -y module reset php
+	[ -n "$chosen" ] || exit 1
+	dnf -y module enable "php:${chosen}"
+	echo "$chosen" > /tmp/php-stream
 )
 
 packages() (
 	set -eu
 	echo '=== enabled module streams ==='
 	dnf module list --enabled
-	echo '=== strict install of kolab alone: shows the real dependency problem ==='
-	rc=0
-	dnf -y install kolab || rc=$?
-	echo "strict install of kolab rc=${rc}"
-	if [ "$rc" -ne 0 ]; then
-		echo '=== retry of kolab with --allowerasing ==='
-		dnf -y install --allowerasing kolab || true
-	fi
+	echo '=== strict install of kolab alone: shows a dependency problem ==='
+	dnf -y install kolab
 	echo '=== the other packages of the role, skipping what cannot be installed ==='
 	dnf -y install --setopt=strict=0 kolab php-kolabformat php72-php-fpm \
 		libkolabxml libkolab php-kolab php72-php-pecl-memcache postfix \
@@ -109,7 +134,8 @@ packages() (
 versions() (
 	grep PRETTY_NAME /etc/os-release
 	rpm -qa | grep -i -e '^kolab' -e pykolab -e '^postfix' -e 389-ds \
-		-e cyrus-imapd -e wallace -e mariadb-server -e '^php-kolab' |
+		-e cyrus-imapd -e wallace -e mariadb-server -e '^php-kolab' \
+		-e '^php-common' -e '^roundcubemail' |
 		sort
 	true
 )
@@ -141,7 +167,7 @@ setup_kolab() (
 
 services() (
 	for unit in mariadb postfix cyrus-imapd kolabd kolab-saslauthd wallace \
-		httpd php72-php-fpm memcached; do
+		httpd php72-php-fpm php-fpm memcached; do
 		echo "${unit}: $(systemctl is-active "$unit" 2>&1)"
 	done
 	systemctl list-units 'dirsrv@*' --no-legend --no-pager
@@ -242,6 +268,7 @@ logs() (
 )
 
 stage repositories repos
+stage php-stream php_stream
 stage packages packages
 stage versions versions
 stage network network
