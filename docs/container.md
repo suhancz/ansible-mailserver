@@ -7,10 +7,14 @@ Status: this is the first version. The files are written from the role and from 
 ## How it works
 
 1. The image holds the tooling only. No mail software is installed at build time.
-2. At the first start, [mailserver-converge.service](../docker/mailserver-converge.service) runs [mailserver-converge.sh](../docker/mailserver-converge.sh). The script runs the role with the variables of the file `/config/vars.yml`. Installing and configuring the whole suite can take a long time; follow it with the commands below.
-3. The script creates the generated passwords of the role (MariaDB root, backup user, PowerDNS) once and keeps them in the persistent directory `/var/lib/mailserver-state`. Without that, a new container would generate different passwords than the ones in the persistent databases.
-4. At every later start the script only runs the role again when `/config/vars.yml` changed or the container is new.
-5. The script sets the variable `mailserver_container` to true. It is false by default and is not detected, so a server is never mistaken for a container. In a container the role skips what the container runtime does instead: the firewall (publish the ports instead), the host name (start the container with the full host name), the kernel modules, IPv6 settings, the reboot and the file integrity check (AIDE). If you run the role in a container without the script, set `mailserver_container: true` yourself.
+2. At the first start, [mailserver-converge.service](../docker/mailserver-converge.service) runs [mailserver-converge.sh](../docker/mailserver-converge.sh). The script runs the role with your input (next point). Installing and configuring the whole suite can take a long time; follow it with the commands below.
+3. The input is the same as on a server: the role variables of the [README](../README.md#role-variables), given in two ways that can be mixed.
+   - Variable files: all `*.yml`, `*.yaml` and `*.json` files in `/config`, loaded in alphabetical order like a directory of `group_vars`. Files encrypted with Ansible Vault work when `/config/vault-password` holds the vault password. The playbook loads them as variables, so they have the same precedence as the variables of a playbook or an inventory, and the role can change them (for example `users`) as it does on a server.
+   - Extra vars: the environment variable `MAILSERVER_EXTRA_VARS` holds the value of one `-e` of `ansible-playbook`: `key=value` pairs, a JSON or YAML string, or `@file` with a path in the container. They win over the files, as `-e` does. Ansible has no environment variable of its own for extra vars, so this one belongs to the container. Keep secrets in files, not in the environment: `docker inspect` shows the environment.
+   - Only `mailserver_container` and the Python interpreter are set by the script, after your input.
+4. The script creates the generated passwords of the role (MariaDB root, backup user, PowerDNS) once and keeps them in the persistent directory `/var/lib/mailserver-state`. Without that, a new container would generate different passwords than the ones in the persistent databases. The playbook loads them before your files, so a password that you set yourself wins.
+5. At every later start the script only runs the role again when a file in `/config` or `MAILSERVER_EXTRA_VARS` changed, or the container is new.
+6. The script sets the variable `mailserver_container` to true. It is false by default and is not detected, so a server is never mistaken for a container. In a container the role skips what the container runtime does instead: the firewall (publish the ports instead), the host name (start the container with the full host name), the kernel modules, IPv6 settings, the reboot and the file integrity check (AIDE). If you run the role in a container without the script, set `mailserver_container: true` yourself.
 
 ## What the host needs
 
@@ -22,13 +26,13 @@ Status: this is the first version. The files are written from the role and from 
 
 ## Deploy
 
-1. Copy [vars.example.yml](../docker/vars.example.yml) to `config/vars.yml` and replace every value. The variables are described in the [README](../README.md#role-variables). The file contains passwords: keep it out of the repository and readable by you only.
+1. Put your variables in `config/`, for example by copying [vars.example.yml](../docker/vars.example.yml) to `config/vars.yml` and replacing every value. The same variables that you give to the role on a server work here. The files contain passwords: keep them out of the repository and readable by you only. Extra vars can go in `environment: MAILSERVER_EXTRA_VARS` of the compose file or in `docker run -e`.
 2. Set the full host name in `docker-compose.yml` (`hostname: kolab1.example.org`). It has to be `mailserver_hostname` plus `mailserver_domain`, otherwise the run stops with a message.
 3. Build and start: `docker compose up -d --build`.
 4. Follow the first configuration: `docker compose exec mailserver journalctl -u mailserver-converge -f`.
 5. When the service has finished, the container is healthy (`docker compose ps`). Log in as described in [Logging in to the server](logging-in.md).
 
-An error stops the service with the failed task in the journal. Fix `config/vars.yml` and run `docker compose exec mailserver systemctl restart mailserver-converge`.
+An error stops the service with the failed task in the journal. Fix the files in `config/` and run `docker compose exec mailserver systemctl restart mailserver-converge`. A changed environment variable needs a new container (`docker compose up -d`).
 
 ## Persistent storage
 
@@ -66,13 +70,13 @@ The role writes these files again at every run, but they also contain secrets th
 ## Operations
 
 - Logs of the setup: `docker compose exec mailserver journalctl -u mailserver-converge`.
-- Run the role again: `docker compose exec mailserver systemctl restart mailserver-converge` (it runs only when the variables changed; delete `/etc/mailserver-converged.sha256` in the container to force it).
+- Run the role again: `docker compose exec mailserver systemctl restart mailserver-converge` (it runs only when the input changed; delete `/etc/mailserver-converged.sha256` in the container to force it).
 - Update the role: `docker compose up -d --build`. The new container finds the mounted data, the role backs the existing services up before it changes anything and restores them afterwards, as it does on a server. Test this on a copy of the volumes first (check).
 - The backup services of the role write to `/backup`; copy that volume off the host.
 
 ## Tests
 
-The systemd tests of the role run in containers of the same kind. A CI job that builds this image, deploys the test variables ([extra_vars.json](../tests/extra_vars.json)) and checks the services is the next step; until it exists the container deployment is untested.
+The systemd tests of the role run in containers of the same kind. The CI job _Deployment in a container_ builds this image, deploys the test variables ([extra_vars.json](../tests/extra_vars.json) as a file, plus `MAILSERVER_EXTRA_VARS` in the environment), recreates the container on the same volumes and checks the services and the data. It is not blocking yet and has not passed yet.
 
 ## Not yet adapted
 

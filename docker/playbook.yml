@@ -1,9 +1,31 @@
 ---
 # The playbook that the first-start service of the container runs against the
-# container itself (see mailserver-converge.sh)
+# container itself (see mailserver-converge.sh).
+# The variables come from the same kind of files as on a server: every
+# *.yml, *.yaml and *.json file in /config (Ansible Vault files work too), loaded
+# like a directory of group_vars. They are loaded after the generated passwords,
+# so a value that the administrator sets wins. They are not extra vars, so the
+# role can change `users` with set_fact, as it does on a server. Extra vars
+# (-e) are given in the environment variable MAILSERVER_EXTRA_VARS.
 - name: Configure this container with the mail server role
   hosts: localhost
   connection: local
   gather_facts: false
+  pre_tasks:
+    - name: Load the generated passwords of the container
+      ansible.builtin.include_vars:
+        file: /var/lib/mailserver-state/secrets.yml
+      no_log: true
+    - name: Load the variable files of the administrator
+      ansible.builtin.include_vars:
+        dir: /config
+        depth: 1
+        extensions:
+          - yml
+          - yaml
+          - json
+      no_log: true
+      # Without files the variables come from MAILSERVER_EXTRA_VARS alone
+      failed_when: false
   roles:
     - ansible_mailserver

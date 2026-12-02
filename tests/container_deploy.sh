@@ -26,12 +26,15 @@ for path in "${paths[@]}"; do
 	volume_args+=(-v "ci-$(echo "${path#/}" | tr '/' '-'):${path}")
 done
 
+# The extra vars go through the environment, as a user would give them with
+# `docker run -e`; the value is the same as in the variable file
 start_container() {
 	docker run -d --name "${name}" --hostname "${host}" --privileged \
 		--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
 		--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 		-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 		-v "${PWD}/config:/config:ro" \
+		-e 'MAILSERVER_EXTRA_VARS={"mailserver_no_log": false}' \
 		"${volume_args[@]}" "${image}"
 }
 
@@ -61,6 +64,14 @@ check_services() {
 	docker exec "${name}" systemctl is-active postfix cyrus-imapd httpd mariadb
 }
 
+# The service has to have received the extra vars from the environment
+check_extra_vars() {
+	local journal
+	journal="$(docker exec "${name}" journalctl -u mailserver-converge \
+		--no-pager)"
+	grep -q 'Using extra vars from MAILSERVER_EXTRA_VARS' <<<"${journal}"
+}
+
 markers=(
 	/home/persistence-marker
 	/var/lib/mysql/persistence-marker
@@ -72,6 +83,7 @@ cp tests/extra_vars.json config/vars.yml
 
 start_container
 wait_converged
+check_extra_vars
 check_services
 docker exec "${name}" touch "${markers[@]}"
 secrets_before="$(docker exec "${name}" \
