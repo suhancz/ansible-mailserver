@@ -208,20 +208,20 @@ jobs:
           set -o pipefail
           mkdir -p result
           {
-            docker run -d --name mrak --privileged --cgroupns=host \
+            docker run -d --name testhost --privileged --cgroupns=host \
               --shm-size=2g \
               -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
               -v "$PWD:/roles/ansible_mailserver:ro" \
               quay.io/almalinuxorg/8-init:latest
             for _ in $(seq 1 60); do
-              state="$(docker exec mrak systemctl is-system-running || true)"
+              state="$(docker exec testhost systemctl is-system-running || true)"
               case "$state" in
                 running | degraded) break ;;
               esac
               sleep 2
             done
             echo "systemd state: ${state}"
-            docker exec -w /roles/ansible_mailserver mrak \
+            docker exec -w /roles/ansible_mailserver testhost \
               bash -euxc "$TEST_SCRIPT"
           } 2>&1 | tee result/full.log
       - name: Add the journal of the container to the log
@@ -233,14 +233,14 @@ jobs:
           {
             echo
             echo '=== journal of the container (last 300 lines) ==='
-            docker exec mrak journalctl --no-pager -n 300 || true
+            docker exec testhost journalctl --no-pager -n 300 || true
             echo
             echo '=== dirsrv units ==='
-            docker exec mrak systemctl status 'dirsrv@*' --no-pager || true
-            docker exec mrak journalctl -u 'dirsrv@*' --no-pager -n 100 || true
+            docker exec testhost systemctl status 'dirsrv@*' --no-pager || true
+            docker exec testhost journalctl -u 'dirsrv@*' --no-pager -n 100 || true
             echo
             echo '=== dirsrv error logs ==='
-            docker exec mrak bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
+            docker exec testhost bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
