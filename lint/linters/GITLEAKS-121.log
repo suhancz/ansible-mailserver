@@ -1,9 +1,17 @@
-command: gitleaks directory --no-banner --redact --config /action/lib/.automation/.gitleaks.toml --verbose /github/workspace/templates/httpd/webdav-le-ssl.conf.j2
-exit: 0
+command: gitleaks directory --no-banner --redact --config /action/lib/.automation/.gitleaks.toml --verbose /github/workspace/tests/extra_vars.json
+exit: 1
 
 === stdout ===
+Finding:     "password": "***"
+Secret:      "***"
+RuleID:      generic-api-key
+Entropy:     3.616875
+File:        /github/workspace/tests/extra_vars.json
+Line:        11
+Fingerprint: /github/workspace/tests/extra_vars.json:generic-api-key:"***"
+
 
 === stderr ===
-3:39PM INF scanned ~1383 bytes (1.38 KB) in 20.7ms
-3:39PM INF no leaks found
+3:47PM INF scanned ~952 bytes (952 bytes) in 22.5ms
+3:47PM WRN leaks found: 1
 
