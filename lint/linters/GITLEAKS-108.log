@@ -1,9 +1,17 @@
-command: gitleaks directory --no-banner --redact --config /action/lib/.automation/.gitleaks.toml --verbose /github/workspace/tests/check_links.py
-exit: 0
+command: gitleaks directory --no-banner --redact --config /action/lib/.automation/.gitleaks.toml --verbose /github/workspace/tests/extra_vars.json
+exit: 1
 
 === stdout ===
+Finding:     "password": "***"
+Secret:      "***"
+RuleID:      generic-api-key
+Entropy:     3.616875
+File:        /github/workspace/tests/extra_vars.json
+Line:        11
+Fingerprint: /github/workspace/tests/extra_vars.json:generic-api-key:"***"
+
 
 === stderr ===
-12:02PM INF scanned ~3977 bytes (3.98 KB) in 9.75ms
-12:02PM INF no leaks found
+12:07PM INF scanned ~948 bytes (948 bytes) in 42.3ms
+12:07PM WRN leaks found: 1
 
