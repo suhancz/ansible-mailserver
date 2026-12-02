@@ -188,6 +188,29 @@
         user=policyd-spf argv=/usr/libexec/postfix/policyd-spf
     backup: yes
   notify: Restart postfix
+# Kolab only ships the submission listener (587). This is the same listener
+# in TLS wrapper mode for port 465, which the firewall opens above. It uses
+# Kolab's submission policies, and the relay restriction is the one the
+# smtps listener of the old master.cf had.
+- name: Add the smtps listener (port 465) to master.cf
+  ansible.builtin.blockinfile:
+    path: /etc/postfix/master.cf
+    marker: "# {mark} ANSIBLE MANAGED BLOCK smtps listener"
+    block: |
+      smtps       inet  n       -       n       -       -       smtpd
+        -o syslog_name=postfix/smtps
+        -o smtpd_tls_wrappermode=yes
+        -o smtpd_tls_security_level=encrypt
+        -o smtpd_sasl_auth_enable=yes
+        -o smtpd_sasl_authenticated_header=yes
+        -o cleanup_service_name=cleanup_submission
+        -o smtpd_relay_restrictions=permit_sasl_authenticated,reject
+        -o smtpd_client_restrictions=permit_sasl_authenticated,reject
+        -o smtpd_sender_restrictions=$submission_sender_restrictions
+        -o smtpd_recipient_restrictions=$submission_recipient_restrictions
+        -o smtpd_data_restrictions=$submission_data_restrictions
+    backup: yes
+  notify: Restart postfix
 - name: Set up HELO access whitelist
   when: helo_access is defined
   block:
