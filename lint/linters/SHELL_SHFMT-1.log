@@ -1,4 +1,4 @@
-command: shfmt --apply-ignore --diff /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/tests/mask_log.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2 /github/workspace/tests/publish_ci_log.sh
+command: shfmt --apply-ignore --diff /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/publish_ci_log.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
 exit: 1
 
 === stdout ===
@@ -87,6 +87,38 @@ diff /github/workspace/files/mailserver-incremental-backup.sh.orig /github/works
  find "$dir" -mindepth 1 -maxdepth 1 -name '*.tar.bz2' \
 -  ! -name '*.full.tar.bz2' ! -name '*.incr.tar.bz2' -mtime +"$keep_days" -delete
 +	! -name '*.full.tar.bz2' ! -name '*.incr.tar.bz2' -mtime +"$keep_days" -delete
+diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspace/tests/probes/kolab_fresh_install.sh
+--- /github/workspace/tests/probes/kolab_fresh_install.sh.orig
++++ /github/workspace/tests/probes/kolab_fresh_install.sh
+@@ -16,7 +16,7 @@
+ snap=/tmp/snapshots
+ failed=()
+ 
+-cat > /tmp/apply_role_postfix.py << 'PY'
++cat >/tmp/apply_role_postfix.py <<'PY'
+ import subprocess
+ import sys
+ 
+@@ -122,7 +122,7 @@
+ 		--mysqlrootpw="${mysql_root_pw}" \
+ 		--directory-manager-pwd="${ldap_admin_pw}" \
+ 		--fqdn="${fqdn}" --domain="${domain}" \
+-		> /tmp/setup-kolab.out 2>&1 || rc=$?
++		>/tmp/setup-kolab.out 2>&1 || rc=$?
+ 	tail -n 150 /tmp/setup-kolab.out
+ 	echo "setup-kolab rc=${rc}"
+ 	[ "$rc" -eq 0 ]
+@@ -163,8 +163,8 @@
+ 	label="$1"
+ 	dir="${snap}/${label}"
+ 	mkdir -p "$dir"
+-	postconf -n > "${dir}/main.cf.effective"
+-	sed '/^#/d;/^$/d' /etc/postfix/master.cf > "${dir}/master.cf"
++	postconf -n >"${dir}/main.cf.effective"
++	sed '/^#/d;/^$/d' /etc/postfix/master.cf >"${dir}/master.cf"
+ 	echo "=== ${label}: global restriction parameters ==="
+ 	postconf smtpd_client_restrictions smtpd_helo_restrictions \
+ 		smtpd_sender_restrictions smtpd_recipient_restrictions \
 
 === stderr ===
 
