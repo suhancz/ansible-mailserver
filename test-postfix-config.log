@@ -1,134 +1,49 @@
-result of the test: success
-tested commit: a4c45357317d71ed306951af26a3004efd47cb79
+result of the test: failure
+tested commit: 062355d1f843557557cd936974e16735aa305eb1
 branch: feature/kolab
 event: push
-run: https://github.com/suhancz/ansible-mailserver/actions/runs/46666181742
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/46856872488
 
 === Excerpt: failures and recap ===
-24:localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
-26:=== Test: main.cf settings ===
-54:changed: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org\n'})
-62:changed: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
-69:PLAY RECAP *********************************************************************
-70:localhost                  : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
-72:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-73:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-74:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-75:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-76:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-77:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-78:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+1:=== Test: Kolab cleanup task ===
+16:PLAY RECAP *********************************************************************
+17:localhost                  : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+27:PLAY RECAP *********************************************************************
+28:localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+30:=== Test: main.cf settings ===
+59:changed: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_pipelining, reject_non_fqdn_recipient, reject_unknown_recipient_domain, reject_unauth_destination, check_policy_service unix:private/recipient_policy_incoming, check_policy_service unix:private/policyd-spf, check_policy_service unix:postgrey/socket, check_client_access hash:/etc/postfix/rbl_override, permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3], permit_dnswl_client swl.spamhaus.org'})
+68:changed: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
+75:PLAY RECAP *********************************************************************
+76:localhost                  : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+78:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 79:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-80:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+80:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 81:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-82:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+82:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 83:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-84:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+84:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 85:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-86:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+86:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 87:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-88:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+88:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 89:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-90:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-91:smtpd_helo_required is stored as: yes
-119:ok: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org\n'})
-127:ok: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
-134:PLAY RECAP *********************************************************************
-135:localhost                  : ok=3    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
-137:=== Test: sender and HELO restrictions ===
-139:PLAY [Exercise the sender and HELO restriction tasks] **************************
-165:ok: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org\n'})
-173:ok: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
-175:TASK [Create HELO access whitelist] ********************************************
-178:TASK [Generate HELO access database] *******************************************
-192:PLAY RECAP *********************************************************************
-193:localhost                  : ok=7    changed=5    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
-195:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-196:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-197:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-198:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-199:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-200:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-201:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-202:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-203:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-204:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-205:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-206:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-207:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-208:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-209:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-210:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-211:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-212:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-213:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-214:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-215:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-216:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-217:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-218:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-219:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-220:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-221:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-222:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-223:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-224:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-225:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-226:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-227:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-228:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-229:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-230:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-231:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-232:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-233:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-234:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-235:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-236:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-237:HELO a..b: 250 mail.example.test / MAIL ***@***: 250 2.1.0 Ok
-238:/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-239:HELO a..b: 501 5.5.2 <a..b>: Helo command rejected: Invalid name / MAIL : 
-240:HELO bar: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname / MAIL : 
-241:HELO foo: 250 mail.example.test / MAIL ***@***: 450 4.1.8 <***@***>: Sender address rejected: Domain not found
-242:--- Postfix log (last 40 lines) ---
-243:Dec 01 14:21:10 mail postfix/postfix-script[2880]: fatal: the Postfix mail system is not running
-244:Dec 01 14:21:13 mail postfix/postfix-script[2950]: starting the Postfix mail system
-245:Dec 01 14:21:13 mail postfix/master[2952]: daemon started -- version 3.5.8, configuration /etc/postfix
-246:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-247:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-248:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-249:Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-250:Dec 01 14:21:15 mail postfix/smtpd[2958]: connect from localhost[127.0.0.1]
-251:Dec 01 14:21:15 mail postfix/smtpd[2958]: lost connection after CONNECT from localhost[127.0.0.1]
-252:Dec 01 14:21:15 mail postfix/smtpd[2958]: disconnect from localhost[127.0.0.1] commands=0/0
-253:Dec 01 14:21:15 mail postfix/postfix-script[2969]: refreshing the Postfix mail system
-254:Dec 01 14:21:15 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
-255:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-256:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-257:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-258:Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-259:Dec 01 14:21:17 mail postfix/smtpd[2979]: connect from localhost[127.0.0.1]
-260:Dec 01 14:21:17 mail postfix/smtpd[2979]: disconnect from localhost[127.0.0.1] helo=1 mail=1 quit=1 commands=3
-261:Dec 01 14:21:19 mail postfix/postfix-script[2992]: refreshing the Postfix mail system
-262:Dec 01 14:21:19 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
-263:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-264:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-265:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-266:Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-267:Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
-268:Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 501 5.5.2 <a..b>: Helo command rejected: Invalid name; proto=SMTP helo=<a..b>
-269:Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-270:Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
-271:Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname; proto=SMTP helo=<bar>
-272:Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-273:Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
-274:Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: MAIL from localhost[127.0.0.1]: 450 4.1.8 <***@***>: Sender address rejected: Domain not found; from=<***@***> proto=SMTP helo=<foo>
-275:Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=1 mail=0/1 quit=1 commands=2/3
-276:Dec 01 14:21:21 mail postfix/postfix-script[3019]: stopping the Postfix mail system
+90:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
+91:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+92:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
+93:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+94:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
+95:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+96:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
+97:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+98:postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
+99:postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+100:content_filter: expected [amavisfeed:[127.0.0.1]:10024], got []
 
 === Full log (masked) ===
 === Test: Kolab cleanup task ===
 3.5.8
+/usr/local/lib/python3.11/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Exercise Postfix LDAP map cleanup] ***************************************
 
@@ -143,6 +58,8 @@ ok: [localhost] => {
 PLAY RECAP *********************************************************************
 localhost                  : ok=2    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
+/usr/local/lib/python3.11/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Exercise Postfix LDAP map cleanup] ***************************************
 
@@ -153,6 +70,8 @@ PLAY RECAP *********************************************************************
 localhost                  : ok=1    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
 === Test: main.cf settings ===
+/usr/local/lib/python3.11/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.
+  from cryptography.hazmat.primitives.asymmetric.dsa import (
 
 PLAY [Exercise the Postfix main.cf tasks] **************************************
 
@@ -176,16 +95,16 @@ changed: [localhost] => (item={'key': 'smtp_tls_mandatory_protocols', 'value': '
 changed: [localhost] => (item={'key': 'smtp_tls_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
 changed: [localhost] => (item={'key': 'smtputf8_enable', 'value': 'no'})
 changed: [localhost] => (item={'key': 'authorized_submit_users', 'value': 'alice,bob'})
-changed: [localhost] => (item={'key': 'content_filter', 'value': 'amavisfeed:[127.0.0.1]:10024'})
 changed: [localhost] => (item={'key': 'recipient_delimiter', 'value': '+'})
 changed: [localhost] => (item={'key': 'propagate_unmatched_extensions', 'value': ''})
 changed: [localhost] => (item={'key': 'policyd-spf_time_limit', 'value': 3600})
-changed: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org\n'})
-changed: [localhost] => (item={'key': 'milter_default_action', 'value': 'accept'})
+changed: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_pipelining, reject_non_fqdn_recipient, reject_unknown_recipient_domain, reject_unauth_destination, check_policy_service unix:private/recipient_policy_incoming, check_policy_service unix:private/policyd-spf, check_policy_service unix:postgrey/socket, check_client_access hash:/etc/postfix/rbl_override, permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3], permit_dnswl_client swl.spamhaus.org'})
+changed: [localhost] => (item={'key': 'milter_default_action', 'value': 'tempfail'})
 changed: [localhost] => (item={'key': 'milter_protocol', 'value': 6})
 changed: [localhost] => (item={'key': 'smtpd_milters', 'value': 'inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock'})
 changed: [localhost] => (item={'key': 'non_smtpd_milters', 'value': '$smtpd_milters'})
-changed: [localhost] => (item={'key': 'smtpd_sender_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated reject_unknown_sender_domain reject_unknown_reverse_client_hostname reject_unknown_client_hostname\n'})
+changed: [localhost] => (item={'key': 'smtpd_sender_restrictions', 'value': 'permit_mynetworks, reject_sender_login_mismatch, check_policy_service unix:private/sender_policy_incoming, permit_sasl_authenticated, reject_unknown_sender_domain, reject_unknown_reverse_client_hostname, reject_unknown_client_hostname'})
+changed: [localhost] => (item={'key': 'submission_sender_restrictions', 'value': 'reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject'})
 changed: [localhost] => (item={'key': 'smtpd_discard_ehlo_keywords', 'value': "''"})
 changed: [localhost] => (item={'key': 'smtpd_helo_required', 'value': 'yes'})
 changed: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
@@ -198,208 +117,26 @@ ok: [localhost] => {
 PLAY RECAP *********************************************************************
 localhost                  : ok=3    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
 
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
+postconf: warning: /etc/postfix/main.cf: unused parameter: submission_sender_restrictions=reject_non_fqdn_sender, reject_unknown_sender_domain, check_policy_service unix:private/submission_policy, permit_sasl_authenticated, reject
 postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-smtpd_helo_required is stored as: yes
-
-PLAY [Exercise the Postfix main.cf tasks] **************************************
-
-TASK [Configure postfix] *******************************************************
-changed: [localhost] => (item=inet_interfaces = all)
-changed: [localhost] => (item=myhostname = mail.example.test)
-changed: [localhost] => (item=mydomain = example.test)
-changed: [localhost] => (item=myorigin = example.test)
-changed: [localhost] => (item=mydestination = example.test, $myhostname, localhost.$mydomain, localhost)
-changed: [localhost] => (item=message_size_limit = 52428800)
-changed: [localhost] => (item=mailbox_size_limit = 0)
-changed: [localhost] => (item=smtpd_tls_cert_file = /etc/letsencrypt/certificates/example.test.pem)
-changed: [localhost] => (item=smtpd_tls_key_file = /etc/letsencrypt/certificates/example.test.key)
-changed: [localhost] => (item=smtpd_tls_loglevel = 1)
-changed: [localhost] => (item=smtp_tls_loglevel = 1)
-
-TASK [Configure Postfix main.cf] ***********************************************
-ok: [localhost] => (item={'key': 'smtpd_tls_mandatory_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtpd_tls_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtp_tls_mandatory_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtp_tls_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtputf8_enable', 'value': 'no'})
-ok: [localhost] => (item={'key': 'authorized_submit_users', 'value': 'alice,bob'})
-ok: [localhost] => (item={'key': 'content_filter', 'value': 'amavisfeed:[127.0.0.1]:10024'})
-ok: [localhost] => (item={'key': 'recipient_delimiter', 'value': '+'})
-ok: [localhost] => (item={'key': 'propagate_unmatched_extensions', 'value': ''})
-ok: [localhost] => (item={'key': 'policyd-spf_time_limit', 'value': 3600})
-ok: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org\n'})
-ok: [localhost] => (item={'key': 'milter_default_action', 'value': 'accept'})
-ok: [localhost] => (item={'key': 'milter_protocol', 'value': 6})
-ok: [localhost] => (item={'key': 'smtpd_milters', 'value': 'inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock'})
-ok: [localhost] => (item={'key': 'non_smtpd_milters', 'value': '$smtpd_milters'})
-ok: [localhost] => (item={'key': 'smtpd_sender_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated reject_unknown_sender_domain reject_unknown_reverse_client_hostname reject_unknown_client_hostname\n'})
-ok: [localhost] => (item={'key': 'smtpd_discard_ehlo_keywords', 'value': "''"})
-ok: [localhost] => (item={'key': 'smtpd_helo_required', 'value': 'yes'})
-ok: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
-
-RUNNING HANDLER [Restart postfix] **********************************************
-ok: [localhost] => {
-    "msg": "Restart intentionally skipped in this configuration test"
-}
-
-PLAY RECAP *********************************************************************
-localhost                  : ok=3    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
-
-=== Test: sender and HELO restrictions ===
-
-PLAY [Exercise the sender and HELO restriction tasks] **************************
-
-TASK [Configure postfix] *******************************************************
-changed: [localhost] => (item=inet_interfaces = all)
-changed: [localhost] => (item=myhostname = mail.example.test)
-changed: [localhost] => (item=mydomain = example.test)
-changed: [localhost] => (item=myorigin = example.test)
-changed: [localhost] => (item=mydestination = example.test, $myhostname, localhost.$mydomain, localhost)
-changed: [localhost] => (item=message_size_limit = 52428800)
-changed: [localhost] => (item=mailbox_size_limit = 0)
-changed: [localhost] => (item=smtpd_tls_cert_file = /etc/letsencrypt/certificates/example.test.pem)
-changed: [localhost] => (item=smtpd_tls_key_file = /etc/letsencrypt/certificates/example.test.key)
-changed: [localhost] => (item=smtpd_tls_loglevel = 1)
-changed: [localhost] => (item=smtp_tls_loglevel = 1)
-
-TASK [Configure Postfix main.cf] ***********************************************
-ok: [localhost] => (item={'key': 'smtpd_tls_mandatory_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtpd_tls_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtp_tls_mandatory_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtp_tls_protocols', 'value': '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'})
-ok: [localhost] => (item={'key': 'smtputf8_enable', 'value': 'no'})
-ok: [localhost] => (item={'key': 'authorized_submit_users', 'value': 'alice,bob'})
-ok: [localhost] => (item={'key': 'content_filter', 'value': 'amavisfeed:[127.0.0.1]:10024'})
-ok: [localhost] => (item={'key': 'recipient_delimiter', 'value': '+'})
-ok: [localhost] => (item={'key': 'propagate_unmatched_extensions', 'value': ''})
-ok: [localhost] => (item={'key': 'policyd-spf_time_limit', 'value': 3600})
-ok: [localhost] => (item={'key': 'smtpd_recipient_restrictions', 'value': 'permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org\n'})
-ok: [localhost] => (item={'key': 'milter_default_action', 'value': 'accept'})
-ok: [localhost] => (item={'key': 'milter_protocol', 'value': 6})
-ok: [localhost] => (item={'key': 'smtpd_milters', 'value': 'inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock'})
-ok: [localhost] => (item={'key': 'non_smtpd_milters', 'value': '$smtpd_milters'})
-ok: [localhost] => (item={'key': 'smtpd_sender_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated reject_unknown_sender_domain reject_unknown_reverse_client_hostname reject_unknown_client_hostname\n'})
-ok: [localhost] => (item={'key': 'smtpd_discard_ehlo_keywords', 'value': "''"})
-ok: [localhost] => (item={'key': 'smtpd_helo_required', 'value': 'yes'})
-ok: [localhost] => (item={'key': 'smtpd_helo_restrictions', 'value': 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname\n'})
-
-TASK [Create HELO access whitelist] ********************************************
-changed: [localhost] => (item={'key': 'foo', 'value': 'OK'})
-
-TASK [Generate HELO access database] *******************************************
-changed: [localhost]
-
-TASK [Create RBL whitelist] ****************************************************
-changed: [localhost] => (item={'key': 'verifier.port25.com', 'value': 'OK'})
-
-TASK [Generate RBL database] ***************************************************
-changed: [localhost]
-
-RUNNING HANDLER [Restart postfix] **********************************************
-ok: [localhost] => {
-    "msg": "Restart intentionally skipped in this configuration test"
-}
-
-PLAY RECAP *********************************************************************
-localhost                  : ok=7    changed=5    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
-
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-HELO a..b: 250 mail.example.test / MAIL ***@***: 250 2.1.0 Ok
-/usr/sbin/postconf: warning: /etc/postfix/main.cf: unused parameter: policyd-spf_time_limit=3600
-HELO a..b: 501 5.5.2 <a..b>: Helo command rejected: Invalid name / MAIL : 
-HELO bar: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname / MAIL : 
-HELO foo: 250 mail.example.test / MAIL ***@***: 450 4.1.8 <***@***>: Sender address rejected: Domain not found
---- Postfix log (last 40 lines) ---
-Dec 01 14:21:10 mail postfix/postfix-script[2880]: fatal: the Postfix mail system is not running
-Dec 01 14:21:13 mail postfix/postfix-script[2950]: starting the Postfix mail system
-Dec 01 14:21:13 mail postfix/master[2952]: daemon started -- version 3.5.8, configuration /etc/postfix
-Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-Dec 01 14:21:15 mail postfix/smtpd[2958]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-Dec 01 14:21:15 mail postfix/smtpd[2958]: connect from localhost[127.0.0.1]
-Dec 01 14:21:15 mail postfix/smtpd[2958]: lost connection after CONNECT from localhost[127.0.0.1]
-Dec 01 14:21:15 mail postfix/smtpd[2958]: disconnect from localhost[127.0.0.1] commands=0/0
-Dec 01 14:21:15 mail postfix/postfix-script[2969]: refreshing the Postfix mail system
-Dec 01 14:21:15 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
-Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-Dec 01 14:21:17 mail postfix/smtpd[2979]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-Dec 01 14:21:17 mail postfix/smtpd[2979]: connect from localhost[127.0.0.1]
-Dec 01 14:21:17 mail postfix/smtpd[2979]: disconnect from localhost[127.0.0.1] helo=1 mail=1 quit=1 commands=3
-Dec 01 14:21:19 mail postfix/postfix-script[2992]: refreshing the Postfix mail system
-Dec 01 14:21:19 mail postfix/master[2952]: reload -- version 3.5.8, configuration /etc/postfix
-Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: cannot get RSA certificate from file "/etc/letsencrypt/certificates/example.test.pem": disabling TLS support
-Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:02001002:system library:fopen:No such file or directory:crypto/bio/bss_file.c:288:fopen('/etc/letsencrypt/certificates/example.test.pem','r'):
-Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:20074002:BIO routines:file_ctrl:system lib:crypto/bio/bss_file.c:290:
-Dec 01 14:21:21 mail postfix/smtpd[3002]: warning: TLS library problem: error:140DC002:SSL routines:use_certificate_chain_file:system lib:ssl/ssl_rsa.c:596:
-Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
-Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 501 5.5.2 <a..b>: Helo command rejected: Invalid name; proto=SMTP helo=<a..b>
-Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
-Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: HELO from localhost[127.0.0.1]: 504 5.5.2 <bar>: Helo command rejected: need fully-qualified hostname; proto=SMTP helo=<bar>
-Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=0/1 quit=1 commands=1/2
-Dec 01 14:21:21 mail postfix/smtpd[3002]: connect from localhost[127.0.0.1]
-Dec 01 14:21:21 mail postfix/smtpd[3002]: NOQUEUE: reject: MAIL from localhost[127.0.0.1]: 450 4.1.8 <***@***>: Sender address rejected: Domain not found; from=<***@***> proto=SMTP helo=<foo>
-Dec 01 14:21:21 mail postfix/smtpd[3002]: disconnect from localhost[127.0.0.1] helo=1 mail=0/1 quit=1 commands=2/3
-Dec 01 14:21:21 mail postfix/postfix-script[3019]: stopping the Postfix mail system
+content_filter: expected [amavisfeed:[127.0.0.1]:10024], got []
