@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 73, in progress 13, to do 76 (162 in total)
+- Items: done 73, in progress 14, to do 75 (162 in total)
 - Categories: done 1, in progress 9, not started 1
 
 ## Goal
@@ -33,7 +33,7 @@ State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-
 State in progress, done 4, in progress 0, to do 17:
 [tests: a CI test per change, area tests](todo/tests.md)
 
-State in progress, done 9, in progress 1, to do 5:
+State in progress, done 9, in progress 2, to do 4:
 [ci: CI first, test containers, timeouts](todo/ci.md)
 
 State done, done 9, in progress 0, to do 0:
