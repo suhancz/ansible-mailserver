@@ -1,0 +1,369 @@
+probe: kolab_fresh_install.sh
+result of the probe: failure
+tested commit: f4a1d3f6f6a5d931680294b8d21710ae58acd9a0
+branch: feature/kolab
+event: push
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/46844563936
+
+=== Stages ===
+9:systemd state: running
+11:##### STAGE: repositories
+199:##### STAGE OK: repositories
+201:##### STAGE: packages
+2304:##### STAGE FAILED (rc=2): packages
+2306:##### STAGE: versions
+2316:##### STAGE OK: versions
+2318:##### STAGE: network
+2321:##### STAGE OK: network
+2323:##### STAGE: mariadb
+2329:##### STAGE OK: mariadb
+2331:##### STAGE: setup-kolab
+2334:##### STAGE FAILED (rc=1): setup-kolab
+2336:##### STAGE: services
+2346:##### STAGE OK: services
+2348:##### STAGE: snapshot-after-setup-kolab
+2430:##### STAGE OK: snapshot-after-setup-kolab
+2432:##### STAGE: kolab-facts
+2438:##### STAGE OK: kolab-facts
+2440:##### STAGE: role-settings
+2467:##### STAGE OK: role-settings
+2469:##### STAGE: snapshot-after-role-settings
+3129:##### STAGE OK: snapshot-after-role-settings
+3131:##### STAGE: role-diff
+3195:##### STAGE OK: role-diff
+3197:##### STAGE: logs
+3357:##### STAGE OK: logs
+3359:##### SUMMARY
+
+=== Problems and errors, with context ===
+185-
+186-Please do not file bug reports about these packages in Fedora
+187:Bugzilla. In case of problems, contact the owner of this repository.
+188-repo id                                                         repo name
+189-appstream                                                       AlmaLinux 8 - AppStream
+190-baseos                                                          AlmaLinux 8 - BaseOS
+191-copr:copr.fedorainfracloud.org:group_389ds:389-directory-server Copr repo for 389-directory-server owned by @389ds
+192-elrepo                                                          ELRepo.org Community Enterprise Linux Repository - el8
+193-epel                                                            Extra Packages for Enterprise Linux 8 - x86_64
+194-extras                                                          AlmaLinux 8 - Extras
+195-kolab-16                                                        Enterprise Linux 8 Kolab 16 Packages
+196-powertools                                                      AlmaLinux 8 - PowerTools
+197-remi-modular                                                    Remi's Modular repository for Enterprise Linux 8 - x86_64
+198-remi-safe                                                       Safe Remi's RPM repository for Enterprise Linux 8 - x86_64
+199-##### STAGE OK: repositories
+--
+208-
+209-Hint: [d]efault, [e]nabled, [x]disabled, [i]nstalled
+210:=== strict install of kolab alone: shows the real dependency problem ===
+211-Last metadata expiration check: 0:00:05 ago on Wed Dec  2 08:48:50 2026.
+212:Error: 
+213: Problem: package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail, but none of the providers can be installed
+214-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-archive, but none of the providers can be installed
+215-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-contextmenu, but none of the providers can be installed
+216-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-markasjunk, but none of the providers can be installed
+217-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-newmail_notifier, but none of the providers can be installed
+218-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-redundant_attachments, but none of the providers can be installed
+219-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugins-kolab, but none of the providers can be installed
+220-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-skin-kolab, but none of the providers can be installed
+221-  - package kolab-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires kolab-webclient, but none of the providers can be installed
+222-  - package roundcubemail-1.6.17.1-4.1.el8.kolab_16.noarch from kolab-16 requires php-common >= 7.3, but none of the providers can be installed
+223-  - conflicting requests
+224-  - package php-common-7.3.20-1.module_el8.10.0+4316+90ea5fe5.alma.1.x86_64 from appstream is filtered out by modular filtering
+225-  - package php-common-7.3.20-1.module_el8.3.0+2009+b272fdef.x86_64 from appstream is filtered out by modular filtering
+--
+265-  - package php-common-8.6.0~RC7-1.module_php.8.6.el8.remi.x86_64 from remi-modular is filtered out by modular filtering
+266-(try to add '--skip-broken' to skip uninstallable packages or '--nobest' to use not only best candidate packages)
+267:strict install of kolab rc=1
+268-=== retry of kolab with --allowerasing ===
+269-Last metadata expiration check: 0:00:07 ago on Wed Dec  2 08:48:50 2026.
+270:Error: 
+271: Problem: package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail, but none of the providers can be installed
+272-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-archive, but none of the providers can be installed
+273-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-contextmenu, but none of the providers can be installed
+274-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-markasjunk, but none of the providers can be installed
+275-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-newmail_notifier, but none of the providers can be installed
+276-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugin-redundant_attachments, but none of the providers can be installed
+277-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-plugins-kolab, but none of the providers can be installed
+278-  - package kolab-webclient-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires roundcubemail-skin-kolab, but none of the providers can be installed
+279-  - package kolab-16.0.1-50.1.el8.kolab_16.x86_64 from kolab-16 requires kolab-webclient, but none of the providers can be installed
+280-  - package roundcubemail-1.6.17.1-4.1.el8.kolab_16.noarch from kolab-16 requires php-common >= 7.3, but none of the providers can be installed
+281-  - conflicting requests
+282-  - package php-common-7.3.20-1.module_el8.10.0+4316+90ea5fe5.alma.1.x86_64 from appstream is filtered out by modular filtering
+283-  - package php-common-7.3.20-1.module_el8.3.0+2009+b272fdef.x86_64 from appstream is filtered out by modular filtering
+--
+323-  - package php-common-8.6.0~RC7-1.module_php.8.6.el8.remi.x86_64 from remi-modular is filtered out by modular filtering
+324-(try to add '--skip-broken' to skip uninstallable packages or '--nobest' to use not only best candidate packages)
+325:=== the other packages of the role, skipping what cannot be installed ===
+326-Last metadata expiration check: 0:00:08 ago on Wed Dec  2 08:48:50 2026.
+327-Package openldap-2.4.46-21.el8_10.x86_64 is already installed.
+328-Package python3-pyyaml-3.12-12.el8.x86_64 is already installed.
+329-Dependencies resolved.
+330-===========================================================================================================
+331- Package                           Arch    Version                                      Repository     Size
+332-===========================================================================================================
+333-Installing:
+334- amavisd-milter                    x86_64  1.7.2-1.el8                                  epel           38 k
+335- bind-utils                        x86_64  32:9.11.36-18.el8_10                         appstream     456 k
+336- clamav-freshclam                  x86_64  1.4.7-1.el8                                  epel          3.3 M
+337- clamav-milter                     x86_64  1.4.7-1.el8                                  epel           98 k
+--
+2331-##### STAGE: setup-kolab
+2332-timeout: failed to run command ‘setup-kolab’: No such file or directory
+2333:setup-kolab rc=127
+2334-##### STAGE FAILED (rc=1): setup-kolab
+2335-
+2336-##### STAGE: services
+2337-mariadb: active
+2338-postfix: inactive
+2339-cyrus-imapd: inactive
+2340-kolabd: inactive
+2341-kolab-saslauthd: inactive
+2342-wallace: inactive
+2343-httpd: inactive
+2344-php72-php-fpm: inactive
+2345-memcached: inactive
+--
+2435-=== Postfix references to the access policy ===
+2436-=== owners of setup-kolab and of the policy script ===
+2437:error: file : No such file or directory
+2438-##### STAGE OK: kolab-facts
+2439-
+2440-##### STAGE: role-settings
+2441-postconf -e transport_maps = ldap:/etc/postfix/ldap/transport_maps.cf, ldap:/etc/postfix/ldap/transport_maps_3.cf, hash:/etc/postfix/transport
+2442-postconf -e virtual_alias_maps = $alias_maps, ldap:/etc/postfix/ldap/virtual_alias_maps.cf, hash:/etc/postfix/virtual_alias_maps_manual.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_3.cf, ldap:/etc/postfix/ldap/mailenabled_distgroups_3.cf, ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups_3.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders_3.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_mailforwarding.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders.cf, ldap:/etc/postfix/ldap/mailenabled_distgroups.cf, ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_catchall.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_catchall_3.cf
+2443-postconf -e local_recipient_maps = ldap:/etc/postfix/ldap/local_recipient_maps.cf, ldap:/etc/postfix/ldap/local_recipient_maps_3.cf
+2444-applied task: Patch Postfix main.cf
+2445-postconf -e smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+2446-postconf -e smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+2447-postconf -e smtp_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+2448-postconf -e smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+2449-postconf -e smtputf8_enable = no
+--
+3350-Dec 02 08:49:50 mail.example.test mysql-prepare-db-dir[7129]: strongly recommended for production servers.
+3351-Dec 02 08:49:50 mail.example.test mysql-prepare-db-dir[7129]: See the MariaDB Knowledgebase at http://mariadb.com/kb
+3352:Dec 02 08:49:50 mail.example.test mysql-prepare-db-dir[7129]: Please report any problems at http://mariadb.org/jira
+3353-Dec 02 08:49:50 mail.example.test mysql-prepare-db-dir[7129]: The latest information about MariaDB is available at http://mariadb.org/.
+3354-Dec 02 08:49:50 mail.example.test mysql-prepare-db-dir[7129]: Consider joining MariaDB's strong and vibrant community:
+3355-Dec 02 08:49:50 mail.example.test mysql-prepare-db-dir[7129]: https://mariadb.org/get-involved/
+3356-Dec 02 08:49:50 mail.example.test systemd[1]: Started MariaDB 10.3 database server.
+3357-##### STAGE OK: logs
+3358-
+3359-##### SUMMARY
+3360-failed stage: packages
+3361-failed stage: setup-kolab
+
+=== Stage setup-kolab ===
+##### STAGE: setup-kolab
+timeout: failed to run command ‘setup-kolab’: No such file or directory
+setup-kolab rc=127
+##### STAGE FAILED (rc=1): setup-kolab
+
+##### STAGE: services
+
+=== Stages services and snapshot after setup-kolab ===
+##### STAGE: services
+mariadb: active
+postfix: inactive
+cyrus-imapd: inactive
+kolabd: inactive
+kolab-saslauthd: inactive
+wallace: inactive
+httpd: inactive
+php72-php-fpm: inactive
+memcached: inactive
+##### STAGE OK: services
+
+##### STAGE: snapshot-after-setup-kolab
+=== after-setup-kolab: global restriction parameters ===
+smtpd_client_restrictions =
+smtpd_helo_restrictions =
+smtpd_sender_restrictions =
+smtpd_recipient_restrictions =
+smtpd_relay_restrictions = ${{$compatibility_level} < {1} ? {} : {permit_mynetworks, permit_sasl_authenticated, defer_unauth_destination}}
+smtpd_data_restrictions =
+smtpd_milters =
+content_filter =
+authorized_submit_users = static:anyone
+=== after-setup-kolab: what each Postfix listener uses ===
+inherits smtp/inet/smtpd_client_restrictions = 
+inherits smtp/inet/smtpd_helo_restrictions = 
+inherits smtp/inet/smtpd_sender_restrictions = 
+inherits smtp/inet/smtpd_recipient_restrictions = 
+inherits smtp/inet/smtpd_relay_restrictions = ${{$compatibility_level} < {1} ? {} : {permit_mynetworks, permit_sasl_authenticated, defer_unauth_destination}}
+inherits smtp/inet/smtpd_data_restrictions = 
+inherits smtp/inet/smtpd_milters = 
+submission: no inet service in master.cf
+smtps: no inet service in master.cf
+=== after-setup-kolab: all per-service overrides of master.cf ===
+relay/unix/syslog_name = postfix/$service_name
+=== after-setup-kolab: master.cf without comments ===
+smtp      inet  n       -       n       -       -       smtpd
+pickup    unix  n       -       n       60      1       pickup
+cleanup   unix  n       -       n       -       0       cleanup
+qmgr      unix  n       -       n       300     1       qmgr
+tlsmgr    unix  -       -       n       1000?   1       tlsmgr
+rewrite   unix  -       -       n       -       -       trivial-rewrite
+bounce    unix  -       -       n       -       0       bounce
+defer     unix  -       -       n       -       0       bounce
+trace     unix  -       -       n       -       0       bounce
+verify    unix  -       -       n       -       1       verify
+flush     unix  n       -       n       1000?   0       flush
+proxymap  unix  -       -       n       -       -       proxymap
+proxywrite unix -       -       n       -       1       proxymap
+smtp      unix  -       -       n       -       -       smtp
+relay     unix  -       -       n       -       -       smtp
+        -o syslog_name=postfix/$service_name
+showq     unix  n       -       n       -       -       showq
+error     unix  -       -       n       -       -       error
+retry     unix  -       -       n       -       -       error
+discard   unix  -       -       n       -       -       discard
+local     unix  -       n       n       -       -       local
+virtual   unix  -       n       n       -       -       virtual
+lmtp      unix  -       -       n       -       -       lmtp
+anvil     unix  -       -       n       -       1       anvil
+scache    unix  -       -       n       -       1       scache
+postlog   unix-dgram n  -       n       -       1       postlogd
+=== after-setup-kolab: postconf -n ===
+alias_database = hash:/etc/aliases
+alias_maps = hash:/etc/aliases
+command_directory = /usr/sbin
+compatibility_level = 2
+daemon_directory = /usr/libexec/postfix
+data_directory = /var/lib/postfix
+debug_peer_level = 2
+debugger_command = PATH=/bin:/usr/bin:/usr/local/bin:/usr/X11R6/bin ddd $daemon_directory/$process_name $process_id & sleep 5
+html_directory = no
+inet_interfaces = localhost
+inet_protocols = all
+mail_owner = postfix
+mailq_path = /usr/bin/mailq.postfix
+manpage_directory = /usr/share/man
+meta_directory = /etc/postfix
+mydestination = $myhostname, localhost.$mydomain, localhost
+newaliases_path = /usr/bin/newaliases.postfix
+queue_directory = /var/spool/postfix
+readme_directory = /usr/share/doc/postfix/README_FILES
+sample_directory = /usr/share/doc/postfix/samples
+sendmail_path = /usr/sbin/sendmail.postfix
+setgid_group = postdrop
+shlib_directory = /usr/lib64/postfix
+smtp_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt
+smtp_tls_CApath = /etc/pki/tls/certs
+smtp_tls_security_level = may
+smtpd_tls_cert_file = /etc/pki/tls/certs/postfix.pem
+smtpd_tls_key_file = /etc/pki/tls/private/postfix.key
+smtpd_tls_security_level = may
+unknown_local_recipient_reject_code = 550
+postfix check: OK
+##### STAGE OK: snapshot-after-setup-kolab
+
+##### STAGE: kolab-facts
+
+=== Stages kolab-facts and role-settings ===
+##### STAGE: kolab-facts
+=== kolab.conf section [kolab_smtp_access_policy] ===
+sed: can't read /etc/kolab/kolab.conf: No such file or directory
+=== Postfix references to the access policy ===
+=== owners of setup-kolab and of the policy script ===
+error: file : No such file or directory
+##### STAGE OK: kolab-facts
+
+##### STAGE: role-settings
+postconf -e transport_maps = ldap:/etc/postfix/ldap/transport_maps.cf, ldap:/etc/postfix/ldap/transport_maps_3.cf, hash:/etc/postfix/transport
+postconf -e virtual_alias_maps = $alias_maps, ldap:/etc/postfix/ldap/virtual_alias_maps.cf, hash:/etc/postfix/virtual_alias_maps_manual.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_3.cf, ldap:/etc/postfix/ldap/mailenabled_distgroups_3.cf, ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups_3.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders_3.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_mailforwarding.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders.cf, ldap:/etc/postfix/ldap/mailenabled_distgroups.cf, ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_catchall.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_catchall_3.cf
+postconf -e local_recipient_maps = ldap:/etc/postfix/ldap/local_recipient_maps.cf, ldap:/etc/postfix/ldap/local_recipient_maps_3.cf
+applied task: Patch Postfix main.cf
+postconf -e smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+postconf -e smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+postconf -e smtp_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+postconf -e smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+postconf -e smtputf8_enable = no
+SKIPPED (needs Jinja): authorized_submit_users
+postconf -e content_filter = amavisfeed:[127.0.0.1]:10024
+postconf -e recipient_delimiter = +
+postconf -e propagate_unmatched_extensions = 
+postconf -e policyd-spf_time_limit = 3600
+postconf -e smtpd_recipient_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org
+postconf -e milter_default_action = accept
+postconf -e milter_protocol = 6
+postconf -e smtpd_milters = inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock
+postconf -e non_smtpd_milters = $smtpd_milters
+postconf -e smtpd_sender_restrictions = permit_mynetworks permit_sasl_authenticated reject_unknown_sender_domain reject_unknown_reverse_client_hostname reject_unknown_client_hostname
+postconf -e smtpd_discard_ehlo_keywords = ''
+postconf -e smtpd_helo_required = yes
+postconf -e smtpd_helo_restrictions = permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname
+applied task: Configure Postfix main.cf
+block appended to /etc/postfix/master.cf
+applied task: Start SPF policy daemon with Postfix
+##### STAGE OK: role-settings
+
+##### STAGE: snapshot-after-role-settings
+
+=== Stage role-diff ===
+##### STAGE: role-diff
+=== main.cf: effect of the role settings ===
+--- /tmp/snapshots/after-setup-kolab/main.cf.effective	2026-12-02 08:49:50.554058916 +0000
++++ /tmp/snapshots/after-role-settings/main.cf.effective	2026-12-02 08:49:53.408022598 +0000
+@@ -2,6 +2,7 @@
+ alias_maps = hash:/etc/aliases
+ command_directory = /usr/sbin
+ compatibility_level = 2
++content_filter = amavisfeed:[127.0.0.1]:10024
+ daemon_directory = /usr/libexec/postfix
+ data_directory = /var/lib/postfix
+ debug_peer_level = 2
+@@ -9,22 +10,42 @@
+ html_directory = no
+ inet_interfaces = localhost
+ inet_protocols = all
++local_recipient_maps = ldap:/etc/postfix/ldap/local_recipient_maps.cf, ldap:/etc/postfix/ldap/local_recipient_maps_3.cf
+ mail_owner = postfix
+ mailq_path = /usr/bin/mailq.postfix
+ manpage_directory = /usr/share/man
+ meta_directory = /etc/postfix
++milter_default_action = accept
++milter_protocol = 6
+ mydestination = $myhostname, localhost.$mydomain, localhost
+ newaliases_path = /usr/bin/newaliases.postfix
++non_smtpd_milters = $smtpd_milters
++policyd-spf_time_limit = 3600
++propagate_unmatched_extensions =
+ queue_directory = /var/spool/postfix
+ readme_directory = /usr/share/doc/postfix/README_FILES
++recipient_delimiter = +
+ sample_directory = /usr/share/doc/postfix/samples
+ sendmail_path = /usr/sbin/sendmail.postfix
+ setgid_group = postdrop
+ shlib_directory = /usr/lib64/postfix
+ smtp_tls_CAfile = /etc/pki/tls/certs/ca-bundle.crt
+ smtp_tls_CApath = /etc/pki/tls/certs
++smtp_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
++smtp_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+ smtp_tls_security_level = may
++smtpd_discard_ehlo_keywords = ''
++smtpd_helo_required = yes
++smtpd_helo_restrictions = permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname
++smtpd_milters = inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock
++smtpd_recipient_restrictions = permit_mynetworks, permit_sasl_authenticated, reject_unauth_destination, check_policy_service unix:private/policyd-spf check_policy_service unix:postgrey/socket check_client_access hash:/etc/postfix/rbl_override permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3] permit_dnswl_client swl.spamhaus.org
++smtpd_sender_restrictions = permit_mynetworks permit_sasl_authenticated reject_unknown_sender_domain reject_unknown_reverse_client_hostname reject_unknown_client_hostname
+ smtpd_tls_cert_file = /etc/pki/tls/certs/postfix.pem
+ smtpd_tls_key_file = /etc/pki/tls/private/postfix.key
++smtpd_tls_mandatory_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
++smtpd_tls_protocols = !SSLv2, !SSLv3, !TLSv1, !TLSv1.1
+ smtpd_tls_security_level = may
++smtputf8_enable = no
++transport_maps = ldap:/etc/postfix/ldap/transport_maps.cf, ldap:/etc/postfix/ldap/transport_maps_3.cf, hash:/etc/postfix/transport
+ unknown_local_recipient_reject_code = 550
++virtual_alias_maps = $alias_maps, ldap:/etc/postfix/ldap/virtual_alias_maps.cf, hash:/etc/postfix/virtual_alias_maps_manual.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_3.cf, ldap:/etc/postfix/ldap/mailenabled_distgroups_3.cf, ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups_3.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders_3.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_mailforwarding.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders.cf, ldap:/etc/postfix/ldap/mailenabled_distgroups.cf, ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_catchall.cf, ldap:/etc/postfix/ldap/virtual_alias_maps_catchall_3.cf
+=== master.cf: effect of the role settings ===
+--- /tmp/snapshots/after-setup-kolab/master.cf	2026-12-02 08:49:50.555058903 +0000
++++ /tmp/snapshots/after-role-settings/master.cf	2026-12-02 08:49:53.411022560 +0000
+@@ -24,3 +24,5 @@
+ anvil     unix  -       -       n       -       1       anvil
+ scache    unix  -       -       n       -       1       scache
+ postlog   unix-dgram n  -       n       -       1       postlogd
++policyd-spf  unix  -       n       n       -       0       spawn
++  user=policyd-spf argv=/usr/libexec/postfix/policyd-spf
+##### STAGE OK: role-diff
+
+##### STAGE: logs
