@@ -99,7 +99,43 @@ diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspac
  import subprocess
  import sys
  
-@@ -133,7 +133,7 @@
+@@ -88,12 +88,12 @@
+ 	chosen=
+ 	for stream in remi-7.2 7.3 remi-7.3 remi-7.4 remi-8.0 remi-8.1 remi-8.2 \
+ 		remi-8.3 remi-8.4 remi-8.5; do
+-		dnf -y module reset php > /dev/null 2>&1
+-		if ! dnf -y module enable "php:${stream}" > /dev/null 2>&1; then
++		dnf -y module reset php >/dev/null 2>&1
++		if ! dnf -y module enable "php:${stream}" >/dev/null 2>&1; then
+ 			echo "php:${stream}: stream not available"
+ 			continue
+ 		fi
+-		dnf --assumeno install kolab > /tmp/dry-run.out 2>&1
++		dnf --assumeno install kolab >/tmp/dry-run.out 2>&1
+ 		if grep -q -e 'Problem' -e 'Error:' /tmp/dry-run.out; then
+ 			echo "php:${stream}: kolab does NOT resolve"
+ 			grep -m1 -A4 'Problem' /tmp/dry-run.out
+@@ -100,8 +100,8 @@
+ 		else
+ 			echo "php:${stream}: kolab resolves"
+ 			case "$stream" in
+-				remi-7.2) ;;
+-				*) [ -n "$chosen" ] || chosen="$stream" ;;
++			remi-7.2) ;;
++			*) [ -n "$chosen" ] || chosen="$stream" ;;
+ 			esac
+ 		fi
+ 	done
+@@ -109,7 +109,7 @@
+ 	dnf -y module reset php
+ 	[ -n "$chosen" ] || exit 1
+ 	dnf -y module enable "php:${chosen}"
+-	echo "$chosen" > /tmp/php-stream
++	echo "$chosen" >/tmp/php-stream
+ )
+ 
+ packages() (
+@@ -159,7 +159,7 @@
  		--mysqlrootpw="${mysql_root_pw}" \
  		--directory-manager-pwd="${ldap_admin_pw}" \
  		--fqdn="${fqdn}" --domain="${domain}" \
@@ -108,7 +144,7 @@ diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspac
  	tail -n 150 /tmp/setup-kolab.out
  	echo "setup-kolab rc=${rc}"
  	[ "$rc" -eq 0 ]
-@@ -174,8 +174,8 @@
+@@ -200,8 +200,8 @@
  	label="$1"
  	dir="${snap}/${label}"
  	mkdir -p "$dir"
