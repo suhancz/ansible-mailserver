@@ -1,4 +1,4 @@
-command: shfmt --apply-ignore --diff /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/publish_ci_log.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
+command: shfmt --apply-ignore --diff /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/publish_ci_log.sh /github/workspace/tests/mask_log.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
 exit: 1
 
 === stdout ===
@@ -90,8 +90,8 @@ diff /github/workspace/files/mailserver-incremental-backup.sh.orig /github/works
 diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspace/tests/probes/kolab_fresh_install.sh
 --- /github/workspace/tests/probes/kolab_fresh_install.sh.orig
 +++ /github/workspace/tests/probes/kolab_fresh_install.sh
-@@ -16,7 +16,7 @@
- snap=/tmp/snapshots
+@@ -21,7 +21,7 @@
+ php74=/opt/remi/php74/root/usr/bin/php
  failed=()
  
 -cat > /tmp/apply_role_postfix.py << 'PY'
@@ -99,10 +99,19 @@ diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspac
  import subprocess
  import sys
  
-@@ -88,12 +88,12 @@
- 	chosen=
- 	for stream in remi-7.2 7.3 remi-7.3 remi-7.4 remi-8.0 remi-8.1 remi-8.2 \
- 		remi-8.3 remi-8.4 remi-8.5; do
+@@ -95,7 +95,7 @@
+ 	if [ -f /etc/selinux/config ]; then
+ 		sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
+ 	else
+-		echo 'SELINUX=disabled' > /etc/selinux/config
++		echo 'SELINUX=disabled' >/etc/selinux/config
+ 	fi
+ 	grep '^SELINUX=' /etc/selinux/config
+ 	getenforce || true
+@@ -108,12 +108,12 @@
+ 	dnf module list php
+ 	echo "=== dry run of the kolab install per php stream (target: ${php_target}) ==="
+ 	for stream in "$php_target" remi-8.3 remi-8.4; do
 -		dnf -y module reset php > /dev/null 2>&1
 -		if ! dnf -y module enable "php:${stream}" > /dev/null 2>&1; then
 +		dnf -y module reset php >/dev/null 2>&1
@@ -115,27 +124,7 @@ diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspac
  		if grep -q -e 'Problem' -e 'Error:' /tmp/dry-run.out; then
  			echo "php:${stream}: kolab does NOT resolve"
  			grep -m1 -A4 'Problem' /tmp/dry-run.out
-@@ -100,8 +100,8 @@
- 		else
- 			echo "php:${stream}: kolab resolves"
- 			case "$stream" in
--				remi-7.2) ;;
--				*) [ -n "$chosen" ] || chosen="$stream" ;;
-+			remi-7.2) ;;
-+			*) [ -n "$chosen" ] || chosen="$stream" ;;
- 			esac
- 		fi
- 	done
-@@ -109,7 +109,7 @@
- 	dnf -y module reset php
- 	[ -n "$chosen" ] || exit 1
- 	dnf -y module enable "php:${chosen}"
--	echo "$chosen" > /tmp/php-stream
-+	echo "$chosen" >/tmp/php-stream
- )
- 
- packages() (
-@@ -159,7 +159,7 @@
+@@ -207,7 +207,7 @@
  		--mysqlrootpw="${mysql_root_pw}" \
  		--directory-manager-pwd="${ldap_admin_pw}" \
  		--fqdn="${fqdn}" --domain="${domain}" \
@@ -144,7 +133,7 @@ diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspac
  	tail -n 150 /tmp/setup-kolab.out
  	echo "setup-kolab rc=${rc}"
  	[ "$rc" -eq 0 ]
-@@ -200,8 +200,8 @@
+@@ -248,8 +248,8 @@
  	label="$1"
  	dir="${snap}/${label}"
  	mkdir -p "$dir"
@@ -155,6 +144,33 @@ diff /github/workspace/tests/probes/kolab_fresh_install.sh.orig /github/workspac
  	echo "=== ${label}: global restriction parameters ==="
  	postconf smtpd_client_restrictions smtpd_helo_restrictions \
  		smtpd_sender_restrictions smtpd_recipient_restrictions \
+@@ -320,7 +320,7 @@
+ 	curl -fsSL -o /var/www/html/0x0/index.php \
+ 		https://raw.githubusercontent.com/Rouji/single_php_filehost/master/index.php
+ 	chown -R apache:apache /var/www/html/0x0
+-	printf '<?php echo PHP_VERSION . " " . php_ini_loaded_file() . "\\n";' > /var/www/html/which-php.php
++	printf '<?php echo PHP_VERSION . " " . php_ini_loaded_file() . "\\n";' >/var/www/html/which-php.php
+ 	curl -fsSL -o /tmp/piwigo.zip \
+ 		https://github.com/Piwigo/Piwigo/archive/refs/tags/16.5.0.zip
+ 	rm -rf /tmp/piwigo-src
+@@ -328,7 +328,7 @@
+ 	mkdir -p /var/www/piwigo
+ 	cp -a /tmp/piwigo-src/*/. /var/www/piwigo/
+ 	chown -R apache:apache /var/www/piwigo
+-	printf 'Alias /piwigo /var/www/piwigo\n<Directory /var/www/piwigo>\n  Require all granted\n</Directory>\n' > /etc/httpd/conf.d/zz-probe-piwigo.conf
++	printf 'Alias /piwigo /var/www/piwigo\n<Directory /var/www/piwigo>\n  Require all granted\n</Directory>\n' >/etc/httpd/conf.d/zz-probe-piwigo.conf
+ 	echo '=== php handler files of Apache ==='
+ 	ls -l /etc/httpd/conf.d/php*.conf
+ 	httpd -t
+@@ -351,7 +351,7 @@
+ 	grep -o -i -E 'piwigo|php version[^<]*|missing[^<]*' /tmp/piwigo-install.html |
+ 		sort | uniq -c | head -n 10
+ 	echo '=== filehost: upload through Apache ==='
+-	echo probe > /tmp/probe.txt
++	echo probe >/tmp/probe.txt
+ 	curl -fsS -F 'file=@/tmp/probe.txt' http://127.0.0.1/0x0/index.php
+ 	ls -l /var/www/html/0x0/files
+ )
 
 === stderr ===
 
