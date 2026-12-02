@@ -1,46 +1,140 @@
 ---
 name: Kolab 16 submission defaults probe
 
-on:
+on: # yamllint disable-line rule:truthy
   push:
     branches: [feature/kolab]
     paths: [.github/workflows/kolab16-submission-probe.yml]
+  workflow_dispatch:
 
-permissions: {}
+permissions:
+  contents: read
 
 jobs:
-  inspect:
+  probe:
+    name: Inspect Kolab 16 packages on AlmaLinux 8
     runs-on: ubuntu-latest
-    container: almalinux:8
     timeout-minutes: 10
     steps:
-      - name: Inspect Kolab 16 RPM payloads without starting services
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Inspect the RPM payloads in a container
         shell: bash
-        run: |
-          set -euo pipefail
-          dnf -y install dnf-plugins-core cpio curl
-          mirror=https://mirror.apheleia-it.ch/repos/Kolab:/16
-          rpm --import "$mirror/key.asc"
-          dnf -y --setopt=localpkg_gpgcheck=1 install "$mirror/kolab-16-for-el8.rpm"
-          dnf repolist
-          work=$(mktemp -d)
-          cd "$work"
-          dnf download pykolab
-          found=0
-          for package in *.rpm; do
-            rpm --checksig "$package"
-            rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' "$package"
-            mkdir payload
-            rpm2cpio "$package" | (cd payload && cpio -id --quiet --no-absolute-filenames)
-            if grep -rInEA 18 --include='*.py' --include='*master.cf*' \
-              --include='*main.cf*' -- \
-              'submission_policy|submission[[:space:]]+inet|smtpd_(sender|recipient|relay|data|end_of_data)_restrictions' payload; then
-              found=1
+        env:
+          PROBE_SCRIPT: |
+            set -euo pipefail
+            dnf -y install dnf-plugins-core cpio curl
+            mirror=https://mirror.apheleia-it.ch/repos/Kolab:/16
+            rpm --import "$mirror/key.asc"
+            dnf -y --setopt=localpkg_gpgcheck=1 install \
+              "$mirror/kolab-16-for-el8.rpm"
+            dnf repolist
+            echo '=== Kolab-related packages in the repository ==='
+            dnf repoquery --qf '%{name}-%{version}-%{release}' \
+              'pykolab*' 'kolab*' | sort -u | head -n 80
+            work=$(mktemp -d)
+            cd "$work"
+            dnf download pykolab
+            found=0
+            for package in *.rpm; do
+              rpm --checksig "$package"
+              rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' \
+                "$package"
+              mkdir payload
+              rpm2cpio "$package" |
+                (cd payload && cpio -id --quiet --no-absolute-filenames)
+              echo '=== files that mention Postfix ==='
+              grep -rIl -i postfix payload | head -n 40 || true
+              if grep -rInEA 18 \
+                --include='*.py' --include='*master.cf*' \
+                --include='*main.cf*' -- \
+                'submission_policy|submission[[:space:]]+inet|smtpd_(sender|recipient|relay|data|end_of_data)_restrictions' \
+                payload; then
+                found=1
+              fi
+              rm -r payload
+            done
+            if [ "$found" -ne 1 ]; then
+              echo 'No submission settings found in this RPM.' >&2
+              exit 1
             fi
-            rm -r payload
-          done
-          if [ "$found" -ne 1 ]; then
-            echo 'No submission settings found in this RPM; inspect the Kolab package split.' >&2
-            exit 1
+            echo 'Package-source evidence only: setup-kolab was not run.'
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker run --rm almalinux:8 bash -euxc "$PROBE_SCRIPT" \
+            2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
           fi
-          echo 'Package-source evidence only: setup-kolab was not run and no listener was started.'
+          {
+            echo '=== Excerpt: failures and findings ==='
+            grep -n -e 'No submission' -e submission -e restrictions \
+              -e 'Error' -e 'error:' -e 'No match' result/masked.log |
+              tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > result/probe-kolab16-submission.log
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: probe-kolab16-submission-result
+          path: result/probe-kolab16-submission.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the probe log on the ci-results branch
+    needs: probe
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          name: probe-kolab16-submission-result
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROBE_RESULT: ${{ needs.probe.result }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir publish-files
+          {
+            echo "result of the probe: ${PROBE_RESULT}"
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            cat result/probe-kolab16-submission.log
+          } > publish-files/probe-kolab16-submission.log
+          bash tests/publish_ci_log.sh publish-files \
+            "Kolab 16 submission probe of ${COMMIT_SHA}"
