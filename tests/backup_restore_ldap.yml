@@ -13,7 +13,7 @@
   connection: local
   gather_facts: false
   vars:
-    mailserver_hostname: mrak
+    mailserver_hostname: testhost
     mailserver_no_log: false
     # checkov:skip=CKV_SECRET_6: placeholder password of the test
     mariabackup_password: not-a-secret-test-value
@@ -27,7 +27,7 @@
   tasks:
     - name: Write the setup file of the instance
       ansible.builtin.copy:
-        dest: /tmp/mrak.inf
+        dest: /tmp/testhost.inf
         mode: u=rw,go=
         content: |
           [general]
@@ -43,7 +43,7 @@
           sample_entries = no
     - name: Create and start the instance
       ansible.builtin.command:
-        cmd: dscreate from-file /tmp/mrak.inf
+        cmd: dscreate from-file /tmp/testhost.inf
         creates: "/etc/dirsrv/slapd-{{ mailserver_hostname }}"
     - name: Add the test entries
       ansible.builtin.command:
