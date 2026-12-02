@@ -14,8 +14,8 @@
   connection: local
   gather_facts: false
   vars:
-    mailserver_hostname: mrak
-    mailserver_domain: suhan.cz
+    mailserver_hostname: testhost
+    mailserver_domain: example.org
     users:
       - name: bob
     template_dir: "{{ playbook_dir }}/../templates/systemd"
@@ -163,11 +163,11 @@
           - "'ExecStartPre=/usr/bin/mkdir -p /backup/ldap' in unit"
           - "'-mindepth 1' in unit"
           - "'{} +' in unit"
-          - "'Requires=dirsrv@mrak.service' in unit"
-          - "'After=dirsrv@mrak.service' in unit"
-          - "'/usr/sbin/dsconf mrak backup create' in unit"
-          - "'dsctl mrak backups' in unit"
-          - "'mrak.suhan' not in unit"
+          - "'Requires=dirsrv@testhost.service' in unit"
+          - "'After=dirsrv@testhost.service' in unit"
+          - "'/usr/sbin/dsconf testhost backup create' in unit"
+          - "'dsctl testhost backups' in unit"
+          - "'testhost.example' not in unit"
           - "unit.index('backup create') < unit.index('/usr/bin/find')"
     - name: Check the FTP service
       vars:

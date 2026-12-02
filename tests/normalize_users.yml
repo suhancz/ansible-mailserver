@@ -83,7 +83,7 @@
   vars:
     family_mode: false
     users:
-      - firstname: Akos
+      - firstname: Alice
         password: secret
   tasks:
     - name: Try to derive the usernames
@@ -141,27 +141,27 @@
   gather_facts: false
   vars:
     family_mode: false
-    mailserver_domain: suhan.cz
+    mailserver_domain: example.org
     mail_domains:
-      - name: suhan.cz
-        style: username
-      - name: fsck.it.com
-        style: username
-      - name: balla.global
-        style: givenname
-        surname: Balla
-      - name: balla.cloud
-        style: givenname
-        surname: Balla
       - name: example.org
+        style: username
+      - name: example.net
+        style: username
+      - name: smith.example
+        style: givenname
+        surname: Smith
+      - name: smith.test
+        style: givenname
+        surname: Smith
+      - name: other.example
         style: givenname.surname
     users:
-      - firstname: Akos
-        surname: Balla
-        name: sha
-        display_name: suhanc
+      - firstname: Alice
+        surname: Smith
+        name: ali
+        display_name: Ali S.
         aliases:
-          - info@balla.cloud
+          - info@smith.test
         password: secret
       - firstname: Éva
         surname: Nagy
@@ -184,33 +184,37 @@
         - misc/generate_addresses.yml
       loop_control:
         loop_var: role_tasks_item
-    - name: Check the addresses of the owner
+    - name: Check the addresses of the first user
       ansible.builtin.assert:
         that:
-          - users[0].name == 'sha'
-          - users[0].primary_address == 'sha@suhan.cz'
+          - users[0].name == 'ali'
+          - users[0].primary_address == 'ali@example.org'
           - >-
-            users[0].all_addresses == ['sha@suhan.cz', 'sha@fsck.it.com',
-            'akos@balla.global', 'akos@balla.cloud', 'akos.balla@example.org',
-            'info@balla.cloud']
-    - name: Check the display names of the owner per address
+            users[0].all_addresses == ['ali@example.org', 'ali@example.net',
+            'alice@smith.example', 'alice@smith.test',
+            'alice.smith@other.example', 'info@smith.test']
+    - name: Check the display names of the first user per address
       ansible.builtin.assert:
         that:
-          - users[0].display_name == 'suhanc'
-          - users[0].address_display_names['sha@suhan.cz'] == 'suhanc'
-          - users[0].address_display_names['sha@fsck.it.com'] == 'suhanc'
-          - users[0].address_display_names['akos@balla.global'] == 'Akos Balla'
-          - users[0].address_display_names['akos@balla.cloud'] == 'Akos Balla'
+          - users[0].display_name == 'Ali S.'
+          - users[0].address_display_names['ali@example.org'] == 'Ali S.'
+          - users[0].address_display_names['ali@example.net'] == 'Ali S.'
           - >-
-            users[0].address_display_names['akos.balla@example.org'] == 'Akos
-            Balla'
+            users[0].address_display_names['alice@smith.example'] ==
+            'Alice Smith'
+          - >-
+            users[0].address_display_names['alice@smith.test'] ==
+            'Alice Smith'
+          - >-
+            users[0].address_display_names['alice.smith@other.example'] ==
+            'Alice Smith'
     - name: Check the addresses of a user of another family
       ansible.builtin.assert:
         that:
           - users[1].name == 'enagy'
           - >-
-            users[1].all_addresses == ['enagy@suhan.cz', 'enagy@fsck.it.com',
-            'eva.nagy@example.org']
+            users[1].all_addresses == ['enagy@example.org', 'enagy@example.net',
+            'eva.nagy@other.example']
           - users[1].display_name == 'Éva Nagy'
     # yamllint disable-line rule:line-length
     - name: Check the display names of an official-looking and a nickname-looking name
@@ -221,14 +225,14 @@
           - users[3].name == 'cica'
           - users[3].display_name == 'Cica'
           - >-
-            users[3].address_display_names['peter.kiss@example.org'] == 'Péter
-            Kiss'
+            users[3].address_display_names['peter.kiss@other.example'] ==
+            'Péter Kiss'
     - name: Check the custom domains
       ansible.builtin.assert:
         that:
           - >-
-            custom_domains == ['fsck.it.com', 'balla.global', 'balla.cloud',
-            'example.org']
+            custom_domains == ['example.net', 'smith.example', 'smith.test',
+            'other.example']
 
 - name: Two users with the same generated address must be rejected
   hosts: case_dup_address
@@ -236,19 +240,19 @@
   gather_facts: false
   vars:
     family_mode: false
-    mailserver_domain: suhan.cz
+    mailserver_domain: example.org
     mail_domains:
-      - name: balla.global
+      - name: smith.example
         style: givenname
-        surname: Balla
+        surname: Smith
     users:
-      - firstname: Akos
-        surname: Balla
-        name: abalaa
+      - firstname: Alice
+        surname: Smith
+        name: asmitha
         password: secret
-      - firstname: Akos
-        surname: Balla
-        name: abalab
+      - firstname: Alice
+        surname: Smith
+        name: asmithb
         password: secret
   tasks:
     - name: Try to derive the usernames and addresses
