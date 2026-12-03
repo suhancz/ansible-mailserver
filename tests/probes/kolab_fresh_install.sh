@@ -21,7 +21,7 @@ php_target="${PHP_STREAM:-remi-7.4}"
 php74=/opt/remi/php74/root/usr/bin/php
 failed=()
 
-cat > /tmp/apply_role_postfix.py << 'PY'
+cat >/tmp/apply_role_postfix.py <<'PY'
 import subprocess
 import sys
 
@@ -95,7 +95,7 @@ host_setup() (
 	if [ -f /etc/selinux/config ]; then
 		sed -i 's/^SELINUX=.*/SELINUX=disabled/' /etc/selinux/config
 	else
-		echo 'SELINUX=disabled' > /etc/selinux/config
+		echo 'SELINUX=disabled' >/etc/selinux/config
 	fi
 	grep '^SELINUX=' /etc/selinux/config
 	getenforce || true
@@ -108,12 +108,12 @@ php_stream() (
 	dnf module list php
 	echo "=== dry run of the kolab install per php stream (target: ${php_target}) ==="
 	for stream in "$php_target" remi-8.3 remi-8.4; do
-		dnf -y module reset php > /dev/null 2>&1
-		if ! dnf -y module enable "php:${stream}" > /dev/null 2>&1; then
+		dnf -y module reset php >/dev/null 2>&1
+		if ! dnf -y module enable "php:${stream}" >/dev/null 2>&1; then
 			echo "php:${stream}: stream not available"
 			continue
 		fi
-		dnf --assumeno install kolab > /tmp/dry-run.out 2>&1
+		dnf --assumeno install kolab >/tmp/dry-run.out 2>&1
 		if grep -q -e 'Problem' -e 'Error:' /tmp/dry-run.out; then
 			echo "php:${stream}: kolab does NOT resolve"
 			grep -m1 -A4 'Problem' /tmp/dry-run.out
@@ -207,7 +207,7 @@ setup_kolab() (
 		--mysqlrootpw="${mysql_root_pw}" \
 		--directory-manager-pwd="${ldap_admin_pw}" \
 		--fqdn="${fqdn}" --domain="${domain}" \
-		> /tmp/setup-kolab.out 2>&1 || rc=$?
+		>/tmp/setup-kolab.out 2>&1 || rc=$?
 	tail -n 150 /tmp/setup-kolab.out
 	echo "setup-kolab rc=${rc}"
 	[ "$rc" -eq 0 ]
@@ -248,8 +248,8 @@ snapshot() (
 	label="$1"
 	dir="${snap}/${label}"
 	mkdir -p "$dir"
-	postconf -n > "${dir}/main.cf.effective"
-	sed '/^#/d;/^$/d' /etc/postfix/master.cf > "${dir}/master.cf"
+	postconf -n >"${dir}/main.cf.effective"
+	sed '/^#/d;/^$/d' /etc/postfix/master.cf >"${dir}/master.cf"
 	echo "=== ${label}: global restriction parameters ==="
 	postconf smtpd_client_restrictions smtpd_helo_restrictions \
 		smtpd_sender_restrictions smtpd_recipient_restrictions \
@@ -320,7 +320,7 @@ apps() (
 	curl -fsSL -o /var/www/html/0x0/index.php \
 		https://raw.githubusercontent.com/Rouji/single_php_filehost/master/index.php
 	chown -R apache:apache /var/www/html/0x0
-	printf '<?php echo PHP_VERSION . " " . php_ini_loaded_file() . "\\n";' > /var/www/html/which-php.php
+	printf '<?php echo PHP_VERSION . " " . php_ini_loaded_file() . "\\n";' >/var/www/html/which-php.php
 	curl -fsSL -o /tmp/piwigo.zip \
 		https://github.com/Piwigo/Piwigo/archive/refs/tags/16.5.0.zip
 	rm -rf /tmp/piwigo-src
@@ -328,7 +328,7 @@ apps() (
 	mkdir -p /var/www/piwigo
 	cp -a /tmp/piwigo-src/*/. /var/www/piwigo/
 	chown -R apache:apache /var/www/piwigo
-	printf 'Alias /piwigo /var/www/piwigo\n<Directory /var/www/piwigo>\n  Require all granted\n</Directory>\n' > /etc/httpd/conf.d/zz-probe-piwigo.conf
+	printf 'Alias /piwigo /var/www/piwigo\n<Directory /var/www/piwigo>\n  Require all granted\n</Directory>\n' >/etc/httpd/conf.d/zz-probe-piwigo.conf
 	echo '=== php handler files of Apache ==='
 	ls -l /etc/httpd/conf.d/php*.conf
 	httpd -t
@@ -351,7 +351,7 @@ apps() (
 	grep -o -i -E 'piwigo|php version[^<]*|missing[^<]*' /tmp/piwigo-install.html |
 		sort | uniq -c | head -n 10
 	echo '=== filehost: upload through Apache ==='
-	echo probe > /tmp/probe.txt
+	echo probe >/tmp/probe.txt
 	curl -fsS -F 'file=@/tmp/probe.txt' http://127.0.0.1/0x0/index.php
 	ls -l /var/www/html/0x0/files
 )

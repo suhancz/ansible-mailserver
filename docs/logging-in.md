@@ -9,11 +9,11 @@ The examples use the user `alice`, the main domain `example.org` (`mailserver_do
 
 Every user has three kinds of names:
 
-| Name            | Example             | Where it comes from                                         | Use it for                                                                 |
-| --------------- | ------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Username (uid)  | `alice`             | `name` of the user, see [Usernames](../README.md#usernames) | WebDAV files, SSH and other system logins, the Apache login of PowerAdmin  |
-| Primary address | `alice@example.org` | the username plus `mailserver_domain`                       | Webmail, calendar, address book, IMAP, SMTP, ActiveSync                    |
-| Alias           | `alice@example.net` | `aliases` and `mail_domains`                                | Receiving mail                                                             |
+| Name            | Example             | Where it comes from                                         | Use it for                                                                |
+| --------------- | ------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Username (uid)  | `alice`             | `name` of the user, see [Usernames](../README.md#usernames) | WebDAV files, SSH and other system logins, the Apache login of PowerAdmin |
+| Primary address | `alice@example.org` | the username plus `mailserver_domain`                       | Webmail, calendar, address book, IMAP, SMTP, ActiveSync                   |
+| Alias           | `alice@example.net` | `aliases` and `mail_domains`                                | Receiving mail                                                            |
 
 There is one password per user (the `password` of the user). It is the same for the web interface, IMAP, SMTP, WebDAV and the system login.
 

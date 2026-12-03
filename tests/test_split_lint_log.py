@@ -1,5 +1,9 @@
 """Unit tests of split_lint_log.py, which sits in the same folder."""
 
+# pylint: disable=duplicate-code
+# The test files of the scripts each keep their own small helpers, so that
+# every file runs alone.
+
 import importlib.util
 import json
 import os
