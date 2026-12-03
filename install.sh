@@ -4,6 +4,10 @@
 # Dockerfile) or, with --host, on another machine over ssh. The input is the
 # same in every case. See docs/install.md and docs/container.md.
 #
+# The part that runs on your own machine in the remote mode is written for
+# Bash 3.2 (the one of macOS) and for the tools of both Linux and macOS: no
+# readlink -f, no find -quit, no empty array under set -u.
+#
 # On the server itself, as root on AlmaLinux 8, from a checkout of the role:
 #   sudo ./install.sh --config /etc/mailserver
 # From your own machine, over ssh:
@@ -30,7 +34,7 @@ Input, the same as for ansible-playbook with the role:
   --secrets-file F    variable file that is loaded before DIR (generated
                       passwords of the container)
 
-Remote mode (run it on your own machine, not on the server):
+Remote mode (run it on your own machine, Linux or macOS, not on the server):
   --host HOST         install on HOST over ssh; Ansible, the variable files and
                       the extra vars stay on this machine
   --user USER         ssh user (default root)
@@ -73,9 +77,13 @@ python=/usr/bin/python3.12
 repo='https://github.com/suhancz/ansible-mailserver.git'
 ref=""
 secrets_file=""
+# Bash 3.2 treats an empty array as unset under set -u: every expansion of
+# extra has the ${extra[@]+...} form
 extra=()
+have_extra=false
 if [ -n "${MAILSERVER_EXTRA_VARS:-}" ]; then
 	extra+=("${MAILSERVER_EXTRA_VARS}")
+	have_extra=true
 fi
 
 while [ "$#" -gt 0 ]; do
@@ -86,6 +94,7 @@ while [ "$#" -gt 0 ]; do
 		;;
 	-e | --extra-vars)
 		extra+=("${2:?$1 needs a value}")
+		have_extra=true
 		shift 2
 		;;
 	--secrets-file)
@@ -184,7 +193,21 @@ else
 	fi
 fi
 
-script_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]:-$0}")")" && pwd)"
+# The directory of this script with the links resolved; readlink -f is not on
+# every macOS, plain readlink is on both
+resolve_script_dir() {
+	local path="$1" dir
+	while [ -h "${path}" ]; do
+		dir="$(cd "$(dirname "${path}")" && pwd -P)"
+		path="$(readlink "${path}")"
+		case "${path}" in
+		/*) ;;
+		*) path="${dir}/${path}" ;;
+		esac
+	done
+	(cd "$(dirname "${path}")" && pwd -P)
+}
+script_dir="$(resolve_script_dir "${BASH_SOURCE[0]:-$0}")"
 
 install_tooling() {
 	dnf -y install python3.12 python3.12-pip git tar bzip2 findutils
@@ -266,11 +289,13 @@ if [ -z "${config_dir}" ]; then
 	fi
 fi
 has_files=false
-if [ -d "${config_dir}" ] && [ -n "$(find "${config_dir}" -maxdepth 1 -type f \
-	\( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) -print -quit)" ]; then
-	has_files=true
-fi
-if [ "${has_files}" = false ] && [ "${#extra[@]}" -eq 0 ]; then
+for file in "${config_dir}"/*.yml "${config_dir}"/*.yaml "${config_dir}"/*.json; do
+	if [ -f "${file}" ]; then
+		has_files=true
+		break
+	fi
+done
+if [ "${has_files}" = false ] && [ "${have_extra}" = false ]; then
 	die "no variables: put *.yml, *.yaml or *.json files in ${config_dir} or give extra vars with -e"
 fi
 if [ -n "${secrets_file}" ] && [ ! -f "${secrets_file}" ]; then
@@ -285,7 +310,7 @@ fi
 # Extra vars reach Ansible as files in a private directory, never as text on a
 # command line, which other users can read in /proc
 index=0
-for value in "${extra[@]}"; do
+for value in ${extra[@]+"${extra[@]}"}; do
 	if [[ "${value}" =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; then
 		die 'extra vars as key=value would show on a command line: give a JSON or YAML mapping, or @file'
 	fi
@@ -301,6 +326,12 @@ done
 export ANSIBLE_ROLES_PATH="${work}/roles"
 export ANSIBLE_LOCALHOST_WARNING=False
 export ANSIBLE_INVENTORY_UNPARSED_WARNING=False
+
+# Ansible on macOS can stop with "a worker was found in a dead state" after a
+# fork; this variable is the workaround of the Ansible FAQ
+if [ "$(uname -s)" = Darwin ]; then
+	export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
+fi
 
 # What belongs to the install itself is set after your input, so it wins.
 # Modern ansible-core runs modules on Python 3.12; its DNF helper can use the

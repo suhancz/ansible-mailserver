@@ -1,6 +1,6 @@
 # Installing the mail server
 
-`install.sh` installs the mail server with the Ansible role. It is the same script for a server (bare metal or virtual machine), for the container, which runs it at its first start (see [Running the mail server in a container](container.md)), and for a server that you reach over ssh from your own machine. The input is the same in every case.
+`install.sh` installs the mail server with the Ansible role. It is the same script for a server (bare metal or virtual machine), for the container, which runs it at its first start (see [Running the mail server in a container](container.md)), and for a server that you reach over ssh from your own machine (Linux or macOS). The input is the same in every case.
 
 Status: new. The container path runs in the CI job _Deployment in a container_, which has not passed yet. The two server paths have no CI test yet.
 
@@ -12,7 +12,8 @@ Status: new. The container path runs in the CI job _Deployment in a container_, 
 | Where the variable files and extra vars are | on the server | on your machine only |
 | Where the role and its templates are read | on the server | on your machine |
 | What is installed on the server | Python, Ansible, the collections, the role and the services | Python 3.12, its `Unidecode` package and the services |
-| Needs | root, AlmaLinux 8 | ssh access to the server; `ansible-core` and Bash 4.4 or newer on your machine |
+| What is installed on your machine | - | nothing by the script; it needs `ansible-core`, `ssh` and Bash 3.2 or newer (and `git` to clone the role) |
+| Needs | root, AlmaLinux 8 | ssh access to the server |
 
 The second way keeps your passwords off the server: the variable files are read on your machine, and the server only gets what the role writes into the configuration of its services.
 
@@ -26,7 +27,7 @@ On the server:
 
 With `--host`:
 
-1. Installs Python 3.12, `Unidecode`, `tar`, `bzip2` and `findutils` on the server over ssh (unless `--skip-tooling`).
+1. Installs Python 3.12, `Unidecode`, `tar`, `bzip2` and `findutils` on the server over ssh with `dnf` (unless `--skip-tooling`). This part is for AlmaLinux 8; the script does not check the system of the server.
 2. Finds the role as above and installs the collections into a private temporary directory on your machine (unless `--skip-tooling`, then yours are used).
 3. Writes a temporary inventory with the server and runs the same playbook over ssh.
 
@@ -50,6 +51,12 @@ The same as for any Ansible run with the role; the variables are described in th
 
 The ssh host key is checked as usual: connect to the server once with `ssh` first, or set `ANSIBLE_HOST_KEY_CHECKING` yourself. The ssh login has to work without a password prompt (`BatchMode`).
 
+## Linux and macOS as the controller
+
+The part of the script that runs on your machine in the remote mode uses only what Linux and macOS both have: Bash 3.2 (the one of macOS; no empty array under `set -u`), plain `readlink` instead of `readlink -f`, a shell loop instead of `find -quit`, and `mktemp -d` with a template. On macOS it sets `OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES`, the workaround of the [Ansible FAQ](https://docs.ansible.com/projects/ansible/latest/reference_appendices/faq.html) for the error _A worker was found in a dead state_; reports say it is not always enough on newer macOS versions.
+
+Install `ansible-core` on your machine with your own tool (for example `pipx`, `pip` or Homebrew). The script does not do it, because that depends on the system.
+
 ## Examples
 
 ```bash
@@ -68,7 +75,7 @@ MAILSERVER_EXTRA_VARS='{"public_dns": "no"}' sudo -E ./install.sh --remove-confi
 
 ## The input is only for the install
 
-- Extra vars reach Ansible as files in a private directory (`/run`, or the runtime directory of your user in the remote mode; mode 0700), which is removed when the script ends; they are never on a command line.
+- Extra vars reach Ansible as files in a private directory (`/run`, or the runtime or temporary directory of your user in the remote mode; mode 0700), which is removed when the script ends; they are never on a command line.
 - `--remove-config` deletes the variable files of the directory after a successful run. It is a plain delete: it does not make the files unrecoverable, so keep the files on encrypted storage or outside the server.
 - The script keeps no copy of the input. The role writes the passwords that the services need into their own configuration files, as before.
 
@@ -78,6 +85,6 @@ Only what the container runtime does instead: `--container` sets `mailserver_con
 
 ## Not verified
 
-- The remote mode has not run: the ssh test job runs the backup tests over ssh, not this script.
+- The remote mode has not run, on Linux or on macOS: the ssh test job runs the backup tests over ssh, not this script. The macOS changes follow reports and documentation; nothing ran on a Mac.
 - The tasks of the role that read files, run commands or delegate to the machine that runs Ansible (a `lookup`, `local_action` or `delegate_to: localhost`) have not been checked for the remote mode; they would act on your machine, not on the server.
 - Whether the discovery of the Python interpreter could replace `--python` is not known; the ssh test job shows it.
