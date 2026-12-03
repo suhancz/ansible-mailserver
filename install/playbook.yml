@@ -1,16 +1,18 @@
 ---
-# The playbook of install.sh: it runs the role against this machine.
+# The playbook of install.sh: it runs the role against the machine of the
+# inventory that install.sh writes (this machine, or the server of --host).
 # The variables come from the same kind of files as on any Ansible setup: every
 # *.yml, *.yaml and *.json file in mailserver_install_config_dir (Ansible Vault
 # files work too), loaded like a directory of group_vars, after the optional
 # file of generated passwords (mailserver_install_secrets_file), so a value that
 # the administrator sets wins. They are variables, not extra vars, so the role
-# can change `users` with set_fact as usual. Extra vars (-e) are given to
-# install.sh and reach Ansible as files.
+# can change `users` with set_fact as usual. The files are read on the machine
+# that runs Ansible, not on the target. Extra vars (-e) are given to install.sh
+# and reach Ansible as files. The connection comes from install.sh (local or
+# ssh). The facts are gathered as in any playbook of a server (tests/test.yml).
 - name: Install the mail server with the role
-  hosts: localhost
-  connection: local
-  gather_facts: false
+  hosts: all
+  gather_facts: true
   pre_tasks:
     - name: Load the file of generated passwords
       ansible.builtin.include_vars:

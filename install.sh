@@ -1,10 +1,13 @@
 #!/bin/bash
-# Installs the mail server on this machine with the Ansible role: on a server
-# (bare metal or virtual machine) and in the container of the Dockerfile, with
-# the same input. See docs/install.md and docs/container.md.
+# Installs the mail server on a machine with the Ansible role: on the machine
+# itself (a server, bare metal or virtual machine, or the container of the
+# Dockerfile) or, with --host, on another machine over ssh. The input is the
+# same in every case. See docs/install.md and docs/container.md.
 #
-# Run it as root on AlmaLinux 8, from a checkout of the role:
+# On the server itself, as root on AlmaLinux 8, from a checkout of the role:
 #   sudo ./install.sh --config /etc/mailserver
+# From your own machine, over ssh:
+#   ./install.sh --host server.example.org --config ~/mailserver-config
 set -euo pipefail
 umask 077
 
@@ -12,7 +15,8 @@ usage() {
 	cat <<'EOF'
 Usage: install.sh [options]
 
-Installs the mail server with the Ansible role on this machine (as root).
+Installs the mail server with the Ansible role. Without --host it installs on
+this machine (as root). With --host it installs on another machine over ssh.
 
 Input, the same as for ansible-playbook with the role:
   --config DIR        directory with the variable files (*.yml, *.yaml, *.json;
@@ -26,9 +30,20 @@ Input, the same as for ansible-playbook with the role:
   --secrets-file F    variable file that is loaded before DIR (generated
                       passwords of the container)
 
+Remote mode (run it on your own machine, not on the server):
+  --host HOST         install on HOST over ssh; Ansible, the variable files and
+                      the extra vars stay on this machine
+  --user USER         ssh user (default root)
+  --port PORT         ssh port (default 22)
+  --key FILE          ssh private key (default: the ssh agent and ~/.ssh)
+  --become            the user is not root: use sudo without a password
+
 Options:
+  --python PATH       Python interpreter of the target for the modules
+                      (default /usr/bin/python3.12)
   --container         the target is a container: sets mailserver_container
-  --skip-tooling      do not install Python, Ansible and the collections
+  --skip-tooling      do not install Python, Ansible and the collections (on
+                      the target in remote mode: only Python and its packages)
   --tooling-only      install only the tooling and exit (image build)
   --repo URL          clone the role from URL when this script is not in a
                       checkout of it
@@ -48,6 +63,13 @@ container=false
 skip_tooling=false
 tooling_only=false
 remove_config=false
+remote=false
+host=""
+user=root
+port=22
+key=""
+become=false
+python=/usr/bin/python3.12
 repo='https://github.com/suhancz/ansible-mailserver.git'
 ref=""
 secrets_file=""
@@ -68,6 +90,30 @@ while [ "$#" -gt 0 ]; do
 		;;
 	--secrets-file)
 		secrets_file="${2:?--secrets-file needs a file}"
+		shift 2
+		;;
+	--host)
+		host="${2:?--host needs a host name or address}"
+		shift 2
+		;;
+	--user)
+		user="${2:?--user needs a user name}"
+		shift 2
+		;;
+	--port)
+		port="${2:?--port needs a port number}"
+		shift 2
+		;;
+	--key)
+		key="${2:?--key needs a file}"
+		shift 2
+		;;
+	--become)
+		become=true
+		shift
+		;;
+	--python)
+		python="${2:?--python needs a path}"
 		shift 2
 		;;
 	--repo)
@@ -105,18 +151,40 @@ while [ "$#" -gt 0 ]; do
 	esac
 done
 
-[ "$(id -u)" -eq 0 ] || die 'run it as root'
+if [ -n "${host}" ]; then
+	remote=true
+fi
 
-if [ -r /etc/os-release ]; then
-	# shellcheck disable=SC1091
-	. /etc/os-release
-	if [ "${ID:-}" != almalinux ] || [ "${VERSION_ID%%.*}" != 8 ]; then
-		echo "install.sh: warning: made for AlmaLinux 8, this is ${PRETTY_NAME:-unknown}" >&2
+export PATH="/usr/local/bin:${PATH}"
+
+if [ "${remote}" = true ]; then
+	[ "${tooling_only}" = false ] || die '--tooling-only is for this machine, not for --host'
+	[[ "${host}" =~ ^[A-Za-z0-9._:-]+$ ]] || die "bad --host: ${host}"
+	[[ "${user}" =~ ^[A-Za-z0-9._-]+$ ]] || die "bad --user: ${user}"
+	[[ "${port}" =~ ^[0-9]+$ ]] || die "bad --port: ${port}"
+	if [ -n "${key}" ]; then
+		[ -f "${key}" ] || die "${key} does not exist"
+		[[ "${key}" != *[[:space:]]* ]] || die 'the path of --key must not contain spaces'
+	fi
+	command -v ansible-playbook >/dev/null ||
+		die 'ansible-playbook not found: install ansible-core on this machine first'
+	if [ "${skip_tooling}" != true ]; then
+		command -v ansible-galaxy >/dev/null ||
+			die 'ansible-galaxy not found: install ansible-core on this machine first'
+		command -v ssh >/dev/null || die 'ssh not found'
+	fi
+else
+	[ "$(id -u)" -eq 0 ] || die 'run it as root'
+	if [ -r /etc/os-release ]; then
+		# shellcheck disable=SC1091
+		. /etc/os-release
+		if [ "${ID:-}" != almalinux ] || [ "${VERSION_ID%%.*}" != 8 ]; then
+			echo "install.sh: warning: made for AlmaLinux 8, this is ${PRETTY_NAME:-unknown}" >&2
+		fi
 	fi
 fi
 
 script_dir="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]:-$0}")")" && pwd)"
-export PATH="/usr/local/bin:${PATH}"
 
 install_tooling() {
 	dnf -y install python3.12 python3.12-pip git tar bzip2 findutils
@@ -124,27 +192,53 @@ install_tooling() {
 }
 
 install_collections() {
-	ansible-galaxy collection install -r "$1" -p /usr/share/ansible/collections
+	ansible-galaxy collection install -r "$1" -p "$2"
+}
+
+# Remote mode: the target needs the Python that runs the modules, and the
+# Python package that the role uses to convert the user names
+bootstrap_target() {
+	local sudo_cmd=""
+	local ssh_args=(-p "${port}" -o BatchMode=yes)
+	if [ -n "${key}" ]; then
+		ssh_args+=(-i "${key}")
+	fi
+	if [ "${become}" = true ]; then
+		sudo_cmd='sudo -n '
+	fi
+	ssh "${ssh_args[@]}" "${user}@${host}" \
+		"${sudo_cmd}dnf -y install python3.12 python3.12-pip tar bzip2 findutils && ${sudo_cmd}python3.12 -m pip install --no-cache-dir --upgrade Unidecode"
 }
 
 if [ "${tooling_only}" = true ]; then
 	install_tooling
-	install_collections "${script_dir}/collections/requirements.yml"
+	install_collections "${script_dir}/collections/requirements.yml" \
+		/usr/share/ansible/collections
 	dnf clean all
 	exit 0
 fi
 
-work="$(mktemp -d /run/mailserver-install.XXXXXX)"
+if [ "${remote}" = true ]; then
+	work_base="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+else
+	work_base=/run
+fi
+work="$(mktemp -d "${work_base}/mailserver-install.XXXXXX")"
 trap 'rm -rf "${work}"' EXIT
 
 if [ "${skip_tooling}" != true ]; then
-	install_tooling
+	if [ "${remote}" = true ]; then
+		bootstrap_target
+	else
+		install_tooling
+	fi
 fi
 
 # The role: the checkout this script is in, or a clone of the repository
 if [ -f "${script_dir}/install.sh" ] && [ -f "${script_dir}/tasks/main.yml" ]; then
 	role_src="${script_dir}"
 else
+	command -v git >/dev/null || die 'git not found: needed to clone the role'
 	git clone --depth 1 ${ref:+--branch "${ref}"} "${repo}" "${work}/role"
 	role_src="${work}/role"
 fi
@@ -152,7 +246,15 @@ mkdir "${work}/roles"
 ln -s "${role_src}" "${work}/roles/ansible_mailserver"
 
 if [ "${skip_tooling}" != true ]; then
-	install_collections "${role_src}/collections/requirements.yml"
+	if [ "${remote}" = true ]; then
+		# Private to this run: the collections of this machine stay as they are
+		install_collections "${role_src}/collections/requirements.yml" \
+			"${work}/collections"
+		export ANSIBLE_COLLECTIONS_PATH="${work}/collections"
+	else
+		install_collections "${role_src}/collections/requirements.yml" \
+			/usr/share/ansible/collections
+	fi
 fi
 
 # The input
@@ -204,7 +306,7 @@ export ANSIBLE_INVENTORY_UNPARSED_WARNING=False
 # Modern ansible-core runs modules on Python 3.12; its DNF helper can use the
 # older system interpreter for the distribution's DNF bindings.
 args+=(
-	-e ansible_python_interpreter=/usr/bin/python3.12
+	-e "ansible_python_interpreter=${python}"
 	-e "mailserver_install_config_dir=${config_dir}"
 	-e "mailserver_install_has_files=${has_files}"
 )
@@ -215,7 +317,22 @@ if [ "${container}" = true ]; then
 	args+=(-e '{"mailserver_container": true}')
 fi
 
-ansible-playbook -i localhost, -c local "${args[@]}" \
+# The variable files are read on this machine (include_vars), the role and its
+# templates come from here too, and the tasks run on the target
+if [ "${remote}" = true ]; then
+	printf '[servers]\ntarget ansible_host=%s ansible_port=%s ansible_user=%s%s\n' \
+		"${host}" "${port}" "${user}" \
+		"${key:+ ansible_ssh_private_key_file=${key}}" \
+		>"${work}/inventory.ini"
+	run_args=(-i "${work}/inventory.ini")
+	if [ "${become}" = true ]; then
+		run_args+=(--become)
+	fi
+else
+	run_args=(-i localhost, -c local)
+fi
+
+ansible-playbook "${run_args[@]}" "${args[@]}" \
 	"${role_src}/install/playbook.yml"
 
 if [ "${remove_config}" = true ] && [ -d "${config_dir}" ]; then
