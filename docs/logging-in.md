@@ -9,11 +9,11 @@ The examples use the user `alice`, the main domain `example.org` (`mailserver_do
 
 Every user has three kinds of names:
 
-| Name | Example | Where it comes from | Use it for |
-| --- | --- | --- | --- |
-| Username (uid) | `alice` | `name` of the user, see [Usernames](../README.md#usernames) | WebDAV files, SSH and other system logins, the Apache login of PowerAdmin |
-| Primary address | `alice@example.org` | the username plus `mailserver_domain` | Webmail, calendar, address book, IMAP, SMTP, ActiveSync |
-| Alias | `alice@example.net` | `aliases` and `mail_domains` | Receiving mail |
+| Name            | Example             | Where it comes from                                         | Use it for                                                                 |
+| --------------- | ------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------- |
+| Username (uid)  | `alice`             | `name` of the user, see [Usernames](../README.md#usernames) | WebDAV files, SSH and other system logins, the Apache login of PowerAdmin  |
+| Primary address | `alice@example.org` | the username plus `mailserver_domain`                       | Webmail, calendar, address book, IMAP, SMTP, ActiveSync                    |
+| Alias           | `alice@example.net` | `aliases` and `mail_domains`                                | Receiving mail                                                             |
 
 There is one password per user (the `password` of the user). It is the same for the web interface, IMAP, SMTP, WebDAV and the system login.
 
@@ -27,19 +27,19 @@ The rules:
 
 ## Settings per service
 
-| Service | Address | Username | Notes |
-| --- | --- | --- | --- |
-| Webmail, calendar and address book (Roundcube) | `https://kolab.example.org/` | `alice@example.org` | Calendar and address book are parts of the webmail. Every custom domain has its own host name, for example `https://kolab.example.net/`; the login stays `alice@example.org` |
-| CalDAV and CardDAV (phones, Thunderbird, DAVx5) | `https://kolab.example.org/iRony/` | `alice@example.org` | The path is the one of the Kolab documentation (check) |
-| ActiveSync | server `kolab.example.org` | `alice@example.org` | The web server answers `/Microsoft-Server-ActiveSync` and the autodiscover paths |
-| IMAP | `mail.example.org`, port 993, SSL/TLS | `alice@example.org` | Cyrus IMAP (check the port in the firewall) |
-| SMTP submission | `mail.example.org`, port 465 (SSL/TLS) or 587 (STARTTLS) | `alice@example.org` | A login is required and the sender has to be your own address. Port 25 is only for other mail servers |
-| Kolab web admin | `https://kolab.example.org/kolab-webadmin` | `cn=Directory Manager` | The password is the one of the administrator user (`mailserver_admin_user`) (check the path) |
-| WebDAV files | `https://webdav.example.org/` | `alice` | LDAP login (the uid), not the address |
-| PowerAdmin (only with `public_dns: "yes"`) | `https://poweradmin.example.org/` | `alice`, then `admin` | Apache asks for the LDAP login of a member of the group Directory Administrators first, and only from the VPN. PowerAdmin then asks for `admin` with the password of the administrator user |
-| System login (SSH, sudo) | the server | `alice` | The account comes from LDAP through SSSD |
+| Service                                         | Address                                                  | Username               | Notes                                                                                                                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Webmail, calendar and address book (Roundcube)  | `https://kolab.example.org/`                             | `alice@example.org`    | Calendar and address book are parts of the webmail. Every custom domain has its own hostname, for example `https://kolab.example.net/`; the login stays `alice@example.org`                 |
+| CalDAV and CardDAV (phones, Thunderbird, DAVx5) | `https://kolab.example.org/iRony/`                       | `alice@example.org`    | The path is the one of the Kolab documentation (check)                                                                                                                                      |
+| ActiveSync                                      | server `kolab.example.org`                               | `alice@example.org`    | The web server answers `/Microsoft-Server-ActiveSync` and the autodiscover paths                                                                                                            |
+| IMAP                                            | `mail.example.org`, port 993, SSL/TLS                    | `alice@example.org`    | Cyrus IMAP (check the port in the firewall)                                                                                                                                                 |
+| SMTP submission                                 | `mail.example.org`, port 465 (SSL/TLS) or 587 (STARTTLS) | `alice@example.org`    | A login is required and the sender has to be your own address. Port 25 is only for other mail servers                                                                                       |
+| Kolab web admin                                 | `https://kolab.example.org/kolab-webadmin`               | `cn=Directory Manager` | The password is the one of the administrator user (`mailserver_admin_user`) (check the path)                                                                                                |
+| WebDAV files                                    | `https://webdav.example.org/`                            | `alice`                | LDAP login (the uid), not the address                                                                                                                                                       |
+| PowerAdmin (only with `public_dns: "yes"`)      | `https://poweradmin.example.org/`                        | `alice`, then `admin`  | Apache asks for the LDAP login of a member of the group Directory Administrators first, and only from the VPN. PowerAdmin then asks for `admin` with the password of the administrator user |
+| System login (SSH, sudo)                        | the server                                               | `alice`                | The account comes from LDAP through SSSD                                                                                                                                                    |
 
-The host names `mail`, `smtp` and `kolab` have to exist in DNS. With `public_dns: "yes"` the role creates them, otherwise you create them yourself.
+The hostnames `mail`, `smtp` and `kolab` have to exist in DNS. With `public_dns: "yes"` the role creates them, otherwise you create them yourself.
 The certificate covers `mailserver_domain`, the custom domains and their wildcards.
 
 ## The administrator
