@@ -1,7 +1,8 @@
 ---
 # Restores one service in tests/backups_functional.yml. The loop item is a pair:
 # item.0 is the definition of the service, item.1 the result that holds the
-# path of its newest archive in item.1.stdout.
+# path of its newest archive in item.1.stdout. The restored files are read on
+# the target (slurp), not with a lookup.
 - name: "Remove the sample files of {{ item.0.name }}"
   ansible.builtin.file:
     path: "{{ file }}"
@@ -24,10 +25,18 @@
     src: "{{ item.1.stdout }}"
     dest: /
     remote_src: true
-- name: "Check the restored files of {{ item.0.name }}"
-  ansible.builtin.assert:
-    that:
-      - "(marker ~ ' ' ~ item.0.name) in lookup('ansible.builtin.file', file)"
+- name: "Read the restored files of {{ item.0.name }}"
+  ansible.builtin.slurp:
+    src: "{{ file }}"
   loop: "{{ item.0.files }}"
   loop_control:
     loop_var: file
+  register: restored_files
+- name: "Check the restored files of {{ item.0.name }}"
+  ansible.builtin.assert:
+    that:
+      - "(marker ~ ' ' ~ item.0.name) in (restored.content | b64decode)"
+  loop: "{{ restored_files.results }}"
+  loop_control:
+    loop_var: restored
+    label: "{{ restored.file }}"

@@ -13,8 +13,10 @@
 # the data path and both paths. They must run before the restore with the
 # default of the switch: that run sets the <name>_backup_path facts, which
 # last for the rest of the play and would restore the Cyrus data in every case.
-# MariaDB and LDAP are not covered here (they need real servers). Never run
-# this on a real server: it writes to /etc, /var and /home. Run it as root:
+# MariaDB and LDAP are not covered here (they need real servers). The checks
+# read the files on the target (not with a lookup, which reads on the machine
+# that runs Ansible), so the test also works over ssh. Never run this on a real
+# server: it writes to /etc, /var and /home. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local tests/restore_after_deploy.yml
 - name: Restore the data of the services after a simulated deploy
@@ -212,23 +214,37 @@
             mailserver_auto_restored | sort ==
             ['cyrus-imap-data', 'opendkim', 'postfix', 'ssl', 'vsftpd',
             'wg_vpn']
+    - name: Read the data files
+      ansible.builtin.slurp:
+        src: "{{ item.1 }}"
+      loop: "{{ data_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+      register: data_content
     - name: Check that the data files are back
       ansible.builtin.assert:
         that:
           - >-
-            (marker ~ ' ' ~ item.0.key) in
-            lookup('ansible.builtin.file', item.1)
-      loop: "{{ data_list }}"
+            (marker ~ ' ' ~ item.item.0.key) in
+            (item.content | b64decode)
+      loop: "{{ data_content.results }}"
       loop_control:
-        label: "{{ item.1 }}"
-    - name: Check that the configuration files stay as the deploy wrote them
-      ansible.builtin.assert:
-        that:
-          - "'deployed' in lookup('ansible.builtin.file', item.1)"
-          - "marker not in lookup('ansible.builtin.file', item.1)"
+        label: "{{ item.item.1 }}"
+    - name: Read the configuration files
+      ansible.builtin.slurp:
+        src: "{{ item.1 }}"
       loop: "{{ config_list }}"
       loop_control:
         label: "{{ item.1 }}"
+      register: config_content
+    - name: Check that the configuration files stay as the deploy wrote them
+      ansible.builtin.assert:
+        that:
+          - "'deployed' in (item.content | b64decode)"
+          - "marker not in (item.content | b64decode)"
+      loop: "{{ config_content.results }}"
+      loop_control:
+        label: "{{ item.item.1 }}"
     - name: Look for the state of the services after the restore
       # yamllint disable-line rule:line-length
       ansible.builtin.command: "systemctl is-active {{ item }}" # noqa command-instead-of-module

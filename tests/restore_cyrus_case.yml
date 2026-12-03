@@ -1,7 +1,8 @@
 ---
 # One case of the Cyrus restore conditions. Included by
 # tests/restore_after_deploy.yml with restore_case (name, config, data).
-# The automatic restore is off, so only the paths set here are restored.
+# The automatic restore is off, so only the paths set here are restored. The
+# files are read on the target (slurp), not with a lookup.
 - name: "Reset the Cyrus files: {{ restore_case.name }}"
   ansible.builtin.copy:
     dest: "{{ item }}"
@@ -49,13 +50,20 @@
   ansible.builtin.assert:
     that:
       - mailserver_auto_restored == []
+- name: "Read the Cyrus config files: {{ restore_case.name }}"
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: "{{ config_files['cyrus-imap'] }}"
+  register: cyrus_config_content
 - name: "Check the Cyrus config files: {{ restore_case.name }}"
   ansible.builtin.assert:
     that:
       - >-
-        (restore_case.config and (marker ~ ' cyrus-imap') in lookup('ansible.builtin.file', item))
-        or (not restore_case.config and 'deployed' in lookup('ansible.builtin.file', item))
-  loop: "{{ config_files['cyrus-imap'] }}"
+        (restore_case.config and (marker ~ ' cyrus-imap') in (item.content | b64decode))
+        or (not restore_case.config and 'deployed' in (item.content | b64decode))
+  loop: "{{ cyrus_config_content.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 - name: "Look for the Cyrus data files: {{ restore_case.name }}"
   ansible.builtin.stat:
     path: "{{ item }}"
