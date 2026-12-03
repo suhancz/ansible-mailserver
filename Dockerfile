@@ -4,6 +4,8 @@
 # so the container is configured exactly like a server. See docs/container.md.
 # checkov:skip=CKV_DOCKER_7: the role targets the current AlmaLinux 8; the tooling it installs is not pinned either, and CI rebuilds the image on every run
 # checkov:skip=CKV_DOCKER_3: systemd runs as PID 1 and needs root; the services of the role drop their privileges themselves
+# The base image is the current AlmaLinux 8 init image on purpose (see the Checkov skips above)
+# hadolint ignore=DL3007
 FROM quay.io/almalinuxorg/8-init:latest
 
 ENV container=docker
@@ -31,7 +33,7 @@ EXPOSE 25 465 587 143 993 110 995 4190 80 443 21 53/tcp 53/udp 25472/udp
 
 # Healthy when the first-start configuration is done and the main services run
 HEALTHCHECK --start-period=90m --interval=60s --timeout=20s \
-  CMD systemctl is-active --quiet mailserver-converge.service postfix cyrus-imapd httpd mariadb
+  CMD ["systemctl", "is-active", "--quiet", "mailserver-converge.service", "postfix", "cyrus-imapd", "httpd", "mariadb"]
 
 # systemd shuts down on SIGRTMIN+3, not on SIGTERM
 STOPSIGNAL SIGRTMIN+3
