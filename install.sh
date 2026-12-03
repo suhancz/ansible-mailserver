@@ -229,6 +229,9 @@ bootstrap_target() {
 	if [ "${become}" = true ]; then
 		sudo_cmd='sudo -n '
 	fi
+	# The command is put together on this machine on purpose: sudo_cmd is
+	# known here and is part of the text that runs on the target
+	# shellcheck disable=SC2029
 	ssh "${ssh_args[@]}" "${user}@${host}" \
 		"${sudo_cmd}dnf -y install python3.12 python3.12-pip tar bzip2 findutils && ${sudo_cmd}python3.12 -m pip install --no-cache-dir --upgrade Unidecode"
 }
@@ -360,7 +363,8 @@ if [ "${remote}" = true ]; then
 		run_args+=(--become)
 	fi
 else
-	run_args=(-i localhost, -c local)
+	# The comma makes Ansible read the text as a list of hosts, not as a file
+	run_args=(-i "localhost," -c local)
 fi
 
 ansible-playbook "${run_args[@]}" "${args[@]}" \

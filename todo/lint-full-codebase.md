@@ -4,7 +4,7 @@
 
 [Full-codebase run 46641725734](https://github.com/suhancz/ansible-mailserver/actions/runs/46641725734) on `25dffd2`: 213 worker runs, seven failed. The three target paths were present in worker commands; shared exit codes do not indicate findings on each input file.
 
-- [ ] Codespell (65): `templates/amavisd/amavisd.conf.j2` reports `shs`, `optin`, `SAV`, `currupted`, and `sav`; the same findings appear under `tests/roles/ansible-mailserver/`. Start with the unambiguous `currupted` typo after checking its context; review the other tokens before editing or allowing them.
+- [ ] Codespell (65): `templates/amavisd/amavisd.conf.j2` reports five findings (the words are in the log of the run), and the same findings appear under `tests/roles/ansible-mailserver/`. Start with the unambiguous typo after checking its context; review the other tokens before editing or allowing them.
 - [ ] Black (1): format `templates/dyndns/dynamic_dns_client.py.j2` without changing the rendered Python behavior.
 - [ ] isort (1): put standard-library imports before `requests` in the same Python template.
 - [ ] Pylint (28): address line length, docstrings, naming, import order, resolver callback arguments, and duplicate helpers in `tests/test_check_links.py` and `tests/test_split_lint_log.py`.
