@@ -1,4 +1,4 @@
-# shellcheck shell=bash
+#!/bin/bash
 # Deploys the role in a container built from the Dockerfile, removes the
 # container and starts a new one on the same volumes, and checks the services
 # and the data after both starts (job "Deployment in a container" of
