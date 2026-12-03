@@ -2,6 +2,8 @@
 # systemd as PID 1, Ansible and this role. The services themselves are installed
 # and configured by the role when the container starts (docker/mailserver-converge.sh),
 # so the container is configured exactly like a server. See docs/container.md.
+# checkov:skip=CKV_DOCKER_7: the role targets the current AlmaLinux 8; the tooling it installs is not pinned either, and CI rebuilds the image on every run
+# checkov:skip=CKV_DOCKER_3: systemd runs as PID 1 and needs root; the services of the role drop their privileges themselves
 FROM quay.io/almalinuxorg/8-init:latest
 
 ENV container=docker
