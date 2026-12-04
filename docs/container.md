@@ -86,7 +86,7 @@ The role writes these files again at every run, but they also contain secrets th
 
 ## Tests
 
-The systemd tests of the role run in containers of the same kind. The CI job _Deployment in a container_ builds this image, deploys the test variables ([extra_vars.json](../tests/extra_vars.json) as a file, plus `MAILSERVER_EXTRA_VARS` in the environment), so it also runs `install.sh`, checks that the input is not reachable after the setup, recreates the container on the same volumes and checks the services and the data. It is not blocking yet and has not passed yet.
+The systemd tests of the role run in containers of the same kind. The CI job _Deployment in a container_ builds this image, deploys the test variables ([extra_vars.yml](../tests/extra_vars.yml) as a file, plus `MAILSERVER_EXTRA_VARS` in the environment), so it also runs `install.sh`, checks that the input is not reachable after the setup, recreates the container on the same volumes and checks the services and the data. It is not blocking yet and has not passed yet.
 
 ## Not yet adapted
 
