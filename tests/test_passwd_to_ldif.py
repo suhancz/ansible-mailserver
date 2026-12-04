@@ -12,6 +12,7 @@ SCRIPT = (
     / "passwd_to_ldif.py"
 )
 SPEC = importlib.util.spec_from_file_location("passwd_to_ldif", SCRIPT)
+assert SPEC is not None and SPEC.loader is not None
 MODULE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(MODULE)
 
@@ -57,8 +58,7 @@ class ConvertTest(unittest.TestCase):
         for block in ldif.split("\n\n"):
             if block.startswith("dn: uid=" + user + ","):
                 return block.splitlines()
-        self.fail("no entry for " + user)
-        return []
+        raise AssertionError("no entry for " + user)
 
     def test_user_with_shadow(self):
         """A normal user gets names, phones, mail and the shadow data."""

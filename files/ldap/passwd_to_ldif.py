@@ -141,10 +141,10 @@ def mail_lines(user, options):
     """Return the LDIF lines of the mail address and the mail routing."""
     lines = []
     if options.mail_domain:
-        lines.append("mail: {}@{}".format(user, options.mail_domain))
+        lines.append(f"mail: {user}@{options.mail_domain}")
     if options.mail_host:
         lines += [
-            "mailRoutingAddress: {}@{}".format(user, options.mail_host),
+            f"mailRoutingAddress: {user}@{options.mail_host}",
             "mailHost: " + options.mail_host,
             "objectClass: inetLocalMailRecipient",
         ]
@@ -166,7 +166,7 @@ def user_lines(fields, options, shadow):
     user, password, uid, gid, gecos, homedir, shell = fields[:7]
     common_name, given_name, surname = name_parts(user, gecos)
     lines = [
-        "dn: uid={},{},{}".format(user, options.people_ou, options.base_dn),
+        f"dn: uid={user},{options.people_ou},{options.base_dn}",
         "uid: " + user,
         "cn: " + common_name,
     ]

@@ -576,7 +576,10 @@
   loop:
     - CentOS-Base.repo
     - epel-el7.repo
+# A container cannot load kernel modules or reboot: the container runtime and
+# the host do that (docs/container.md)
 - name: Enable WireGuard kernel module
+  when: not (mailserver_container | default(false) | bool)
   tags: wireguard
   block:
     - name: Load the WireGuard kernel module
