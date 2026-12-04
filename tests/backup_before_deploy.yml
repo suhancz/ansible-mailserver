@@ -3,12 +3,14 @@
 # stops them (tasks/backups/backup_before_deploy.yml). It runs in a container
 # with systemd as PID 1 (job "Backup and stop before a deploy" of
 # .github/workflows/tests.yml) and uses the role from ANSIBLE_ROLES_PATH.
-# Three cases run in this order: a machine without any of the services (nothing
-# happens), a machine with the services (every service is backed up, the units
-# are stopped, no *_backup_path variable is set) and a failing backup (the run
-# stops before any service is stopped). MariaDB and LDAP are not covered here
-# (they need real servers). Never run this on a real server: it writes to /etc
-# and /var. Run it as root:
+# Four cases run in this order: a machine without any of the services (nothing
+# happens), a machine with the data of services but without their units
+# (nothing happens: the backup services require the units), a machine with the
+# services (every service is backed up, the units are stopped, no
+# *_backup_path variable is set) and a failing backup (the run stops before any
+# service is stopped). MariaDB and LDAP are not covered here (they need real
+# servers). Never run this on a real server: it writes to /etc and /var. Run it
+# as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local tests/backup_before_deploy.yml
 - name: Back up and stop the existing services before the changes
@@ -33,6 +35,10 @@
       - vsftpd
       - pdns
       - wg_vpn
+    orphan_data:
+      - /etc/opendkim
+      - /var/lib/imap
+      - /var/lib/mysql
     sample_files:
       postfix:
         - /etc/postfix/main.cf
@@ -73,6 +79,32 @@
           - not mailserver_backup_created
           - mailserver_backup_archives | length == 0
           - not fresh_unit.stat.exists
+    - name: Create the data of services whose units are not installed
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: u=rwx,go=rx
+      loop: "{{ orphan_data }}"
+    - name: Run the step on a machine with the data but without the units
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backups/backup_before_deploy.yml
+    - name: Look for the backup service of opendkim
+      ansible.builtin.stat:
+        path: /etc/systemd/system/opendkim-backup.service
+      register: orphan_unit
+    - name: Check that services without a unit are not backed up
+      ansible.builtin.assert:
+        that:
+          - mailserver_existing_services | length == 0
+          - not mailserver_backup_created
+          - mailserver_backup_archives | length == 0
+          - not orphan_unit.stat.exists
+    - name: Remove the data of the services without a unit
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ orphan_data }}"
     - name: Install a dummy service for every unit
       ansible.builtin.copy:
         dest: "/etc/systemd/system/{{ item }}.service"

@@ -3,9 +3,14 @@
 # changes anything, then stops them. Imported at the start of tasks/main.yml
 # with the tag always. It sets:
 #   mailserver_existing_services  the entries of backup_predeploy_services whose
-#                                 data exists on the machine
+#                                 data exists on the machine and whose unit is
+#                                 installed (an entry without a unit counts
+#                                 when its data exists)
 #   mailserver_backup_archives    name of the service -> path of its new backup
 #   mailserver_backup_created     true once every backup succeeded
+# A service with data but without its unit (a new container on volumes with old
+# data, a removed package) is not backed up: its backup service requires the
+# unit and would not start, and there is nothing to stop yet.
 # A failing backup stops the run before anything is stopped or changed.
 # mailserver_backup_before_deploy (default true) switches the step off. The
 # backups are restored by restore.yml of this directory at the end of the run.
@@ -20,11 +25,22 @@
   loop_control:
     label: "{{ item.name }}"
   register: backup_detect
+- name: Look for the unit of the services that have data
+  ansible.builtin.command: >- # noqa command-instead-of-module
+    {{ ('systemctl cat ' ~ item.item.unit ~ '.service')
+    if item.item.unit is defined else 'true' }}
+  changed_when: false
+  failed_when: false
+  when: item.stat.exists
+  loop: "{{ backup_detect.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: backup_unit
 - name: Note the services that exist on the machine
   ansible.builtin.set_fact:
     mailserver_existing_services: >-
-      {{ backup_detect.results | selectattr('stat.exists') |
-      map(attribute='item') | list }}
+      {{ backup_unit.results | selectattr('item.stat.exists') |
+      selectattr('rc', 'equalto', 0) | map(attribute='item.item') | list }}
     mailserver_backup_archives: {}
     mailserver_backup_created: false
 - name: Back up the existing services and take them offline

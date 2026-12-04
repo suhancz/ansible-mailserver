@@ -487,6 +487,18 @@ jobs:
       - name: Build the image
         shell: bash
         run: docker build -t ansible-mailserver:ci .
+      - name: Note the disk space after the build
+        shell: bash
+        # The sizes decide whether a second container started from a committed
+        # image fits on the 14 GB disk of a standard runner; the report puts
+        # this text at the top of the log
+        run: |
+          mkdir -p result
+          {
+            echo '--- after the build of the image ---'
+            df -h /
+            docker system df
+          } > result/disk.log 2>&1
       - name: Deploy, recreate the container on its volumes and check the data
         id: deploy
         shell: bash
@@ -497,6 +509,19 @@ jobs:
           set -o pipefail
           mkdir -p result
           bash tests/container_deploy.sh 2>&1 | tee result/full.log
+      - name: Note the disk space after the deployment
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          {
+            echo '--- after the deployment ---'
+            df -h /
+            docker system df
+            docker image ls
+            docker exec testhost df -h / || true
+            docker exec testhost du -xsh /usr /var /opt /home || true
+          } >> result/disk.log 2>&1
       - name: Add the journal of the container to the log
         if: ${{ always() }}
         shell: bash
@@ -527,6 +552,9 @@ jobs:
             echo 'masking failed, log withheld' > result/masked.log
           fi
           {
+            echo '=== Disk space and image sizes ==='
+            cat result/disk.log || true
+            echo
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
               -e 'Error:' -e 'mailserver-converge' -e 'survived' \
