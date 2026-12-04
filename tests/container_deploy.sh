@@ -3,15 +3,17 @@
 # container and starts a new one on the same volumes, and checks the services
 # and the data after both starts (job "Deployment in a container" of
 # .github/workflows/tests.yml). Never run this on a real server. Run it from the
-# root of the repository, with Docker and jq, after building the image:
+# root of the repository, with Docker, after building the image:
 #   docker build -t ansible-mailserver:ci . && bash tests/container_deploy.sh
 set -euo pipefail
 
 image=ansible-mailserver:ci
 name=testhost
 wait_minutes=60
-host="$(jq -r '.mailserver_hostname + "." + .mailserver_domain' \
-	tests/extra_vars.json)"
+vars_file=tests/extra_vars.yml
+# The two values are plain scalars on one line of the file
+host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
+host="${host}.$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
 
 # The directories of docs/container.md that have to be persistent
 paths=(
@@ -94,7 +96,7 @@ markers=(
 )
 
 mkdir -p config
-cp tests/extra_vars.json config/vars.yml
+cp "${vars_file}" config/vars.yml
 
 start_container
 wait_converged
