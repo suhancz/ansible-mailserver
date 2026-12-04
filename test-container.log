@@ -1,539 +1,540 @@
-result of the container deployment: failure (not blocking yet)
-tested commit: 40a0f712b9081057870029f54afbcab9222c4b8a
+result of all tests: success
+tested commit: 9309ba6e559a6ba81433e2ef389b18a9a5078409
 branch: feature/kolab
-event: push
-run: https://github.com/suhancz/ansible-mailserver/actions/runs/47329559298
+event: pull_request
+run: https://github.com/suhancz/ansible-mailserver/actions/runs/47328607012
 
 === Excerpt: failures and recap ===
-136:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=mariadb)
-137:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Note the services that exist on the machine] ********
-138:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost]
-139:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create the MariaDB backup option file] **************
-142:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: changed: [localhost]
-143:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Load the list of the tarball backup services] *******
-144:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost]
-145:Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Install the incremental backup script] **************
-148:Dec 04 11:57:18 testhost.example.test mailserver-converge[75]: changed: [localhost]
-149:Dec 04 11:57:18 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create systemd tarball backup services] *************
-168:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-169:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-170:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-171:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-172:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-173:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-174:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-175:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-176:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-177:Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create systemd backup services] *********************
-184:Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-185:Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-186:Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-187:Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create systemd backup timers] ***********************
-212:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-213:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-214:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-215:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-216:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-217:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-218:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-219:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-220:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-221:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-222:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-223:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-224:Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Ensure systemd is aware of the backup services] *****
-237:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=mariadb)
-238:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=ldap)
-239:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=opendkim)
-240:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=opendmarc)
-241:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=vsftpd)
-242:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=ssl)
-243:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=kolab)
-244:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=cyrus-imap)
-245:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=cyrus-imap-data)
-246:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=postfix)
-247:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=pdns)
-248:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=wg_vpn)
-249:Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Enable the backup timers] ***************************
-262:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-263:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-264:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-265:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-266:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-267:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-268:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-269:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-270:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-271:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-272:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-273:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-274:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Mark the time before the backups] *******************
-276:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-277:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
-279:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-280:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
-289:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
-290:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
-291:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 47         state: touch
-292:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 48         mode: u=rw,go=
-293:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 49     - name: Run the backup service of every existing service
-294:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]:          ^ column 7
-295:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:00.006436", "end": "2026-12-04 11:57:35.616381", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.609945", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
-296:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006211", "end": "2026-12-04 11:57:35.801530", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.795319", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
-297:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.006058", "end": "2026-12-04 11:57:35.988111", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.982053", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
-298:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:00.006272", "end": "2026-12-04 11:57:36.172088", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.165816", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
-299:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.006039", "end": "2026-12-04 11:57:36.354409", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.348370", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
-300:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-301:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-302:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.005936", "end": "2026-12-04 11:57:36.941128", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.935192", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
-303:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: PLAY RECAP *********************************************************************
-304:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
-305:Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-306:Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
-346:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-347:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-348:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-349:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-350:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-351:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-352:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-353:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-354:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-355:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-356:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-357:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-358:Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Mark the time before the backups] *******************
-360:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-361:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
-363:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-364:Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
-387:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
-388:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
-389:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 47         state: touch
-390:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 48         mode: u=rw,go=
-391:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 49     - name: Run the backup service of every existing service
-392:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]:          ^ column 7
-393:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:00.006436", "end": "2026-12-04 11:57:35.616381", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.609945", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
-394:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006211", "end": "2026-12-04 11:57:35.801530", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.795319", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
-395:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.006058", "end": "2026-12-04 11:57:35.988111", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.982053", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
-396:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:00.006272", "end": "2026-12-04 11:57:36.172088", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.165816", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
-397:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.006039", "end": "2026-12-04 11:57:36.354409", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.348370", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
-398:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-399:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-400:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.005936", "end": "2026-12-04 11:57:36.941128", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.935192", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
-401:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: PLAY RECAP *********************************************************************
-402:Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
-403:Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-404:Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+137:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=mariadb)
+138:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Note the services that exist on the machine] ********
+139:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost]
+140:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create the MariaDB backup option file] **************
+143:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: changed: [localhost]
+144:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Load the list of the tarball backup services] *******
+145:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost]
+146:Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Install the incremental backup script] **************
+149:Dec 04 11:51:28 testhost.example.test mailserver-converge[74]: changed: [localhost]
+150:Dec 04 11:51:28 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create systemd tarball backup services] *************
+169:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+170:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+171:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+172:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+173:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+174:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+175:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+176:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+177:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+178:Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create systemd backup services] *********************
+185:Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+186:Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+187:Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+188:Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create systemd backup timers] ***********************
+213:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+214:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+215:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+216:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+217:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+218:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+219:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+220:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+221:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+222:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+223:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+224:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+225:Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Ensure systemd is aware of the backup services] *****
+238:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=mariadb)
+239:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=ldap)
+240:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=opendkim)
+241:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=opendmarc)
+242:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=vsftpd)
+243:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=ssl)
+244:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=kolab)
+245:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=cyrus-imap)
+246:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=cyrus-imap-data)
+247:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=postfix)
+248:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=pdns)
+249:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=wg_vpn)
+250:Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Enable the backup timers] ***************************
+263:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+264:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+265:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+266:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+267:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+268:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+269:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+270:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+271:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+272:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+273:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+274:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+275:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Mark the time before the backups] *******************
+277:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+278:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
+280:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+281:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
+290:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+291:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
+292:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 47         state: touch
+293:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 48         mode: u=rw,go=
+294:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 49     - name: Run the backup service of every existing service
+295:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]:          ^ column 7
+296:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:01.008197", "end": "2026-12-04 11:51:51.161128", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:50.152931", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
+297:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006924", "end": "2026-12-04 11:51:51.392838", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.385914", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
+298:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.007100", "end": "2026-12-04 11:51:51.623117", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.616017", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
+299:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:01.008095", "end": "2026-12-04 11:51:52.853412", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.845317", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
+300:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.007144", "end": "2026-12-04 11:51:53.082204", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.075060", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
+301:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+302:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+303:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.007273", "end": "2026-12-04 11:51:53.809587", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.802314", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
+304:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: PLAY RECAP *********************************************************************
+305:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
+306:Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+307:Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+347:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+348:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+349:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+350:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+351:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+352:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+353:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+354:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+355:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+356:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+357:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+358:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+359:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Mark the time before the backups] *******************
+361:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+362:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
+364:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+365:Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
+388:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+389:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
+390:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 47         state: touch
+391:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 48         mode: u=rw,go=
+392:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 49     - name: Run the backup service of every existing service
+393:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]:          ^ column 7
+394:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:01.008197", "end": "2026-12-04 11:51:51.161128", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:50.152931", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
+395:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006924", "end": "2026-12-04 11:51:51.392838", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.385914", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
+396:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.007100", "end": "2026-12-04 11:51:51.623117", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.616017", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
+397:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:01.008095", "end": "2026-12-04 11:51:52.853412", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.845317", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
+398:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.007144", "end": "2026-12-04 11:51:53.082204", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.075060", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
+399:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+400:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+401:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.007273", "end": "2026-12-04 11:51:53.809587", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.802314", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
+402:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: PLAY RECAP *********************************************************************
+403:Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
+404:Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+405:Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
 
 === Full log (masked) ===
-9963ceba24e1f48049393898caf65c12d9127b91e37b0702b83fe4c6a4230022
+5115d67d80e0e867b50a75d76bc28f62d4f96f054feaee1895d476555f8aa791
 mailserver-converge.service: inactive
+mailserver-converge.service: activating
 mailserver-converge.service: activating
 mailserver-converge.service: failed
 
 === mailserver-converge.service (last 300 lines) ===
--- Logs begin at Fri 2026-12-04 11:56:44 UTC, end at Fri 2026-12-04 11:57:37 UTC. --
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:         "vpn": [
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:             {
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:                 "name": "Laptop"
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:             },
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:             {
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:                 "name": "Phone"
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:             }
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:         ]
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:     }
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]: }
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=Ágnes) => {
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:     "ansible_loop_var": "user_item",
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:     "changed": false,
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:     "msg": "All assertions passed",
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:     "user_item": {
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:         "firstname": "Ágnes",
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:         "password": "***",
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:         "surname": "Kovács"
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]:     }
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]: }
-Dec 04 11:56:46 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Install the EPEL repository] ************************
-Dec 04 11:56:47 testhost.example.test ansible-ansible.legacy.dnf[156]: Invoked with name=['epel-release'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
-Dec 04 11:57:07 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:07 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Install the Unidecode package] **********************
-Dec 04 11:57:07 testhost.example.test ansible-ansible.legacy.dnf[239]: Invoked with name=['python3-unidecode'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=alice)
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=Ágnes)
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Start with an empty list of users with effective names] ***
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Derive effective usernames] *************************
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=alice)
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=Ágnes)
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Check that the usernames are valid POSIX names] *****
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=alice) => {
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "ansible_loop_var": "user_item",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "changed": false,
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "msg": "All assertions passed",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "user_item": {
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "aliases": [
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             "***@***",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             "***@***",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             "***@***",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             "***@***"
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         ],
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "display_name": "Alice Example",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "firstname": "Alice",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "imap_dedup": true,
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "name": "alice",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "name_input": "alice",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "password": "***",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "surname": "Example",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "vpn": [
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             {
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:                 "name": "Laptop"
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             },
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             {
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:                 "name": "Phone"
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:             }
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         ]
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     }
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: }
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=agnes) => {
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "ansible_loop_var": "user_item",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "changed": false,
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "msg": "All assertions passed",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "user_item": {
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "firstname": "Ágnes",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "name": "agnes",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "name_input": "",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "password": "***",
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:         "surname": "Kovács"
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     }
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: }
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Check that no two users share a username] ***********
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost] => {
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "changed": false,
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]:     "msg": "All assertions passed"
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: }
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Use the users with effective names from now on] *****
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:14 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=Alice)
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=Example)
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=Ágnes)
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=Kovács)
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Remember the converted names] ***********************
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Work out the addresses and display names of every user] ***
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Check that no address belongs to two users] *********
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost] => {
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]:     "changed": false,
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]:     "msg": "All assertions passed"
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: }
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Use the domains of mail_domains as custom domains] ***
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: skipping: [localhost]
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Generate passwords if they don't exist yet] *********
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Load the lists of the backup services] **************
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:15 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Look for the data of the services that are backed up] ***
-Dec 04 11:57:15 testhost.example.test ansible-ansible.builtin.stat[418]: Invoked with path=/etc/postfix follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:15 testhost.example.test ansible-ansible.builtin.stat[430]: Invoked with path=/etc/imapd.conf follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:15 testhost.example.test ansible-ansible.builtin.stat[442]: Invoked with path=/var/lib/imap follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:15 testhost.example.test ansible-ansible.builtin.stat[454]: Invoked with path=/etc/opendmarc follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:16 testhost.example.test ansible-ansible.builtin.stat[466]: Invoked with path=/etc/opendkim follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:16 testhost.example.test ansible-ansible.builtin.stat[478]: Invoked with path=/etc/vsftpd follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:16 testhost.example.test ansible-ansible.builtin.stat[490]: Invoked with path=/etc/pdns follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:16 testhost.example.test ansible-ansible.builtin.stat[502]: Invoked with path=/etc/wireguard follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:16 testhost.example.test ansible-ansible.builtin.stat[514]: Invoked with path=/etc/kolab follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:16 testhost.example.test ansible-ansible.builtin.stat[526]: Invoked with path=/etc/letsencrypt follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:17 testhost.example.test ansible-ansible.builtin.stat[538]: Invoked with path=/etc/dirsrv/slapd-testhost follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:17 testhost.example.test ansible-ansible.builtin.stat[550]: Invoked with path=/var/lib/mysql follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=postfix)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=cyrus-imap)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=cyrus-imap-data)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=opendmarc)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=opendkim)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=vsftpd)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=pdns)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=wg_vpn)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=kolab)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=ssl)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=ldap)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=mariadb)
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Note the services that exist on the machine] ********
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create the MariaDB backup option file] **************
-Dec 04 11:57:17 testhost.example.test ansible-ansible.legacy.stat[566]: Invoked with path=/etc/mariabackup.cnf follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:17 testhost.example.test ansible-ansible.legacy.copy[569]: Invoked with dest=/etc/mariabackup.cnf group=root mode=u=rw,go= owner=root src=/root/.ansible/tmp/ansible-tmp-1796385437.4291487-555-77110015067241/.source.cnf _original_basename=.9_h1tv27 follow=False checksum=9f62aafa228b2aae6f075503444cf59718af6631 backup=False force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Load the list of the tarball backup services] *******
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: ok: [localhost]
-Dec 04 11:57:17 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Install the incremental backup script] **************
-Dec 04 11:57:18 testhost.example.test ansible-ansible.legacy.stat[585]: Invoked with path=/usr/local/sbin/mailserver-incremental-backup follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:18 testhost.example.test ansible-ansible.legacy.copy[588]: Invoked with dest=/usr/local/sbin/mailserver-incremental-backup group=root mode=u=rwx,go= owner=root src=/root/.ansible/tmp/ansible-tmp-1796385437.8920279-574-95097781203846/.source _original_basename=mailserver-incremental-backup.sh follow=False checksum=8391cd5232b780c987984e19154efad0f662568c backup=False force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:18 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:18 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create systemd tarball backup services] *************
-Dec 04 11:57:18 testhost.example.test ansible-ansible.legacy.stat[602]: Invoked with path=/etc/systemd/system/opendkim-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:18 testhost.example.test ansible-ansible.legacy.copy[605]: Invoked with backup=True dest=/etc/systemd/system/opendkim-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385438.262268-591-101758377387181/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=64f1efe487367e26d3420d671e82b63bdeb1b1da force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:18 testhost.example.test ansible-ansible.legacy.stat[617]: Invoked with path=/etc/systemd/system/opendmarc-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:18 testhost.example.test ansible-ansible.legacy.copy[620]: Invoked with backup=True dest=/etc/systemd/system/opendmarc-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385438.6174924-591-61178685782609/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=59f0463d87879f9ead69d45a1494bb207e2a59ba force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:19 testhost.example.test ansible-ansible.legacy.stat[632]: Invoked with path=/etc/systemd/system/kolab-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:19 testhost.example.test ansible-ansible.legacy.copy[635]: Invoked with backup=True dest=/etc/systemd/system/kolab-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385438.9670897-591-162483790081919/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=0a7c05cf566b65cd85f4db5b76acf220c21fa005 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:19 testhost.example.test ansible-ansible.legacy.stat[647]: Invoked with path=/etc/systemd/system/cyrus-imap-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:19 testhost.example.test ansible-ansible.legacy.copy[650]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385439.3150015-591-112357684323102/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=367b7d6e468aab902980b97de78c5b5a9c2edb19 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:19 testhost.example.test ansible-ansible.legacy.stat[662]: Invoked with path=/etc/systemd/system/cyrus-imap-data-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:19 testhost.example.test ansible-ansible.legacy.copy[665]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-data-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385439.6597347-591-253330578390121/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=0b0468ade94cd735826f29caa67bb09b01926720 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:20 testhost.example.test ansible-ansible.legacy.stat[683]: Invoked with path=/etc/systemd/system/postfix-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:20 testhost.example.test ansible-ansible.legacy.copy[686]: Invoked with backup=True dest=/etc/systemd/system/postfix-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385440.012951-591-207944894301454/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=a58eb644f0c4f5b7b48787a309b3d72b13f867be force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:20 testhost.example.test ansible-ansible.legacy.stat[698]: Invoked with path=/etc/systemd/system/ssl-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:20 testhost.example.test ansible-ansible.legacy.copy[701]: Invoked with backup=True dest=/etc/systemd/system/ssl-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385440.3630784-591-56027916275563/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=2674216410bc09c7f8a0158ffc7f9f5a1ba66e68 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:20 testhost.example.test ansible-ansible.legacy.stat[713]: Invoked with path=/etc/systemd/system/pdns-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:21 testhost.example.test ansible-ansible.legacy.copy[716]: Invoked with backup=True dest=/etc/systemd/system/pdns-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385440.7098227-591-141596413249563/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=b0c4c6fd6c0a05f83409eab879a596bdd55954a4 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:21 testhost.example.test ansible-ansible.legacy.stat[728]: Invoked with path=/etc/systemd/system/wg_vpn-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:21 testhost.example.test ansible-ansible.legacy.copy[731]: Invoked with backup=True dest=/etc/systemd/system/wg_vpn-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385441.0573723-591-80563913712340/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=368f634837600519a0feea3e20e4788f4b9bdd67 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-Dec 04 11:57:21 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create systemd backup services] *********************
-Dec 04 11:57:21 testhost.example.test ansible-ansible.legacy.stat[745]: Invoked with path=/etc/systemd/system/mariadb-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:21 testhost.example.test ansible-ansible.legacy.copy[748]: Invoked with backup=True dest=/etc/systemd/system/mariadb-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385441.4234803-734-257984176854548/.source.service follow=False _original_basename=mariadb-backup.service.j2 checksum=dd810981cc01e65d483d36c90a666488bdc8cbb9 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:21 testhost.example.test ansible-ansible.legacy.stat[760]: Invoked with path=/etc/systemd/system/ldap-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:22 testhost.example.test ansible-ansible.legacy.copy[763]: Invoked with backup=True dest=/etc/systemd/system/ldap-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385441.7731779-734-241632833592536/.source.service follow=False _original_basename=ldap-backup.service.j2 checksum=a392511aa5f73dc01173f48020172ea7a47ba9a5 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:22 testhost.example.test ansible-ansible.legacy.stat[775]: Invoked with path=/etc/systemd/system/vsftpd-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:22 testhost.example.test ansible-ansible.legacy.copy[778]: Invoked with backup=True dest=/etc/systemd/system/vsftpd-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385442.1194415-734-277440272168642/.source.service follow=False _original_basename=vsftpd-backup.service.j2 checksum=181a06267c66f80d9f366b79f2b53fa28acd2713 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-Dec 04 11:57:22 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Create systemd backup timers] ***********************
-Dec 04 11:57:22 testhost.example.test ansible-ansible.legacy.stat[792]: Invoked with path=/etc/systemd/system/mariadb-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:22 testhost.example.test ansible-ansible.legacy.copy[795]: Invoked with backup=True dest=/etc/systemd/system/mariadb-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385442.4845502-781-47851686711962/.source.timer follow=False _original_basename=backup.timer.j2 checksum=5359bfeff7ee3b3311ad2671cef84c265b9d8061 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:22 testhost.example.test ansible-ansible.legacy.stat[807]: Invoked with path=/etc/systemd/system/ldap-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:23 testhost.example.test ansible-ansible.legacy.copy[810]: Invoked with backup=True dest=/etc/systemd/system/ldap-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385442.8312426-781-81308033858145/.source.timer follow=False _original_basename=backup.timer.j2 checksum=0e5ce03d5d4a5ede7733f5e37c88a9654d2d4908 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:23 testhost.example.test ansible-ansible.legacy.stat[822]: Invoked with path=/etc/systemd/system/opendkim-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:23 testhost.example.test ansible-ansible.legacy.copy[825]: Invoked with backup=True dest=/etc/systemd/system/opendkim-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385443.1784205-781-193345129086111/.source.timer follow=False _original_basename=backup.timer.j2 checksum=840873705c937ebfb5fe27d7bd0ea1809a8b7e45 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:23 testhost.example.test ansible-ansible.legacy.stat[837]: Invoked with path=/etc/systemd/system/opendmarc-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:23 testhost.example.test ansible-ansible.legacy.copy[840]: Invoked with backup=True dest=/etc/systemd/system/opendmarc-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385443.5236452-781-72133417416605/.source.timer follow=False _original_basename=backup.timer.j2 checksum=ce566e909fcf67bb82f18ba6f0998d8ae35b875b force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:24 testhost.example.test ansible-ansible.legacy.stat[852]: Invoked with path=/etc/systemd/system/vsftpd-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:24 testhost.example.test ansible-ansible.legacy.copy[855]: Invoked with backup=True dest=/etc/systemd/system/vsftpd-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385443.8670733-781-234481177566318/.source.timer follow=False _original_basename=backup.timer.j2 checksum=4afd8a4d0364c8c6a363f3e06744a2557548bdff force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:24 testhost.example.test ansible-ansible.legacy.stat[867]: Invoked with path=/etc/systemd/system/ssl-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:24 testhost.example.test ansible-ansible.legacy.copy[870]: Invoked with backup=True dest=/etc/systemd/system/ssl-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385444.2133057-781-123448525118132/.source.timer follow=False _original_basename=backup.timer.j2 checksum=bd79d695d89c3e8185da770affab4571df74b60f force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:24 testhost.example.test ansible-ansible.legacy.stat[882]: Invoked with path=/etc/systemd/system/kolab-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:24 testhost.example.test ansible-ansible.legacy.copy[885]: Invoked with backup=True dest=/etc/systemd/system/kolab-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385444.5525088-781-115193428183869/.source.timer follow=False _original_basename=backup.timer.j2 checksum=62609e4aed2628683dd4bf5017aaa3b9f0a40d8a force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:25 testhost.example.test ansible-ansible.legacy.stat[897]: Invoked with path=/etc/systemd/system/cyrus-imap-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:25 testhost.example.test ansible-ansible.legacy.copy[906]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385444.8921525-781-225612945722998/.source.timer follow=False _original_basename=backup.timer.j2 checksum=0cf23be8e67a26546fb17e2655207b594da713f2 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:25 testhost.example.test ansible-ansible.legacy.stat[918]: Invoked with path=/etc/systemd/system/cyrus-imap-data-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:25 testhost.example.test ansible-ansible.legacy.copy[921]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-data-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385445.2365017-781-279056470720323/.source.timer follow=False _original_basename=backup.timer.j2 checksum=b8cce428dc4d6d9ad04d123e316f590ae270c379 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:25 testhost.example.test ansible-ansible.legacy.stat[933]: Invoked with path=/etc/systemd/system/postfix-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:25 testhost.example.test ansible-ansible.legacy.copy[936]: Invoked with backup=True dest=/etc/systemd/system/postfix-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385445.579317-781-33426304651669/.source.timer follow=False _original_basename=backup.timer.j2 checksum=c18b78f00191860a964b0fff4f8ad1888de5e903 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:26 testhost.example.test ansible-ansible.legacy.stat[948]: Invoked with path=/etc/systemd/system/pdns-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:26 testhost.example.test ansible-ansible.legacy.copy[951]: Invoked with backup=True dest=/etc/systemd/system/pdns-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385445.9228675-781-168669946628624/.source.timer follow=False _original_basename=backup.timer.j2 checksum=d3251f37d904a56a0ed32c033a92e03d4d2dc1f0 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:26 testhost.example.test ansible-ansible.legacy.stat[963]: Invoked with path=/etc/systemd/system/wg_vpn-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
-Dec 04 11:57:26 testhost.example.test ansible-ansible.legacy.copy[966]: Invoked with backup=True dest=/etc/systemd/system/wg_vpn-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385446.2638578-781-125349484766987/.source.timer follow=False _original_basename=backup.timer.j2 checksum=211e3b4e632b733baa87141e3a19f5e4a2ed6238 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-Dec 04 11:57:26 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Ensure systemd is aware of the backup services] *****
-Dec 04 11:57:27 testhost.example.test ansible-ansible.builtin.systemd_service[980]: Invoked with daemon_reload=True enabled=False name=mariadb-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:27 testhost.example.test ansible-ansible.builtin.systemd_service[1003]: Invoked with daemon_reload=True enabled=False name=ldap-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:27 testhost.example.test ansible-ansible.builtin.systemd_service[1026]: Invoked with daemon_reload=True enabled=False name=opendkim-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:27 testhost.example.test ansible-ansible.builtin.systemd_service[1049]: Invoked with daemon_reload=True enabled=False name=opendmarc-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:28 testhost.example.test ansible-ansible.builtin.systemd_service[1072]: Invoked with daemon_reload=True enabled=False name=vsftpd-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:28 testhost.example.test ansible-ansible.builtin.systemd_service[1095]: Invoked with daemon_reload=True enabled=False name=ssl-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:28 testhost.example.test ansible-ansible.builtin.systemd_service[1118]: Invoked with daemon_reload=True enabled=False name=kolab-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:29 testhost.example.test ansible-ansible.builtin.systemd_service[1141]: Invoked with daemon_reload=True enabled=False name=cyrus-imap-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:29 testhost.example.test ansible-ansible.builtin.systemd_service[1164]: Invoked with daemon_reload=True enabled=False name=cyrus-imap-data-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:29 testhost.example.test ansible-ansible.builtin.systemd_service[1187]: Invoked with daemon_reload=True enabled=False name=postfix-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:30 testhost.example.test ansible-ansible.builtin.systemd_service[1210]: Invoked with daemon_reload=True enabled=False name=pdns-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:30 testhost.example.test ansible-ansible.builtin.systemd_service[1239]: Invoked with daemon_reload=True enabled=False name=wg_vpn-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=mariadb)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=ldap)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=opendkim)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=opendmarc)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=vsftpd)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=ssl)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=kolab)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=cyrus-imap)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=cyrus-imap-data)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=postfix)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=pdns)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: ok: [localhost] => (item=wg_vpn)
-Dec 04 11:57:30 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Enable the backup timers] ***************************
-Dec 04 11:57:30 testhost.example.test ansible-ansible.builtin.systemd_service[1264]: Invoked with daemon_reload=True enabled=True name=mariadb-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:31 testhost.example.test ansible-ansible.builtin.systemd_service[1297]: Invoked with daemon_reload=True enabled=True name=ldap-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:31 testhost.example.test ansible-ansible.builtin.systemd_service[1330]: Invoked with daemon_reload=True enabled=True name=opendkim-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:31 testhost.example.test ansible-ansible.builtin.systemd_service[1363]: Invoked with daemon_reload=True enabled=True name=opendmarc-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:32 testhost.example.test ansible-ansible.builtin.systemd_service[1396]: Invoked with daemon_reload=True enabled=True name=vsftpd-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:32 testhost.example.test ansible-ansible.builtin.systemd_service[1429]: Invoked with daemon_reload=True enabled=True name=ssl-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:32 testhost.example.test ansible-ansible.builtin.systemd_service[1462]: Invoked with daemon_reload=True enabled=True name=kolab-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:33 testhost.example.test ansible-ansible.builtin.systemd_service[1495]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:33 testhost.example.test ansible-ansible.builtin.systemd_service[1528]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-data-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:34 testhost.example.test ansible-ansible.builtin.systemd_service[1561]: Invoked with daemon_reload=True enabled=True name=postfix-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:34 testhost.example.test ansible-ansible.builtin.systemd_service[1594]: Invoked with daemon_reload=True enabled=True name=pdns-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:34 testhost.example.test ansible-ansible.builtin.systemd_service[1627]: Invoked with daemon_reload=True enabled=True name=wg_vpn-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Mark the time before the backups] *******************
-Dec 04 11:57:35 testhost.example.test ansible-ansible.builtin.file[1662]: Invoked with access_time=now mode=u=rw,go= modification_time=now path=/run/mailserver-backup-stamp state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
-Dec 04 11:57:35 testhost.example.test ansible-ansible.builtin.file[1683]: Invoked with mode=u=rw,go= path=/run/mailserver-backup-force-full state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None modification_time=None access_time=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
-Dec 04 11:57:35 testhost.example.test ansible-ansible.legacy.command[1697]: Invoked with _raw_params=systemctl start postfix-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:35 testhost.example.test ansible-ansible.legacy.command[1710]: Invoked with _raw_params=systemctl start cyrus-imap-data-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:35 testhost.example.test ansible-ansible.legacy.command[1723]: Invoked with _raw_params=systemctl start opendmarc-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1736]: Invoked with _raw_params=systemctl start opendkim-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1749]: Invoked with _raw_params=systemctl start wg_vpn-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1762]: Invoked with _raw_params=systemctl start kolab-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1781]: Invoked with _raw_params=systemctl start ssl-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1800]: Invoked with _raw_params=systemctl start mariadb-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 47         state: touch
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 48         mode: u=rw,go=
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 49     - name: Run the backup service of every existing service
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]:          ^ column 7
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:00.006436", "end": "2026-12-04 11:57:35.616381", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.609945", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006211", "end": "2026-12-04 11:57:35.801530", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.795319", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.006058", "end": "2026-12-04 11:57:35.988111", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.982053", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:00.006272", "end": "2026-12-04 11:57:36.172088", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.165816", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.006039", "end": "2026-12-04 11:57:36.354409", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.348370", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.005936", "end": "2026-12-04 11:57:36.941128", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.935192", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: PLAY RECAP *********************************************************************
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
-Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
-Dec 04 11:57:37 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
+-- Logs begin at Fri 2026-12-04 11:50:37 UTC, end at Fri 2026-12-04 11:51:53 UTC. --
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:         "vpn": [
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:             {
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:                 "name": "Laptop"
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:             },
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:             {
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:                 "name": "Phone"
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:             }
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:         ]
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:     }
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]: }
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=Ágnes) => {
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:     "ansible_loop_var": "user_item",
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:     "changed": false,
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:     "msg": "All assertions passed",
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:     "user_item": {
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:         "firstname": "Ágnes",
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:         "password": "***",
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:         "surname": "Kovács"
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]:     }
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]: }
+Dec 04 11:50:42 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Install the EPEL repository] ************************
+Dec 04 11:50:42 testhost.example.test ansible-ansible.legacy.dnf[155]: Invoked with name=['epel-release'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
+Dec 04 11:51:10 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:10 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Install the Unidecode package] **********************
+Dec 04 11:51:10 testhost.example.test ansible-ansible.legacy.dnf[257]: Invoked with name=['python3-unidecode'] state=present allow_downgrade=False allowerasing=False autoremove=False bugfix=False cacheonly=False disable_gpg_check=False disable_plugin=[] disablerepo=[] download_only=False enable_plugin=[] enablerepo=[] exclude=[] installroot=/ install_weak_deps=True security=False skip_broken=False update_cache=False update_only=False validate_certs=True sslverify=True lock_timeout=30 use_backend=auto best=None conf_file=None disable_excludes=None download_dir=None list=None nobest=None releasever=None
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=alice)
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=Ágnes)
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Start with an empty list of users with effective names] ***
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Derive effective usernames] *************************
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=alice)
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=Ágnes)
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Check that the usernames are valid POSIX names] *****
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=alice) => {
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "ansible_loop_var": "user_item",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "changed": false,
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "msg": "All assertions passed",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "user_item": {
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "aliases": [
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             "***@***",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             "***@***",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             "***@***",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             "***@***"
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         ],
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "display_name": "Alice Example",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "firstname": "Alice",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "imap_dedup": true,
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "name": "alice",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "name_input": "alice",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "password": "***",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "surname": "Example",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "vpn": [
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             {
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:                 "name": "Laptop"
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             },
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             {
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:                 "name": "Phone"
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:             }
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         ]
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     }
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: }
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=agnes) => {
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "ansible_loop_var": "user_item",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "changed": false,
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "msg": "All assertions passed",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "user_item": {
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "firstname": "Ágnes",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "name": "agnes",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "name_input": "",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "password": "***",
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:         "surname": "Kovács"
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     }
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: }
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Check that no two users share a username] ***********
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost] => {
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "changed": false,
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]:     "msg": "All assertions passed"
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: }
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Use the users with effective names from now on] *****
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:23 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=Alice)
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=Example)
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=Ágnes)
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=Kovács)
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Remember the converted names] ***********************
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Work out the addresses and display names of every user] ***
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Check that no address belongs to two users] *********
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost] => {
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]:     "changed": false,
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]:     "msg": "All assertions passed"
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: }
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Use the domains of mail_domains as custom domains] ***
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: skipping: [localhost]
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Generate passwords if they don't exist yet] *********
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Load the lists of the backup services] **************
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:24 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Look for the data of the services that are backed up] ***
+Dec 04 11:51:24 testhost.example.test ansible-ansible.builtin.stat[434]: Invoked with path=/etc/postfix follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:24 testhost.example.test ansible-ansible.builtin.stat[446]: Invoked with path=/etc/imapd.conf follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:25 testhost.example.test ansible-ansible.builtin.stat[458]: Invoked with path=/var/lib/imap follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:25 testhost.example.test ansible-ansible.builtin.stat[470]: Invoked with path=/etc/opendmarc follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:25 testhost.example.test ansible-ansible.builtin.stat[482]: Invoked with path=/etc/opendkim follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:25 testhost.example.test ansible-ansible.builtin.stat[494]: Invoked with path=/etc/vsftpd follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:25 testhost.example.test ansible-ansible.builtin.stat[506]: Invoked with path=/etc/pdns follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:26 testhost.example.test ansible-ansible.builtin.stat[518]: Invoked with path=/etc/wireguard follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:26 testhost.example.test ansible-ansible.builtin.stat[530]: Invoked with path=/etc/kolab follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:26 testhost.example.test ansible-ansible.builtin.stat[542]: Invoked with path=/etc/letsencrypt follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:26 testhost.example.test ansible-ansible.builtin.stat[554]: Invoked with path=/etc/dirsrv/slapd-testhost follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:26 testhost.example.test ansible-ansible.builtin.stat[566]: Invoked with path=/var/lib/mysql follow=False get_checksum=True get_mime=True get_attributes=True get_selinux_context=False checksum_algorithm=sha1
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=postfix)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=cyrus-imap)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=cyrus-imap-data)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=opendmarc)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=opendkim)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=vsftpd)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=pdns)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=wg_vpn)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=kolab)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=ssl)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=ldap)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=mariadb)
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Note the services that exist on the machine] ********
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create the MariaDB backup option file] **************
+Dec 04 11:51:27 testhost.example.test ansible-ansible.legacy.stat[582]: Invoked with path=/etc/mariabackup.cnf follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:27 testhost.example.test ansible-ansible.legacy.copy[585]: Invoked with dest=/etc/mariabackup.cnf group=root mode=u=rw,go= owner=root src=/root/.ansible/tmp/ansible-tmp-1796385087.1004508-571-147308920862437/.source.cnf _original_basename=.db0k4bs0 follow=False checksum=7233040b88307d9692436f1c4d24dff7e7587415 backup=False force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Load the list of the tarball backup services] *******
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: ok: [localhost]
+Dec 04 11:51:27 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Install the incremental backup script] **************
+Dec 04 11:51:27 testhost.example.test ansible-ansible.legacy.stat[601]: Invoked with path=/usr/local/sbin/mailserver-incremental-backup follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:28 testhost.example.test ansible-ansible.legacy.copy[604]: Invoked with dest=/usr/local/sbin/mailserver-incremental-backup group=root mode=u=rwx,go= owner=root src=/root/.ansible/tmp/ansible-tmp-1796385087.680161-590-145064553891245/.source _original_basename=mailserver-incremental-backup.sh follow=False checksum=8391cd5232b780c987984e19154efad0f662568c backup=False force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:28 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:28 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create systemd tarball backup services] *************
+Dec 04 11:51:28 testhost.example.test ansible-ansible.legacy.stat[625]: Invoked with path=/etc/systemd/system/opendkim-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:28 testhost.example.test ansible-ansible.legacy.copy[628]: Invoked with backup=True dest=/etc/systemd/system/opendkim-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385088.1501572-607-138717294271198/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=64f1efe487367e26d3420d671e82b63bdeb1b1da force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:28 testhost.example.test ansible-ansible.legacy.stat[640]: Invoked with path=/etc/systemd/system/opendmarc-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:29 testhost.example.test ansible-ansible.legacy.copy[643]: Invoked with backup=True dest=/etc/systemd/system/opendmarc-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385088.6155505-607-145337669379922/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=59f0463d87879f9ead69d45a1494bb207e2a59ba force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:29 testhost.example.test ansible-ansible.legacy.stat[655]: Invoked with path=/etc/systemd/system/kolab-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:29 testhost.example.test ansible-ansible.legacy.copy[658]: Invoked with backup=True dest=/etc/systemd/system/kolab-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385089.0749433-607-211254235684745/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=0a7c05cf566b65cd85f4db5b76acf220c21fa005 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:29 testhost.example.test ansible-ansible.legacy.stat[670]: Invoked with path=/etc/systemd/system/cyrus-imap-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:29 testhost.example.test ansible-ansible.legacy.copy[673]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385089.5212905-607-204020832046215/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=367b7d6e468aab902980b97de78c5b5a9c2edb19 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:30 testhost.example.test ansible-ansible.legacy.stat[685]: Invoked with path=/etc/systemd/system/cyrus-imap-data-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:30 testhost.example.test ansible-ansible.legacy.copy[688]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-data-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385089.975094-607-23771959113300/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=0b0468ade94cd735826f29caa67bb09b01926720 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:30 testhost.example.test ansible-ansible.legacy.stat[700]: Invoked with path=/etc/systemd/system/postfix-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:30 testhost.example.test ansible-ansible.legacy.copy[703]: Invoked with backup=True dest=/etc/systemd/system/postfix-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385090.4114594-607-187398047215624/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=a58eb644f0c4f5b7b48787a309b3d72b13f867be force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:31 testhost.example.test ansible-ansible.legacy.stat[715]: Invoked with path=/etc/systemd/system/ssl-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:31 testhost.example.test ansible-ansible.legacy.copy[718]: Invoked with backup=True dest=/etc/systemd/system/ssl-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385090.8544014-607-187958536597984/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=2674216410bc09c7f8a0158ffc7f9f5a1ba66e68 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:31 testhost.example.test ansible-ansible.legacy.stat[730]: Invoked with path=/etc/systemd/system/pdns-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:31 testhost.example.test ansible-ansible.legacy.copy[733]: Invoked with backup=True dest=/etc/systemd/system/pdns-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385091.2872357-607-72871918019039/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=b0c4c6fd6c0a05f83409eab879a596bdd55954a4 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:31 testhost.example.test ansible-ansible.legacy.stat[745]: Invoked with path=/etc/systemd/system/wg_vpn-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:32 testhost.example.test ansible-ansible.legacy.copy[748]: Invoked with backup=True dest=/etc/systemd/system/wg_vpn-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385091.7313857-607-105415112705058/.source.service follow=False _original_basename=tarball-backup.service.j2 checksum=368f634837600519a0feea3e20e4788f4b9bdd67 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+Dec 04 11:51:32 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create systemd backup services] *********************
+Dec 04 11:51:32 testhost.example.test ansible-ansible.legacy.stat[762]: Invoked with path=/etc/systemd/system/mariadb-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:32 testhost.example.test ansible-ansible.legacy.copy[765]: Invoked with backup=True dest=/etc/systemd/system/mariadb-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385092.199921-751-83747824970466/.source.service follow=False _original_basename=mariadb-backup.service.j2 checksum=dd810981cc01e65d483d36c90a666488bdc8cbb9 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:32 testhost.example.test ansible-ansible.legacy.stat[777]: Invoked with path=/etc/systemd/system/ldap-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:33 testhost.example.test ansible-ansible.legacy.copy[780]: Invoked with backup=True dest=/etc/systemd/system/ldap-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385092.6377885-751-106176957816976/.source.service follow=False _original_basename=ldap-backup.service.j2 checksum=a392511aa5f73dc01173f48020172ea7a47ba9a5 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:33 testhost.example.test ansible-ansible.legacy.stat[792]: Invoked with path=/etc/systemd/system/vsftpd-backup.service follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:33 testhost.example.test ansible-ansible.legacy.copy[802]: Invoked with backup=True dest=/etc/systemd/system/vsftpd-backup.service group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385093.0732746-751-143926194640600/.source.service follow=False _original_basename=vsftpd-backup.service.j2 checksum=181a06267c66f80d9f366b79f2b53fa28acd2713 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+Dec 04 11:51:33 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Create systemd backup timers] ***********************
+Dec 04 11:51:33 testhost.example.test ansible-ansible.legacy.stat[816]: Invoked with path=/etc/systemd/system/mariadb-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:33 testhost.example.test ansible-ansible.legacy.copy[819]: Invoked with backup=True dest=/etc/systemd/system/mariadb-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385093.5400867-805-253605721793531/.source.timer follow=False _original_basename=backup.timer.j2 checksum=5359bfeff7ee3b3311ad2671cef84c265b9d8061 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:34 testhost.example.test ansible-ansible.legacy.stat[831]: Invoked with path=/etc/systemd/system/ldap-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:34 testhost.example.test ansible-ansible.legacy.copy[834]: Invoked with backup=True dest=/etc/systemd/system/ldap-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385093.9986937-805-108357412695484/.source.timer follow=False _original_basename=backup.timer.j2 checksum=0e5ce03d5d4a5ede7733f5e37c88a9654d2d4908 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:34 testhost.example.test ansible-ansible.legacy.stat[846]: Invoked with path=/etc/systemd/system/opendkim-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:34 testhost.example.test ansible-ansible.legacy.copy[849]: Invoked with backup=True dest=/etc/systemd/system/opendkim-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385094.4344292-805-90266165961424/.source.timer follow=False _original_basename=backup.timer.j2 checksum=840873705c937ebfb5fe27d7bd0ea1809a8b7e45 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:35 testhost.example.test ansible-ansible.legacy.stat[861]: Invoked with path=/etc/systemd/system/opendmarc-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:35 testhost.example.test ansible-ansible.legacy.copy[864]: Invoked with backup=True dest=/etc/systemd/system/opendmarc-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385094.881664-805-119868158355158/.source.timer follow=False _original_basename=backup.timer.j2 checksum=ce566e909fcf67bb82f18ba6f0998d8ae35b875b force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:35 testhost.example.test ansible-ansible.legacy.stat[876]: Invoked with path=/etc/systemd/system/vsftpd-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:35 testhost.example.test ansible-ansible.legacy.copy[879]: Invoked with backup=True dest=/etc/systemd/system/vsftpd-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385095.315547-805-56413844081349/.source.timer follow=False _original_basename=backup.timer.j2 checksum=4afd8a4d0364c8c6a363f3e06744a2557548bdff force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:35 testhost.example.test ansible-ansible.legacy.stat[891]: Invoked with path=/etc/systemd/system/ssl-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:36 testhost.example.test ansible-ansible.legacy.copy[894]: Invoked with backup=True dest=/etc/systemd/system/ssl-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385095.7548513-805-137166202370074/.source.timer follow=False _original_basename=backup.timer.j2 checksum=bd79d695d89c3e8185da770affab4571df74b60f force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:36 testhost.example.test ansible-ansible.legacy.stat[906]: Invoked with path=/etc/systemd/system/kolab-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:36 testhost.example.test ansible-ansible.legacy.copy[909]: Invoked with backup=True dest=/etc/systemd/system/kolab-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385096.1821706-805-105653186018243/.source.timer follow=False _original_basename=backup.timer.j2 checksum=62609e4aed2628683dd4bf5017aaa3b9f0a40d8a force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:36 testhost.example.test ansible-ansible.legacy.stat[921]: Invoked with path=/etc/systemd/system/cyrus-imap-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:37 testhost.example.test ansible-ansible.legacy.copy[924]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385096.6071591-805-179678393894069/.source.timer follow=False _original_basename=backup.timer.j2 checksum=0cf23be8e67a26546fb17e2655207b594da713f2 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:37 testhost.example.test ansible-ansible.legacy.stat[936]: Invoked with path=/etc/systemd/system/cyrus-imap-data-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:37 testhost.example.test ansible-ansible.legacy.copy[939]: Invoked with backup=True dest=/etc/systemd/system/cyrus-imap-data-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385097.0364738-805-223790685563503/.source.timer follow=False _original_basename=backup.timer.j2 checksum=b8cce428dc4d6d9ad04d123e316f590ae270c379 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:37 testhost.example.test ansible-ansible.legacy.stat[951]: Invoked with path=/etc/systemd/system/postfix-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:37 testhost.example.test ansible-ansible.legacy.copy[954]: Invoked with backup=True dest=/etc/systemd/system/postfix-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385097.4643254-805-64157086495797/.source.timer follow=False _original_basename=backup.timer.j2 checksum=c18b78f00191860a964b0fff4f8ad1888de5e903 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:38 testhost.example.test ansible-ansible.legacy.stat[966]: Invoked with path=/etc/systemd/system/pdns-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:38 testhost.example.test ansible-ansible.legacy.copy[975]: Invoked with backup=True dest=/etc/systemd/system/pdns-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385097.8999767-805-226219186514166/.source.timer follow=False _original_basename=backup.timer.j2 checksum=d3251f37d904a56a0ed32c033a92e03d4d2dc1f0 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:38 testhost.example.test ansible-ansible.legacy.stat[993]: Invoked with path=/etc/systemd/system/wg_vpn-backup.timer follow=False get_checksum=True get_size=False checksum_algorithm=sha1 get_mime=True get_attributes=True get_selinux_context=False
+Dec 04 11:51:38 testhost.example.test ansible-ansible.legacy.copy[996]: Invoked with backup=True dest=/etc/systemd/system/wg_vpn-backup.timer group=root mode=u=rw,og=r owner=root src=/root/.ansible/tmp/ansible-tmp-1796385098.345224-805-32145511470137/.source.timer follow=False _original_basename=backup.timer.j2 checksum=211e3b4e632b733baa87141e3a19f5e4a2ed6238 force=True remote_src=False unsafe_writes=False content=NOT_LOGGING_PARAMETER validate=None directory_mode=None local_follow=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+Dec 04 11:51:38 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Ensure systemd is aware of the backup services] *****
+Dec 04 11:51:39 testhost.example.test ansible-ansible.builtin.systemd_service[1010]: Invoked with daemon_reload=True enabled=False name=mariadb-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:39 testhost.example.test ansible-ansible.builtin.systemd_service[1033]: Invoked with daemon_reload=True enabled=False name=ldap-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:40 testhost.example.test ansible-ansible.builtin.systemd_service[1056]: Invoked with daemon_reload=True enabled=False name=opendkim-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:40 testhost.example.test ansible-ansible.builtin.systemd_service[1079]: Invoked with daemon_reload=True enabled=False name=opendmarc-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:40 testhost.example.test ansible-ansible.builtin.systemd_service[1102]: Invoked with daemon_reload=True enabled=False name=vsftpd-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:41 testhost.example.test ansible-ansible.builtin.systemd_service[1125]: Invoked with daemon_reload=True enabled=False name=ssl-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:41 testhost.example.test ansible-ansible.builtin.systemd_service[1148]: Invoked with daemon_reload=True enabled=False name=kolab-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:42 testhost.example.test ansible-ansible.builtin.systemd_service[1171]: Invoked with daemon_reload=True enabled=False name=cyrus-imap-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:42 testhost.example.test ansible-ansible.builtin.systemd_service[1194]: Invoked with daemon_reload=True enabled=False name=cyrus-imap-data-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:42 testhost.example.test ansible-ansible.builtin.systemd_service[1217]: Invoked with daemon_reload=True enabled=False name=postfix-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:43 testhost.example.test ansible-ansible.builtin.systemd_service[1240]: Invoked with daemon_reload=True enabled=False name=pdns-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:43 testhost.example.test ansible-ansible.builtin.systemd_service[1269]: Invoked with daemon_reload=True enabled=False name=wg_vpn-backup state=stopped daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=mariadb)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=ldap)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=opendkim)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=opendmarc)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=vsftpd)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=ssl)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=kolab)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=cyrus-imap)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=cyrus-imap-data)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=postfix)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=pdns)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: ok: [localhost] => (item=wg_vpn)
+Dec 04 11:51:43 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Enable the backup timers] ***************************
+Dec 04 11:51:44 testhost.example.test ansible-ansible.builtin.systemd_service[1294]: Invoked with daemon_reload=True enabled=True name=mariadb-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:44 testhost.example.test ansible-ansible.builtin.systemd_service[1327]: Invoked with daemon_reload=True enabled=True name=ldap-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:45 testhost.example.test ansible-ansible.builtin.systemd_service[1360]: Invoked with daemon_reload=True enabled=True name=opendkim-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:45 testhost.example.test ansible-ansible.builtin.systemd_service[1393]: Invoked with daemon_reload=True enabled=True name=opendmarc-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:45 testhost.example.test ansible-ansible.builtin.systemd_service[1426]: Invoked with daemon_reload=True enabled=True name=vsftpd-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:46 testhost.example.test ansible-ansible.builtin.systemd_service[1459]: Invoked with daemon_reload=True enabled=True name=ssl-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:46 testhost.example.test ansible-ansible.builtin.systemd_service[1492]: Invoked with daemon_reload=True enabled=True name=kolab-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:47 testhost.example.test ansible-ansible.builtin.systemd_service[1525]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:47 testhost.example.test ansible-ansible.builtin.systemd_service[1558]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-data-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:48 testhost.example.test ansible-ansible.builtin.systemd_service[1591]: Invoked with daemon_reload=True enabled=True name=postfix-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:48 testhost.example.test ansible-ansible.builtin.systemd_service[1630]: Invoked with daemon_reload=True enabled=True name=pdns-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:49 testhost.example.test ansible-ansible.builtin.systemd_service[1663]: Invoked with daemon_reload=True enabled=True name=wg_vpn-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Mark the time before the backups] *******************
+Dec 04 11:51:49 testhost.example.test ansible-ansible.builtin.file[1698]: Invoked with access_time=now mode=u=rw,go= modification_time=now path=/run/mailserver-backup-stamp state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
+Dec 04 11:51:49 testhost.example.test ansible-ansible.builtin.file[1712]: Invoked with mode=u=rw,go= path=/run/mailserver-backup-force-full state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None modification_time=None access_time=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
+Dec 04 11:51:50 testhost.example.test ansible-ansible.legacy.command[1726]: Invoked with _raw_params=systemctl start postfix-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:51 testhost.example.test ansible-ansible.legacy.command[1739]: Invoked with _raw_params=systemctl start cyrus-imap-data-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:51 testhost.example.test ansible-ansible.legacy.command[1752]: Invoked with _raw_params=systemctl start opendmarc-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:51 testhost.example.test ansible-ansible.legacy.command[1765]: Invoked with _raw_params=systemctl start opendkim-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1778]: Invoked with _raw_params=systemctl start wg_vpn-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1791]: Invoked with _raw_params=systemctl start kolab-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1816]: Invoked with _raw_params=systemctl start ssl-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1835]: Invoked with _raw_params=systemctl start mariadb-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 47         state: touch
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 48         mode: u=rw,go=
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 49     - name: Run the backup service of every existing service
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]:          ^ column 7
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:01.008197", "end": "2026-12-04 11:51:51.161128", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:50.152931", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006924", "end": "2026-12-04 11:51:51.392838", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.385914", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.007100", "end": "2026-12-04 11:51:51.623117", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.616017", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:01.008095", "end": "2026-12-04 11:51:52.853412", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.845317", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.007144", "end": "2026-12-04 11:51:53.082204", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.075060", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.007273", "end": "2026-12-04 11:51:53.809587", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.802314", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: PLAY RECAP *********************************************************************
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
+Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
 
 === journal of the container (last 100 lines) ===
--- Logs begin at Fri 2026-12-04 11:56:44 UTC, end at Fri 2026-12-04 11:57:37 UTC. --
-Dec 04 11:57:31 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:31 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:31 testhost.example.test systemd[1]: Started Backup opendmarc.
-Dec 04 11:57:32 testhost.example.test ansible-ansible.builtin.systemd_service[1396]: Invoked with daemon_reload=True enabled=True name=vsftpd-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:32 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:32 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:32 testhost.example.test systemd[1]: Started Backup vsftpd.
-Dec 04 11:57:32 testhost.example.test ansible-ansible.builtin.systemd_service[1429]: Invoked with daemon_reload=True enabled=True name=ssl-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:32 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:32 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:32 testhost.example.test systemd[1]: Started Backup ssl.
-Dec 04 11:57:32 testhost.example.test ansible-ansible.builtin.systemd_service[1462]: Invoked with daemon_reload=True enabled=True name=kolab-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:32 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:32 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:33 testhost.example.test systemd[1]: Started Backup kolab.
-Dec 04 11:57:33 testhost.example.test ansible-ansible.builtin.systemd_service[1495]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:33 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:33 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:33 testhost.example.test systemd[1]: Started Backup cyrus-imap.
-Dec 04 11:57:33 testhost.example.test ansible-ansible.builtin.systemd_service[1528]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-data-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:33 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:33 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:33 testhost.example.test systemd[1]: Started Backup cyrus-imap-data.
-Dec 04 11:57:34 testhost.example.test ansible-ansible.builtin.systemd_service[1561]: Invoked with daemon_reload=True enabled=True name=postfix-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:34 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:34 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:34 testhost.example.test systemd[1]: Started Backup postfix.
-Dec 04 11:57:34 testhost.example.test ansible-ansible.builtin.systemd_service[1594]: Invoked with daemon_reload=True enabled=True name=pdns-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:34 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:34 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:34 testhost.example.test systemd[1]: Started Backup pdns.
-Dec 04 11:57:34 testhost.example.test ansible-ansible.builtin.systemd_service[1627]: Invoked with daemon_reload=True enabled=True name=wg_vpn-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
-Dec 04 11:57:34 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:34 testhost.example.test systemd[1]: Reloading.
-Dec 04 11:57:34 testhost.example.test systemd[1]: Started Backup wg_vpn.
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=mariadb)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ldap)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendkim)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=opendmarc)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=vsftpd)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=cyrus-imap-data)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=postfix)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=pdns)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=wg_vpn)
-Dec 04 11:57:34 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Mark the time before the backups] *******************
-Dec 04 11:57:35 testhost.example.test ansible-ansible.builtin.file[1662]: Invoked with access_time=now mode=u=rw,go= modification_time=now path=/run/mailserver-backup-stamp state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
-Dec 04 11:57:35 testhost.example.test ansible-ansible.builtin.file[1683]: Invoked with mode=u=rw,go= path=/run/mailserver-backup-force-full state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None modification_time=None access_time=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: changed: [localhost]
-Dec 04 11:57:35 testhost.example.test mailserver-converge[75]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
-Dec 04 11:57:35 testhost.example.test ansible-ansible.legacy.command[1697]: Invoked with _raw_params=systemctl start postfix-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:35 testhost.example.test ansible-ansible.legacy.command[1710]: Invoked with _raw_params=systemctl start cyrus-imap-data-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:35 testhost.example.test ansible-ansible.legacy.command[1723]: Invoked with _raw_params=systemctl start opendmarc-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1736]: Invoked with _raw_params=systemctl start opendkim-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1749]: Invoked with _raw_params=systemctl start wg_vpn-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1762]: Invoked with _raw_params=systemctl start kolab-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test systemd[1]: Starting kolab backup...
-Dec 04 11:57:36 testhost.example.test sh[1768]: /usr/bin/tar: Removing leading `/' from member names
-Dec 04 11:57:36 testhost.example.test sh[1768]: /etc/kolab/
-Dec 04 11:57:36 testhost.example.test sh[1768]: /etc/kolab-freebusy/
-Dec 04 11:57:36 testhost.example.test sh[1768]: /etc/roundcubemail/
-Dec 04 11:57:36 testhost.example.test sh[1768]: /etc/iRony/
-Dec 04 11:57:36 testhost.example.test sh[1768]: /etc/kolab-freebusy/
-Dec 04 11:57:36 testhost.example.test systemd[1]: kolab-backup.service: Succeeded.
-Dec 04 11:57:36 testhost.example.test systemd[1]: Started kolab backup.
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1781]: Invoked with _raw_params=systemctl start ssl-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test systemd[1]: Starting ssl backup...
-Dec 04 11:57:36 testhost.example.test sh[1787]: /usr/bin/tar: Removing leading `/' from member names
-Dec 04 11:57:36 testhost.example.test sh[1787]: /etc/letsencrypt/
-Dec 04 11:57:36 testhost.example.test systemd[1]: ssl-backup.service: Succeeded.
-Dec 04 11:57:36 testhost.example.test systemd[1]: Started ssl backup.
-Dec 04 11:57:36 testhost.example.test ansible-ansible.legacy.command[1800]: Invoked with _raw_params=systemctl start mariadb-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 47         state: touch
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 48         mode: u=rw,go=
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: 49     - name: Run the backup service of every existing service
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]:          ^ column 7
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:00.006436", "end": "2026-12-04 11:57:35.616381", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.609945", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006211", "end": "2026-12-04 11:57:35.801530", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.795319", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.006058", "end": "2026-12-04 11:57:35.988111", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:35.982053", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:00.006272", "end": "2026-12-04 11:57:36.172088", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.165816", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.006039", "end": "2026-12-04 11:57:36.354409", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.348370", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=kolab)
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: changed: [localhost] => (item=ssl)
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.005936", "end": "2026-12-04 11:57:36.941128", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:57:36.935192", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: PLAY RECAP *********************************************************************
-Dec 04 11:57:36 testhost.example.test mailserver-converge[75]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
-Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
-Dec 04 11:57:37 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
-Dec 04 11:57:37 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
-Dec 04 11:57:37 testhost.example.test systemd[1]: Reached target Multi-User System.
-Dec 04 11:57:37 testhost.example.test systemd[1]: Starting Update UTMP about System Runlevel Changes...
-Dec 04 11:57:37 testhost.example.test systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
-Dec 04 11:57:37 testhost.example.test systemd[1]: Started Update UTMP about System Runlevel Changes.
-Dec 04 11:57:37 testhost.example.test systemd[1]: Startup finished in 52.317s.
+-- Logs begin at Fri 2026-12-04 11:50:37 UTC, end at Fri 2026-12-04 11:51:53 UTC. --
+Dec 04 11:51:45 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:45 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:45 testhost.example.test systemd[1]: Started Backup opendmarc.
+Dec 04 11:51:45 testhost.example.test ansible-ansible.builtin.systemd_service[1426]: Invoked with daemon_reload=True enabled=True name=vsftpd-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:45 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:45 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:46 testhost.example.test systemd[1]: Started Backup vsftpd.
+Dec 04 11:51:46 testhost.example.test ansible-ansible.builtin.systemd_service[1459]: Invoked with daemon_reload=True enabled=True name=ssl-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:46 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:46 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:46 testhost.example.test systemd[1]: Started Backup ssl.
+Dec 04 11:51:46 testhost.example.test ansible-ansible.builtin.systemd_service[1492]: Invoked with daemon_reload=True enabled=True name=kolab-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:46 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:46 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:46 testhost.example.test systemd[1]: Started Backup kolab.
+Dec 04 11:51:47 testhost.example.test ansible-ansible.builtin.systemd_service[1525]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:47 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:47 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:47 testhost.example.test systemd[1]: Started Backup cyrus-imap.
+Dec 04 11:51:47 testhost.example.test ansible-ansible.builtin.systemd_service[1558]: Invoked with daemon_reload=True enabled=True name=cyrus-imap-data-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:47 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:47 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:47 testhost.example.test systemd[1]: Started Backup cyrus-imap-data.
+Dec 04 11:51:48 testhost.example.test ansible-ansible.builtin.systemd_service[1591]: Invoked with daemon_reload=True enabled=True name=postfix-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:48 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:48 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:48 testhost.example.test systemd[1]: Started Backup postfix.
+Dec 04 11:51:48 testhost.example.test ansible-ansible.builtin.systemd_service[1630]: Invoked with daemon_reload=True enabled=True name=pdns-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:48 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:48 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:48 testhost.example.test systemd[1]: Started Backup pdns.
+Dec 04 11:51:49 testhost.example.test ansible-ansible.builtin.systemd_service[1663]: Invoked with daemon_reload=True enabled=True name=wg_vpn-backup.timer state=started daemon_reexec=False scope=system no_block=False force=None masked=None
+Dec 04 11:51:49 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:49 testhost.example.test systemd[1]: Reloading.
+Dec 04 11:51:49 testhost.example.test systemd[1]: Started Backup wg_vpn.
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=mariadb)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ldap)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendkim)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=opendmarc)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=vsftpd)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=cyrus-imap-data)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=postfix)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=pdns)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=wg_vpn)
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Mark the time before the backups] *******************
+Dec 04 11:51:49 testhost.example.test ansible-ansible.builtin.file[1698]: Invoked with access_time=now mode=u=rw,go= modification_time=now path=/run/mailserver-backup-stamp state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Make the incremental backups start a new full archive] ***
+Dec 04 11:51:49 testhost.example.test ansible-ansible.builtin.file[1712]: Invoked with mode=u=rw,go= path=/run/mailserver-backup-force-full state=touch recurse=False force=False follow=True modification_time_format=%Y%m%d%H%M.%S access_time_format=%Y%m%d%H%M.%S unsafe_writes=False _original_basename=None _diff_peek=None src=None modification_time=None access_time=None owner=None group=None seuser=None serole=None selevel=None setype=None attributes=None
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: changed: [localhost]
+Dec 04 11:51:49 testhost.example.test mailserver-converge[74]: TASK [ansible_mailserver : Run the backup service of every existing service] ***
+Dec 04 11:51:50 testhost.example.test ansible-ansible.legacy.command[1726]: Invoked with _raw_params=systemctl start postfix-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:51 testhost.example.test ansible-ansible.legacy.command[1739]: Invoked with _raw_params=systemctl start cyrus-imap-data-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:51 testhost.example.test ansible-ansible.legacy.command[1752]: Invoked with _raw_params=systemctl start opendmarc-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:51 testhost.example.test ansible-ansible.legacy.command[1765]: Invoked with _raw_params=systemctl start opendkim-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1778]: Invoked with _raw_params=systemctl start wg_vpn-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1791]: Invoked with _raw_params=systemctl start kolab-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test systemd[1]: Starting kolab backup...
+Dec 04 11:51:53 testhost.example.test sh[1803]: /usr/bin/tar: Removing leading `/' from member names
+Dec 04 11:51:53 testhost.example.test sh[1803]: /etc/kolab/
+Dec 04 11:51:53 testhost.example.test sh[1803]: /etc/kolab-freebusy/
+Dec 04 11:51:53 testhost.example.test sh[1803]: /etc/roundcubemail/
+Dec 04 11:51:53 testhost.example.test sh[1803]: /etc/iRony/
+Dec 04 11:51:53 testhost.example.test sh[1803]: /etc/kolab-freebusy/
+Dec 04 11:51:53 testhost.example.test systemd[1]: kolab-backup.service: Succeeded.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Started kolab backup.
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1816]: Invoked with _raw_params=systemctl start ssl-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test systemd[1]: Starting ssl backup...
+Dec 04 11:51:53 testhost.example.test sh[1822]: /usr/bin/tar: Removing leading `/' from member names
+Dec 04 11:51:53 testhost.example.test sh[1822]: /etc/letsencrypt/
+Dec 04 11:51:53 testhost.example.test systemd[1]: ssl-backup.service: Succeeded.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Started ssl backup.
+Dec 04 11:51:53 testhost.example.test ansible-ansible.legacy.command[1835]: Invoked with _raw_params=systemctl start mariadb-backup.service _uses_shell=False expand_argument_vars=True stdin_add_newline=True strip_empty_ends=True cmd=None argv=None chdir=None executable=None creates=None removes=None stdin=None
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: [ERROR]: Task failed: Module failed: The command exited with a non-zero return code.
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/backups/backup_before_deploy.yml:49:7
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 47         state: touch
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 48         mode: u=rw,go=
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: 49     - name: Run the backup service of every existing service
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]:          ^ column 7
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=postfix) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "postfix-backup.service"], "delta": "0:00:01.008197", "end": "2026-12-04 11:51:51.161128", "item": {"detect": "/etc/postfix", "name": "postfix", "unit": "postfix"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:50.152931", "stderr": "Failed to start postfix-backup.service: Unit postfix.service not found.", "stderr_lines": ["Failed to start postfix-backup.service: Unit postfix.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=cyrus-imap-data) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "cyrus-imap-data-backup.service"], "delta": "0:00:00.006924", "end": "2026-12-04 11:51:51.392838", "item": {"detect": "/var/lib/imap", "name": "cyrus-imap-data", "unit": "cyrus-imapd"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.385914", "stderr": "Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found.", "stderr_lines": ["Failed to start cyrus-imap-data-backup.service: Unit cyrus-imapd.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendmarc) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendmarc-backup.service"], "delta": "0:00:00.007100", "end": "2026-12-04 11:51:51.623117", "item": {"detect": "/etc/opendmarc", "name": "opendmarc", "unit": "opendmarc"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.616017", "stderr": "Failed to start opendmarc-backup.service: Unit opendmarc.service not found.", "stderr_lines": ["Failed to start opendmarc-backup.service: Unit opendmarc.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=opendkim) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "opendkim-backup.service"], "delta": "0:00:01.008095", "end": "2026-12-04 11:51:52.853412", "item": {"detect": "/etc/opendkim", "name": "opendkim", "unit": "opendkim"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:51.845317", "stderr": "Failed to start opendkim-backup.service: Unit opendkim.service not found.", "stderr_lines": ["Failed to start opendkim-backup.service: Unit opendkim.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=wg_vpn) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "wg_vpn-backup.service"], "delta": "0:00:00.007144", "end": "2026-12-04 11:51:53.082204", "item": {"detect": "/etc/wireguard", "name": "wg_vpn", "unit": "wg_vpn"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.075060", "stderr": "Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found.", "stderr_lines": ["Failed to start wg_vpn-backup.service: Unit wg_vpn.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=kolab)
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: changed: [localhost] => (item=ssl)
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: failed: [localhost] (item=mariadb) => {"ansible_loop_var": "item", "changed": true, "changed_when_result": true, "cmd": ["systemctl", "start", "mariadb-backup.service"], "delta": "0:00:00.007273", "end": "2026-12-04 11:51:53.809587", "item": {"detect": "/var/lib/mysql", "name": "mariadb", "unit": "mariadb"}, "msg": "The command exited with a non-zero return code.", "rc": 5, "start": "2026-12-04 11:51:53.802314", "stderr": "Failed to start mariadb-backup.service: Unit mariadb.service not found.", "stderr_lines": ["Failed to start mariadb-backup.service: Unit mariadb.service not found."], "stdout": "", "stdout_lines": []}
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: PLAY RECAP *********************************************************************
+Dec 04 11:51:53 testhost.example.test mailserver-converge[74]: localhost                  : ok=32   changed=10   unreachable=0    failed=1    skipped=1    rescued=0    ignored=0
+Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=2/INVALIDARGUMENT
+Dec 04 11:51:53 testhost.example.test systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Failed to start Configure the mail server with the Ansible role.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Reached target Multi-User System.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Starting Update UTMP about System Runlevel Changes...
+Dec 04 11:51:53 testhost.example.test systemd[1]: systemd-update-utmp-runlevel.service: Succeeded.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Started Update UTMP about System Runlevel Changes.
+Dec 04 11:51:53 testhost.example.test systemd[1]: Startup finished in 1min 16.103s.
