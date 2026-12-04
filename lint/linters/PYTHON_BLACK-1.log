@@ -1,9 +1,54 @@
-command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/files/misc/ascii_name.py /github/workspace/tests/test_ascii_name.py /github/workspace/tests/test_check_links.py /github/workspace/tests/check_links.py /github/workspace/tests/test_split_lint_log.py /github/workspace/tests/split_lint_log.py
-exit: 0
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/files/misc/ascii_name.py /github/workspace/tests/split_lint_log.py /github/workspace/tests/test_ascii_name.py /github/workspace/tests/test_check_links.py /github/workspace/tests/test_ci_log_to_json.py /github/workspace/tests/test_split_lint_log.py /github/workspace/tests/check_links.py /github/workspace/tests/ci_log_to_json.py
+exit: 1
 
 === stdout ===
+--- /github/workspace/tests/ci_log_to_json.py	2026-12-04 13:35:21.213629+00:00
++++ /github/workspace/tests/ci_log_to_json.py	2026-12-04 13:35:52.545552+00:00
+@@ -122,13 +122,11 @@
+     for event in events:
+         counts[event["kind"]] = counts.get(event["kind"], 0) + 1
+     failed = bool(
+         counts.get("fatal")
+         or counts.get("failed_check")
+-        or any(
+-            e["kind"] == "recap" and e.get("failed", 0) for e in events
+-        )
++        or any(e["kind"] == "recap" and e.get("failed", 0) for e in events)
+     )
+     return {
+         "source": source,
+         "meta": meta,
+         "summary": {
+--- /github/workspace/tests/test_ci_log_to_json.py	2026-12-04 13:35:21.214423+00:00
++++ /github/workspace/tests/test_ci_log_to_json.py	2026-12-04 13:35:52.657085+00:00
+@@ -34,20 +34,16 @@
+         self.document = ci_log_to_json.convert(SAMPLE, "test.log")
+ 
+     def test_meta(self):
+         """The header lines become the meta dict."""
+         self.assertEqual(self.document["meta"]["tested commit"], "0123abc")
+-        self.assertEqual(
+-            self.document["meta"]["result of all tests"], "failure"
+-        )
++        self.assertEqual(self.document["meta"]["result of all tests"], "failure")
+ 
+     def test_events(self):
+         """Tasks, failures, recaps, states and stages are events."""
+         kinds = [event["kind"] for event in self.document["events"]]
+-        self.assertEqual(
+-            kinds, ["task", "fatal", "recap", "systemd_state", "stage"]
+-        )
++        self.assertEqual(kinds, ["task", "fatal", "recap", "systemd_state", "stage"])
+         recap = self.document["events"][2]
+         self.assertEqual(recap["failed"], 1)
+         self.assertEqual(recap["ok"], 3)
+ 
+     def test_summary(self):
 
 === stderr ===
-All done! ✨ 🍰 ✨
-6 files would be left unchanged.
+would reformat /github/workspace/tests/ci_log_to_json.py
+would reformat /github/workspace/tests/test_ci_log_to_json.py
+
+Oh no! 💥 💔 💥
+2 files would be reformatted, 6 files would be left unchanged.
 
