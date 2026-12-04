@@ -96,24 +96,6 @@
 #     backup: yes
 #     create: yes
 # yamllint enable rule:line-length
-- name: Set up Extra Packages for Enterprise Linux 7 repository
-  ansible.builtin.blockinfile:
-    path: /etc/yum.repos.d/epel-el7.repo
-    marker: >-
-      # {mark} ANSIBLE MANAGED BLOCK Extra Packages for Enterprise Linux 7
-      repository
-    block: |
-      [epel-el7]
-      name=Extra Packages for Enterprise Linux 7 - x86_64
-      baseurl=https://dl.fedoraproject.org/pub/epel/7/x86_64/
-      enabled=0
-      gpgcheck=0
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    state: present
-    backup: yes
-    create: yes
 # yamllint disable rule:line-length
 - name: Set up PowerDNS repository
   tags: dns
@@ -224,32 +206,8 @@
   loop:
     - "@389ds/389-directory-server"
     - "eclipseo/golang-ng custom-1-x86_64"
-    # - "suhanc/MigrationTools"
   register: enable_copr_repo
   changed_when: enable_copr_repo.rc == 0
-# yamllint disable rule:line-length
-- name: Set CentOS 7 repo for MigrationTools
-  tags:
-    - ldap
-  ansible.builtin.blockinfile:
-    path: /etc/yum.repos.d/CentOS-Base.repo
-    marker: "# {mark} ANSIBLE MANAGED BLOCK CentOS 7 repository"
-    block: |
-      [CentOS-Base]
-      name=CentOS-Base
-      mirrorlist=http://mirrorlist.centos.org/?release=7&arch=$basearch&repo=os&infra=$infra
-      #baseurl=http://mirror.centos.org/centos/$releasever/os/$basearch/
-      gpgcheck=1
-      gpgkey=http://mirror.centos.org/centos/7/os/x86_64/RPM-GPG-KEY-CentOS-7
-      exclude=cloud-utils-growpart
-      enabled=0
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    state: present
-    backup: yes
-    create: yes
-# yamllint enable rule:line-length
 # Kolab's Roundcube needs PHP 7.4 or newer, and mrak runs 7.4 (Piwigo and the
 # file host work on it), so the system PHP comes from php:remi-7.4. The
 # side-by-side php74 packages are installed further down.
@@ -534,18 +492,90 @@
     - always
   register: reset_php_module
   changed_when: reset_php_module.rc == 0
-- name: Install EL7 packages
+# Tools that need a newer Python than the 3.6 of the system run from a virtual
+# environment in /opt/mailserver (here getmail 6, which needs Python 3.7 or
+# newer). The interpreter is the python3.12 package of AlmaLinux 8; another
+# version is another package (python3.9, python3.11) and another venv.
+# This replaces the EL7 packages getmail, wiredtiger and migrationtools from
+# the archived CentOS 7 and EPEL 7 repositories. wiredtiger is not used by
+# anything in the role (PyPI only has a source package of it). The two
+# migration tools stay installed in /opt/mailserver/bin and are linked into
+# /usr/local/bin, so that they can be used by hand after the migration.
+- name: Install Python 3.12 for the virtual environment
   tags: ldap
   ansible.builtin.dnf:
     name:
+      - python3.12
+      - python3.12-pip
+    state: present
+- name: Create the directories of the mailserver tools
+  tags: ldap
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop:
+    - /opt/mailserver
+    - /opt/mailserver/bin
+- name: Install getmail in the virtual environment
+  tags: ldap
+  ansible.builtin.pip:
+    name: getmail6
+    virtualenv: /opt/mailserver/venv
+    virtualenv_command: python3.12 -m venv
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Link the getmail commands into /usr/local/bin
+  tags: ldap
+  ansible.builtin.file:
+    src: "/opt/mailserver/venv/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop:
+    - getmail
+    - getmail_maildir
+    - getmail_mbox
+    - getmail_fetch
+- name: Install the migration tools and keep them
+  tags: ldap
+  ansible.builtin.copy:
+    src: "files/ldap/{{ item }}"
+    dest: "/opt/mailserver/bin/{{ item }}"
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop:
+    - passwd_to_ldif.py
+    - extract_user_data_to_migrate.sh
+- name: Link the migration tools into /usr/local/bin
+  tags: ldap
+  ansible.builtin.file:
+    src: "/opt/mailserver/bin/{{ item.source }}"
+    dest: "/usr/local/bin/{{ item.name }}"
+    state: link
+  loop:
+    - source: passwd_to_ldif.py
+      name: passwd_to_ldif
+    - source: extract_user_data_to_migrate.sh
+      name: extract_user_data_to_migrate
+- name: Remove the packages that came from the EL7 repositories
+  tags: ldap
+  ansible.builtin.dnf:
+    name:
+      - getmail
       - wiredtiger
       - wiredtiger-devel
-      - getmail
       - migrationtools
-    enablerepo:
-      - CentOS-Base
-      - epel-el7
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: absent
+- name: Remove the repository files of the EL7 repositories
+  tags: ldap
+  ansible.builtin.file:
+    path: "/etc/yum.repos.d/{{ item }}"
+    state: absent
+  loop:
+    - CentOS-Base.repo
+    - epel-el7.repo
 - name: Enable WireGuard kernel module
   tags: wireguard
   block:

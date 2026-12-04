@@ -17,19 +17,16 @@
         backup: yes
         owner: root
         group: root
+    # The tool is installed (and kept) in /opt/mailserver/bin by tasks/os/packages.yml
     - name: "Convert to LDIF: {{ user_data_item.name }}"
       ansible.builtin.command: >-
-        /usr/share/migrationtools/migrate_passwd.pl /var/tmp/{{
-        user_data_item.name }}.mig /var/tmp/{{ user_data_item.name }}.ldif
-      environment:
-        DEFAULT_MAIL_DOMAIN: "{{ mailserver_domain }}"
-        DEFAULT_MAIL_HOST: "{{ mailserver_domain }}"
-        LDAP_BASEDN: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
-        LDAPHOST: "{{ mailserver_domain }}"
-        LDAP_BINDDN: "cn=Directory Manager"
-        LDAP_BINDCRED: "{{ ldap_admin_password }}"
-        LDAP_PROFILE: "yes"
-      no_log: true
+        /opt/mailserver/bin/passwd_to_ldif.py
+        --base-dn "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+        --mail-domain "{{ mailserver_domain }}"
+        --mail-host "{{ mailserver_domain }}"
+        /var/tmp/{{ user_data_item.name }}.mig
+        /var/tmp/{{ user_data_item.name }}.ldif
+      changed_when: true
     - name: Define unique values in LDIF
       ansible.builtin.lineinfile:
         path: "/var/tmp/{{ user_data_item.name }}.ldif"
