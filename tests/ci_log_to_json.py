@@ -80,14 +80,11 @@ def find_event(text):
     return None
 
 
-def convert(text, source=""):
-    """Return the JSON document of one masked text log."""
-    lines = text.splitlines()
-    meta, start = parse_header(lines)
+def split_log(lines, start):
+    """Return the sections and the events of the lines from start on."""
     sections = []
-    current = {"title": "", "lines": []}
     events = []
-    dropped = []
+    current = {"title": "", "lines": []}
     for number in range(start, len(lines)):
         line = lines[number]
         match = SECTION.match(line)
@@ -112,21 +109,23 @@ def convert(text, source=""):
             events.append(event)
     if keep_section(current):
         sections.append(current)
-    kept = []
-    for section in sections:
-        if section["title"].startswith("Excerpt"):
-            dropped.append(section["title"])
-        else:
-            kept.append(section)
+    return sections, events
+
+
+def convert(text, source=""):
+    """Return the JSON document of one masked text log."""
+    lines = text.splitlines()
+    meta, start = parse_header(lines)
+    sections, events = split_log(lines, start)
+    kept = [s for s in sections if not s["title"].startswith("Excerpt")]
+    dropped = [s["title"] for s in sections if s["title"].startswith("Excerpt")]
     counts = {}
     for event in events:
         counts[event["kind"]] = counts.get(event["kind"], 0) + 1
     failed = bool(
         counts.get("fatal")
         or counts.get("failed_check")
-        or any(
-            e["kind"] == "recap" and e.get("failed", 0) for e in events
-        )
+        or any(e["kind"] == "recap" and e.get("failed", 0) for e in events)
     )
     return {
         "source": source,

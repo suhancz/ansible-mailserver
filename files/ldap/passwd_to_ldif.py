@@ -58,6 +58,13 @@ SHADOW_ATTRIBUTES = (
     ("shadowExpire", 7),
     ("shadowFlag", 8),
 )
+OBJECT_CLASSES = (
+    "person",
+    "organizationalPerson",
+    "inetOrgPerson",
+    "posixAccount",
+    "top",
+)
 
 
 def ascii_text(text):
@@ -108,30 +115,31 @@ def number(text):
         return 0
 
 
-def user_lines(fields, options, shadow):
-    """Return the LDIF lines of one passwd line."""
-    fields = list(fields) + [""] * (7 - len(fields))
-    user, password, uid, gid, gecos, homedir, shell = fields[:7]
-    parts = (gecos.split(",") + ["", "", "", ""])[:4]
-    name, office, work_phone, home_phone = parts
-    common_name = name or user
+def name_parts(user, gecos):
+    """Return the common name, the given name and the surname."""
+    common_name = gecos.split(",")[0] or user
     words = common_name.split()
     surname = words[-1] if words else ""
-    given_name = " ".join(words[:-1])
-    lines = [
-        "dn: uid={},{},{}".format(user, options.people_ou, options.base_dn),
-        "uid: " + user,
-        "cn: " + common_name,
-    ]
+    return common_name, " ".join(words[:-1]), surname
+
+
+def contact_lines(gecos):
+    """Return the LDIF lines of the phone numbers and the room."""
+    parts = (gecos.split(",") + ["", "", "", ""])[:4]
+    office, work_phone, home_phone = parts[1:]
+    lines = []
     if work_phone:
         lines.append("telephoneNumber: " + work_phone)
     if office:
         lines.append("roomNumber: " + office)
     if home_phone:
         lines.append("homePhone: " + home_phone)
-    if given_name:
-        lines.append("givenName: " + given_name)
-    lines.append("sn: " + surname)
+    return lines
+
+
+def mail_lines(user, options):
+    """Return the LDIF lines of the mail address and the mail routing."""
+    lines = []
     if options.mail_domain:
         lines.append("mail: {}@{}".format(user, options.mail_domain))
     if options.mail_host:
@@ -140,22 +148,38 @@ def user_lines(fields, options, shadow):
             "mailHost: " + options.mail_host,
             "objectClass: inetLocalMailRecipient",
         ]
-    lines += [
-        "objectClass: person",
-        "objectClass: organizationalPerson",
-        "objectClass: inetOrgPerson",
-        "objectClass: posixAccount",
-        "objectClass: top",
+    return lines
+
+
+def password_lines(user, password, uid, shadow):
+    """Return the LDIF lines of the password of root and the normal users."""
+    if number(uid) != 0 and number(uid) < 1000:
+        return []
+    if user in shadow:
+        return shadow_lines(shadow[user])
+    return ["userPassword: {crypt}" + password]
+
+
+def user_lines(fields, options, shadow):
+    """Return the LDIF lines of one passwd line."""
+    fields = list(fields) + [""] * (7 - len(fields))
+    user, password, uid, gid, gecos, homedir, shell = fields[:7]
+    common_name, given_name, surname = name_parts(user, gecos)
+    lines = [
+        "dn: uid={},{},{}".format(user, options.people_ou, options.base_dn),
+        "uid: " + user,
+        "cn: " + common_name,
     ]
-    if number(uid) == 0 or number(uid) >= 1000:
-        if user in shadow:
-            lines += shadow_lines(shadow[user])
-        else:
-            lines.append("userPassword: {crypt}" + password)
+    lines += contact_lines(gecos)
+    if given_name:
+        lines.append("givenName: " + given_name)
+    lines.append("sn: " + surname)
+    lines += mail_lines(user, options)
+    lines += ["objectClass: " + name for name in OBJECT_CLASSES]
+    lines += password_lines(user, password, uid, shadow)
     if shell:
         lines.append("loginShell: " + shell)
-    lines.append("uidNumber: " + uid)
-    lines.append("gidNumber: " + gid)
+    lines += ["uidNumber: " + uid, "gidNumber: " + gid]
     lines.append("homeDirectory: " + homedir)
     if gecos:
         lines.append("gecos: " + gecos)

@@ -36,16 +36,12 @@ class ConvertTest(unittest.TestCase):
     def test_meta(self):
         """The header lines become the meta dict."""
         self.assertEqual(self.document["meta"]["tested commit"], "0123abc")
-        self.assertEqual(
-            self.document["meta"]["result of all tests"], "failure"
-        )
+        self.assertEqual(self.document["meta"]["result of all tests"], "failure")
 
     def test_events(self):
         """Tasks, failures, recaps, states and stages are events."""
         kinds = [event["kind"] for event in self.document["events"]]
-        self.assertEqual(
-            kinds, ["task", "fatal", "recap", "systemd_state", "stage"]
-        )
+        self.assertEqual(kinds, ["task", "fatal", "recap", "systemd_state", "stage"])
         recap = self.document["events"][2]
         self.assertEqual(recap["failed"], 1)
         self.assertEqual(recap["ok"], 3)
