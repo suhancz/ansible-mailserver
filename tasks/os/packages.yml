@@ -493,23 +493,29 @@
   register: reset_php_module
   changed_when: reset_php_module.rc == 0
 # Tools that need a newer Python than the 3.6 of the system run from a virtual
-# environment in /opt/mailserver (here getmail 6, which needs Python 3.7 or
-# newer). The interpreter is the python3.12 package of AlmaLinux 8; another
-# version is another package (python3.9, python3.11) and another venv.
+# environment in /opt/mailserver (getmail 6 needs Python 3.7 or newer, imapdedup
+# 3.10 or newer). The interpreter is the python3.12 package of AlmaLinux 8;
+# another version is another package (python3.9, python3.11) and another venv.
 # This replaces the EL7 packages getmail, wiredtiger and migrationtools from
-# the archived CentOS 7 and EPEL 7 repositories. wiredtiger is not used by
-# anything in the role (PyPI only has a source package of it). The two
-# migration tools stay installed in /opt/mailserver/bin and are linked into
-# /usr/local/bin, so that they can be used by hand after the migration.
+# the archived CentOS 7 and EPEL 7 repositories, and the imapdedup.py download
+# (upstream moved the script into a package that is only on PyPI now).
+# wiredtiger is not used by anything in the role (PyPI only has a source
+# package of it). The two migration tools stay installed in /opt/mailserver/bin
+# and are linked into /usr/local/bin, so that they can be used by hand after
+# the migration.
 - name: Install Python 3.12 for the virtual environment
-  tags: ldap
+  tags:
+    - ldap
+    - imapsync
   ansible.builtin.dnf:
     name:
       - python3.12
       - python3.12-pip
     state: present
 - name: Create the directories of the mailserver tools
-  tags: ldap
+  tags:
+    - ldap
+    - imapsync
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
@@ -519,15 +525,21 @@
   loop:
     - /opt/mailserver
     - /opt/mailserver/bin
-- name: Install getmail in the virtual environment
-  tags: ldap
+- name: Install getmail and imapdedup in the virtual environment
+  tags:
+    - ldap
+    - imapsync
   ansible.builtin.pip:
-    name: getmail6
+    name:
+      - getmail6
+      - imapdedup
     virtualenv: /opt/mailserver/venv
     virtualenv_command: python3.12 -m venv
     state: latest # noqa package-latest I do prefer fresh stuff ;)
-- name: Link the getmail commands into /usr/local/bin
-  tags: ldap
+- name: Link the getmail and imapdedup commands into /usr/local/bin
+  tags:
+    - ldap
+    - imapsync
   ansible.builtin.file:
     src: "/opt/mailserver/venv/bin/{{ item }}"
     dest: "/usr/local/bin/{{ item }}"
@@ -537,6 +549,17 @@
     - getmail_maildir
     - getmail_mbox
     - getmail_fetch
+    - imapdedup
+# The cron job of tasks/imapsync.yml and old habits call it by the old name
+- name: Keep the old name imapdedup.py as a link
+  tags:
+    - ldap
+    - imapsync
+  ansible.builtin.file:
+    src: /opt/mailserver/venv/bin/imapdedup
+    dest: /usr/local/bin/imapdedup.py
+    state: link
+    force: yes
 - name: Install the migration tools and keep them
   tags: ldap
   ansible.builtin.copy:
@@ -610,17 +633,6 @@
 #     dest: /usr/local/bin/
 #     remote_src: yes
 #     backup: yes
-- name: Download as-is executables
-  tags: imapsync
-  ansible.builtin.get_url:
-    url: "{{ item.url }}"
-    dest: "{{ item.dest }}"
-    mode: u=rwx,go=rx
-    force: yes
-    backup: yes
-  loop:
-    - url: "https://github.com/quentinsf/IMAPdedup/raw/master/imapdedup.py"
-      dest: "/usr/local/bin/imapdedup.py"
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
   tags:
