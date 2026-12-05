@@ -1,0 +1,33 @@
+---
+# Runs ldapadd or ldapmodify as Directory Manager with an LDIF file.
+# The password goes in on stdin (-y /dev/stdin), never in the arguments, so it
+# does not show in the process list. Variables:
+#   ldap_tool: ldapadd or ldapmodify
+#   ldap_ldif: path of the LDIF file
+#   ldap_exists_text: stderr text of a tolerated error (default: exists)
+#   ldap_changed_when_exists: report a change only on the tolerated error
+- name: "Run {{ ldap_tool }} as Directory Manager" # noqa name[template]
+  ansible.builtin.command:
+    argv:
+      - "{{ ldap_tool }}"
+      - -c
+      - -x
+      - -h
+      - "{{ mailserver_domain }}"
+      - -D
+      - cn=Directory Manager
+      - -y
+      - /dev/stdin
+      - -f
+      - "{{ ldap_ldif }}"
+    stdin: "{{ ldap_admin_password }}"
+    stdin_add_newline: false
+  no_log: true
+  register: ldap_run
+  changed_when: >-
+    (ldap_run.rc != 0 and (ldap_exists_text | default('exists')) in
+    ldap_run.stderr) if (ldap_changed_when_exists | default(false) | bool)
+    else ldap_run.rc == 0
+  failed_when: >-
+    ldap_run.rc != 0 and not ((ldap_exists_text | default('exists')) in
+    ldap_run.stderr)

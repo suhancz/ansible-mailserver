@@ -22,7 +22,7 @@
     - ../vars/backup_services.yml
   vars:
     marker: backup-test-marker
-    mailserver_hostname: mrak
+    mailserver_hostname: testhost
     users:
       - name: bob
     template_dir: "{{ playbook_dir }}/../templates/systemd"
@@ -40,10 +40,17 @@
       opendmarc:
         - /etc/opendmarc/ignore.hosts
         - /etc/opendmarc.conf
-      horde:
-        - /etc/horde/conf.php
-      dovecot:
-        - /etc/dovecot/dovecot.conf
+      kolab:
+        - /etc/kolab/kolab.conf
+        - /etc/roundcubemail/config.inc.php
+        - /etc/iRony/dav.inc.php
+        - /etc/kolab-freebusy/config.ini
+      cyrus-imap:
+        - /etc/imapd.conf
+        - /etc/cyrus.conf
+      cyrus-imap-data:
+        - /var/lib/imap/mailboxes.db
+        - /var/spool/imap/user/test/1.
       postfix:
         - /etc/postfix/main.cf
         - /var/vmail/example.org/bob/Maildir/cur/1

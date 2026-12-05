@@ -5,8 +5,9 @@
 # up with the step of the role that runs before a deploy, a deploy is simulated
 # (a file is deleted and the configuration is changed) and the restore of the
 # role brings the files of the user back, with their owner, and keeps the
-# configuration as the deploy wrote it. Never run this on a real server. Run it
-# as root:
+# configuration as the deploy wrote it. The checks read the files on the target
+# (not with a lookup, which reads on the machine that runs Ansible), so the
+# test also works over ssh. Never run this on a real server. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local \
 #     tests/backup_restore_vsftpd.yml
@@ -16,8 +17,9 @@
   gather_facts: false
   vars:
     marker: backup-test-marker
-    mailserver_hostname: mrak
+    mailserver_hostname: testhost
     mailserver_no_log: false
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
     mariabackup_password: not-a-secret-test-value
     users:
       - name: bob
@@ -63,7 +65,7 @@
     - name: Back up and stop the services as the role does before a deploy
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: backup_before_deploy.yml
+        tasks_from: backups/backup_before_deploy.yml
     - name: List the content of the backup
       # yamllint disable-line rule:line-length
       ansible.builtin.command: "tar tjf {{ mailserver_backup_archives['vsftpd'] }}" # noqa command-instead-of-module
@@ -96,11 +98,19 @@
     - name: Restore the backup as the role does after a deploy
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: restore.yml
+        tasks_from: backups/restore.yml
     - name: Look for the restored file
       ansible.builtin.stat:
         path: /home/bob/ftp/files/hello.txt
       register: vsftpd_file
+    - name: Read the restored file
+      ansible.builtin.slurp:
+        src: /home/bob/ftp/files/hello.txt
+      register: vsftpd_hello
+    - name: Read the restored configuration
+      ansible.builtin.slurp:
+        src: /etc/vsftpd/vsftpd.conf
+      register: vsftpd_config
     - name: Look for the state of vsftpd after the restore
       # yamllint disable-line rule:line-length
       ansible.builtin.command: systemctl is-active vsftpd # noqa command-instead-of-module
@@ -113,10 +123,8 @@
           - mailserver_auto_restored == ['vsftpd']
           - vsftpd_file.stat.exists
           - vsftpd_file.stat.pw_name == 'bob'
-          - >-
-            marker in
-            lookup('ansible.builtin.file', '/home/bob/ftp/files/hello.txt')
+          - marker in (vsftpd_hello.content | b64decode)
           - >-
             '# written by the deploy' in
-            lookup('ansible.builtin.file', '/etc/vsftpd/vsftpd.conf')
+            (vsftpd_config.content | b64decode)
           - vsftpd_after_restore.stdout == 'active'

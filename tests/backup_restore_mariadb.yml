@@ -4,8 +4,10 @@
 # .github/workflows/tests.yml; the job installs the packages). The data is backed
 # up with the step of the role that runs before a deploy, a deploy is simulated
 # (a row is deleted and another written, a table is added) and the restore of
-# the role brings the data of the backup back. Never run this on a real server:
-# it replaces /var/lib/mysql. Run it as root:
+# the role brings the data of the backup back. The checks read the files on the
+# target (not with a lookup, which reads on the machine that runs Ansible), so
+# the test also works over ssh. Never run this on a real server: it replaces
+# /var/lib/mysql. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local \
 #     tests/backup_restore_mariadb.yml
@@ -14,8 +16,9 @@
   connection: local
   gather_facts: false
   vars:
-    mailserver_hostname: mrak
+    mailserver_hostname: testhost
     mailserver_no_log: false
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
     mariabackup_password: not-a-secret-test-value
     users:
       - name: bob
@@ -41,7 +44,7 @@
     - name: Back up and stop the services as the role does before a deploy
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: backup_before_deploy.yml
+        tasks_from: backups/backup_before_deploy.yml
     - name: Look for the backup of MariaDB
       ansible.builtin.stat:
         path: "{{ mailserver_backup_archives['mariadb'] }}"
@@ -50,6 +53,10 @@
       ansible.builtin.stat:
         path: /etc/mariabackup.cnf
       register: mariadb_option_file
+    - name: Read the unit of the backup service
+      ansible.builtin.slurp:
+        src: /etc/systemd/system/mariadb-backup.service
+      register: mariadb_backup_unit
     - name: Look for the state of MariaDB after the backup
       # yamllint disable-line rule:line-length
       ansible.builtin.command: systemctl is-active mariadb # noqa command-instead-of-module
@@ -68,8 +75,7 @@
           - mariadb_option_file.stat.pw_name == 'root'
           - >-
             mariabackup_password not in
-            lookup('ansible.builtin.file',
-            '/etc/systemd/system/mariadb-backup.service')
+            (mariadb_backup_unit.content | b64decode)
           - mariadb_after_backup.stdout != 'active'
     - name: Start MariaDB again for the simulated deploy
       ansible.builtin.systemd_service:
@@ -84,7 +90,7 @@
     - name: Restore the backup as the role does after a deploy
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: restore.yml
+        tasks_from: backups/restore.yml
     - name: Read the rows of the test table
       ansible.builtin.command: >-
         mysql -N -e "SELECT CONCAT(id, ':', val) FROM backuptest.t

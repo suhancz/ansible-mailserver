@@ -2,9 +2,16 @@
 # Add masked CI log files to a log branch without rewriting its history.
 # Usage: publish-ci-log.sh SOURCE_DIR COMMIT_MESSAGE
 # Every file under SOURCE_DIR is copied to the same relative path on the branch.
+# Text logs (*.log) are converted to JSON (*.json) with tests/ci_log_to_json.py
+# first, so that they can be searched with jq or grep; a log that already has a
+# JSON file next to it stays as it is. CI_LOG_FORMAT=text publishes the text
+# files unchanged, CI_LOG_KEEP_TEXT=1 publishes the text next to the JSON.
+# If the conversion fails, the text files are published, so no log is lost.
 # Environment: GITHUB_TOKEN and GITHUB_REPOSITORY select the remote, or set
 # CI_LOG_REMOTE directly. CI_LOG_BRANCH (default ci-results) and
-# CI_LOG_ATTEMPTS (default 3) tune the branch and the retries.
+# CI_LOG_ATTEMPTS (default 3) tune the branch and the retries. CI_LOG_CLEAN
+# lists paths on the branch (separated by spaces) that are removed before the
+# copy, so files of an earlier run do not stay next to the current ones.
 set -eu
 
 source_dir="${1:?usage: publish-ci-log.sh SOURCE_DIR COMMIT_MESSAGE}"
@@ -12,13 +19,30 @@ message="${2:?usage: publish-ci-log.sh SOURCE_DIR COMMIT_MESSAGE}"
 branch="${CI_LOG_BRANCH:-ci-results}"
 attempts="${CI_LOG_ATTEMPTS:-3}"
 remote="${CI_LOG_REMOTE:-}"
+clean="${CI_LOG_CLEAN:-}"
 if [ -z "$remote" ]; then
 	remote="https://x-access-token:${GITHUB_TOKEN:?GITHUB_TOKEN is not set}@github.com/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}.git"
 fi
 
+here="$(cd "$(dirname "$0")" && pwd)"
 source_dir="$(cd "$source_dir" && pwd)"
 base="$(mktemp -d)"
 trap 'rm -rf "$base"' EXIT
+
+if [ "${CI_LOG_FORMAT:-json}" = json ]; then
+	staged="$base/staged"
+	mkdir "$staged"
+	cp -R "$source_dir"/. "$staged"
+	convert=(python3 "$here/ci_log_to_json.py")
+	if [ -n "${CI_LOG_KEEP_TEXT:-}" ]; then
+		convert+=(--keep-text)
+	fi
+	if "${convert[@]}" "$staged"; then
+		source_dir="$staged"
+	else
+		echo 'JSON conversion failed; publishing the text logs.' >&2
+	fi
+fi
 
 attempt=1
 while [ "$attempt" -le "$attempts" ]; do
@@ -33,6 +57,9 @@ while [ "$attempt" -le "$attempts" ]; do
 	else
 		git symbolic-ref HEAD "refs/heads/${branch}"
 	fi
+	for stale in $clean; do
+		rm -rf -- "./${stale}"
+	done
 	cp -R "$source_dir"/. .
 	git add -A
 	if git diff --cached --quiet; then

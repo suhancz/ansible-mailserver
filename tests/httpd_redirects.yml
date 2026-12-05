@@ -1,0 +1,211 @@
+---
+# Tests for the Apache configs of the old PostfixAdmin address. PostfixAdmin
+# is removed; the two templates keep their old file names and now lead to the
+# Kolab web admin (https://kolab.<domain>/kolab-webadmin/), whose IP
+# restriction is set in tasks/wireguard/main.yml. The templates are rendered
+# with test data and the result is checked: no PostfixAdmin document root and
+# no LDAP login any more, a permanent redirect to the Kolab web admin, the
+# certificate lines kept, and the tasks that render the two files and create
+# the DNS records of the old address are active but only for a server that had
+# PostfixAdmin (owner rule: redirects to old services exist only where the old
+# service existed). A second play runs the detection of an earlier PostfixAdmin
+# on a clean host, with only the install directory and with only the Apache
+# config. A third play checks that the removed PostfixAdmin files stay removed,
+# that the cleaned files do not mention PostfixAdmin any more and that the
+# removed Postfix SQL map block and the postfix-mysql package do not come back;
+# the lists grow with every removal step. Run it from the root of the
+# repository:
+#   ansible-playbook -i case_httpd, -c local tests/httpd_redirects.yml
+- name: Render and check the Apache configs of the old PostfixAdmin address
+  hosts: case_httpd
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_domain: suhan.cz
+    template_dir: "{{ playbook_dir }}/../templates/httpd"
+    task_dir: "{{ playbook_dir }}/../tasks"
+    render_dir: /tmp/httpd-redirects
+  tasks:
+    - name: Create the directory for the rendered files
+      ansible.builtin.file:
+        path: "{{ render_dir }}"
+        state: directory
+        mode: u=rwx
+    - name: Render the HTTP config of the old address
+      ansible.builtin.template:
+        src: "{{ template_dir }}/postfixadmin.conf.j2"
+        dest: "{{ render_dir }}/postfixadmin.conf"
+        mode: u=rw,og=r
+    - name: Render the HTTPS config of the old address
+      ansible.builtin.template:
+        src: "{{ template_dir }}/postfixadmin-le-ssl.conf.j2"
+        dest: "{{ render_dir }}/postfixadmin-le-ssl.conf"
+        mode: u=rw,og=r
+    - name: Check the HTTP config
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.file', render_dir ~
+          '/postfixadmin.conf') }}
+      ansible.builtin.assert:
+        that:
+          - "'ServerName postfixadmin.vpn.suhan.cz' in conf"
+          - "'ServerAlias postfixadmin.suhan.cz' in conf"
+          - "'https://%{SERVER_NAME}%{REQUEST_URI}' in conf"
+          - "'R=permanent' in conf"
+    - name: Check the HTTPS config
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.file', render_dir ~
+          '/postfixadmin-le-ssl.conf') }}
+      ansible.builtin.assert:
+        that:
+          - "'ServerName postfixadmin.vpn.suhan.cz' in conf"
+          - "'ServerAlias postfixadmin.suhan.cz' in conf"
+          - "'RewriteEngine on' in conf"
+          - "'https://kolab.suhan.cz/kolab-webadmin/' in conf"
+          - "'R=permanent' in conf"
+          - "'DocumentRoot' not in conf"
+          - "'/var/www/postfixadmin' not in conf"
+          - "'AuthLDAP' not in conf"
+          - "'Directory Manager' not in conf"
+          - >-
+            'SSLCertificateFile /etc/letsencrypt/certificates/suhan.cz.pem'
+            in conf
+          - >-
+            'SSLCertificateKeyFile /etc/letsencrypt/certificates/suhan.cz.key'
+            in conf
+    - name: Check the tasks that deploy the redirect and the DNS records
+      vars:
+        tasks_text: >-
+          {{ lookup('ansible.builtin.file', task_dir ~
+          '/wireguard/main.yml') }}
+        dns_loop: >-
+          (['postfixadmin'] if postfixadmin_legacy | bool else [])
+      ansible.builtin.assert:
+        that:
+          - "'- src: httpd/postfixadmin.conf.j2' in tasks_text"
+          - "'- src: httpd/postfixadmin-le-ssl.conf.j2' in tasks_text"
+          - "'# - postfixadmin' not in tasks_text"
+          - "'  when: postfixadmin_legacy | bool' in tasks_text"
+          - "'wireguard/detect_legacy_postfixadmin.yml' in tasks_text"
+          - "tasks_text.count(dns_loop) == 2"
+          - >-
+            tasks_text.splitlines() | select('equalto', '    - postfixadmin')
+            | list | length == 5
+
+- name: Check that the redirect exists only where PostfixAdmin existed
+  hosts: case_httpd
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_domain: suhan.cz
+    detect_file: >-
+      {{ playbook_dir }}/../tasks/wireguard/detect_legacy_postfixadmin.yml
+    conf_dir: /etc/httpd/conf.d
+    conf_file: /etc/httpd/conf.d/001-postfixadmin.suhan.cz-le-ssl.conf
+  tasks:
+    - name: Start from a clean host
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /var/www/postfixadmin
+        - "{{ conf_file }}"
+    - name: Detect on a new deployment
+      ansible.builtin.include_tasks: "{{ detect_file }}"
+    - name: A new deployment gets no redirect
+      ansible.builtin.assert:
+        that:
+          - not (postfixadmin_legacy | bool)
+    - name: Create the install directory of an old PostfixAdmin
+      ansible.builtin.file:
+        path: /var/www/postfixadmin
+        state: directory
+        mode: u=rwx,og=rx
+    - name: Detect with only the install directory
+      ansible.builtin.include_tasks: "{{ detect_file }}"
+    - name: A server with the install directory gets the redirect
+      ansible.builtin.assert:
+        that:
+          - postfixadmin_legacy | bool
+    - name: Remove the install directory and create only the Apache config
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: "{{ item.state }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - { path: /var/www/postfixadmin, state: absent, mode: "u=rwx" }
+        - { path: "{{ conf_dir }}", state: directory, mode: "u=rwx,og=rx" }
+    - name: Create the Apache config of the old address
+      ansible.builtin.copy:
+        content: "# old config\n"
+        dest: "{{ conf_file }}"
+        mode: u=rw,og=r
+    - name: Detect with only the Apache config
+      ansible.builtin.include_tasks: "{{ detect_file }}"
+    - name: A server with the Apache config gets the redirect
+      ansible.builtin.assert:
+        that:
+          - postfixadmin_legacy | bool
+    - name: Clean up
+      ansible.builtin.file:
+        path: "{{ conf_file }}"
+        state: absent
+
+- name: Check that the removed PostfixAdmin files stay removed
+  hosts: case_httpd
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    removed_paths:
+      - files/fail2ban/postfixadmin.conf
+      - tasks/mail/postfixadmin.yml
+      - templates/postfixadmin/config.local.php.j2
+      - templates/postfixadmin/fetchmail.conf.j2
+      - templates/mariadb/postfixadmin.sql.j2
+      - files/mariadb/postfixadmin_schema.sql
+      - templates/postfix/sql/mysql_virtual_alias_domain_catchall_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_alias_domain_mailbox_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_alias_domain_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_alias_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_domains_maps.cf.j2
+      - templates/postfix/sql/mysql_virtual_mailbox_maps.cf.j2
+    clean_files:
+      - tasks/security/fail2ban.yml
+      - tasks/main.yml
+      - tasks/httpd/main.yml
+      - tasks/dns/pdns_recursor.yml
+      - templates/pdns-recursor/basic.rpz.j2
+    forbidden_text:
+      - { file: tasks/mail/postfix.yml, text: mysql_virtual }
+      - { file: tasks/mail/postfix.yml, text: postfix/sql }
+      - { file: tasks/os/packages.yml, text: postfix-mysql }
+  tasks:
+    - name: Look for the removed files
+      ansible.builtin.stat:
+        path: "{{ role_dir }}/{{ item }}"
+      loop: "{{ removed_paths }}"
+      register: removed_stat
+    - name: Check that none of them exists
+      ansible.builtin.assert:
+        that:
+          - >-
+            removed_stat.results | map(attribute='stat.exists') | select
+            | list | length == 0
+    - name: Check that the cleaned files do not mention PostfixAdmin
+      vars:
+        text: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/' ~ item) | lower }}
+      ansible.builtin.assert:
+        that:
+          - "'postfixadmin' not in text"
+      loop: "{{ clean_files }}"
+    - name: Check that the removed Postfix SQL maps and package stay removed
+      vars:
+        text: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/' ~ item.file) }}
+      ansible.builtin.assert:
+        that:
+          - "item.text not in text"
+      loop: "{{ forbidden_text }}"

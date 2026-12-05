@@ -1,0 +1,34 @@
+---
+- name: >-
+    Prepare LDIF to add admin user as {{ group_dn | split(',') | first |
+    split('=') | last }}
+  ansible.builtin.template:
+    src: ldap/ldap_admin_user.ldif.j2
+    dest: >-
+      /var/tmp/{{ mailserver_admin_user }}_{{ group_dn | split(',') | first |
+      split('=') | last | replace(' ', '_') }}.ldif
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+- name: >-
+    Add admin user as {{ group_dn | split(',') | first | split('=') | last }}
+  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
+  vars:
+    ldap_tool: ldapmodify
+    ldap_ldif: >-
+      /var/tmp/{{ mailserver_admin_user }}_{{ group_dn | split(",") | first |
+      split("=") | last | replace(" ", "_") }}.ldif
+- name: "Prepare LDIF for the wheel group"
+  ansible.builtin.template:
+    src: ldap/wheel.ldif.j2
+    dest: /var/tmp/wheel.ldif
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+- name: "Add the wheel POSIX group to LDAP"
+  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
+  vars:
+    ldap_tool: ldapmodify
+    ldap_ldif: /var/tmp/wheel.ldif

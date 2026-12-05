@@ -1,0 +1,65 @@
+---
+- name: Configure local DNS cache
+  block:
+    - name: Configure /etc/resolv.conf
+      ansible.builtin.template:
+        src: resolv.conf.j2
+        dest: /etc/resolv.conf
+        owner: root
+        group: root
+        mode: u=rw,og=r
+        backup: yes
+      notify:
+        - Default to localhost in resolv.conf
+        - Restart NetworkManager
+  rescue:
+    - name: Configure local DNS cache
+      community.general.nmcli:
+        conn_name: "{{ ansible_default_ipv4.interface }}"
+        ip4: "{{ ansible_default_ipv4.address }}"
+        ip6: "{{ ansible_default_ipv6.address }}"
+        dns4:
+          - 127.0.0.1
+          - 8.8.8.8
+          - 1.1.1.1
+        dns6:
+          - ::1
+          - 2001:4860:4860::8888
+          - 2606:4700:4700::1111
+        state: present
+        type: ethernet
+      notify: Restart NetworkManager
+- name: Create resolved.conf.d directory
+  ansible.builtin.file:
+    path: /etc/systemd/resolved.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwX,og=rX
+# yamllint disable rule:line-length
+- name: Enable local DNS caching
+  ansible.builtin.blockinfile:
+    path: /etc/systemd/resolved.conf.d/LocalDNSCache.conf
+    marker: "# {mark} ANSIBLE MANAGED BLOCK Local DNS cache"
+    block: |
+      [Resolve]
+      Cache=yes
+      # CacheFromLocalhost=yes
+      Domains={{ ([mailserver_domain] + custom_domains) | join(' ') }}
+
+      DNS=127.0.0.1 ::1 8.8.8.8 2001:4860:4860::8888 1.1.1.1 2606:4700:4700::1111
+      DNSStubListener=No
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+    create: yes
+  notify: Restart systemd-resolved
+# yamllint enable rule:line-length
+- name: Make sure resolved is running
+  ansible.builtin.systemd_service:
+    name: systemd-resolved
+    daemon_reload: yes
+    enabled: yes
+    state: started
