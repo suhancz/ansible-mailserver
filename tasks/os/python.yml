@@ -1,43 +1,87 @@
 ---
-# The Python dependencies of the role are in files/python/. Each package there
-# has a comment on where it is used. Add new ones to the right file, not to a
-# task. requirements-system.txt is for the system Python that runs the Ansible
-# modules, requirements-venv.txt for the virtual environment in /opt/mailserver.
-- name: Create the directory of the Python requirements
+# The Python dependencies of the role are in files/python/, one file for each
+# group of tasks that needs them, with a comment on every package saying where
+# it is used. A block here installs one file and carries the tags of the tasks
+# that use it, so that a run with those tags installs its own dependencies.
+# Add new packages to the file of the task that uses them, or add a file and a
+# block with that task's tags. The system Python files need the python3-pip
+# package (os/packages.yml); the virtual environment files need python3.12 and
+# /opt/mailserver, which os/packages.yml sets up with the tags ldap and
+# imapsync.
+- name: Install the Python requirements of the MySQL modules
   tags:
-    - always
-  ansible.builtin.file:
-    path: /opt/mailserver/requirements
-    state: directory
-    mode: u=rwx,go=rx
-    owner: root
-    group: root
-- name: Install the Python requirements files
+    - mariadb
+    - dns
+    - poweradmin
+    - dyndns
+    - kolab
+  block:
+    - name: Create the directory of the Python requirements
+      ansible.builtin.file:
+        path: /opt/mailserver/requirements
+        state: directory
+        mode: u=rwx,go=rx
+        owner: root
+        group: root
+    - name: Install the requirements file of the MySQL modules
+      ansible.builtin.copy:
+        src: python/requirements-mysql.txt
+        dest: /opt/mailserver/requirements/requirements-mysql.txt
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Install the Python packages of the MySQL modules
+      ansible.builtin.pip:
+        requirements: /opt/mailserver/requirements/requirements-mysql.txt
+        executable: pip3
+        state: present
+- name: Install the Python requirements of the IMAP de-duplication
   tags:
-    - always
-  ansible.builtin.copy:
-    src: "python/{{ item }}"
-    dest: "/opt/mailserver/requirements/{{ item }}"
-    mode: u=rw,og=r
-    owner: root
-    group: root
-  loop:
-    - requirements-system.txt
-    - requirements-venv.txt
-- name: Install the Python requirements of the system Python
-  tags:
-    - always
-  ansible.builtin.pip:
-    requirements: /opt/mailserver/requirements/requirements-system.txt
-    executable: pip3
-    state: present
-- name: Install the Python requirements of the virtual environment
+    - imapsync
+  block:
+    - name: Create the directory of the Python requirements
+      ansible.builtin.file:
+        path: /opt/mailserver/requirements
+        state: directory
+        mode: u=rwx,go=rx
+        owner: root
+        group: root
+    - name: Install the requirements file of the IMAP de-duplication
+      ansible.builtin.copy:
+        src: python/requirements-imapdedup.txt
+        dest: /opt/mailserver/requirements/requirements-imapdedup.txt
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Install the Python packages of the IMAP de-duplication
+      ansible.builtin.pip:
+        requirements: /opt/mailserver/requirements/requirements-imapdedup.txt
+        virtualenv: /opt/mailserver/venv
+        virtualenv_command: python3.12 -m venv
+        state: present
+        extra_args: --upgrade
+- name: Install the Python requirements of the migration tools
   tags:
     - ldap
-    - imapsync
-  ansible.builtin.pip:
-    requirements: /opt/mailserver/requirements/requirements-venv.txt
-    virtualenv: /opt/mailserver/venv
-    virtualenv_command: python3.12 -m venv
-    state: present
-    extra_args: --upgrade
+  block:
+    - name: Create the directory of the Python requirements
+      ansible.builtin.file:
+        path: /opt/mailserver/requirements
+        state: directory
+        mode: u=rwx,go=rx
+        owner: root
+        group: root
+    - name: Install the requirements file of the migration tools
+      ansible.builtin.copy:
+        src: python/requirements-getmail.txt
+        dest: /opt/mailserver/requirements/requirements-getmail.txt
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Install the Python packages of the migration tools
+      ansible.builtin.pip:
+        requirements: /opt/mailserver/requirements/requirements-getmail.txt
+        virtualenv: /opt/mailserver/venv
+        virtualenv_command: python3.12 -m venv
+        state: present
+        extra_args: --upgrade
