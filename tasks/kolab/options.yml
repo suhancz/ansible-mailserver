@@ -30,3 +30,48 @@
   notify:
     - Restart httpd
     - Restart php-fpm
+# Manticore (collaborative editing of documents) keeps its data in MongoDB and
+# fails to start when mongod is not running. The package comes from the Kolab
+# repository; if the repository does not have it for this OS, the tasks below
+# only warn.
+- name: Check that Manticore is installed
+  ansible.builtin.command: rpm -q manticore
+  register: manticore_check
+  changed_when: false
+  failed_when: false
+  tags:
+    - kolab
+    - users
+    - mail
+- name: Warn if Manticore is missing
+  when: manticore_check.rc != 0
+  ansible.builtin.debug:
+    msg: >-
+      The manticore package is not in the repositories of this OS, so the
+      collaborative editing of Kolab is not set up.
+- name: Set up Manticore
+  when: manticore_check.rc == 0
+  block:
+    - name: Start MongoDB before Manticore
+      ansible.builtin.systemd_service:
+        name: mongod
+        daemon_reload: yes
+        enabled: yes
+        state: started
+    - name: Run the Manticore step of setup-kolab
+      ansible.builtin.command: setup-kolab manticore
+      register: setup_kolab_manticore
+      changed_when: setup_kolab_manticore.rc == 0
+      failed_when: false
+    - name: Warn if the Manticore step of setup-kolab failed
+      when: setup_kolab_manticore.rc != 0
+      ansible.builtin.debug:
+        msg: >-
+          setup-kolab manticore failed: {{ setup_kolab_manticore.stderr |
+          default('') }}
+    - name: Enable and start Manticore
+      ansible.builtin.systemd_service:
+        name: manticore
+        daemon_reload: yes
+        enabled: yes
+        state: started
