@@ -190,43 +190,50 @@
 #     owner: root
 #     group: root
 #     backup: yes
-- name: Set environment variables for certificate auto-renewals
+# The renewal ran from the crontab of root before. The three environment
+# variables and the job must go, or lego would run twice a month (this needs
+# the crontab command of cronie).
+- name: Remove the certificate renewal variables from the crontab
   ansible.builtin.cron:
-    name: "{{ item.key }}"
+    name: "{{ item }}"
     env: yes
-    job: "{{ item.value }}"
+    state: absent
     backup: yes
   loop:
-    - key: "EXEC_PROPAGATION_TIMEOUT"
-      value: "4242"
-    - key: "PDNS_API_URL"
-      value: http://127.0.0.1:8081/
-    - key: "PDNS_API_KEY"
-      value: "{{ powerdns_api_key }}"
-- name: Auto-renew certificates
+    - EXEC_PROPAGATION_TIMEOUT
+    - PDNS_API_URL
+    - PDNS_API_KEY
+- name: Remove the certificate renewal from the crontab
   ansible.builtin.cron:
     name: certificate-auto-renewal
-    special_time: monthly
-    # yamllint disable rule:line-length
-    # job: certbot renew --quiet && systemctl reload postfix kolabd cyrus-imap httpd
-    # job: "/usr/local/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
-    #   --dns.resolvers {{ ansible_default_ipv4.address }} \
-    #   --email ssl@{{ mailserver_domain }} \
-    #   --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} \
-    #   {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} \
-    #   -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' \
-    #   --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew \
-    #   --days 90 --must-staple \
-    #   --renew-hook=\"/usr/bin/systemctl reload httpd postfix kolabd cyrus-imap\""
-    # yamllint enable rule:line-length
-    job: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
-      --dns.resolvers {{ ansible_default_ipv4.address }} \
-      --email ssl@{{ mailserver_domain }} --dns pdns \
-      -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} \
-      {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} \
-      -d '*.dyndns.{{ mailserver_domain }}' \
-      -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }} \
-      --path /etc/letsencrypt --pem renew --days 90 --must-staple \
-      --renew-hook=\"/usr/bin/systemctl reload httpd postfix \
-      kolabd cyrus-imap\""
+    state: absent
     backup: yes
+# The API key is in this file, so only root may read it
+- name: Install the environment file of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/lego.env.j2
+    dest: /etc/letsencrypt/lego.env
+    mode: u=rw,go=
+    owner: root
+    group: root
+  no_log: yes
+- name: Install the service of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.service.j2
+    dest: /etc/systemd/system/certificate-renewal.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the timer of the certificate renewal
+  ansible.builtin.copy:
+    src: systemd/certificate-renewal.timer
+    dest: /etc/systemd/system/certificate-renewal.timer
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Enable the timer of the certificate renewal
+  ansible.builtin.systemd_service:
+    name: certificate-renewal.timer
+    daemon_reload: yes
+    enabled: yes
+    state: started

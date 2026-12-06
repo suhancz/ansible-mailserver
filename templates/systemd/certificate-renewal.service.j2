@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew the Let's Encrypt certificates with lego
+Wants=network-online.target
+After=network-online.target pdns.service
+OnFailure=mailserver-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/letsencrypt/lego.env
+ExecStart=/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }} --path /etc/letsencrypt --pem renew --days 90 --must-staple "--renew-hook=/usr/bin/systemctl reload httpd postfix kolabd cyrus-imap"
