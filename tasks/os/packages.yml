@@ -503,7 +503,8 @@
 # wiredtiger is not used by anything in the role (PyPI only has a source
 # package of it). The two migration tools stay installed in /opt/mailserver/bin
 # and are linked into /usr/local/bin, so that they can be used by hand after
-# the migration.
+# the migration. The Python packages themselves are listed in files/python/
+# and installed by os/python.yml.
 - name: Install Python 3.12 for the virtual environment
   tags:
     - ldap
@@ -526,17 +527,8 @@
   loop:
     - /opt/mailserver
     - /opt/mailserver/bin
-- name: Install getmail and imapdedup in the virtual environment
-  tags:
-    - ldap
-    - imapsync
-  ansible.builtin.pip:
-    name:
-      - getmail6
-      - imapdedup
-    virtualenv: /opt/mailserver/venv
-    virtualenv_command: python3.12 -m venv
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the Python requirements
+  ansible.builtin.import_tasks: os/python.yml
 - name: Link the getmail and imapdedup commands into /usr/local/bin
   tags:
     - ldap
@@ -551,7 +543,7 @@
     - getmail_mbox
     - getmail_fetch
     - imapdedup
-# The cron job of tasks/imapsync.yml and old habits call it by the old name
+# The cron job of tasks/mail/imapsync.yml and old habits call it by the old name
 - name: Keep the old name imapdedup.py as a link
   tags:
     - ldap
