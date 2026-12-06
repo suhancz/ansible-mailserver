@@ -66,9 +66,6 @@
 # - name: Add users
 #   ansible.builtin.import_tasks: os/users.yml
 #   tags: users
-- name: Set up ElasticSearch
-  ansible.builtin.import_tasks: misc/elasticsearch.yml
-  tags: elasticsearch
 - name: Set up FTP
   ansible.builtin.import_tasks: misc/ftp.yml
   tags: ftp
@@ -91,6 +88,7 @@
   tags:
     - antivirus
     - security
+# Amavis keeps its data in Redis (templates/amavisd/amavisd.conf.j2)
 - name: Configure Redis
   ansible.builtin.import_tasks: misc/redis.yml
   tags: redis
@@ -123,9 +121,6 @@
   tags:
     - dmarc
     - mail
-- name: Set up MongoDB
-  ansible.builtin.import_tasks: misc/mongodb.yml
-  tags: mongodb
 - name: Set up WebDav
   ansible.builtin.import_tasks: httpd/webdav.yml
   tags: webdav

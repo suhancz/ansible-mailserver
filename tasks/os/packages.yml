@@ -46,26 +46,6 @@
     # yamllint disable-line rule:line-length
     name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
     disable_gpg_check: yes
-- name: Set up ElasticSearch repository
-  tags: elasticsearch
-  ansible.builtin.blockinfile:
-    path: /etc/yum.repos.d/elastic.repo
-    marker: "# {mark} ANSIBLE MANAGED BLOCK ElasticSearch 8.x repository"
-    block: |
-      [elasticsearch]
-      name=Elasticsearch repository for 8.x packages
-      baseurl=https://artifacts.elastic.co/packages/8.x/yum
-      gpgcheck=1
-      gpgkey=https://artifacts.elastic.co/GPG-KEY-elasticsearch
-      enabled=1
-      autorefresh=1
-      type=rpm-md
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    state: present
-    backup: yes
-    create: yes
 - name: Accept Kolab GPG key
   tags:
     - kolab
@@ -163,23 +143,6 @@
       priority=90
       includepkg=dnsdist*
 
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    state: present
-    backup: yes
-    create: yes
-- name: Set up MongoDB repository
-  tags: mongodb
-  ansible.builtin.blockinfile:
-    path: /etc/yum.repos.d/mongodb-org-5.0.repo
-    marker: "# {mark} ANSIBLE MANAGED BLOCK MongoDB 5.0 repository"
-    block: |
-      [mongodb-org-5.0]
-      name=MongoDB 5.0 Repository
-      baseurl=https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/5.0/$basearch/
-      gpgcheck=0
-      enabled=1
     mode: u=rw,og=r
     owner: root
     group: root
@@ -291,20 +254,6 @@
   ansible.builtin.package:
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/ftp.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
-- name: Install the DNF packages of ElasticSearch
-  tags: elasticsearch
-  ansible.builtin.package:
-    name: >-
-      {{ lookup('ansible.builtin.file', 'dnf/elasticsearch.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
-- name: Install the DNF packages of MongoDB
-  tags: mongodb
-  ansible.builtin.package:
-    name: >-
-      {{ lookup('ansible.builtin.file', 'dnf/mongodb.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     state: latest # noqa package-latest I do prefer fresh stuff ;)
 - name: Install the DNF packages of fail2ban
