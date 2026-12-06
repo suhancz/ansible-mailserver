@@ -1,12 +1,15 @@
 #!/bin/bash
 # Mails the status and the journal of a failed systemd unit through the local
-# Postfix (sendmail).
-# Usage: mailserver-notify-failure UNIT RECIPIENT
+# Postfix (sendmail), to BASE_ADDRESS with the name of the unit as address
+# extension (hostmaster@example.test -> hostmaster+aide-check@example.test).
+# Usage: mailserver-notify-failure UNIT BASE_ADDRESS
 # Started by mailserver-notify-failure@UNIT.service, which a job names in
 # OnFailure=.
 set -euo pipefail
-unit="${1:?usage: mailserver-notify-failure UNIT RECIPIENT}"
-recipient="${2:?usage: mailserver-notify-failure UNIT RECIPIENT}"
+unit="${1:?usage: mailserver-notify-failure UNIT BASE_ADDRESS}"
+base="${2:?usage: mailserver-notify-failure UNIT BASE_ADDRESS}"
+tag="$(printf '%s' "${unit%.service}" | tr -c 'A-Za-z0-9._-' '_')"
+recipient="${base%@*}+${tag}@${base#*@}"
 sender="root@$(postconf -xh myorigin)"
 message="$(mktemp)"
 trap 'rm -f "$message"' EXIT

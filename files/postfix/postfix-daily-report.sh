@@ -1,9 +1,11 @@
 #!/bin/bash
 # Mails the pflogsumm report of yesterday through the local Postfix
-# (sendmail), if there is anything to report.
-# Usage: postfix-daily-report RECIPIENT
+# (sendmail), if there is anything to report. The recipient is BASE_ADDRESS
+# with the address extension +postfix.
+# Usage: postfix-daily-report BASE_ADDRESS
 set -euo pipefail
-recipient="${1:?usage: postfix-daily-report RECIPIENT}"
+base="${1:?usage: postfix-daily-report BASE_ADDRESS}"
+recipient="${base%@*}+postfix@${base#*@}"
 sender="root@$(postconf -xh myorigin)"
 report="$(mktemp)"
 message="$(mktemp)"

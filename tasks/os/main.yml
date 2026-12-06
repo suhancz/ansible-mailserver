@@ -90,11 +90,16 @@
       loop: "{{ repo_files.files }}"
     - name: Install packages
       ansible.builtin.import_tasks: os/packages.yml
+# The mail that the system sends to root goes to hostmaster+system@<domain>.
+# That address is an alias of the admin account (virtual_alias_maps, see
+# tasks/kolab/main.yml), so it ends up in the mailbox of the admin user, not in
+# the local mail spool. Jobs and services use their own extension instead of
+# +system (hostmaster+aide-check@, hostmaster+postfix@, ...).
 - name: Set up OS mail aliases
   ansible.builtin.lineinfile:
     path: /etc/aliases
-    regexp: "^root: *{{ mailserver_admin_user }}"
-    line: "root: {{ mailserver_admin_user }}"
+    regexp: "^root:"
+    line: "root: hostmaster+system@{{ mailserver_domain }}"
     mode: u=rw,og=r
     owner: root
     group: root
