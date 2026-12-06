@@ -1,69 +1,7 @@
-command: shfmt --apply-ignore --diff /github/workspace/docker/mailserver-converge.sh /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/install.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/files/postfix/postfix-daily-report.sh /github/workspace/files/systemd/mailserver-notify-failure.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/tests/container_deploy.sh /github/workspace/templates/wireguard/remove-nat-routing.sh.j2 /github/workspace/tests/manticore-dropin.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/publish_ci_log.sh
-exit: 1
+command: shfmt --apply-ignore --diff /github/workspace/docker/mailserver-converge.sh /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/install.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/files/postfix/postfix-daily-report.sh /github/workspace/files/systemd/mailserver-notify-failure.sh /github/workspace/tests/container_deploy.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2 /github/workspace/tests/manticore-dropin.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/publish_ci_log.sh
+exit: 0
 
 === stdout ===
-diff /github/workspace/tests/manticore-dropin.sh.orig /github/workspace/tests/manticore-dropin.sh
---- /github/workspace/tests/manticore-dropin.sh.orig
-+++ /github/workspace/tests/manticore-dropin.sh
-@@ -7,9 +7,9 @@
- set -u
- 
- fail() {
--  echo "FAIL: $*"
--  journalctl -u manticore -u mongod --no-pager -n 40
--  exit 1
-+	echo "FAIL: $*"
-+	journalctl -u manticore -u mongod --no-pager -n 40
-+	exit 1
- }
- 
- dnf -y -q install python3 >/dev/null || fail "python3 did not install"
-@@ -16,7 +16,7 @@
- 
- install -d /etc/systemd/system/manticore.service.d
- cp /repo/files/systemd/manticore-mongod.conf \
--  /etc/systemd/system/manticore.service.d/mongod.conf
-+	/etc/systemd/system/manticore.service.d/mongod.conf
- 
- cat >/usr/local/bin/fake-mongod.py <<'EOF'
- import socket
-@@ -49,18 +49,18 @@
- 
- systemctl daemon-reload
- systemctl cat manticore | grep -q '^ExecStartPre=' ||
--  fail "the drop-in is not loaded"
-+	fail "the drop-in is not loaded"
- 
- start_manticore() {
--  echo "$1" >/etc/fake-mongod-delay
--  systemctl stop manticore mongod 2>/dev/null
--  local begin end
--  begin=$(date +%s)
--  systemctl start manticore
--  RC=$?
--  end=$(date +%s)
--  TOOK=$((end - begin))
--  echo "MongoDB delay ${1}s: exit ${RC}, took ${TOOK}s"
-+	echo "$1" >/etc/fake-mongod-delay
-+	systemctl stop manticore mongod 2>/dev/null
-+	local begin end
-+	begin=$(date +%s)
-+	systemctl start manticore
-+	RC=$?
-+	end=$(date +%s)
-+	TOOK=$((end - begin))
-+	echo "MongoDB delay ${1}s: exit ${RC}, took ${TOOK}s"
- }
- 
- start_manticore 0
-@@ -77,6 +77,6 @@
- [ "$TOOK" -ge 28 ] || fail "the wait loop ended too early"
- [ "$TOOK" -le 60 ] || fail "the wait loop took too long"
- journalctl -u manticore --no-pager | grep -q 'MongoDB does not listen' ||
--  fail "the failure message is not in the journal"
-+	fail "the failure message is not in the journal"
- 
- echo "The Manticore drop-in works"
 
 === stderr ===
 
