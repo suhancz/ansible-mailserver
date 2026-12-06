@@ -1,0 +1,32 @@
+---
+# Optional features of Kolab that need more than the kolab packages. The
+# packages of the Kolab meta package bring the ActiveSync, CalDAV, CardDAV,
+# file storage and free/busy components; what is switched on here are the
+# options that need an extra package and a line of configuration.
+- name: Install the optional packages of Kolab
+  ansible.builtin.dnf:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/kolab-optional.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    skip_broken: yes
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+  notify:
+    - Restart httpd
+    - Restart php-fpm
+# Roundcube checks the spelling with the local aspell through the PHP pspell
+# extension and does not send the text to a hosted service
+- name: Enable the spell checker of Roundcube
+  ansible.builtin.lineinfile:
+    path: /etc/roundcubemail/config.inc.php
+    regexp: "^\\$config\\['{{ item.key }}'\\]"
+    insertbefore: '^\?>'
+    line: "$config['{{ item.key }}'] = {{ item.value }};"
+    backup: yes
+  loop:
+    - key: enable_spellcheck
+      value: "true"
+    - key: spellcheck_engine
+      value: "'pspell'"
+  notify:
+    - Restart httpd
+    - Restart php-fpm

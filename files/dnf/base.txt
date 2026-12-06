@@ -8,7 +8,11 @@
 # are build dependencies of dnsdist. They stay here until the DNS tasks are
 # checked for them. bindfs stays because the tasks of SSL, Apache, WebDAV,
 # the backups and WireGuard all mount it. golang stays because the Go
-# toolset module and the Go path of the role are not tied to one tag.
+# toolset module and the Go path of the role are not tied to one tag. sssd and
+# oddjob-mkhomedir stay because the authselect block of the Kolab tasks
+# (tag ldap) switches the system to them. The PHP libraries (ImageMagick,
+# aspell, tidy, gd, GeoIP, gettext) stay as options that Roundcube and the
+# PHP 7.4 extensions can use.
 mailx
 httpd
 mariadb-server
@@ -27,10 +31,8 @@ NetworkManager-libnm
 nm-connection-editor
 ImageMagick
 aspell
-memcached
 mod_ssl
 php-bcmath
-libmemcached
 gettext
 gettext-common-devel
 gettext-devel
@@ -88,8 +90,6 @@ telnet
 htop
 iotop
 screen
-iptables-services
-conntrack-tools
 libedit-devel
 boost-devel
 lua-devel
