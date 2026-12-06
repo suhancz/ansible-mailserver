@@ -1,12 +1,18 @@
 ---
+# The DNF packages are in files/dnf/, one list for each group of tasks that
+# needs them (see the comment of the lists). A task here installs one list and
+# carries the tags of the tasks that use it, so that a run with those tags
+# installs its own packages; base.txt and the lists tagged always are installed
+# on every run. Add a package to the list of the tasks that use it. The same
+# files can be read outside of Ansible (grep -v '^#' files/dnf/base.txt), so a
+# container or a CI job installs the same packages.
 - name: Install EL repositories
   tags:
     - always
   ansible.builtin.package:
-    name:
-      - yum-utils
-      - epel-release
-      - elrepo-release
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/repositories.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
     state: latest # noqa package-latest I do prefer fresh stuff ;)
 # yamllint disable rule:line-length
 - name: Set up UEK repository
@@ -228,161 +234,143 @@
       ansible.builtin.command: dnf module enable php:remi-7.4 -y
       register: enable_php74_module
       changed_when: enable_php74_module.rc == 0
-- name: Install packages
-  tags:
-    - always
+- name: Install the DNF packages that every run needs
+  tags: always
   ansible.builtin.package:
-    name:
-      - postfix
-      - mailx
-      - certbot
-      - httpd
-      - python3-certbot-apache
-      - mariadb-server
-      - mariadb
-      - python3-mysqlclient
-      - wget
-      - tar
-      - binutils
-      - rpm-build
-      - setools-console
-      - policycoreutils-python3
-      - policycoreutils-devel
-      - pypolicyd-spf
-      - opendkim
-      - opendkim-tools
-      - perl-Getopt-Long
-      - opendmarc
-      - bind-utils
-      - postgrey
-      - postfix-perl-scripts
-      - NetworkManager-libnm
-      - nm-connection-editor
-      - spamassassin
-      - spamass-milter
-      - ImageMagick
-      - aspell
-      - memcached
-      - mod_ssl
-      - php-bcmath
-      - libmemcached
-      - gettext
-      - gettext-common-devel
-      - gettext-devel
-      - gettext-libs
-      - openldap
-      - openldap-clients
-      - openldap-devel
-      - gd
-      - gd-devel
-      - tidy
-      - libtidy
-      - libtidy-devel
-      - intltool
-      - curl
-      - libcurl
-      - libcurl-devel
-      - vsftpd
-      - java-1.8.0-openjdk
-      - elasticsearch
-      - python3-dns
-      - python3-py3dns
-      - mariadb-backup
-      - cyrus-sasl-devel
-      - libtool-ltdl-devel
-      - openssl-devel
-      - libdb-devel
-      - make
-      - libtool
-      - autoconf
-      - gcc
-      - perl
-      - perl-devel
-      - GeoIP-devel
-      - GeoIP
-      - GeoIP-GeoLite-data
-      - GeoIP-GeoLite-data-extra
-      - libgweather
-      - libgweather-devel
-      - cyrus-sasl-ldap
-      - mod_ldap
-      - openssh-ldap
-      - openssh-ldap-authkeys
-      - postfix-ldap
-      - sssd-ldap
-      # - 389-ds-base
-      - fortune-mod
-      - mongodb-org
-      - fail2ban-all
-      - fail2ban-firewalld
-      - fail2ban-selinux
-      - fail2ban-sendmail
-      - fail2ban-server
-      - fail2ban-systemd
-      - fail2ban
-      - procmail
-      - fetchmail
-      - mutt
-      - moreutils
-      - cronie
-      - incron
-      - perl-DBI
-      - perl-MIME-Base64
-      - perl-File-Temp
-      - perl-Sys-Syslog
-      - perl-LockFile-Simple
-      - figlet
-      - telnet
-      - htop
-      - iotop
-      - screen
-      - amavisd-milter
-      - clamav-unofficial-sigs
-      - clamav-milter
-      - clamav-update
-      - iptables-services
-      - conntrack-tools
-      - pdns
-      - pdns-backend-mysql
-      - pdns-recursor
-      - libedit-devel
-      - boost-devel
-      - lua-devel
-      - libsodium-devel
-      - systemd-devel
-      - ragel
-      - dnsdist
-      - python3-netaddr
-      - redis
-      - mod_authnz_pam
-      - mod_authnz_external
-      - pwauth
-      - wireguard-tools
-      - bindfs
-      - golang
-      - python3-pyyaml
-      - python3-jinja2
-      - qrencode
-      - python3-pip
-      - golang-github-acme-lego
-      - perl-Proc-ProcessTable
-      - perl-CGI
-      - imapsync
-      - aide
-      - kolab
-      - php-fpm
-      - libkolabxml
-      - libkolab
-      - php-pecl-memcache
-      - sssd
-      - sssd-ldap
-      - oddjob-mkhomedir
-      - openssl-perl
-      # - libsss_sudo
-      # - symas-openldap-clients
-      # - symas-openldap-servers
-      - openldap-servers
-      - nss-pam-ldapd
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of Postfix
+  tags:
+    - postfix
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/postfix.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the certificates
+  tags:
+    - ssl
+    - security
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/ssl.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of DKIM
+  tags:
+    - dkim
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/dkim.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of DMARC
+  tags:
+    - dmarc
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/dmarc.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of SpamAssassin
+  tags:
+    - spamassassin
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/spamassassin.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the FTP server
+  tags: ftp
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/ftp.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of ElasticSearch
+  tags: elasticsearch
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/elasticsearch.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of MongoDB
+  tags: mongodb
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/mongodb.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of fail2ban
+  tags:
+    - fail2ban
+    - security
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/fail2ban.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the antivirus
+  tags:
+    - antivirus
+    - security
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/antivirus.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of DNS
+  tags:
+    - dns
+    - poweradmin
+    - dyndns
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/dns.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of Redis
+  tags: redis
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/redis.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of WireGuard
+  tags:
+    - wireguard
+    - dyndns
+    - poweradmin
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/wireguard.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the IMAP synchronisation
+  tags:
+    - imapsync
+    - users
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/imapsync.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of Kolab
+  tags:
+    - kolab
+    - users
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/kolab.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
     state: latest # noqa package-latest I do prefer fresh stuff ;)
 # The Kolab repository builds php-kolabformat for another PHP version, so it
 # may not install on php:remi-7.4. mrak runs without it too. Missing is only
@@ -391,9 +379,9 @@
   tags:
     - always
   ansible.builtin.dnf:
-    name:
-      - php-kolabformat
-      - php-kolab
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/kolab-php.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
     skip_broken: yes
     state: latest # noqa package-latest I do prefer fresh stuff ;)
 - name: Check that the Kolab PHP extension is installed
@@ -418,36 +406,9 @@
     - php
     - poweradmin
   ansible.builtin.dnf:
-    name:
-      - php74-php-fpm
-      - php74-php-tidy
-      - php74-php
-      - php74-php-ldap
-      - php74-php-mysql
-      - php74-php-odbc
-      - php74-php-mcrypt
-      - php74-php-mhash
-      - php74-php-pecl-mysql
-      - php74-php-pecl-mysql-xdevapi
-      - php74-php-pecl-crypto
-      - php74-php-pecl-geoip
-      - php74-php-pecl-pam
-      - php74-php-pecl-imagick
-      - php74-php-pecl-memcache
-      - php74-php-pecl-http
-      - php74-php-imap
-      - php74-php-mbstring
-      - php74-php-mysqlnd
-      - php74-php-gd
-      - php74-php-opcache
-      - php74-php-json
-      - php74-php-curl
-      - php74-php-zip
-      - php74-php-xml
-      - php74-php-bz2
-      - php74-php-intl
-      - php74-php-gmp
-      - php74-php-cli
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/php74.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
     enablerepo: remi
     state: latest # noqa package-latest I do prefer fresh stuff ;)
   notify: Restart php-fpm
@@ -512,9 +473,9 @@
     - ldap
     - imapsync
   ansible.builtin.dnf:
-    name:
-      - python3.12
-      - python3.12-pip
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/python312.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
     state: present
 - name: Create the directories of the mailserver tools
   tags:
@@ -581,11 +542,9 @@
 - name: Remove the packages that came from the EL7 repositories
   tags: ldap
   ansible.builtin.dnf:
-    name:
-      - getmail
-      - wiredtiger
-      - wiredtiger-devel
-      - migrationtools
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/el7-removed.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
     state: absent
 - name: Remove the repository files of the EL7 repositories
   tags: ldap
@@ -607,8 +566,10 @@
   rescue:
     - name: Install UEK packages
       ansible.builtin.dnf:
-        name:
-          - kmod-wireguard
+        name: >-
+          {{ lookup('ansible.builtin.file',
+          'dnf/wireguard-kernel.txt').splitlines() |
+          select('match', '[A-Za-z0-9]') | list }}
         enablerepo: ol8_baseos_latest
         state: latest # noqa package-latest I do prefer fresh stuff ;)
     - name: Reboot to pick up changes
