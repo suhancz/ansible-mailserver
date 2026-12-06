@@ -58,6 +58,22 @@
         daemon_reload: yes
         enabled: yes
         state: started
+    # Without this, Manticore may start before MongoDB after a reboot
+    - name: Create the drop-in directory of Manticore
+      ansible.builtin.file:
+        path: /etc/systemd/system/manticore.service.d
+        state: directory
+        mode: u=rwX,og=rX
+        owner: root
+        group: root
+    - name: Make Manticore start after MongoDB
+      ansible.builtin.copy:
+        src: systemd/manticore-mongod.conf
+        dest: /etc/systemd/system/manticore.service.d/mongod.conf
+        mode: u=rw,og=r
+        backup: yes
+        owner: root
+        group: root
     - name: Run the Manticore step of setup-kolab
       ansible.builtin.command: setup-kolab manticore
       register: setup_kolab_manticore
