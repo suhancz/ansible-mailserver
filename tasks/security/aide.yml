@@ -7,14 +7,30 @@
   notify:
     - Initialize aide database
     - Move new aide database into place
-- name: Ensure AIDE check is setup in crontab
+# The check ran from the crontab of root before; the entry must go, or the
+# check would run twice (this needs the crontab command of cronie)
+- name: Remove the AIDE check from the crontab
   ansible.builtin.cron:
-    special_time: daily
     name: AIDE scheduled database checkup
     backup: yes
     user: root
-    state: present
-    job: /usr/sbin/aide --check
+    state: absent
+- name: Install the units of the AIDE check
+  ansible.builtin.copy:
+    src: "systemd/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - aide-check.service
+    - aide-check.timer
+- name: Enable the timer of the AIDE check
+  ansible.builtin.systemd_service:
+    name: aide-check.timer
+    daemon_reload: yes
+    enabled: yes
+    state: started
 - name: Update AIDE database
   when: aide_db_check.stat.exists
   ansible.builtin.command: /usr/sbin/aide -u
