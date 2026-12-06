@@ -1,4 +1,13 @@
 ---
+# The MySQL modules need PyMySQL in the Python that runs them (the system
+# Python 3.6 of AlmaLinux 8). The python3-mysqlclient package is too old for
+# them, so they stop with "A MySQL module is required". PyMySQL 1.1 needs
+# Python 3.7, hence the limit.
+- name: Install PyMySQL for the Ansible MySQL modules
+  ansible.builtin.pip:
+    name: "PyMySQL<1.1"
+    executable: pip3
+    state: present
 - name: Enable UNIX socket authentication
   community.general.ini_file:
     path: /etc/my.cnf.d/mariadb-server.cnf
