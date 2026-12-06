@@ -503,8 +503,10 @@
 # wiredtiger is not used by anything in the role (PyPI only has a source
 # package of it). The two migration tools stay installed in /opt/mailserver/bin
 # and are linked into /usr/local/bin, so that they can be used by hand after
-# the migration. The Python packages themselves are listed in files/python/
-# and installed by os/python.yml.
+# the migration. The Python packages themselves are listed in files/python/,
+# one file for each tag, and installed by os/python.yml. The tasks here that
+# both tools need carry both tags (ldap and imapsync); the links carry the tag
+# of their own tool.
 - name: Install Python 3.12 for the virtual environment
   tags:
     - ldap
@@ -529,10 +531,8 @@
     - /opt/mailserver/bin
 - name: Install the Python requirements
   ansible.builtin.import_tasks: os/python.yml
-- name: Link the getmail and imapdedup commands into /usr/local/bin
-  tags:
-    - ldap
-    - imapsync
+- name: Link the getmail commands into /usr/local/bin
+  tags: ldap
   ansible.builtin.file:
     src: "/opt/mailserver/venv/bin/{{ item }}"
     dest: "/usr/local/bin/{{ item }}"
@@ -542,12 +542,15 @@
     - getmail_maildir
     - getmail_mbox
     - getmail_fetch
-    - imapdedup
+- name: Link the imapdedup command into /usr/local/bin
+  tags: imapsync
+  ansible.builtin.file:
+    src: /opt/mailserver/venv/bin/imapdedup
+    dest: /usr/local/bin/imapdedup
+    state: link
 # The cron job of tasks/mail/imapsync.yml and old habits call it by the old name
 - name: Keep the old name imapdedup.py as a link
-  tags:
-    - ldap
-    - imapsync
+  tags: imapsync
   ansible.builtin.file:
     src: /opt/mailserver/venv/bin/imapdedup
     dest: /usr/local/bin/imapdedup.py
