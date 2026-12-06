@@ -1,0 +1,29 @@
+command: zizmor --config /github/workspace/.github/linters/zizmor.yml /github/workspace/.github/workflows/tests.yml /github/workspace/.github/workflows/devskim.yml /github/workspace/.github/workflows/kolab16-submission-probe.yml /github/workspace/.github/workflows/linter.yml /github/workspace/.github/workflows/manticore-dropin.yml /github/workspace/.github/workflows/postfix-config.yml /github/workspace/.github/workflows/probe.yml /github/workspace/.github/workflows/release.yml
+exit: 13
+
+=== stdout ===
+warning[artipacked]: credential persistence through GitHub Actions artifacts
+  --> /github/workspace/.github/workflows/manticore-dropin.yml:21:9
+   |
+21 |         - name: Check out the repository
+   |  _________^
+22 | |         uses: actions/checkout@v4
+   | |_________________________________^ does not set persist-credentials: "***"
+   |
+   = note: audit confidence → Low
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#artipacked
+
+20 findings (19 suppressed, 1 unsafe fixes): 0 informational, 0 low, 1 medium, 0 high
+
+=== stderr ===
+ INFO zizmor: 🌈 zizmor v1.30.1
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/devskim.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/kolab16-submission-probe.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/linter.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/manticore-dropin.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/postfix-config.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/probe.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/release.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests.yml
+
