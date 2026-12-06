@@ -4,10 +4,15 @@
 # it is used. A block here installs one file and carries the tags of the tasks
 # that use it, so that a run with those tags installs its own dependencies.
 # Add new packages to the file of the task that uses them, or add a file and a
-# block with that task's tags. The system Python files need the python3-pip
-# package (os/packages.yml); the virtual environment files need python3.12 and
-# /opt/mailserver, which os/packages.yml sets up with the tags ldap and
+# block with that task's tags. The virtual environment files need python3.12
+# and /opt/mailserver, which os/packages.yml sets up with the tags ldap and
 # imapsync.
+#
+# The files for the Ansible modules (requirements-mysql.txt) are installed
+# without a pip executable. The pip module then runs "python -m pip" with the
+# Python that runs the module itself (ansible_python_interpreter), so the
+# packages end up where the modules look for them, whichever Python that is.
+# That Python needs pip (python3-pip for the 3.6 of AlmaLinux 8).
 - name: Install the Python requirements of the MySQL modules
   tags:
     - mariadb
@@ -33,7 +38,6 @@
     - name: Install the Python packages of the MySQL modules
       ansible.builtin.pip:
         requirements: /opt/mailserver/requirements/requirements-mysql.txt
-        executable: pip3
         state: present
 - name: Install the Python requirements of the IMAP de-duplication
   tags:
