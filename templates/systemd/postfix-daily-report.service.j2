@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily Postfix log report
+After=postfix.service
+OnFailure=mailserver-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/postfix-daily-report {{ mailserver_failure_mail_to | default('hostmaster+cron@' ~ mailserver_domain) }}
+Nice=10
+IOSchedulingClass=idle

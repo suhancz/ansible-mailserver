@@ -321,12 +321,37 @@
     group: vmail
     setype: mail_spool_t
     recurse: yes
-- name: Generate daily Postfix log report
+# The report ran from the crontab of root before; the entry must go, or the
+# report would be mailed twice (this needs the crontab command of cronie)
+- name: Remove the daily Postfix log report from the crontab
   ansible.builtin.cron:
     name: "Generate daily Postfix log report"
     backup: yes
-    hour: 4
-    job: >-
-      /usr/sbin/pflogsumm -d yesterday /var/log/maillog --problems-first
-      --rej-add-from --verbose-msg-detail -q
-    minute: 0
+    state: absent
+- name: Install the script of the daily Postfix log report
+  ansible.builtin.copy:
+    src: postfix/postfix-daily-report.sh
+    dest: /usr/local/sbin/postfix-daily-report
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+- name: Install the service of the daily Postfix log report
+  ansible.builtin.template:
+    src: systemd/postfix-daily-report.service.j2
+    dest: /etc/systemd/system/postfix-daily-report.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the timer of the daily Postfix log report
+  ansible.builtin.copy:
+    src: systemd/postfix-daily-report.timer
+    dest: /etc/systemd/system/postfix-daily-report.timer
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Enable the timer of the daily Postfix log report
+  ansible.builtin.systemd_service:
+    name: postfix-daily-report.timer
+    daemon_reload: yes
+    enabled: yes
+    state: started
