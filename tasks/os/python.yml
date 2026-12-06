@@ -1,0 +1,43 @@
+---
+# The Python dependencies of the role are in files/python/. Each package there
+# has a comment on where it is used. Add new ones to the right file, not to a
+# task. requirements-system.txt is for the system Python that runs the Ansible
+# modules, requirements-venv.txt for the virtual environment in /opt/mailserver.
+- name: Create the directory of the Python requirements
+  tags:
+    - always
+  ansible.builtin.file:
+    path: /opt/mailserver/requirements
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+- name: Install the Python requirements files
+  tags:
+    - always
+  ansible.builtin.copy:
+    src: "python/{{ item }}"
+    dest: "/opt/mailserver/requirements/{{ item }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - requirements-system.txt
+    - requirements-venv.txt
+- name: Install the Python requirements of the system Python
+  tags:
+    - always
+  ansible.builtin.pip:
+    requirements: /opt/mailserver/requirements/requirements-system.txt
+    executable: pip3
+    state: present
+- name: Install the Python requirements of the virtual environment
+  tags:
+    - ldap
+    - imapsync
+  ansible.builtin.pip:
+    requirements: /opt/mailserver/requirements/requirements-venv.txt
+    virtualenv: /opt/mailserver/venv
+    virtualenv_command: python3.12 -m venv
+    state: present
+    extra_args: --upgrade

@@ -1,0 +1,15 @@
+# Python packages for the virtual environment /opt/mailserver/venv (Python
+# 3.12), for tools that need a newer Python than the 3.6 of the system. pip
+# installs them from tasks/os/python.yml. Add every package with a comment on
+# where it is used.
+
+# Fetches mail from old POP3 and IMAP accounts. No task of the role uses it.
+# It replaces the getmail package of the archived EL7 repositories and is kept
+# for the manual migration of mail. Needs Python 3.7 or newer. Its commands are
+# linked into /usr/local/bin by tasks/os/packages.yml.
+getmail6
+
+# De-duplicates the mail of an IMAP mailbox. The daily cron job "De-duplicate
+# IMAP mail" in tasks/mail/imapsync.yml runs it as imapdedup.py, a link that
+# tasks/os/packages.yml keeps for the old name. Needs Python 3.10 or newer.
+imapdedup
