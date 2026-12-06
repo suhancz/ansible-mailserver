@@ -1,0 +1,35 @@
+---
+name: Manticore drop-in
+
+'on':
+  push:
+    paths:
+      - files/systemd/manticore-mongod.conf
+      - tests/manticore-dropin.sh
+      - .github/workflows/manticore-dropin.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dropin:
+    name: Wait for MongoDB in an AlmaLinux 8 systemd container
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@v4
+      - name: Start the AlmaLinux systemd container
+        run: |
+          docker run -d --name sd --privileged --cgroupns=host \
+            -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+            -v "$PWD:/repo:ro" almalinux/8-init
+          for _ in $(seq 1 30); do
+            state=$(docker exec sd systemctl is-system-running || true)
+            case "$state" in running|degraded) break ;; esac
+            sleep 1
+          done
+          echo "systemd state: $state"
+      - name: Test the wait loop with systemctl start
+        run: docker exec sd bash /repo/tests/manticore-dropin.sh
