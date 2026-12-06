@@ -268,11 +268,14 @@
     create: yes
   loop: "{{ custom_domains }}"
   notify: Restart postfix
+# The line has to be a single line, "address target". The old version of this
+# task wrote a literal backslash into it (a backslash does not continue a line
+# in a single quoted YAML string), so the regexp replaces such lines.
 - name: Set up default mail aliases
   ansible.builtin.lineinfile:
     dest: /etc/postfix/virtual_alias_maps_manual.cf
-    line: '{{ item }}@{{ mailserver_domain }} \
-      {{ mailserver_admin_user }}@{{ mailserver_domain }}'
+    regexp: "^{{ item }}@{{ mailserver_domain | regex_escape }}[ \t]"
+    line: "{{ item }}@{{ mailserver_domain }} {{ mailserver_admin_user }}@{{ mailserver_domain }}"
     owner: root
     group: root
     mode: u=rw,go=r
@@ -298,6 +301,24 @@
   loop_control:
     loop_var: user
   no_log: true
+  tags:
+    - users
+# virtual_alias_maps uses this file as a hash table, which Postfix reads from
+# the .db file. Without it every lookup of the alias maps fails, and with it
+# the mail of the scheduled jobs (hostmaster+cron@) and of root.
+- name: Build the database of the manual virtual aliases
+  ansible.builtin.command: postmap hash:/etc/postfix/virtual_alias_maps_manual.cf
+  register: postmap_virtual_aliases
+  changed_when: postmap_virtual_aliases.rc == 0
+  tags:
+    - users
+- name: Check that the address of the job reports is an alias
+  ansible.builtin.command: >-
+    postmap -q hostmaster@{{ mailserver_domain }}
+    hash:/etc/postfix/virtual_alias_maps_manual.cf
+  register: job_report_alias
+  changed_when: false
+  failed_when: job_report_alias.stdout | trim == ''
   tags:
     - users
 - name: Configure Roundcube authentication
