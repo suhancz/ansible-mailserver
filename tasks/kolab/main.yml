@@ -268,6 +268,19 @@
     create: yes
   loop: "{{ custom_domains }}"
   notify: Restart postfix
+# The role mailboxes that go to the admin account. The first ones were here
+# before, the others (noc, security, usenet, news, www, ftp) are the role
+# mailboxes of RFC 2142 that fit a mail server without business departments.
+# The extra names can be set with mailserver_extra_role_aliases.
+- name: Define the role aliases
+  ansible.builtin.set_fact:
+    mailserver_role_aliases: >-
+      {{ ['abuse', 'dmarc-reports', 'spam-report', 'ham-report', 'hostmaster',
+      'postmaster', 'root', 'ssl', 'vpn', 'webmaster', 'noc', 'security',
+      'usenet', 'news', 'www', 'ftp'] + (mailserver_extra_role_aliases |
+      default([])) }}
+  tags:
+    - users
 # The line has to be a single line, "address target". The old version of this
 # task wrote a literal backslash into it (a backslash does not continue a line
 # in a single quoted YAML string), so the regexp replaces such lines.
@@ -281,17 +294,7 @@
     mode: u=rw,go=r
     backup: yes
     create: yes
-  loop:
-    - abuse
-    - dmarc-reports
-    - spam-report
-    - ham-report
-    - hostmaster
-    - postmaster
-    - root
-    - ssl
-    - vpn
-    - webmaster
+  loop: "{{ mailserver_role_aliases }}"
   notify: Restart postfix
   tags:
     - users
@@ -312,13 +315,17 @@
   changed_when: postmap_virtual_aliases.rc == 0
   tags:
     - users
-- name: Check that the address of the job reports is an alias
+# Every role address has to resolve to the admin account, or the deploy fails
+- name: Check that every role alias resolves to the admin account
   ansible.builtin.command: >-
-    postmap -q hostmaster@{{ mailserver_domain }}
+    postmap -q {{ item }}@{{ mailserver_domain }}
     hash:/etc/postfix/virtual_alias_maps_manual.cf
-  register: job_report_alias
+  loop: "{{ mailserver_role_aliases }}"
+  register: role_alias_check
   changed_when: false
-  failed_when: job_report_alias.stdout | trim == ''
+  failed_when: >-
+    role_alias_check.stdout | trim !=
+    mailserver_admin_user ~ '@' ~ mailserver_domain
   tags:
     - users
 - name: Configure Roundcube authentication
