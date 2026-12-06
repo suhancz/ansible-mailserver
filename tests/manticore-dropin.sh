@@ -7,16 +7,16 @@
 set -u
 
 fail() {
-  echo "FAIL: $*"
-  journalctl -u manticore -u mongod --no-pager -n 40
-  exit 1
+	echo "FAIL: $*"
+	journalctl -u manticore -u mongod --no-pager -n 40
+	exit 1
 }
 
 dnf -y -q install python3 >/dev/null || fail "python3 did not install"
 
 install -d /etc/systemd/system/manticore.service.d
 cp /repo/files/systemd/manticore-mongod.conf \
-  /etc/systemd/system/manticore.service.d/mongod.conf
+	/etc/systemd/system/manticore.service.d/mongod.conf
 
 cat >/usr/local/bin/fake-mongod.py <<'EOF'
 import socket
@@ -49,18 +49,18 @@ EOF
 
 systemctl daemon-reload
 systemctl cat manticore | grep -q '^ExecStartPre=' ||
-  fail "the drop-in is not loaded"
+	fail "the drop-in is not loaded"
 
 start_manticore() {
-  echo "$1" >/etc/fake-mongod-delay
-  systemctl stop manticore mongod 2>/dev/null
-  local begin end
-  begin=$(date +%s)
-  systemctl start manticore
-  RC=$?
-  end=$(date +%s)
-  TOOK=$((end - begin))
-  echo "MongoDB delay ${1}s: exit ${RC}, took ${TOOK}s"
+	echo "$1" >/etc/fake-mongod-delay
+	systemctl stop manticore mongod 2>/dev/null
+	local begin end
+	begin=$(date +%s)
+	systemctl start manticore
+	RC=$?
+	end=$(date +%s)
+	TOOK=$((end - begin))
+	echo "MongoDB delay ${1}s: exit ${RC}, took ${TOOK}s"
 }
 
 start_manticore 0
@@ -77,6 +77,6 @@ start_manticore 999
 [ "$TOOK" -ge 28 ] || fail "the wait loop ended too early"
 [ "$TOOK" -le 60 ] || fail "the wait loop took too long"
 journalctl -u manticore --no-pager | grep -q 'MongoDB does not listen' ||
-  fail "the failure message is not in the journal"
+	fail "the failure message is not in the journal"
 
 echo "The Manticore drop-in works"
