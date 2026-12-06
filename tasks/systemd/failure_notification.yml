@@ -1,0 +1,24 @@
+---
+# A job (a systemd service run by a timer) gets the mail of its failure with
+# OnFailure=mailserver-notify-failure@%n.service in its [Unit] section. The
+# recipient is mailserver_failure_mail_to, hostmaster+cron@<domain> by default,
+# the same address as the MAILTO of the cron jobs.
+- name: Install the script that mails the failure of a unit
+  ansible.builtin.copy:
+    src: systemd/mailserver-notify-failure.sh
+    dest: /usr/local/sbin/mailserver-notify-failure
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+- name: Install the unit that mails the failure of a unit
+  ansible.builtin.template:
+    src: systemd/mailserver-notify-failure@.service.j2
+    dest: /etc/systemd/system/mailserver-notify-failure@.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  register: notify_failure_unit
+- name: Reload systemd for the failure notification
+  when: notify_failure_unit.changed
+  ansible.builtin.systemd_service:
+    daemon_reload: yes

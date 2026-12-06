@@ -1,0 +1,6 @@
+[Unit]
+Description=Mail the failure of %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/mailserver-notify-failure %i {{ mailserver_failure_mail_to | default('hostmaster+cron@' ~ mailserver_domain) }}
