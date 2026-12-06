@@ -6,7 +6,9 @@
 #
 # The development packages libedit, boost, lua, libsodium, systemd and ragel
 # are build dependencies of dnsdist. They stay here until the DNS tasks are
-# checked for them.
+# checked for them. bindfs stays because the tasks of SSL, Apache, WebDAV,
+# the backups and WireGuard all mount it. golang stays because the Go
+# toolset module and the Go path of the role are not tied to one tag.
 mailx
 httpd
 mariadb-server
@@ -45,7 +47,6 @@ intltool
 curl
 libcurl
 libcurl-devel
-java-1.8.0-openjdk
 python3-dns
 python3-py3dns
 mariadb-backup
@@ -87,7 +88,6 @@ telnet
 htop
 iotop
 screen
-amavisd-milter
 iptables-services
 conntrack-tools
 libedit-devel
@@ -97,10 +97,6 @@ libsodium-devel
 systemd-devel
 ragel
 python3-netaddr
-mod_authnz_pam
-mod_authnz_external
-pwauth
-qrencode
 bindfs
 golang
 python3-pyyaml

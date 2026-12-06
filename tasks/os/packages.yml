@@ -352,6 +352,26 @@
       {{ lookup('ansible.builtin.file', 'dnf/wireguard.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the Apache authentication
+  tags:
+    - httpd
+    - dyndns
+    - kolab
+    - poweradmin
+    - wireguard
+    - webdav
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/httpd-auth.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of WebDAV
+  tags: webdav
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/webdav.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
 - name: Install the DNF packages of the IMAP synchronisation
   tags:
     - imapsync
