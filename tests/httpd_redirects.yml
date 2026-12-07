@@ -6,15 +6,16 @@
 # with test data and the result is checked: no PostfixAdmin document root and
 # no LDAP login any more, a permanent redirect to the Kolab web admin, the
 # certificate lines kept, and the tasks that render the two files and create
-# the DNS records of the old address are active but only for a server that had
-# PostfixAdmin (owner rule: redirects to old services exist only where the old
-# service existed). A second play runs the detection of an earlier PostfixAdmin
-# on a clean host, with only the install directory and with only the Apache
-# config. A third play checks that the removed PostfixAdmin files stay removed,
-# that the cleaned files do not mention PostfixAdmin any more and that the
-# removed Postfix SQL map block and the postfix-mysql package do not come back;
-# the lists grow with every removal step. Run it from the root of the
-# repository:
+# the DNS records of the old address (tasks/wireguard/dns_records.yml, which
+# tasks/wireguard/main.yml imports only with public_dns) are active but only
+# for a server that had PostfixAdmin (owner rule: redirects to old services
+# exist only where the old service existed). A second play runs the detection
+# of an earlier PostfixAdmin on a clean host, with only the install directory
+# and with only the Apache config. A third play checks that the removed
+# PostfixAdmin files stay removed, that the cleaned files do not mention
+# PostfixAdmin any more and that the removed Postfix SQL map block and the
+# postfix-mysql package do not come back; the lists grow with every removal
+# step. Run it from the root of the repository:
 #   ansible-playbook -i case_httpd, -c local tests/httpd_redirects.yml
 - name: Render and check the Apache configs of the old PostfixAdmin address
   hosts: case_httpd
@@ -79,6 +80,9 @@
         tasks_text: >-
           {{ lookup('ansible.builtin.file', task_dir ~
           '/wireguard/main.yml') }}
+        dns_text: >-
+          {{ lookup('ansible.builtin.file', task_dir ~
+          '/wireguard/dns_records.yml') }}
         dns_loop: >-
           (['postfixadmin'] if postfixadmin_legacy | bool else [])
       ansible.builtin.assert:
@@ -86,12 +90,18 @@
           - "'- src: httpd/postfixadmin.conf.j2' in tasks_text"
           - "'- src: httpd/postfixadmin-le-ssl.conf.j2' in tasks_text"
           - "'# - postfixadmin' not in tasks_text"
+          - "'# - postfixadmin' not in dns_text"
           - "'  when: postfixadmin_legacy | bool' in tasks_text"
           - "'wireguard/detect_legacy_postfixadmin.yml' in tasks_text"
-          - "tasks_text.count(dns_loop) == 2"
+          - "dns_text.count(dns_loop) == 2"
+          - "tasks_text.count(dns_loop) == 0"
+          - "'import_tasks: wireguard/dns_records.yml' in tasks_text"
           - >-
-            tasks_text.splitlines() | select('equalto', '    - postfixadmin')
-            | list | length == 5
+            tasks_text is search('(?s)dns_records[.]yml.{1,4}when: .public_dns
+            == .yes')
+          - >-
+            (tasks_text ~ '\n' ~ dns_text).splitlines() |
+            select('equalto', '    - postfixadmin') | list | length == 5
 
 - name: Check that the redirect exists only where PostfixAdmin existed
   hosts: case_httpd

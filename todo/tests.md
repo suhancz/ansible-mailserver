@@ -21,7 +21,7 @@ Order (owner, also in `AGENTS.md`): backup and restore tests against the full de
 - [ ] test: Apache virtual hosts and TLS (`tasks/httpd`, `tasks/security/ssl.yml`)
 - [ ] test: DKIM and DMARC (`tasks/mail/dkim.yml`, `dmarc.yml`)
 - [ ] test: DNS and DynDNS (`tasks/dns`). Gap, 2026-12-07: the `public_dns` gating of `tasks/dns` (2856dba, 0070025, 18e1664) and the `/etc/resolv.conf` guard (0183a13) have no test of their own; only the non-blocking container job runs them, with `public_dns: "no"`; the path with `public_dns: "yes"` runs in no test. A focused test with `public_dns` both ways is open
-- [ ] test: WireGuard (`tasks/wireguard`)
+- [ ] test: WireGuard (`tasks/wireguard`). 2026-12-07: `tests/httpd_redirects.yml` reads the task text of `tasks/wireguard/main.yml` and, since the fix of cf0569f1's side effect, of `tasks/wireguard/dns_records.yml`: it checks the two `postfixadmin` loops in `dns_records.yml`, the five `    - postfixadmin` tag lines over both files and that `main.yml` imports `dns_records.yml` with `public_dns`. The run 47780526201 on 0cc9facc failed at the old count (`tasks_text.count(dns_loop) == 2`), because cf0569f1 moved the tasks and did not update the test. The fix is not run yet. It reads text only: it does not show that the records are skipped with `public_dns: "no"` and created with `"yes"`; that gap stays with the DNS item above
 - [ ] test: FTP, fail2ban, firewall, AIDE, antivirus (`tasks/misc`, `tasks/security`)
 - [ ] test: backup and restore on running systemd against the full deployment (request 1, stages 2 and 3)
 - [ ] test: Horde to Kolab migration on a prepared Horde sample
