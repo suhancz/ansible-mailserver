@@ -42,6 +42,8 @@
     line: "{{ item }} poweradmin.vpn.{{ mailserver_domain }}"
     path: /etc/hosts
     backup: yes
+    # /etc/hosts is a bind mount in a container and cannot be replaced
+    unsafe_writes: "{{ mailserver_container | default(false) | bool }}"
   loop:
     - >-
       {{ wireguard.ipv4_pool | split('/') | first | regex_replace('\.0$', '.1')
