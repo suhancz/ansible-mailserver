@@ -47,22 +47,22 @@ concurrency:
 jobs:
   tests:
     name: Quick tests
-    uses: ./.github/workflows/tests-unit.yml
+    uses: $/.github/workflows/tests-unit.yml
 
   systemd:
     name: Systemd tests
-    uses: ./.github/workflows/tests-systemd.yml
+    uses: $/.github/workflows/tests-systemd.yml
 
   systemd-ssh:
     name: Systemd tests over ssh (not blocking yet)
-    uses: ./.github/workflows/tests-systemd-ssh.yml
+    uses: $/.github/workflows/tests-systemd-ssh.yml
 
   container:
     name: Deployment in a container (not blocking yet)
     # The long job. It starts at once, in parallel with the other jobs, and no
     # other job waits for it: the report job needs only the tests, and the log
     # of this job is published by report-container.
-    uses: ./.github/workflows/tests-container.yml
+    uses: $/.github/workflows/tests-container.yml
 
   report:
     name: Publish the logs on the ci-results branch
@@ -81,7 +81,7 @@ jobs:
     # A reusable workflow cannot raise the permissions of its caller
     permissions:
       contents: write
-    uses: ./.github/workflows/tests-report.yml
+    uses: $/.github/workflows/tests-report.yml
     with:
       test_result: >-
         ${{ (needs.tests.result == 'success' &&
@@ -97,6 +97,6 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository) }}
     permissions:
       contents: write
-    uses: ./.github/workflows/tests-report-container.yml
+    uses: $/.github/workflows/tests-report-container.yml
     with:
       deploy_result: ${{ needs.container.outputs.deploy }}
