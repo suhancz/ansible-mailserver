@@ -1,0 +1,48 @@
+---
+# The default DNS records of the role (defaults/main.yml): a host without
+# IPv6 has no ansible_default_ipv6.address and gets neither AAAA records nor PTR
+# records of an IPv6 address, a host with IPv6 gets them. The job "Quick tests"
+# runs it (.github/workflows/tests-unit.yml).
+- name: Default DNS records of a host without IPv6
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+  vars:
+    mailserver_hostname: testhost
+    mailserver_domain: example.test
+    ansible_default_ipv4:
+      address: 192.0.2.10
+    ansible_default_ipv6: {}
+    records: "{{ default_dns_records_to_add }}"
+  tasks:
+    - name: Check the records
+      ansible.builtin.assert:
+        that:
+          - records | length == 16
+          - records | selectattr('type', 'equalto', 'AAAA') | list | length == 0
+          - records | selectattr('type', 'equalto', 'PTR') | list | length == 5
+          - records | selectattr('content', 'equalto', '') | list | length == 0
+          - records | selectattr('type', 'equalto', 'A') | list | length == 6
+
+- name: Default DNS records of a host with IPv6
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+  vars:
+    mailserver_hostname: testhost
+    mailserver_domain: example.test
+    ansible_default_ipv4:
+      address: 192.0.2.10
+    ansible_default_ipv6:
+      address: fd00::10
+    records: "{{ default_dns_records_to_add }}"
+  tasks:
+    - name: Check the records
+      ansible.builtin.assert:
+        that:
+          - records | length == 27
+          - records | selectattr('type', 'equalto', 'AAAA') | list | length == 6
+          - records | selectattr('type', 'equalto', 'PTR') | list | length == 10
+          - records | selectattr('content', 'equalto', 'fd00::10') | list | length == 11

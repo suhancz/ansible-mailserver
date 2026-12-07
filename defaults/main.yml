@@ -202,23 +202,26 @@ spamassassin_rules:
   - type: "score"
     key: "NO_DOMAIN_IN_TO"
     value: "3.0"
+# A host without IPv6 has no ansible_default_ipv6.address: the records with that
+# address get an empty content here, and default_dns_records_to_add (below)
+# leaves them out
 default_dns_records:
   - type: "A"
     content: "{{ ansible_default_ipv4.address }}"
   - type: "AAAA"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
   - name: "{{ mailserver_hostname }}"
     type: "A"
     content: "{{ ansible_default_ipv4.address }}"
   - name: "{{ mailserver_hostname }}"
     type: "AAAA"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
   - name: "ns"
     type: "A"
     content: "{{ ansible_default_ipv4.address }}"
   - name: "ns"
     type: "AAAA"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
   - type: "MX"
     content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}"
   - type: "TXT"
@@ -243,13 +246,13 @@ default_dns_records:
     content: "{{ ansible_default_ipv4.address }}"
   - name: "mail"
     type: "AAAA"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
   - name: "mail2"
     type: "AAAA"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
   - name: "smtp"
     type: "AAAA"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
   - type: "PTR"
     content: "{{ ansible_default_ipv4.address }}"
     append: yes
@@ -266,19 +269,19 @@ default_dns_records:
     content: "{{ ansible_default_ipv4.address }}"
     append: yes
   - type: "PTR"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
     append: yes
   - name: "mail"
     type: "PTR"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
     append: yes
   - name: "mail2"
     type: "PTR"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
     append: yes
   - name: "smtp"
     type: "PTR"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
     append: yes
   - name: "{{ mailserver_hostname }}"
     type: "PTR"
@@ -286,8 +289,11 @@ default_dns_records:
     append: yes
   - name: "{{ mailserver_hostname }}"
     type: "PTR"
-    content: "{{ ansible_default_ipv6.address }}"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
     append: yes
+# The records that have an address (27 with IPv6, 16 without)
+default_dns_records_to_add: >-
+  {{ default_dns_records | rejectattr('content', 'equalto', '') | list }}
 httpd_pam_deny_users:
   - root
 wireguard:
