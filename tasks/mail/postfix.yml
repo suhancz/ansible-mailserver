@@ -78,10 +78,11 @@
 # Where Kolab and the role both set a security rule, the stricter one is
 # kept: the checks of both are combined. Kolab's policy services
 # (recipient_policy_incoming, sender_policy_incoming, submission_policy) stay
-# in the lists. The content_filter stays at the Kolab value (smtp-amavis),
-# because the amavisfeed transport of the old master.cf does not exist with
-# Kolab. The Spamhaus checks stay commented out, as they were before Kolab,
-# although Kolab enables reject_rbl_client zen.spamhaus.org by default.
+# in the lists. The content_filter is the Kolab value (smtp-amavis), set here
+# explicitly so that it is always present, because the amavisfeed transport
+# of the old master.cf does not exist with Kolab. The Spamhaus checks stay
+# commented out, as they were before Kolab, although Kolab enables
+# reject_rbl_client zen.spamhaus.org by default.
 - name: Configure Postfix main.cf
   tags:
     - users
@@ -112,6 +113,10 @@
       value: ""
     - key: policyd-spf_time_limit
       value: 3600
+    # Mail goes to Amavis on port 10024 through the smtp-amavis transport of
+    # Kolab's master.cf, the same value Kolab ships.
+    - key: content_filter
+      value: "smtp-amavis:[127.0.0.1]:10024"
     # Port 25. Checks of Kolab and of the role, both kept. The HELO checks
     # of Kolab are in smtpd_helo_restrictions below.
     - key: smtpd_recipient_restrictions

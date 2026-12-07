@@ -166,9 +166,9 @@ jobs:
           check smtpd_tls_key_file /etc/letsencrypt/certificates/example.test.key
           check smtpd_tls_loglevel 1
           check recipient_delimiter +
-          check content_filter 'amavisfeed:[127.0.0.1]:10024'
+          check content_filter 'smtp-amavis:[127.0.0.1]:10024'
           check authorized_submit_users alice,bob
-          check milter_default_action accept
+          check milter_default_action tempfail
           check milter_protocol 6
           check smtputf8_enable no
           check smtpd_tls_mandatory_protocols '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'
@@ -297,7 +297,7 @@ jobs:
             sleep 2
           }
           ansible-playbook -i localhost, "$tmp/test.yml" -e "@$tmp/vars.json"
-          check smtpd_sender_restrictions 'permit_mynetworks permit_sasl_authenticated reject_unknown_sender_domain reject_unknown_reverse_client_hostname reject_unknown_client_hostname'
+          check smtpd_sender_restrictions 'permit_mynetworks, reject_sender_login_mismatch, check_policy_service unix:private/sender_policy_incoming, permit_sasl_authenticated, reject_unknown_sender_domain, reject_unknown_reverse_client_hostname, reject_unknown_client_hostname'
           check smtpd_helo_restrictions 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname'
           helo_required=$(postconf -h smtpd_helo_required)
           if [[ "${helo_required,,}" != yes ]]; then
