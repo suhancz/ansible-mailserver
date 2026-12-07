@@ -38,5 +38,9 @@ undeliverable_exceptions:
   - partner.test
   - bank.test
 production: false
-public_dns: "no"
+# The certificates come from lego with the pdns provider (DNS-01 against
+# Pebble). That needs the authoritative PowerDNS with its API on port 8081,
+# the zones of the test domains and DNSDist on port 53 for Pebble, and the
+# role sets them up only with public_dns "yes".
+public_dns: "yes"
 default_surname: Example

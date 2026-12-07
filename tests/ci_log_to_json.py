@@ -17,9 +17,10 @@ big file still sees the useful part first:
   with the task that ran before it; at most 30, the most telling first), the
   number of events per kind and the dropped sections; the cause of a failure
   is in the first lines of the file, however long the log is. A fatal event
-  also has the keys rc, msg, stderr and stdout of the failed task (up to 1500
-  characters each, when the line has them), because the text of an event is
-  cut at 500 characters and the error of a command is at the end of the line
+  also has the keys rc, msg, stderr and stdout of the failed task (when the
+  line has them): up to 3000 characters each, the first ones of msg and the
+  last ones of stdout and stderr, because the text of an event is cut at 500
+  characters and a command prints its error at the end of its output
 - events: the tasks, failures, recaps, stages and errors with their line number
 - sections: the text of every "=== title ===" section as a list of lines; the
   excerpt sections are not repeated, because the events replace them
@@ -50,7 +51,9 @@ EVENTS = (
 )
 LIMIT = 500
 # The error of a failed task: the keys of its result that say what went wrong
-FIELD_LIMIT = 1500
+FIELD_LIMIT = 3000
+# The output of a command ends with its error, so these keep their last part
+TAIL_FIELDS = ("stdout", "stderr")
 RESULT_FIELDS = {
     key: re.compile(rf'"{key}": "((?:[^"\\]|\\.)*)"')
     for key in ("msg", "stderr", "stdout")
@@ -111,7 +114,8 @@ def fatal_details(line):
     """Return rc, msg, stderr and stdout of a fatal line, if it has them.
 
     Only the part after the arrow is read, so that the words of the command
-    line of a task do not match. Every text is cut at FIELD_LIMIT.
+    line of a task do not match. Every text is cut at FIELD_LIMIT: msg keeps
+    its first characters, the fields of TAIL_FIELDS their last ones.
     """
     _, arrow, result = line.partition(" => ")
     if not arrow:
@@ -123,7 +127,10 @@ def fatal_details(line):
     for key, pattern in RESULT_FIELDS.items():
         match = pattern.search(result)
         if match and match.group(1):
-            details[key] = decode_field(match.group(1))[:FIELD_LIMIT]
+            text = decode_field(match.group(1))
+            if key in TAIL_FIELDS:
+                text = text[-FIELD_LIMIT:]
+            details[key] = text[:FIELD_LIMIT]
     return details
 
 

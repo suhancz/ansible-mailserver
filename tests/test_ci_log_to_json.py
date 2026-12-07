@@ -91,6 +91,18 @@ class ConvertTest(unittest.TestCase):
         self.assertNotIn("stdout", failure)
         self.assertEqual(len(failure["text"]), ci_log_to_json.LIMIT)
 
+    def test_fatal_details_keep_the_end(self):
+        """The end of stdout stays, where a command prints its last error."""
+        line = (
+            'fatal: [host]: FAILED! => {"rc": 1, "stdout": "'
+            + "x" * 4000
+            + 'last error"}'
+        )
+        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
+        failure = ci_log_to_json.convert(text, "g.log")["summary"]["failures"][0]
+        self.assertEqual(len(failure["stdout"]), ci_log_to_json.FIELD_LIMIT)
+        self.assertTrue(failure["stdout"].endswith("last error"))
+
     def test_no_failures(self):
         """A log without failures has empty failure lists."""
         text = "result: success\n\n=== Full log ===\nTASK [a : b] ***\n"
