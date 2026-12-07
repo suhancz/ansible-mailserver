@@ -73,6 +73,24 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(summary["failures"][1]["task"], "a : first")
         self.assertEqual(summary["failed_tasks"], ["a : second"])
 
+    def test_fatal_details(self):
+        """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
+        command = " ".join(["-d x.test"] * 100)
+        line = (
+            'fatal: [host]: FAILED! => {"cmd": "' + command + '", '
+            '"msg": "non-zero return code", "rc": 1, '
+            '"stderr": "No help topic for \\"x.test\\"\\nsecond line", '
+            '"stderr_lines": ["a"], "stdout": ""}'
+        )
+        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
+        summary = ci_log_to_json.convert(text, "f.log")["summary"]
+        failure = summary["failures"][0]
+        self.assertEqual(failure["rc"], 1)
+        self.assertEqual(failure["msg"], "non-zero return code")
+        self.assertEqual(failure["stderr"], 'No help topic for "x.test"\nsecond line')
+        self.assertNotIn("stdout", failure)
+        self.assertEqual(len(failure["text"]), ci_log_to_json.LIMIT)
+
     def test_no_failures(self):
         """A log without failures has empty failure lists."""
         text = "result: success\n\n=== Full log ===\nTASK [a : b] ***\n"

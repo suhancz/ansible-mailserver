@@ -16,7 +16,10 @@ big file still sees the useful part first:
   events (fatal errors, failed checks, recaps with failures and errors, each
   with the task that ran before it; at most 30, the most telling first), the
   number of events per kind and the dropped sections; the cause of a failure
-  is in the first lines of the file, however long the log is
+  is in the first lines of the file, however long the log is. A fatal event
+  also has the keys rc, msg, stderr and stdout of the failed task (up to 1500
+  characters each, when the line has them), because the text of an event is
+  cut at 500 characters and the error of a command is at the end of the line
 - events: the tasks, failures, recaps, stages and errors with their line number
 - sections: the text of every "=== title ===" section as a list of lines; the
   excerpt sections are not repeated, because the events replace them
@@ -46,6 +49,13 @@ EVENTS = (
     ("error", re.compile(r"\[ERROR\]|\bERROR\b|Error:")),
 )
 LIMIT = 500
+# The error of a failed task: the keys of its result that say what went wrong
+FIELD_LIMIT = 1500
+RESULT_FIELDS = {
+    key: re.compile(rf'"{key}": "((?:[^"\\]|\\.)*)"')
+    for key in ("msg", "stderr", "stdout")
+}
+RETURN_CODE = re.compile(r'"rc": (\d+)')
 # Events that say what failed, and the task that ran before them is added
 FAILURE_KINDS = ("fatal", "failed_check", "error")
 # The order of the failures in the summary: the fatal ones first
@@ -89,6 +99,34 @@ def find_event(text):
     return None
 
 
+def decode_field(raw):
+    """Return the text of the body of a JSON string, or raw if it is no JSON."""
+    try:
+        return json.loads(f'"{raw}"')
+    except ValueError:
+        return raw
+
+
+def fatal_details(line):
+    """Return rc, msg, stderr and stdout of a fatal line, if it has them.
+
+    Only the part after the arrow is read, so that the words of the command
+    line of a task do not match. Every text is cut at FIELD_LIMIT.
+    """
+    _, arrow, result = line.partition(" => ")
+    if not arrow:
+        return {}
+    details: dict[str, int | str] = {}
+    code = RETURN_CODE.search(result)
+    if code:
+        details["rc"] = int(code.group(1))
+    for key, pattern in RESULT_FIELDS.items():
+        match = pattern.search(result)
+        if match and match.group(1):
+            details[key] = decode_field(match.group(1))[:FIELD_LIMIT]
+    return details
+
+
 def split_log(lines, start):
     """Return the sections and the events of the lines from start on."""
     sections = []
@@ -119,6 +157,8 @@ def split_log(lines, start):
                 last_task = str(fields.get("name", ""))
             elif kind in FAILURE_KINDS and last_task:
                 event["task"] = last_task
+            if kind == "fatal":
+                event.update(fatal_details(line))
             event["text"] = line[:LIMIT]
             events.append(event)
     if keep_section(current):
