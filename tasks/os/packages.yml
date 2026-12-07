@@ -376,15 +376,15 @@
       select('match', '[A-Za-z0-9]') | list }}
     skip_broken: yes
     state: latest # noqa package-latest I do prefer fresh stuff ;)
-- name: Check that the Kolab PHP extension is installed
+# One read of the installed RPMs serves the checks below (the Kolab PHP
+# extension and the EL7 leftovers), so it comes after the DNF tasks above
+- name: Gather the installed packages
   tags:
     - always
-  ansible.builtin.command: rpm -q php-kolabformat
-  register: kolab_php_extension_check
-  changed_when: false
-  failed_when: false
+  ansible.builtin.package_facts:
+    manager: rpm
 - name: Warn if the Kolab PHP extension is missing
-  when: kolab_php_extension_check.rc != 0
+  when: "'php-kolabformat' not in ansible_facts.packages"
   tags:
     - always
   ansible.builtin.debug:
@@ -531,12 +531,26 @@
       name: passwd_to_ldif
     - source: extract_user_data_to_migrate.sh
       name: extract_user_data_to_migrate
+# Only an upgraded server has these: a package counts as an EL7 leftover when
+# an installed copy has an .el7 release (read from the package facts above)
 - name: Remove the packages that came from the EL7 repositories
+  when: el7_leftover_packages | length > 0
   tags: ldap
-  ansible.builtin.dnf:
-    name: >-
+  vars:
+    el7_candidates: >-
       {{ lookup('ansible.builtin.file', 'dnf/el7-removed.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
+    el7_leftover_packages: >-
+      {%- set found = [] -%}
+      {%- for name in el7_candidates if name in ansible_facts.packages -%}
+      {%- if ansible_facts.packages[name] | map(attribute='release') |
+         select('search', '[.]el7') | list | length > 0 -%}
+      {%- set _ = found.append(name) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+  ansible.builtin.dnf:
+    name: "{{ el7_leftover_packages }}"
     state: absent
 - name: Remove the repository files of the EL7 repositories
   tags: ldap
