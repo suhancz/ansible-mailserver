@@ -1,12 +1,8 @@
 ---
 - name: Configure local DNS cache
-  # A container runtime owns /etc/resolv.conf, so it is left alone there. Set
-  # mailserver_manage_resolv_conf to override the detection.
-  when: mailserver_manage_resolv_conf | default(not mailserver_in_container) | bool
-  vars:
-    mailserver_in_container: >-
-      {{ (ansible_facts.virtualization_type | default(''))
-      in ['docker', 'podman', 'container', 'lxc', 'systemd-nspawn'] }}
+  # The container runtime owns /etc/resolv.conf, so the role leaves it alone
+  # there (mailserver_container is set by install.sh --container)
+  when: not (mailserver_container | default(false) | bool)
   block:
     - name: Configure /etc/resolv.conf
       ansible.builtin.template:
