@@ -1,0 +1,98 @@
+command: zizmor --config /github/workspace/.github/linters/zizmor.yml /github/workspace/.github/workflows/tests-container.yml /github/workspace/.github/workflows/tests-report-container.yml /github/workspace/.github/workflows/tests-report.yml /github/workspace/.github/workflows/devskim.yml /github/workspace/.github/workflows/tests-systemd-ssh.yml /github/workspace/.github/workflows/kolab16-submission-probe.yml /github/workspace/.github/workflows/tests-systemd.yml /github/workspace/.github/workflows/linter.yml /github/workspace/.github/workflows/tests-unit.yml /github/workspace/.github/workflows/manticore-dropin.yml /github/workspace/.github/workflows/tests.yml /github/workspace/.github/workflows/postfix-config.yml /github/workspace/.github/workflows/probe.yml /github/workspace/.github/workflows/release.yml
+exit: 12
+
+=== stdout ===
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/tests.yml:50:11
+   |
+49 |     name: Quick tests
+   |     ----------------- this job
+50 |     uses: ./.github/workflows/tests-unit.yml
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/tests.yml:54:11
+   |
+53 |     name: Systemd tests
+   |     ------------------- this job
+54 |     uses: ./.github/workflows/tests-systemd.yml
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/tests.yml:58:11
+   |
+57 |     name: Systemd tests over ssh (not blocking yet)
+   |     ----------------------------------------------- this job
+58 |     uses: ./.github/workflows/tests-systemd-ssh.yml
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/tests.yml:65:11
+   |
+61 |     name: Deployment in a container (not blocking yet)
+   |     -------------------------------------------------- this job
+...
+65 |     uses: ./.github/workflows/tests-container.yml
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/tests.yml:84:11
+   |
+68 |     name: Publish the logs on the ci-results branch
+   |     ----------------------------------------------- this job
+...
+84 |     uses: ./.github/workflows/tests-report.yml
+   |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+   --> /github/workspace/.github/workflows/tests.yml:100:11
+    |
+ 91 |     name: Publish the container log on the ci-results branch
+    |     -------------------------------------------------------- this job
+...
+100 |     uses: ./.github/workflows/tests-report-container.yml
+    |           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+    |
+    = note: audit confidence → High
+    = note: this finding has an auto-fix
+    = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+22 findings (16 suppressed, 6 unsafe fixes): 0 informational, 6 low, 0 medium, 0 high
+
+=== stderr ===
+ INFO zizmor: 🌈 zizmor v1.30.1
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/devskim.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/kolab16-submission-probe.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/linter.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/manticore-dropin.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/postfix-config.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/probe.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/release.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-container.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-report-container.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-report.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-systemd-ssh.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-systemd.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-unit.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests.yml
+
