@@ -8,8 +8,10 @@
   ansible.builtin.import_tasks: dns/local_dns_cache.yml
 - name: Configure PowerDNS
   ansible.builtin.import_tasks: dns/pdns.yml
+  when: 'public_dns == "yes"'
 - name: Set up DNS records
   ansible.builtin.import_tasks: dns/dns_records.yml
+  when: 'public_dns == "yes"'
 - name: Configure PowerDNS recursor
   ansible.builtin.import_tasks: dns/pdns_recursor.yml
 - name: Configure DNSDist
