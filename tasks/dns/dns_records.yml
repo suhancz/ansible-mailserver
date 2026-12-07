@@ -72,14 +72,15 @@
     msg: "{{ item.stderr }}"
   loop: "{{ enable_dnssec.results }}"
   when: >-
-    (item.rc != 0) and ("already secure, remove keys with pdnsutil
-    remove-zone-key if needed" not in item.stderr)
+    public_dns == "yes" and (item.rc != 0) and ("already secure, remove keys
+    with pdnsutil remove-zone-key if needed" not in item.stderr)
 - name: Count DNS records
   ansible.builtin.command: "pdnsutil list-zone {{ item }}"
   register: zone_records
   loop: >-
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
     ['dyndns.' ~ mailserver_domain] }}
+  when: public_dns == "yes"
   changed_when: zone_records.rc == 0
 - name: Correct SOA record for all domains
   ansible.builtin.command: >-
@@ -89,9 +90,11 @@
   loop: "{{ zone_records.results }}"
   loop_control:
     loop_var: zone_record
+  when: public_dns == "yes"
   register: zone_record
   changed_when: zone_record.rc == 0
 - name: Rectify all zones
   ansible.builtin.command: pdnsutil rectify-all-zones
+  when: public_dns == "yes"
   register: rectify_zones
   changed_when: rectify_zones.rc == 0
