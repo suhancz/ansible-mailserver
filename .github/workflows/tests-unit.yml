@@ -1,0 +1,134 @@
+---
+name: Tests, quick (reusable)
+
+# The quick tests in a minimal AlmaLinux 8 container. Started by tests.yml.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.title }} on AlmaLinux 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: users
+            title: Username and address derivation
+            script: |
+              microdnf -y install python3.12 python3.12-pip dnf
+              python3.12 -m pip install --upgrade pip ansible-core Unidecode
+              export ANSIBLE_ROLES_PATH=/roles
+              hosts=case_family,case_plain,case_missing
+              hosts=${hosts},case_addresses,case_legacy
+              hosts=${hosts},case_dup_name,case_dup_address,
+              ansible-playbook -v -i "$hosts" -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                -e mailserver_no_log=false \
+                tests/normalize_users.yml
+          - name: role
+            title: Syntax check of the whole role
+            script: |
+              microdnf -y install python3.12 python3.12-pip git
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-galaxy collection install -r collections/requirements.yml
+              export ANSIBLE_ROLES_PATH=/roles
+              set -o pipefail
+              ansible-playbook --syntax-check -i localhost, \
+                tests/role_syntax.yml 2>&1 | tee /tmp/syntax.log
+              if grep -q 'WARNING' /tmp/syntax.log; then
+                echo 'The syntax check printed warnings;' \
+                  'fix them at their cause' >&2
+                exit 1
+              fi
+          - name: unit
+            title: Unit tests of the scripts
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip Unidecode
+              python3.12 -m unittest discover -s tests -v
+          - name: backups
+            title: Backup service templates
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i case_backups, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/backup_templates.yml
+          - name: kolab-aliases
+            title: Kolab LDAP alias construction
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/kolab_aliases.yml
+          - name: ldap-password
+            title: LDAP password handling
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/ldap_password.yml
+          - name: httpd-redirects
+            title: Apache redirects of the old PostfixAdmin address
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i case_httpd, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/httpd_redirects.yml
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Run the test in a minimal AlmaLinux 8 container
+        shell: bash
+        # No tool is pinned: the latest ansible-core needs Python 3.12 or newer,
+        # so python3.12 from AlmaLinux 8 runs Ansible and is the interpreter of
+        # the test hosts too. The repository is mounted as the role
+        # ansible_mailserver. The test data contains no secrets, so no_log is
+        # switched off to see failures.
+        env:
+          TEST_SCRIPT: ${{ matrix.script }}
+        run: |
+          mkdir -p result
+          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
+            -w /roles/ansible_mailserver almalinux:8-minimal \
+            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: ${{ matrix.name }}
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Ran ' -e OK -e FAIL result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-${{ matrix.name }}-result
+          path: result/test-${{ matrix.name }}.log
+          if-no-files-found: error
