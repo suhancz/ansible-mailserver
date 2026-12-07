@@ -10,6 +10,10 @@
 # that runs Ansible, not on the target. Extra vars (-e) are given to install.sh
 # and reach Ansible as files. The connection comes from install.sh (local or
 # ssh). The facts are gathered as in any playbook of a server (tests/test.yml).
+# The two pre_tasks have tags: always, so that they also run when only some
+# tags of the role run (ANSIBLE_RUN_TAGS, the ACME test of the container job):
+# Ansible skips every task without a matching tag, and the role needs the
+# variables.
 - name: Install the mail server with the role
   hosts: all
   gather_facts: true
@@ -19,6 +23,7 @@
         file: "{{ mailserver_install_secrets_file }}"
       when: mailserver_install_secrets_file is defined
       no_log: true
+      tags: always
     - name: Load the variable files of the administrator
       ansible.builtin.include_vars:
         dir: "{{ mailserver_install_config_dir }}"
@@ -29,5 +34,6 @@
           - json
       when: mailserver_install_has_files | bool
       no_log: true
+      tags: always
   roles:
     - ansible_mailserver
