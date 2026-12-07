@@ -13,6 +13,11 @@
 # trusts the Pebble CA (lego_ca_certificates). The CA file is copied into the
 # new container before it starts; the Pebble CA is not in the system trust
 # store of the container.
+#
+# On any error the script prints lines that start with "##### acme: " for both
+# hosts (see diagnose_acme). tests/ci_log_to_json.py turns every "##### " line
+# into an event, so they are at the top of the events of test-container.json,
+# after the masking of tests/mask_log.sh.
 set -Eeuo pipefail
 
 image=ansible-mailserver:ci
@@ -34,7 +39,51 @@ pebble_ca=/etc/pebble.minica.pem
 extra_vars="{\"mailserver_no_log\": false, \"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
 ca_file="$(mktemp)"
 
-trap 'echo "Log of Pebble:" >&2; docker logs --tail 100 pebble >&2 || true' ERR
+# What the two hosts look like when something failed: the Pebble container and
+# the test container. Every line starts with "##### acme: " and is at most 500
+# characters, which the JSON of the log keeps whole. Nothing here can fail the
+# script; it only prints.
+diagnose_acme() {
+	trap - ERR
+	set +e
+	{
+		echo 'pebble: log (last 60 lines)'
+		docker logs --tail 60 pebble 2>&1
+		echo 'pebble: state'
+		docker inspect pebble -f '{{.State.Status}} exit={{.State.ExitCode}}'
+		echo 'network: containers and addresses'
+		docker network inspect "${acme_net}" \
+			-f '{{range .Containers}}{{.Name}}={{.IPv4Address}} {{end}}'
+		echo 'pebble: certificate of the directory (subject, issuer, names)'
+		echo | openssl s_client -connect "${pebble_ip}:14000" \
+			-servername pebble 2>/dev/null |
+			openssl x509 -noout -subject -issuer -ext subjectAltName 2>&1
+		echo 'host: directory with the Pebble CA'
+		curl -sS --cacert "${ca_file}" \
+			--resolve "pebble:14000:${pebble_ip}" \
+			https://pebble:14000/dir 2>&1 | head -c 400
+		echo
+		echo 'testhost: CA file'
+		docker exec "${name}" ls -l "${pebble_ca}" 2>&1
+		echo 'testhost: hosts file, line of pebble'
+		docker exec "${name}" grep pebble /etc/hosts 2>&1
+		echo 'testhost: name lookup of pebble'
+		docker exec "${name}" getent hosts pebble 2>&1
+		echo 'testhost: directory with the Pebble CA'
+		docker exec "${name}" curl -sS --cacert "${pebble_ca}" -o /dev/null \
+			-w 'http=%{http_code}\n' https://pebble:14000/dir 2>&1
+		echo 'testhost: resolv.conf'
+		docker exec "${name}" cat /etc/resolv.conf 2>&1
+		echo 'testhost: IPv4 routes'
+		docker exec "${name}" ip -4 route 2>&1
+		echo 'testhost: UDP sockets (port 53)'
+		docker exec "${name}" ss -lunp 2>&1
+		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
+		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
+			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
+	} 2>&1 | cut -c1-480 | sed 's/^/##### acme: /'
+}
+trap diagnose_acme ERR
 
 # The directories of docs/container.md that have to be persistent
 paths=(
