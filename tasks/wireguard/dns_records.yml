@@ -1,0 +1,109 @@
+---
+# Imported only when public_dns is "yes", see tasks/wireguard/main.yml
+- name: Configure DynDNS
+  tags:
+    - dyndns
+    - poweradmin
+  ansible.builtin.include_tasks: dns/dyndns.yml
+- name: Add VPN NS record
+  tags:
+    - wireguard
+    - poweradmin
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "{{ mailserver_domain }}"
+      name: vpn
+      ttl: "3600"
+      type: NS
+      content: "ns.{{ mailserver_domain }}"
+- name: Add VPN root A record
+  tags:
+    - wireguard
+    - poweradmin
+  ansible.builtin.import_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "vpn.{{ mailserver_domain }}"
+      name: "@"
+      ttl: "3600"
+      type: A
+      content: "{{ ansible_default_ipv4.address }}"
+- name: Add VPN root AAAA record
+  tags:
+    - wireguard
+    - poweradmin
+  ansible.builtin.import_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "vpn.{{ mailserver_domain }}"
+      name: "@"
+      ttl: "3600"
+      type: AAAA
+      content: "{{ ansible_default_ipv6.address }}"
+- name: Add VPN A records
+  tags:
+    - wireguard
+    - poweradmin
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "vpn.{{ mailserver_domain }}"
+      name: "{{ item }}"
+      ttl: "3600"
+      type: A
+      content: >-
+        {{ (wg_configs[item]['cidr'].split(', ') | first).split('/') | first }}
+  loop: "{{ wg_configs.keys() | list }}"
+  when: item != "server"
+- name: Add VPN AAAA records
+  tags:
+    - wireguard
+    - poweradmin
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "vpn.{{ mailserver_domain }}"
+      name: "{{ item }}"
+      ttl: "3600"
+      type: AAAA
+      content: >-
+        {{ (wg_configs[item]['cidr'].split(', ') | last).split('/') | first }}
+  loop: "{{ wg_configs.keys() | list }}"
+  when: item != "server"
+- name: Add admin VPN A records
+  tags:
+    - wireguard
+    - poweradmin
+    - postfixadmin
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "vpn.{{ mailserver_domain }}"
+      name: "{{ item }}"
+      ttl: "3600"
+      type: A
+      content: >-
+        {{ wireguard.ipv4_pool.split('/') | first | regex_replace('.0$', '.1')
+        }}
+  loop: >-
+    {{ (['postfixadmin'] if postfixadmin_legacy | bool else [])
+    + ['poweradmin'] }}
+- name: Add admin VPN AAAA records
+  tags:
+    - wireguard
+    - poweradmin
+    - postfixadmin
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "vpn.{{ mailserver_domain }}"
+      name: "{{ item }}"
+      ttl: "3600"
+      type: AAAA
+      content: >-
+        {{ wireguard.ipv6_pool.split('/') | first | regex_replace(':0$', ':1')
+        }}
+  loop: >-
+    {{ (['postfixadmin'] if postfixadmin_legacy | bool else [])
+    + ['poweradmin'] }}
