@@ -20,6 +20,13 @@ COPY collections/requirements.yml /tmp/install/collections/requirements.yml
 RUN bash /tmp/install/install.sh --tooling-only \
     && rm -rf /tmp/install
 
+# A server has the ip command; Ansible needs it to find the default route
+# (ansible_default_ipv4), and the role uses it for the network setup.
+# The package is not pinned on purpose, like the rest of the tooling.
+# hadolint ignore=DL3041
+RUN dnf -y install iproute \
+    && dnf clean all
+
 COPY . /opt/ansible/roles/ansible_mailserver
 COPY docker/mailserver-converge.sh /usr/local/sbin/mailserver-converge
 COPY docker/mailserver-converge.service /etc/systemd/system/mailserver-converge.service
