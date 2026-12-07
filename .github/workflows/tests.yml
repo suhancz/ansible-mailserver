@@ -1,6 +1,19 @@
 ---
 name: Tests
 
+# The jobs are in reusable workflows, one file per category, which this file
+# starts with uses:
+# - tests-unit.yml: the quick tests (users, role, unit, backups, kolab-aliases,
+#   ldap-password, httpd-redirects)
+# - tests-systemd.yml: the tests in a container with systemd as PID 1
+# - tests-systemd-ssh.yml: the same tests over ssh (not blocking yet)
+# - tests-container.yml: the deployment in a container with Pebble as the ACME
+#   server (not blocking yet)
+# - tests-report.yml, tests-report-container.yml: publish the logs on the
+#   ci-results branch
+# A new run of the same event and branch cancels the run in progress; the
+# report jobs do not run for a cancelled run.
+
 on: # yamllint disable-line rule:truthy
   push:
     paths:
@@ -16,6 +29,7 @@ on: # yamllint disable-line rule:truthy
       - Dockerfile
       - docker/**
       - .github/workflows/tests.yml
+      - .github/workflows/tests-*.yml
   # Every pull request runs all tests, whatever it changes
   pull_request:
   workflow_dispatch:
@@ -23,553 +37,32 @@ on: # yamllint disable-line rule:truthy
 permissions:
   contents: read
 
+concurrency:
+  group: >-
+    tests-${{ github.event_name }}-${{
+    github.event.pull_request.head.repo.full_name || github.repository }}-${{
+    github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
   tests:
-    name: ${{ matrix.title }} on AlmaLinux 8
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: users
-            title: Username and address derivation
-            script: |
-              microdnf -y install python3.12 python3.12-pip dnf
-              python3.12 -m pip install --upgrade pip ansible-core Unidecode
-              export ANSIBLE_ROLES_PATH=/roles
-              hosts=case_family,case_plain,case_missing
-              hosts=${hosts},case_addresses,case_legacy
-              hosts=${hosts},case_dup_name,case_dup_address,
-              ansible-playbook -v -i "$hosts" -c local \
-                -e ansible_python_interpreter=/usr/bin/python3.12 \
-                -e mailserver_no_log=false \
-                tests/normalize_users.yml
-          - name: role
-            title: Syntax check of the whole role
-            script: |
-              microdnf -y install python3.12 python3.12-pip git
-              python3.12 -m pip install --upgrade pip ansible-core
-              ansible-galaxy collection install -r collections/requirements.yml
-              export ANSIBLE_ROLES_PATH=/roles
-              set -o pipefail
-              ansible-playbook --syntax-check -i localhost, \
-                tests/role_syntax.yml 2>&1 | tee /tmp/syntax.log
-              if grep -q 'WARNING' /tmp/syntax.log; then
-                echo 'The syntax check printed warnings;' \
-                  'fix them at their cause' >&2
-                exit 1
-              fi
-          - name: unit
-            title: Unit tests of the scripts
-            script: |
-              microdnf -y install python3.12 python3.12-pip
-              python3.12 -m pip install --upgrade pip Unidecode
-              python3.12 -m unittest discover -s tests -v
-          - name: backups
-            title: Backup service templates
-            script: |
-              microdnf -y install python3.12 python3.12-pip
-              python3.12 -m pip install --upgrade pip ansible-core
-              ansible-playbook -v -i case_backups, -c local \
-                -e ansible_python_interpreter=/usr/bin/python3.12 \
-                tests/backup_templates.yml
-          - name: kolab-aliases
-            title: Kolab LDAP alias construction
-            script: |
-              microdnf -y install python3.12 python3.12-pip
-              python3.12 -m pip install --upgrade pip ansible-core
-              ansible-playbook -v -i localhost, -c local \
-                -e ansible_python_interpreter=/usr/bin/python3.12 \
-                tests/kolab_aliases.yml
-          - name: ldap-password
-            title: LDAP password handling
-            script: |
-              microdnf -y install python3.12 python3.12-pip
-              python3.12 -m pip install --upgrade pip ansible-core
-              ansible-playbook -v -i localhost, -c local \
-                -e ansible_python_interpreter=/usr/bin/python3.12 \
-                tests/ldap_password.yml
-          - name: httpd-redirects
-            title: Apache redirects of the old PostfixAdmin address
-            script: |
-              microdnf -y install python3.12 python3.12-pip
-              python3.12 -m pip install --upgrade pip ansible-core
-              ansible-playbook -v -i case_httpd, -c local \
-                -e ansible_python_interpreter=/usr/bin/python3.12 \
-                tests/httpd_redirects.yml
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Run the test in a minimal AlmaLinux 8 container
-        shell: bash
-        # No tool is pinned: the latest ansible-core needs Python 3.12 or newer,
-        # so python3.12 from AlmaLinux 8 runs Ansible and is the interpreter of
-        # the test hosts too. The repository is mounted as the role
-        # ansible_mailserver. The test data contains no secrets, so no_log is
-        # switched off to see failures.
-        env:
-          TEST_SCRIPT: ${{ matrix.script }}
-        run: |
-          mkdir -p result
-          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
-            -w /roles/ansible_mailserver almalinux:8-minimal \
-            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: ${{ matrix.name }}
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Ran ' -e OK -e FAIL result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-${{ matrix.name }}-result
-          path: result/test-${{ matrix.name }}.log
-          if-no-files-found: error
+    name: Quick tests
+    uses: ./.github/workflows/tests-unit.yml
 
   systemd:
-    name: ${{ matrix.title }} in a systemd container on AlmaLinux 8
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: backups-functional
-            title: Backups and restores of the tarball services
-            playbook: tests/backups_functional.yml
-            prepare: "true"
-          - name: backup-before-deploy
-            title: Backup and stop before a deploy
-            playbook: tests/backup_before_deploy.yml
-            prepare: "true"
-          - name: restore-after-deploy
-            title: Restore after a deploy
-            playbook: tests/restore_after_deploy.yml
-            prepare: "true"
-          - name: backup-restore-mariadb
-            title: Backup and restore of MariaDB
-            playbook: tests/backup_restore_mariadb.yml
-            prepare: >-
-              dnf -y module enable mariadb:10.5 &&
-              dnf -y install mariadb-server mariadb-backup
-          - name: backup-restore-ldap
-            title: Backup and restore of LDAP
-            playbook: tests/backup_restore_ldap.yml
-            prepare: >-
-              dnf -y module enable 389-ds:1.4 &&
-              dnf -y install 389-ds-base openldap-clients
-          - name: backup-restore-vsftpd
-            title: Backup and restore of vsftpd
-            playbook: tests/backup_restore_vsftpd.yml
-            prepare: dnf -y install vsftpd
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Run the test in a container with systemd as PID 1
-        shell: bash
-        # The container is privileged and shares the cgroup tree of the runner,
-        # which systemd needs. The repository is mounted read-only as the role
-        # ansible_mailserver. Nothing is pinned: the latest ansible-core needs
-        # python3.12, which AlmaLinux 8 provides. The prepare command of the
-        # matrix entry installs the real servers that the test needs. The
-        # shared memory is enlarged because the Directory Server wants about
-        # 1.2 GB of it for its database cache.
-        env:
-          TEST_SCRIPT: |
-            export ANSIBLE_ROLES_PATH=/roles
-            dnf -y install python3.12 python3.12-pip tar bzip2 findutils
-            ${{ matrix.prepare }}
-            python3.12 -m pip install --upgrade pip ansible-core
-            ansible-playbook -v -i case_container, -c local \
-              -e ansible_python_interpreter=/usr/bin/python3.12 \
-              ${{ matrix.playbook }}
-        run: |
-          set -o pipefail
-          mkdir -p result
-          {
-            docker run -d --name testhost --privileged --cgroupns=host \
-              --shm-size=2g \
-              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
-              -v "$PWD:/roles/ansible_mailserver:ro" \
-              quay.io/almalinuxorg/8-init:latest
-            for _ in $(seq 1 60); do
-              state="$(docker exec testhost systemctl is-system-running || true)"
-              case "$state" in
-                running | degraded) break ;;
-              esac
-              sleep 2
-            done
-            echo "systemd state: ${state}"
-            docker exec -w /roles/ansible_mailserver testhost \
-              bash -euxc "$TEST_SCRIPT"
-          } 2>&1 | tee result/full.log
-      - name: Add the journal of the container to the log
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/full.log
-          {
-            echo
-            echo '=== journal of the container (last 300 lines) ==='
-            docker exec testhost journalctl --no-pager -n 300 || true
-            echo
-            echo '=== dirsrv units ==='
-            docker exec testhost systemctl status 'dirsrv@*' --no-pager || true
-            docker exec testhost journalctl -u 'dirsrv@*' --no-pager -n 100 || true
-            echo
-            echo '=== dirsrv error logs ==='
-            docker exec testhost bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: ${{ matrix.name }}
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'systemd state' -e dirsrv -e slapd \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-${{ matrix.name }}-result
-          path: result/test-${{ matrix.name }}.log
-          if-no-files-found: error
+    name: Systemd tests
+    uses: ./.github/workflows/tests-systemd.yml
 
   systemd-ssh:
-    name: ${{ matrix.title }} over ssh on AlmaLinux 8 (not blocking yet)
-    # The same tests as the systemd job, but as Ansible is used on a real
-    # server: the controller is the runner (ansible-core in a virtual
-    # environment on the Python of the runner), the target is a separate
-    # systemd container with sshd that does not have the repository, and the
-    # connection is ssh. The Python interpreter of the target is not set: its
-    # discovery is part of what this job shows.
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    # Not blocking yet: the tests were written for a local connection and
-    # the first runs show what has to change. Before the merge of the pull
-    # request: remove continue-on-error (todo/ci.md)
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ssh-backups-functional
-            title: Backups and restores of the tarball services
-            playbook: tests/backups_functional.yml
-            prepare: "true"
-          - name: ssh-backup-before-deploy
-            title: Backup and stop before a deploy
-            playbook: tests/backup_before_deploy.yml
-            prepare: "true"
-          - name: ssh-restore-after-deploy
-            title: Restore after a deploy
-            playbook: tests/restore_after_deploy.yml
-            prepare: "true"
-          - name: ssh-backup-restore-mariadb
-            title: Backup and restore of MariaDB
-            playbook: tests/backup_restore_mariadb.yml
-            prepare: >-
-              dnf -y module enable mariadb:10.5 &&
-              dnf -y install mariadb-server mariadb-backup
-          - name: ssh-backup-restore-ldap
-            title: Backup and restore of LDAP
-            playbook: tests/backup_restore_ldap.yml
-            prepare: >-
-              dnf -y module enable 389-ds:1.4 &&
-              dnf -y install 389-ds-base openldap-clients
-          - name: ssh-backup-restore-vsftpd
-            title: Backup and restore of vsftpd
-            playbook: tests/backup_restore_vsftpd.yml
-            prepare: dnf -y install vsftpd
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Start the target server with systemd as PID 1
-        shell: bash
-        # Privileged with the cgroup tree of the runner, which systemd needs;
-        # the shared memory is enlarged for the Directory Server. Only the ssh
-        # port is published, on the loopback address of the runner. The
-        # repository is not mounted: the target only has what a server has.
-        run: |
-          set -o pipefail
-          mkdir -p result
-          {
-            docker run -d --name testhost --privileged --cgroupns=host \
-              --shm-size=2g \
-              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
-              -p 127.0.0.1:2222:22 \
-              quay.io/almalinuxorg/8-init:latest
-            for _ in $(seq 1 60); do
-              state="$(docker exec testhost systemctl is-system-running || true)"
-              case "$state" in
-                running | degraded) break ;;
-              esac
-              sleep 2
-            done
-            echo "systemd state: ${state}"
-          } 2>&1 | tee result/full.log
-      - name: Prepare the target and let the runner log in over ssh
-        shell: bash
-        # The target gets sshd, python3.12 (the system Python of AlmaLinux 8
-        # is 3.6, which ansible-core does not support) and the servers that
-        # the test needs. A new key pair lets root log in.
-        env:
-          PREPARE: ${{ matrix.prepare }}
-        run: |
-          set -o pipefail
-          remote() {
-            ssh -i "$RUNNER_TEMP/key" -p 2222 -o BatchMode=yes \
-              -o StrictHostKeyChecking=no \
-              -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 \
-              root@127.0.0.1 "$@"
-          }
-          {
-            ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/key"
-            docker exec testhost bash -euxc \
-              "dnf -y install openssh-server python3.12 tar bzip2 findutils
-               ${PREPARE}
-               ssh-keygen -A
-               mkdir -p -m 0700 /root/.ssh
-               systemctl enable --now sshd"
-            docker cp "$RUNNER_TEMP/key.pub" \
-              testhost:/root/.ssh/authorized_keys
-            docker exec testhost chown root:root /root/.ssh/authorized_keys
-            docker exec testhost chmod 0600 /root/.ssh/authorized_keys
-            for _ in $(seq 1 30); do
-              if remote true; then break; fi
-              sleep 2
-            done
-            remote 'echo "logged in over ssh as $(whoami)"'
-          } 2>&1 | tee -a result/full.log
-      - name: Install Ansible on the runner
-        shell: bash
-        run: |
-          python3 -m venv "$RUNNER_TEMP/ansible"
-          "$RUNNER_TEMP/ansible/bin/pip" install --upgrade pip ansible-core
-          "$RUNNER_TEMP/ansible/bin/ansible" --version
-      - name: Run the test over ssh
-        id: run
-        shell: bash
-        # The connection is set as a variable, which wins over the keyword
-        # connection: local of the playbooks. The role is found as
-        # ansible_mailserver through a link in a directory of roles.
-        env:
-          PLAYBOOK: ${{ matrix.playbook }}
-        run: |
-          set -o pipefail
-          mkdir -p result "$RUNNER_TEMP/roles"
-          ln -s "$PWD" "$RUNNER_TEMP/roles/ansible_mailserver"
-          cat > "$RUNNER_TEMP/inventory.ini" <<EOF
-          [all]
-          case_container ansible_host=127.0.0.1 ansible_port=2222
-          case_container ansible_user=root
-          case_container ansible_ssh_private_key_file=$RUNNER_TEMP/key
-          EOF
-          export ANSIBLE_ROLES_PATH="$RUNNER_TEMP/roles"
-          export ANSIBLE_HOST_KEY_CHECKING=False
-          "$RUNNER_TEMP/ansible/bin/ansible-playbook" -v \
-            -i "$RUNNER_TEMP/inventory.ini" \
-            -e ansible_connection=ssh "$PLAYBOOK" \
-            2>&1 | tee -a result/full.log
-      - name: Add the journal of the target to the log
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/full.log
-          {
-            echo
-            echo '=== journal of the target (last 300 lines) ==='
-            docker exec testhost journalctl --no-pager -n 300 || true
-            echo
-            echo '=== dirsrv units ==='
-            docker exec testhost systemctl status 'dirsrv@*' --no-pager || true
-            docker exec testhost journalctl -u 'dirsrv@*' --no-pager -n 100 || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: ${{ matrix.name }}
-          # The job always succeeds (continue-on-error), so the outcome of
-          # the step that runs the test goes into the log
-          TEST_OUTCOME: ${{ steps.run.outcome }}
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo "outcome of the test over ssh: ${TEST_OUTCOME:-not run}" \
-              '(not blocking yet)'
-            echo
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'systemd state' -e 'logged in' -e dirsrv \
-              -e slapd -e interpreter result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-${{ matrix.name }}-result
-          path: result/test-${{ matrix.name }}.log
-          if-no-files-found: error
+    name: Systemd tests over ssh (not blocking yet)
+    uses: ./.github/workflows/tests-systemd-ssh.yml
 
   container:
-    name: Deployment in a container on AlmaLinux 8 (not blocking yet)
+    name: Deployment in a container (not blocking yet)
     # The long job. It starts at once, in parallel with the other jobs, and no
     # other job waits for it: the report job needs only the tests, and the log
     # of this job is published by report-container.
-    runs-on: ubuntu-latest
-    timeout-minutes: 150
-    outputs:
-      deploy: ${{ steps.deploy.outcome }}
-    # Not blocking yet: the role is not fully adapted to containers, so this job
-    # is expected to fail at first and must not fail the workflow. Before the
-    # merge of the pull request: remove continue-on-error (todo/ci.md)
-    continue-on-error: true
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Build the image
-        shell: bash
-        run: docker build -t ansible-mailserver:ci .
-      - name: Note the disk space after the build
-        shell: bash
-        # The sizes decide whether a second container started from a committed
-        # image fits on the 14 GB disk of a standard runner; the report puts
-        # this text at the top of the log
-        run: |
-          mkdir -p result
-          {
-            echo '--- after the build of the image ---'
-            df -h /
-            docker system df
-          } > result/disk.log 2>&1
-      - name: Deploy, recreate the container on its volumes and check the data
-        id: deploy
-        shell: bash
-        # The script deploys tests/extra_vars.yml in a privileged systemd
-        # container, then removes the container and starts a new one on the
-        # same volumes
-        run: |
-          set -o pipefail
-          mkdir -p result
-          bash tests/container_deploy.sh 2>&1 | tee result/full.log
-      - name: Note the disk space after the deployment
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          {
-            echo '--- after the deployment ---'
-            df -h /
-            docker system df
-            docker image ls
-            docker exec testhost df -h / || true
-            docker exec testhost du -xsh /usr /var /opt /home || true
-          } >> result/disk.log 2>&1
-      - name: Add the journal of the container to the log
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/full.log
-          {
-            echo
-            echo '=== mailserver-converge.service (last 300 lines) ==='
-            docker exec testhost journalctl -u mailserver-converge \
-              --no-pager -n 300 || true
-            echo
-            echo '=== journal of the container (last 100 lines) ==='
-            docker exec testhost journalctl --no-pager -n 100 || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: container
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Disk space and image sizes ==='
-            cat result/disk.log || true
-            echo
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' -e 'survived' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-container-result
-          path: result/test-container.log
-          if-no-files-found: error
+    uses: ./.github/workflows/tests-container.yml
 
   report:
     name: Publish the logs on the ci-results branch
@@ -580,110 +73,30 @@ jobs:
       - tests
       - systemd
       - systemd-ssh
-    # Pull requests from forks only get a read-only token
+    # Pull requests from forks only get a read-only token; a cancelled
+    # (superseded) run publishes nothing
     if: >-
-      ${{ always() && (github.event_name != 'pull_request' ||
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # A reusable workflow cannot raise the permissions of its caller
     permissions:
       contents: write
-    steps:
-      - name: Check out the tested commit for the publishing helper
-        uses: actions/checkout@main
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: Download the logs
-        uses: actions/download-artifact@main
-        with:
-          pattern: test-*-result
-          merge-multiple: true
-          path: result
-      - name: Add the logs to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TEST_RESULT: >-
-            ${{ (needs.tests.result == 'success' &&
-            needs.systemd.result == 'success') && 'success' || 'failure' }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository
-            }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -eu
-          mkdir publish-files
-          for file in result/test-*.log; do
-            [ -f "$file" ] || continue
-            name="$(basename "$file")"
-            {
-              echo "result of all tests: ${TEST_RESULT}"
-              echo "tested commit: ${COMMIT_SHA}"
-              echo "branch: ${BRANCH_NAME}"
-              echo "event: ${EVENT_NAME}"
-              echo "run: ${RUN_URL}"
-              echo
-              cat "$file"
-            } > "publish-files/$name"
-          done
-          bash tests/publish_ci_log.sh publish-files \
-            "CI results of ${COMMIT_SHA}"
+    uses: ./.github/workflows/tests-report.yml
+    with:
+      test_result: >-
+        ${{ (needs.tests.result == 'success' &&
+        needs.systemd.result == 'success') && 'success' || 'failure' }}
 
   report-container:
     name: Publish the container log on the ci-results branch
     needs: container
-    # Pull requests from forks only get a read-only token
+    # Pull requests from forks only get a read-only token; a cancelled
+    # (superseded) run publishes nothing
     if: >-
-      ${{ always() && (github.event_name != 'pull_request' ||
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
       contents: write
-    steps:
-      - name: Check out the tested commit for the publishing helper
-        uses: actions/checkout@main
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: Download the log
-        uses: actions/download-artifact@main
-        with:
-          pattern: test-container-result
-          merge-multiple: true
-          path: result
-      - name: Add the log to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The job result is always success (continue-on-error), so the
-          # outcome of the deploy step says what happened
-          DEPLOY_RESULT: ${{ needs.container.outputs.deploy }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository
-            }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -eu
-          if [ ! -f result/test-container.log ]; then
-            echo 'The container job left no log (cancelled or timed out).'
-            exit 0
-          fi
-          mkdir publish-files
-          {
-            echo "result of the container deployment: ${DEPLOY_RESULT:-none}" \
-              '(not blocking yet)'
-            echo "tested commit: ${COMMIT_SHA}"
-            echo "branch: ${BRANCH_NAME}"
-            echo "event: ${EVENT_NAME}"
-            echo "run: ${RUN_URL}"
-            echo
-            cat result/test-container.log
-          } > publish-files/test-container.log
-          bash tests/publish_ci_log.sh publish-files \
-            "Container deployment log of ${COMMIT_SHA}"
+    uses: ./.github/workflows/tests-report-container.yml
+    with:
+      deploy_result: ${{ needs.container.outputs.deploy }}
