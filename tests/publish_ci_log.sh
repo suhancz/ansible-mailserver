@@ -6,6 +6,8 @@
 # first, so that they can be searched with jq or grep; a log that already has a
 # JSON file next to it stays as it is. CI_LOG_FORMAT=text publishes the text
 # files unchanged, CI_LOG_KEEP_TEXT=1 publishes the text next to the JSON.
+# A log that is published as JSON only removes the text file of an earlier run
+# from the branch, so that no stale text log stays next to the JSON.
 # If the conversion fails, the text files are published, so no log is lost.
 # Environment: GITHUB_TOKEN and GITHUB_REPOSITORY select the remote, or set
 # CI_LOG_REMOTE directly. CI_LOG_BRANCH (default ci-results) and
@@ -60,6 +62,11 @@ while [ "$attempt" -le "$attempts" ]; do
 	for stale in $clean; do
 		rm -rf -- "./${stale}"
 	done
+	while IFS= read -r published; do
+		if [ ! -e "$source_dir/${published%.json}.log" ]; then
+			rm -f -- "${published%.json}.log"
+		fi
+	done < <(cd "$source_dir" && find . -type f -name '*.json')
 	cp -R "$source_dir"/. .
 	git add -A
 	if git diff --cached --quiet; then

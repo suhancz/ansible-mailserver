@@ -51,6 +51,36 @@ class ConvertTest(unittest.TestCase):
         self.assertTrue(self.document["summary"]["failed"])
         self.assertEqual(self.document["summary"]["events"]["fatal"], 1)
 
+    def test_failures(self):
+        """The summary lists the failure events and the task before them."""
+        summary = self.document["summary"]
+        kinds = [event["kind"] for event in summary["failures"]]
+        self.assertEqual(kinds, ["fatal", "recap"])
+        self.assertEqual(summary["failures"][0]["task"], "role : Install packages")
+        self.assertEqual(summary["failed_tasks"], ["role : Install packages"])
+        self.assertEqual(list(summary)[:3], ["failed", "failed_tasks", "failures"])
+
+    def test_failures_come_first(self):
+        """A fatal event comes before an error that stands earlier in the log."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : first] ***\n[ERROR]: Task failed: rescued\n"
+            "TASK [a : second] ***\nfatal: [host]: FAILED! => {}\n"
+        )
+        summary = ci_log_to_json.convert(text, "e.log")["summary"]
+        kinds = [event["kind"] for event in summary["failures"]]
+        self.assertEqual(kinds, ["fatal", "error"])
+        self.assertEqual(summary["failures"][1]["task"], "a : first")
+        self.assertEqual(summary["failed_tasks"], ["a : second"])
+
+    def test_no_failures(self):
+        """A log without failures has empty failure lists."""
+        text = "result: success\n\n=== Full log ===\nTASK [a : b] ***\n"
+        summary = ci_log_to_json.convert(text, "ok.log")["summary"]
+        self.assertFalse(summary["failed"])
+        self.assertEqual(summary["failures"], [])
+        self.assertEqual(summary["failed_tasks"], [])
+
     def test_excerpt_dropped(self):
         """The excerpt section is replaced by the events."""
         titles = [section["title"] for section in self.document["sections"]]

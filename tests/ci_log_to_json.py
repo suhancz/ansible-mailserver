@@ -12,7 +12,11 @@ The document has these keys, in this order, so that a reader that truncates a
 big file still sees the useful part first:
 - source: the relative path of the text file
 - meta: the "key: value" lines at the top of the file (result, commit, run)
-- summary: the number of events per kind and whether anything failed
+- summary: whether anything failed, the names of the failed tasks, the failure
+  events (fatal errors, failed checks, recaps with failures and errors, each
+  with the task that ran before it; at most 30, the most telling first), the
+  number of events per kind and the dropped sections; the cause of a failure
+  is in the first lines of the file, however long the log is
 - events: the tasks, failures, recaps, stages and errors with their line number
 - sections: the text of every "=== title ===" section as a list of lines; the
   excerpt sections are not repeated, because the events replace them
@@ -42,6 +46,11 @@ EVENTS = (
     ("error", re.compile(r"\[ERROR\]|\bERROR\b|Error:")),
 )
 LIMIT = 500
+# Events that say what failed, and the task that ran before them is added
+FAILURE_KINDS = ("fatal", "failed_check", "error")
+# The order of the failures in the summary: the fatal ones first
+FAILURE_ORDER = {"fatal": 0, "failed_check": 0, "recap": 1, "error": 2}
+MAX_FAILURES = 30
 
 
 def parse_header(lines):
@@ -85,6 +94,7 @@ def split_log(lines, start):
     sections = []
     events = []
     current = {"title": "", "lines": []}
+    last_task = ""
     for number in range(start, len(lines)):
         line = lines[number]
         match = SECTION.match(line)
@@ -105,11 +115,32 @@ def split_log(lines, start):
                 "kind": kind,
             }
             event.update(fields)
+            if kind == "task":
+                last_task = str(fields.get("name", ""))
+            elif kind in FAILURE_KINDS and last_task:
+                event["task"] = last_task
             event["text"] = line[:LIMIT]
             events.append(event)
     if keep_section(current):
         sections.append(current)
     return sections, events
+
+
+def collect_failures(events):
+    """Return the failure events (most telling first) and the failed tasks."""
+    chosen = [
+        dict(event)
+        for event in events
+        if event["kind"] in FAILURE_KINDS
+        or (event["kind"] == "recap" and event.get("failed", 0))
+    ]
+    chosen.sort(key=lambda event: (FAILURE_ORDER[event["kind"]], event["line"]))
+    tasks = []
+    for event in chosen:
+        task = event.get("task")
+        if event["kind"] in ("fatal", "failed_check") and task and task not in tasks:
+            tasks.append(task)
+    return chosen[:MAX_FAILURES], tasks
 
 
 def convert(text, source=""):
@@ -127,12 +158,15 @@ def convert(text, source=""):
         or counts.get("failed_check")
         or any(e["kind"] == "recap" and e.get("failed", 0) for e in events)
     )
+    failures, failed_tasks = collect_failures(events)
     return {
         "source": source,
         "meta": meta,
         "summary": {
-            "events": counts,
             "failed": failed,
+            "failed_tasks": failed_tasks,
+            "failures": failures,
+            "events": counts,
             "lines": len(lines),
             "dropped_sections": dropped,
         },
