@@ -19,7 +19,7 @@ Order (owner, also in `AGENTS.md`): backup and restore tests against the full de
 - [ ] test: Kolab install and login through the Kolab API (`tasks/kolab`)
 - [ ] test: Apache virtual hosts and TLS (`tasks/httpd`, `tasks/security/ssl.yml`)
 - [ ] test: DKIM and DMARC (`tasks/mail/dkim.yml`, `dmarc.yml`)
-- [ ] test: DNS and DynDNS (`tasks/dns`)
+- [ ] test: DNS and DynDNS (`tasks/dns`). Gap, 2026-12-07: the `public_dns` gating of `tasks/dns` (2856dba, 0070025, 18e1664) and the `/etc/resolv.conf` guard (0183a13) have no test of their own; only the non-blocking container job runs them, with `public_dns: "no"`; the path with `public_dns: "yes"` runs in no test. A focused test with `public_dns` both ways is open
 - [ ] test: WireGuard (`tasks/wireguard`)
 - [ ] test: FTP, fail2ban, firewall, AIDE, antivirus (`tasks/misc`, `tasks/security`)
 - [ ] test: backup and restore on running systemd against the full deployment (request 1, stages 2 and 3)
