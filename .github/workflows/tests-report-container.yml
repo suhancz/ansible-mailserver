@@ -1,0 +1,69 @@
+---
+name: Publish the container log (reusable)
+
+# Adds the log of the container deployment to the ci-results branch. Started
+# by tests.yml, which grants contents: write and decides when this runs.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    inputs:
+      deploy_result:
+        description: Outcome of the deploy step of the container job
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  report-container:
+    name: Publish the container log on the ci-results branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          pattern: test-container-result
+          merge-multiple: true
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The job result is always success (continue-on-error), so the
+          # outcome of the deploy step says what happened
+          DEPLOY_RESULT: ${{ inputs.deploy_result }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          if [ ! -f result/test-container.log ]; then
+            echo 'The container job left no log (cancelled or timed out).'
+            exit 0
+          fi
+          mkdir publish-files
+          {
+            echo "result of the container deployment: ${DEPLOY_RESULT:-none}" \
+              '(not blocking yet)'
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            cat result/test-container.log
+          } > publish-files/test-container.log
+          bash tests/publish_ci_log.sh publish-files \
+            "Container deployment log of ${COMMIT_SHA}"
