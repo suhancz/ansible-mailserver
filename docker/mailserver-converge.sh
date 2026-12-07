@@ -18,6 +18,10 @@ marker=/etc/mailserver-converged.sha256
 # One `-e` of ansible-playbook: a JSON or YAML mapping, or @file. The service
 # passes it on from the environment of the container; install.sh reads it.
 extra_vars="${MAILSERVER_EXTRA_VARS:-}"
+# Optional, for tests: a comma-separated list of tags of the role. Only the
+# tasks with these tags (and those tagged always) run. Not for a real server,
+# which needs the whole role.
+tags="${MAILSERVER_TAGS:-}"
 
 hide_input() {
 	systemctl unset-environment MAILSERVER_EXTRA_VARS 2>/dev/null || true
@@ -66,6 +70,7 @@ current="$({
 	find "${config_dir}" -maxdepth 1 -type f -print0 | sort -z |
 		xargs -0 cat "${secrets_file}"
 	printf '%s' "${extra_vars}"
+	printf '%s' "${tags}"
 } | sha256sum | cut -d' ' -f1)"
 if [ -f "${marker}" ] && [ "$(cat "${marker}")" = "${current}" ]; then
 	echo 'The container is already configured with this input'
@@ -75,6 +80,11 @@ fi
 
 if [ -n "${extra_vars}" ]; then
 	echo 'Using extra vars from MAILSERVER_EXTRA_VARS'
+fi
+
+if [ -n "${tags}" ]; then
+	echo "Running only the tags: ${tags}"
+	export ANSIBLE_RUN_TAGS="${tags}"
 fi
 
 # The tooling is in the image (install.sh --tooling-only at build time)

@@ -6,6 +6,11 @@
 # root of the repository, with Docker, after building the image:
 #   docker build -t ansible-mailserver:ci . && bash tests/container_deploy.sh
 #
+# With the argument acme the script runs only the part of the role that issues
+# the certificates (the tags os, mariadb, dns and ssl, MAILSERVER_TAGS of
+# docker/mailserver-converge.sh) and checks that Pebble issued the certificate
+# (job "ACME test" of .github/workflows/tests-acme.yml).
+#
 # The certificates come from Pebble, the ACME test server of Let's Encrypt, in a
 # second container on a Docker network with fixed addresses: the test domains
 # cannot pass the validation of a real ACME server. Pebble validates the dns-01
@@ -14,11 +19,25 @@
 # new container before it starts; the Pebble CA is not in the system trust
 # store of the container.
 #
+# The network has an IPv6 subnet (a private fd00::/8 range, no route to the
+# internet), so the test container has an IPv6 address like a real server. When
+# Docker refuses it, the script goes on with IPv4 only: the role leaves out the
+# DNS records of a missing IPv6 address.
+#
 # On any error the script prints lines that start with "##### acme: " for both
 # hosts (see diagnose_acme). tests/ci_log_to_json.py turns every "##### " line
 # into an event, so they are at the top of the events of test-container.json,
 # after the masking of tests/mask_log.sh.
 set -Eeuo pipefail
+
+mode="${1:-full}"
+case "${mode}" in
+full | acme) ;;
+*)
+	echo "usage: $0 [full|acme]" >&2
+	exit 2
+	;;
+esac
 
 image=ansible-mailserver:ci
 name=testhost
@@ -32,8 +51,15 @@ host="${host}.${domain}"
 pebble_image=ghcr.io/letsencrypt/pebble:latest
 acme_net=ci-acme
 acme_subnet=172.30.0.0/24
+acme_ipv6_subnet=fd00:172:30::/64
 pebble_ip=172.30.0.2
 host_ip=172.30.0.10
+host_ipv6=fd00:172:30::10
+# The tags of the acme mode: what ssl.yml needs (packages, MariaDB for
+# PowerDNS, the DNS service, lego)
+acme_tags=os,mariadb,dns,ssl
+# Set by start_pebble when the network has IPv6
+ip6_args=()
 pebble_ca=/etc/pebble.minica.pem
 # The extra vars win over the variable file and over the set_fact of the role
 extra_vars="{\"mailserver_no_log\": false, \"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
@@ -55,7 +81,7 @@ diagnose_acme() (
 		docker inspect pebble -f '{{.State.Status}} exit={{.State.ExitCode}}'
 		echo 'network: containers and addresses'
 		docker network inspect "${acme_net}" \
-			-f '{{range .Containers}}{{.Name}}={{.IPv4Address}} {{end}}'
+			-f '{{range .Containers}}{{.Name}}={{.IPv4Address}} {{.IPv6Address}} {{end}}'
 		echo 'pebble: certificate of the directory (subject, issuer, names)'
 		echo | openssl s_client -connect "${pebble_ip}:14000" \
 			-servername pebble 2>/dev/null |
@@ -78,6 +104,9 @@ diagnose_acme() (
 		docker exec "${name}" cat /etc/resolv.conf 2>&1
 		echo 'testhost: IPv4 routes'
 		docker exec "${name}" ip -4 route 2>&1
+		echo 'testhost: IPv6 addresses and routes'
+		docker exec "${name}" ip -6 addr show scope global 2>&1
+		docker exec "${name}" ip -6 route 2>&1
 		echo 'testhost: UDP sockets (port 53)'
 		docker exec "${name}" ss -lunp 2>&1
 		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
@@ -101,9 +130,16 @@ for path in "${paths[@]}"; do
 done
 
 # Pebble asks the DNS service of the test container for the TXT records of the
-# challenge, so the address of the test container is fixed
+# challenge, so the address of the test container is fixed. The network gets an
+# IPv6 subnet when Docker accepts it (ip6tables may be missing on a runner).
 start_pebble() {
-	docker network create --subnet "${acme_subnet}" "${acme_net}"
+	if docker network create --ipv6 --subnet "${acme_subnet}" \
+		--subnet "${acme_ipv6_subnet}" "${acme_net}"; then
+		ip6_args=(--ip6 "${host_ipv6}")
+	else
+		echo '##### network: Docker refused the IPv6 subnet, IPv4 only'
+		docker network create --subnet "${acme_subnet}" "${acme_net}"
+	fi
 	docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
 		-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
 		-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
@@ -116,19 +152,37 @@ start_pebble() {
 # The extra vars go through the environment, as a user would give them with
 # `docker run -e`; the value is the same as in the variable file, plus the
 # ACME server of the test. The container is created, gets the CA file and
-# then starts, so the file is there when lego runs.
+# then starts, so the file is there when lego runs. In the acme mode the tags
+# limit the role to the part that issues the certificates.
 start_container() {
+	local tag_args=()
+	if [ "${mode}" = acme ]; then
+		tag_args=(-e "MAILSERVER_TAGS=${acme_tags}")
+	fi
 	docker create --name "${name}" --hostname "${host}" --privileged \
 		--network "${acme_net}" --ip "${host_ip}" \
+		${ip6_args[@]+"${ip6_args[@]}"} \
 		--add-host "pebble:${pebble_ip}" \
 		--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
 		--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 		-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 		-v "${PWD}/config:/config:ro" \
 		-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
+		${tag_args[@]+"${tag_args[@]}"} \
 		"${volume_args[@]}" "${image}"
 	docker cp "${ca_file}" "${name}:${pebble_ca}"
 	docker start "${name}"
+}
+
+# The IPv6 addresses and routes of the test container, for the log. It only
+# prints; a container without IPv6 is fine for the role.
+report_network() {
+	{
+		echo 'testhost: IPv6 addresses'
+		docker exec "${name}" ip -6 addr show scope global || true
+		echo 'testhost: IPv6 routes'
+		docker exec "${name}" ip -6 route || true
+	} 2>&1 | cut -c1-480 | sed 's/^/##### network: /' || true
 }
 
 wait_converged() {
@@ -155,6 +209,16 @@ wait_converged() {
 
 check_services() {
 	docker exec "${name}" systemctl is-active postfix cyrus-imapd httpd mariadb
+}
+
+# The acme mode: lego has issued the certificate of the main domain, and Pebble
+# is the issuer
+check_certificate() {
+	local cert="/etc/letsencrypt/certificates/${domain}.crt" issuer
+	docker exec "${name}" test -s "${cert}"
+	issuer="$(docker exec "${name}" openssl x509 -in "${cert}" -noout -issuer)"
+	echo "${issuer}"
+	grep -qi pebble <<<"${issuer}"
 }
 
 # Shows how Apache serves the Kolab web components: the snippets that the
@@ -216,9 +280,19 @@ cp "${vars_file}" config/vars.yml
 
 start_pebble
 start_container
+report_network
 wait_converged
 check_extra_vars
 check_input_hidden
+
+if [ "${mode}" = acme ]; then
+	check_certificate
+	echo 'Pebble issued the certificate'
+	docker rm -f pebble
+	rm -f "${ca_file}"
+	exit 0
+fi
+
 check_services
 report_kolab_web
 docker exec "${name}" touch "${markers[@]}"
@@ -229,6 +303,7 @@ docker stop --timeout 120 "${name}"
 docker rm "${name}"
 
 start_container
+report_network
 wait_converged
 check_input_hidden
 check_services
