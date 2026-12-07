@@ -20,7 +20,10 @@ jobs:
     # connection is ssh. The Python interpreter of the target is not set: its
     # discovery is part of what this job shows.
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # A test takes 2 to 4 minutes. Every step has its own limit, so that a
+    # hung step fails alone, the log is still published and names the step.
+    # The limit of the job is the sum of the limits and a margin.
+    timeout-minutes: 20
     # Not blocking yet: the tests were written for a local connection and
     # the first runs show what has to change. Before the merge of the pull
     # request: remove continue-on-error (todo/ci.md)
@@ -64,6 +67,7 @@ jobs:
           persist-credentials: false
       - name: Start the target server with systemd as PID 1
         shell: bash
+        timeout-minutes: 5
         # Privileged with the cgroup tree of the runner, which systemd needs;
         # the shared memory is enlarged for the Directory Server. Only the ssh
         # port is published, on the loopback address of the runner. The
@@ -88,6 +92,7 @@ jobs:
           } 2>&1 | tee result/full.log
       - name: Prepare the target and let the runner log in over ssh
         shell: bash
+        timeout-minutes: 10
         # The target gets sshd, python3.12 (the system Python of AlmaLinux 8
         # is 3.6, which ansible-core does not support) and the servers that
         # the test needs. A new key pair lets root log in.
@@ -121,6 +126,7 @@ jobs:
           } 2>&1 | tee -a result/full.log
       - name: Install Ansible on the runner
         shell: bash
+        timeout-minutes: 5
         run: |
           python3 -m venv "$RUNNER_TEMP/ansible"
           "$RUNNER_TEMP/ansible/bin/pip" install --upgrade pip ansible-core
@@ -128,6 +134,7 @@ jobs:
       - name: Run the test over ssh
         id: run
         shell: bash
+        timeout-minutes: 10
         # The connection is set as a variable, which wins over the keyword
         # connection: local of the playbooks. The role is found as
         # ansible_mailserver through a link in a directory of roles.

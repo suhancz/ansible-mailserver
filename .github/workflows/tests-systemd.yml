@@ -13,7 +13,10 @@ jobs:
   systemd:
     name: ${{ matrix.title }} in a systemd container on AlmaLinux 8
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # A test takes 2 to 4 minutes. Every step has its own limit, so that a
+    # hung step fails alone, the log is still published and names the step.
+    # The limit of the job is the sum of the limits and a margin.
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -51,24 +54,13 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
-      - name: Run the test in a container with systemd as PID 1
+      - name: Start the container with systemd as PID 1
         shell: bash
+        timeout-minutes: 5
         # The container is privileged and shares the cgroup tree of the runner,
         # which systemd needs. The repository is mounted read-only as the role
-        # ansible_mailserver. Nothing is pinned: the latest ansible-core needs
-        # python3.12, which AlmaLinux 8 provides. The prepare command of the
-        # matrix entry installs the real servers that the test needs. The
-        # shared memory is enlarged because the Directory Server wants about
-        # 1.2 GB of it for its database cache.
-        env:
-          TEST_SCRIPT: |
-            export ANSIBLE_ROLES_PATH=/roles
-            dnf -y install python3.12 python3.12-pip tar bzip2 findutils
-            ${{ matrix.prepare }}
-            python3.12 -m pip install --upgrade pip ansible-core
-            ansible-playbook -v -i case_container, -c local \
-              -e ansible_python_interpreter=/usr/bin/python3.12 \
-              ${{ matrix.playbook }}
+        # ansible_mailserver. The shared memory is enlarged because the
+        # Directory Server wants about 1.2 GB of it for its database cache.
         run: |
           set -o pipefail
           mkdir -p result
@@ -86,9 +78,35 @@ jobs:
               sleep 2
             done
             echo "systemd state: ${state}"
-            docker exec -w /roles/ansible_mailserver testhost \
-              bash -euxc "$TEST_SCRIPT"
           } 2>&1 | tee result/full.log
+      - name: Install the packages in the container
+        shell: bash
+        timeout-minutes: 10
+        # Nothing is pinned: the latest ansible-core needs python3.12, which
+        # AlmaLinux 8 provides. The prepare command of the matrix entry
+        # installs the real servers that the test needs.
+        env:
+          PREPARE_SCRIPT: |
+            dnf -y install python3.12 python3.12-pip tar bzip2 findutils
+            ${{ matrix.prepare }}
+            python3.12 -m pip install --upgrade pip ansible-core
+        run: |
+          set -o pipefail
+          docker exec -w /roles/ansible_mailserver testhost \
+            bash -euxc "$PREPARE_SCRIPT" 2>&1 | tee -a result/full.log
+      - name: Run the test in the container
+        shell: bash
+        timeout-minutes: 10
+        env:
+          TEST_SCRIPT: |
+            export ANSIBLE_ROLES_PATH=/roles
+            ansible-playbook -v -i case_container, -c local \
+              -e ansible_python_interpreter=/usr/bin/python3.12 \
+              ${{ matrix.playbook }}
+        run: |
+          set -o pipefail
+          docker exec -w /roles/ansible_mailserver testhost \
+            bash -euxc "$TEST_SCRIPT" 2>&1 | tee -a result/full.log
       - name: Add the journal of the container to the log
         if: ${{ always() }}
         shell: bash

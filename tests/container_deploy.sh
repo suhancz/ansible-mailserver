@@ -42,8 +42,10 @@ ca_file="$(mktemp)"
 # What the two hosts look like when something failed: the Pebble container and
 # the test container. Every line starts with "##### acme: " and is at most 500
 # characters, which the JSON of the log keeps whole. Nothing here can fail the
-# script; it only prints.
-diagnose_acme() {
+# script; it only prints. The function runs in a subshell (the parentheses):
+# its set +e and the removal of the trap must not reach the script, or the
+# script would go on after the first failure.
+diagnose_acme() (
 	trap - ERR
 	set +e
 	{
@@ -82,7 +84,7 @@ diagnose_acme() {
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
 			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
 	} 2>&1 | cut -c1-480 | sed 's/^/##### acme: /'
-}
+)
 trap diagnose_acme ERR
 
 # The directories of docs/container.md that have to be persistent
@@ -223,7 +225,7 @@ docker exec "${name}" touch "${markers[@]}"
 secrets_before="$(docker exec "${name}" \
 	sha256sum /var/lib/mailserver-state/secrets.yml)"
 
-docker stop --time 120 "${name}"
+docker stop --timeout 120 "${name}"
 docker rm "${name}"
 
 start_container
@@ -237,5 +239,7 @@ secrets_after="$(docker exec "${name}" \
 echo 'The data and the generated passwords survived the new container'
 
 docker rm -f pebble
-docker network rm "${acme_net}"
+# The network stays: the test container is still attached to it, and the job
+# reads the journal of the container afterwards. To clean up by hand:
+#   docker rm -f testhost && docker network rm ci-acme
 rm -f "${ca_file}"

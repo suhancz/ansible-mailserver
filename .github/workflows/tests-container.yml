@@ -23,7 +23,11 @@ jobs:
     # other job waits for it: the report job needs only the tests, and the log
     # of this job is published by report-container.
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    # A run that fails at lego takes about 18 minutes; a run that gets further
+    # may take longer. Every step has a limit that fits a healthy run, so that
+    # a hung step fails alone and the log is still published. The limit of the
+    # job is the sum of the limits and a margin.
+    timeout-minutes: 90
     outputs:
       deploy: ${{ steps.deploy.outcome }}
     # Not blocking yet: the role is not fully adapted to containers, so this job
@@ -37,7 +41,16 @@ jobs:
           persist-credentials: false
       - name: Build the image
         shell: bash
-        run: docker build -t ansible-mailserver:ci .
+        timeout-minutes: 20
+        # Every line of the output gets the UTC time, and the end of it goes
+        # into the log (a later step), so a slow build shows where it waits
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker build --progress=plain -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
       - name: Note the disk space after the build
         shell: bash
         # The sizes decide whether a second container started from a committed
@@ -50,9 +63,24 @@ jobs:
             df -h /
             docker system df
           } > result/disk.log 2>&1
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        # The same image as pebble_image in tests/container_deploy.sh. A pull
+        # that hangs is stopped after 90 seconds and tried again; the script
+        # then finds the image on the runner.
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
       - name: Deploy, recreate the container on its volumes and check the data
         id: deploy
         shell: bash
+        timeout-minutes: 75
         # The script deploys tests/extra_vars.yml in a privileged systemd
         # container, then removes the container and starts a new one on the
         # same volumes
@@ -73,6 +101,17 @@ jobs:
             docker exec testhost df -h / || true
             docker exec testhost du -xsh /usr /var /opt /home || true
           } >> result/disk.log 2>&1
+      - name: Add the end of the image build to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/build.log result/full.log
+          {
+            echo
+            echo '=== image build (last 40 lines, UTC times) ==='
+            tail -n 40 result/build.log
+          } >> result/full.log 2>&1
       - name: Add the journal of the container to the log
         if: ${{ always() }}
         shell: bash
