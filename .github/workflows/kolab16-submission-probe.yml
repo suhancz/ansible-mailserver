@@ -1,6 +1,9 @@
 ---
 name: Kolab 16 submission defaults probe
 
+# A new run of the same event and branch cancels the run in progress and a
+# cancelled run publishes nothing.
+
 on: # yamllint disable-line rule:truthy
   push:
     branches: [feature/kolab]
@@ -9,6 +12,10 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+
+concurrency:
+  group: kolab16-submission-probe-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   probe:
@@ -92,7 +99,8 @@ jobs:
   report:
     name: Publish the probe log on the ci-results branch
     needs: probe
-    if: ${{ always() }}
+    # A cancelled (superseded) run publishes nothing
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

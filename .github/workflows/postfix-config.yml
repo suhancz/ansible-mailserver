@@ -7,6 +7,8 @@ name: Postfix LDAP map regression
 # They do not test LDAP lookups, DNS based checks or mail delivery.
 # The output of all steps is masked and published as
 # test-postfix-config.log on the ci-results branch, like the logs of tests.yml.
+# A new run of the same event and branch cancels the run in progress and a
+# cancelled run publishes nothing.
 
 on: # yamllint disable-line rule:truthy
   push:
@@ -19,6 +21,10 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+
+concurrency:
+  group: postfix-config-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
 
 jobs:
   postfix-config:
@@ -363,7 +369,8 @@ jobs:
   report:
     name: Publish the log on the ci-results branch
     needs: postfix-config
-    if: ${{ always() }}
+    # A cancelled (superseded) run publishes nothing
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

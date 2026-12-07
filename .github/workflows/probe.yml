@@ -1,6 +1,10 @@
 ---
 name: Probe in a systemd container
 
+# A new run of the same event, branch and probe script cancels the run in
+# progress, and a cancelled run publishes nothing. Two different probe scripts
+# do not cancel each other.
+
 on: # yamllint disable-line rule:truthy
   push:
     branches: [feature/kolab]
@@ -17,6 +21,12 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+
+concurrency:
+  group: >-
+    probe-${{ github.event_name }}-${{ github.ref_name }}-${{
+    inputs.script || 'kolab_fresh_install.sh' }}
+  cancel-in-progress: true
 
 env:
   PROBE: ${{ inputs.script || 'kolab_fresh_install.sh' }}
@@ -114,7 +124,8 @@ jobs:
   report:
     name: Publish the probe logs on the ci-results branch
     needs: probe
-    if: ${{ always() }}
+    # A cancelled (superseded) run publishes nothing
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
