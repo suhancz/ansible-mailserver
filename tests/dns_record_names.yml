@@ -1,0 +1,68 @@
+---
+# Absolute names of DNS records (tasks/dns/record_fqdn.yml): pdnsutil of
+# PowerDNS 5 needs them. The job "Quick tests" runs it
+# (.github/workflows/tests-unit.yml).
+- name: Absolute names of DNS records
+  hosts: localhost
+  gather_facts: false
+  tasks:
+    - name: Check each case
+      ansible.builtin.include_tasks: dns_record_name_case.yml
+      loop:
+        - title: apex without a name
+          record:
+            zone: example.test
+          expected: example.test
+        - title: apex with an empty name
+          record:
+            zone: example.test
+            name: ""
+          expected: example.test
+        - title: apex with two apostrophes
+          record:
+            zone: example.test
+            name: "''"
+          expected: example.test
+        - title: apex with an at sign
+          record:
+            zone: example.test
+            name: "@"
+          expected: example.test
+        - title: label
+          record:
+            zone: example.test
+            name: www
+          expected: www.example.test
+        - title: ACME challenge label
+          record:
+            zone: example.test
+            name: _acme-challenge
+          expected: _acme-challenge.example.test
+        - title: wildcard label
+          record:
+            zone: example.test
+            name: "*"
+          expected: "*.example.test"
+        - title: name already qualified
+          record:
+            zone: example.test
+            name: mail.example.test
+          expected: mail.example.test
+        - title: name qualified with a trailing dot
+          record:
+            zone: example.test
+            name: www.example.test.
+          expected: www.example.test
+        - title: the zone itself
+          record:
+            zone: example.test
+            name: example.test
+          expected: example.test
+        - title: name that only ends in the zone text
+          record:
+            zone: example.test
+            name: notexample.test
+          expected: notexample.test.example.test
+      loop_control:
+        loop_var: case
+        label: "{{ case.title }}"

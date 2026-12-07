@@ -92,6 +92,14 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/default_dns_records.yml
+          - name: dns-record-names
+            title: Absolute names of DNS records
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/dns_record_names.yml
     steps:
       - name: Check out the repository
         uses: actions/checkout@main

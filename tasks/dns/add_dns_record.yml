@@ -1,4 +1,6 @@
 ---
+- name: Get the absolute name of the DNS record
+  ansible.builtin.include_tasks: dns/record_fqdn.yml
 # The names of the tasks are templates on purpose (noqa name[template]):
 # we need to be informative, even if we deviate from the standards.
 # yamllint disable-line rule:line-length
@@ -8,21 +10,21 @@
 - name: Add DNS record
   when: >-
     (record.append is defined and record.append) and (record.content not in
-    lookup('community.general.dig', record.name ~ '.' ~ record.zone ~ './' ~
-    record.type) | split(','))
+    lookup('community.general.dig', record_fqdn ~ './' ~ record.type) |
+    split(','))
   block:
     # yamllint disable-line rule:line-length
-    - name: Add DNS record {{ record.name }}.{{ record.zone }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
+    - name: Add DNS record {{ record_fqdn }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
       ansible.builtin.command: >-
-        pdnsutil add-record {{ record.zone }} {{ record.name }} {{ record.type
+        pdnsutil add-record {{ record.zone }} {{ record_fqdn }} {{ record.type
         }} {{ record.ttl | default('3600') }} '{{ record.content }}'
       register: add_record
       changed_when: add_record.rc == 0
   rescue:
     # yamllint disable-line rule:line-length
-    - name: Add DNS record {{ record.name }}.{{ record.zone }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
+    - name: Add DNS record {{ record_fqdn }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
       ansible.builtin.command: >-
-        pdnsutil add-record {{ record.zone }} {{ record.name }} {{ record.type
+        pdnsutil add-record {{ record.zone }} {{ record_fqdn }} {{ record.type
         }} {{ record.ttl | default('3600') }} '{{ record_content }}'
       register: add_record
       changed_when: add_record.rc == 0
@@ -30,17 +32,17 @@
   when: record.append is not defined or not record.append
   block:
     # yamllint disable-line rule:line-length
-    - name: Update DNS record {{ record.name }}.{{ record.zone }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
+    - name: Update DNS record {{ record_fqdn }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
       ansible.builtin.command: >-
-        pdnsutil replace-rrset {{ record.zone }} {{ record.name }} {{
+        pdnsutil replace-rrset {{ record.zone }} {{ record_fqdn }} {{
         record.type }} {{ record.ttl | default('3600') }} '{{ record.content }}'
       register: update_record
       changed_when: update_record.rc == 0
   rescue:
     # yamllint disable-line rule:line-length
-    - name: Update DNS record {{ record.name }}.{{ record.zone }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
+    - name: Update DNS record {{ record_fqdn }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
       ansible.builtin.command: >-
-        pdnsutil replace-rrset {{ record.zone }} {{ record.name }} {{
+        pdnsutil replace-rrset {{ record.zone }} {{ record_fqdn }} {{
         record.type }} {{ record.ttl | default('3600') }} '{{ record_content }}'
       register: update_record
       changed_when: update_record.rc == 0
