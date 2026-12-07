@@ -129,6 +129,10 @@
       value: http://127.0.0.1:8081/
     - key: "PDNS_API_KEY"
       value: "{{ powerdns_api_key }}"
+# The optional variables lego_ca_certificates (path of a PEM file with the CA
+# of a private ACME server, LEGO_CA_CERTIFICATES) and lego_ca_server_name
+# (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
+# They are not set on a server. The renewal service gets them from lego.env.
 - name: Generate LetsEncrypt certificates
   ansible.builtin.command:
     "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
@@ -139,10 +143,16 @@
     -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' \
     --server {{ acme_directory }} --path /etc/letsencrypt --pem run \
     --must-staple"
-  environment:
-    EXEC_PROPAGATION_TIMEOUT: "4242"
-    PDNS_API_URL: http://127.0.0.1:8081/
-    PDNS_API_KEY: "{{ powerdns_api_key }}"
+  vars:
+    lego_ca_env: >-
+      {{ ({'LEGO_CA_CERTIFICATES': lego_ca_certificates}
+      | combine({'LEGO_CA_SERVER_NAME': lego_ca_server_name}
+      if lego_ca_server_name is defined else {}))
+      if lego_ca_certificates is defined else {} }}
+  environment: >-
+    {{ {'EXEC_PROPAGATION_TIMEOUT': '4242',
+    'PDNS_API_URL': 'http://127.0.0.1:8081/',
+    'PDNS_API_KEY': powerdns_api_key} | combine(lego_ca_env) }}
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
 - name: Create symlink to the full certificate chain

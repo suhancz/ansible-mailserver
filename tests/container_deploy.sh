@@ -5,7 +5,15 @@
 # .github/workflows/tests.yml). Never run this on a real server. Run it from the
 # root of the repository, with Docker, after building the image:
 #   docker build -t ansible-mailserver:ci . && bash tests/container_deploy.sh
-set -euo pipefail
+#
+# The certificates come from Pebble, the ACME test server of Let's Encrypt, in a
+# second container on a Docker network with fixed addresses: the test domains
+# cannot pass the validation of a real ACME server. Pebble validates the dns-01
+# challenge against the PowerDNS of the test container (-dnsserver) and lego
+# trusts the Pebble CA (lego_ca_certificates). The CA file is copied into the
+# new container before it starts; the Pebble CA is not in the system trust
+# store of the container.
+set -Eeuo pipefail
 
 image=ansible-mailserver:ci
 name=testhost
@@ -15,6 +23,18 @@ vars_file=tests/extra_vars.yml
 host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
 domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
 host="${host}.${domain}"
+
+pebble_image=ghcr.io/letsencrypt/pebble:latest
+acme_net=ci-acme
+acme_subnet=172.30.0.0/24
+pebble_ip=172.30.0.2
+host_ip=172.30.0.10
+pebble_ca=/etc/pebble.minica.pem
+# The extra vars win over the variable file and over the set_fact of the role
+extra_vars="{\"mailserver_no_log\": false, \"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
+ca_file="$(mktemp)"
+
+trap 'echo "Log of Pebble:" >&2; docker logs --tail 100 pebble >&2 || true' ERR
 
 # The directories of docs/container.md that have to be persistent
 paths=(
@@ -29,16 +49,35 @@ for path in "${paths[@]}"; do
 	volume_args+=(-v "ci-$(echo "${path#/}" | tr '/' '-'):${path}")
 done
 
+# Pebble asks the DNS service of the test container for the TXT records of the
+# challenge, so the address of the test container is fixed
+start_pebble() {
+	docker network create --subnet "${acme_subnet}" "${acme_net}"
+	docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
+		-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
+		-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
+	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
+		"https://${pebble_ip}:14000/dir"
+	docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
+	chmod 0644 "${ca_file}"
+}
+
 # The extra vars go through the environment, as a user would give them with
-# `docker run -e`; the value is the same as in the variable file
+# `docker run -e`; the value is the same as in the variable file, plus the
+# ACME server of the test. The container is created, gets the CA file and
+# then starts, so the file is there when lego runs.
 start_container() {
-	docker run -d --name "${name}" --hostname "${host}" --privileged \
+	docker create --name "${name}" --hostname "${host}" --privileged \
+		--network "${acme_net}" --ip "${host_ip}" \
+		--add-host "pebble:${pebble_ip}" \
 		--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
 		--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 		-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 		-v "${PWD}/config:/config:ro" \
-		-e 'MAILSERVER_EXTRA_VARS={"mailserver_no_log": false}' \
+		-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
 		"${volume_args[@]}" "${image}"
+	docker cp "${ca_file}" "${name}:${pebble_ca}"
+	docker start "${name}"
 }
 
 wait_converged() {
@@ -124,6 +163,7 @@ markers=(
 mkdir -p config
 cp "${vars_file}" config/vars.yml
 
+start_pebble
 start_container
 wait_converged
 check_extra_vars
@@ -146,3 +186,7 @@ secrets_after="$(docker exec "${name}" \
 	sha256sum /var/lib/mailserver-state/secrets.yml)"
 [ "${secrets_before}" = "${secrets_after}" ]
 echo 'The data and the generated passwords survived the new container'
+
+docker rm -f pebble
+docker network rm "${acme_net}"
+rm -f "${ca_file}"
