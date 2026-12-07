@@ -139,7 +139,7 @@
     --dns.resolvers {{ ansible_default_ipv4.address }} \
     --email ssl@{{ mailserver_domain }} --dns pdns \
     -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} \
-    {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} \
+    -d *.{{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} \
     -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' \
     --server {{ acme_directory }} --path /etc/letsencrypt --pem run \
     --must-staple"
