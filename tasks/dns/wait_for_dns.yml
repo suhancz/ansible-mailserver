@@ -53,6 +53,7 @@
     - host: "{{ ansible_default_ipv4.address }}"
       port: 53
 - name: Wait until the PowerDNS API serves the zone of the mail domain
+  # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
   ansible.builtin.uri:
     url: >-
       http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
