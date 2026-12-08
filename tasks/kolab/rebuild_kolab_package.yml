@@ -3,7 +3,7 @@
 # installs the packages that the item names. Needs kolab_package (name and
 # install), kolab_build_dir and kolab_build_top from
 # tasks/kolab/php_kolabformat.yml, which runs it once for libkolabxml and once
-# for libkolab.
+# for libkolab. kolab_build_top is named after the PHP series.
 - name: Download the source package of {{ kolab_package.name }}
   ansible.builtin.command:
     argv:
@@ -47,23 +47,29 @@
       - --define
       - "_topdir {{ kolab_build_top }}"
       - "{{ (kolab_srpm.files | sort(attribute='mtime') | last).path }}"
-    creates: "{{ kolab_build_top }}/RPMS/x86_64/{{ kolab_package.install | last }}-[0-9]*.rpm"
+    creates: "{{ kolab_build_top }}/RPMS/{{ ansible_facts.architecture }}/{{ kolab_package.install | last }}-[0-9]*.rpm"
 - name: Find the rebuilt packages of {{ kolab_package.name }}
   ansible.builtin.find:
-    paths: "{{ kolab_build_top }}/RPMS/x86_64"
+    paths: "{{ kolab_build_top }}/RPMS/{{ ansible_facts.architecture }}"
     patterns: >-
       {{ kolab_package.install | map('regex_replace', '$', '-[0-9]*.rpm') |
       list }}
   register: kolab_rebuilt
 - name: Check that every package of {{ kolab_package.name }} was built
+  vars:
+    kolab_built_names: >-
+      {{ kolab_rebuilt.files | map(attribute='path') | map('basename') |
+      list }}
   ansible.builtin.assert:
     that:
-      - kolab_rebuilt.files | length == kolab_package.install | length
+      - kolab_built_names | select('match', kolab_expected ~ '-[0-9]') | list | length > 0
     fail_msg: >-
-      The build of {{ kolab_package.name }} gave {{
-      kolab_rebuilt.files | map(attribute='path') | list }}, expected one
-      package for each of {{ kolab_package.install }}.
+      The build of {{ kolab_package.name }} gave {{ kolab_built_names }}, and
+      none of them is the package {{ kolab_expected }}.
     quiet: true
+  loop: "{{ kolab_package.install }}"
+  loop_control:
+    loop_var: kolab_expected
 - name: Install the rebuilt packages of {{ kolab_package.name }}
   ansible.builtin.dnf:
     name: "{{ kolab_rebuilt.files | map(attribute='path') | list }}"

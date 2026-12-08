@@ -13,9 +13,32 @@
   notify:
     - Restart httpd
     - Restart php-fpm
+# The packages are read here, because the task above and the packages task of
+# the OS may have installed or missed the packages that the next tasks look for
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+    manager: rpm
+  tags:
+    - kolab
+    - users
+    - mail
 # Roundcube checks the spelling with the local aspell through the PHP pspell
-# extension and does not send the text to a hosted service
+# extension and does not send the text to a hosted service. skip_broken may
+# have left the extension out, so the setting is made only when a pspell
+# package is installed.
+- name: Check for the PHP pspell extension
+  ansible.builtin.set_fact:
+    kolab_pspell_present: >-
+      {{ ansible_facts.packages.keys() | select('search', 'pspell') | list |
+      length > 0 }}
+- name: Warn if the spell checker cannot be enabled
+  when: not kolab_pspell_present
+  ansible.builtin.debug:
+    msg: >-
+      No PHP pspell package is installed, so the spell checker of Roundcube
+      is not enabled.
 - name: Enable the spell checker of Roundcube
+  when: kolab_pspell_present
   ansible.builtin.lineinfile:
     path: /etc/roundcubemail/config.inc.php
     regexp: "^\\$config\\['{{ item.key }}'\\]"
@@ -30,15 +53,6 @@
   notify:
     - Restart httpd
     - Restart php-fpm
-# The packages are read here, because the tasks above and the packages task of
-# the OS may have installed or missed the packages that the next tasks look for
-- name: Read the installed packages
-  ansible.builtin.package_facts:
-    manager: rpm
-  tags:
-    - kolab
-    - users
-    - mail
 # php-kolabformat of EPEL does not install with the PHP of this role: rebuild it
 - name: Rebuild php-kolabformat if it is missing
   ansible.builtin.import_tasks: kolab/php_kolabformat.yml
