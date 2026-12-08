@@ -6,9 +6,9 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 76, in progress 21, to do 82 (179 in total)
+- Items: done 76, in progress 22, to do 82 (180 in total)
 - Categories: done 1, in progress 9, not started 1
-- 2026-12-08: the ci line was recounted from `todo/ci.md` (12 done, 9 in progress, 11 to do); the other category lines were not recounted.
+- 2026-12-08: the ci line was recounted from `todo/ci.md` (12 done, 10 in progress, 11 to do); the other category lines were not recounted.
 
 ## Goal
 
@@ -24,7 +24,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - Cyrus restore conditions (2026-12-01): the four-case test in `tests/restore_after_deploy.yml` and `tests/restore_cyrus_case.yml` passed in CI on f81676d (tests and lint); the item is closed in [backups](todo/backups.md). The test uses dummy services and sample files, so the mailbox restore items stay open. Results of 69d071f (Black fix) and 3aa4006 (the [Dovecot to Cyrus plan](todo/dovecot-to-cyrus.md)) are unread; see [recent CI](todo/recent-ci.md).
 - CI timeout (2026-12-01): the `tests.yml` job limits (10, 20 and 5 min) are closed by the owner without a run that shows the cutoff; the manual smoke test was removed unrun (edee83b); see [ci](todo/ci.md).
 - Kolab-native (2026-12-01): top priority of the owner; a first inventory of custom code with possible native equivalents is in [kolab-native](todo/kolab-native.md); it is partial and its native candidates are not checked on Kolab 16.
-- Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c). The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md). 2026-12-08: the absolute names (2e28873) and the SOA names (5d4e6b2) moved the ACME test on to 1159 tasks. aad07e0: the container, ACME and `pdns-recursor` logs fail at `Make sure PowerDNS recursor is running`: the recursor package (5.5.0 alpha) reads `recursor.conf` as YAML and the role appended old-format lines. Next commit 1 (not run) writes the file as YAML; commit 2 (not written) adds the DNSDist split by source address (LAN, server, VPN get recursion and the VPN names, everyone else the public names only) with IPv6, and its test. Idempotent record changes (dd0a66e) are unverified in a real zone; the open findings are in [ci](todo/ci.md).
+- Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c). The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md). 2026-12-08: the absolute names (2e28873) and the SOA names (5d4e6b2) moved the ACME test on to 1159 tasks. aad07e0: the container, ACME and `pdns-recursor` logs fail at `Make sure PowerDNS recursor is running`: the recursor package (5.5.0 alpha) reads `recursor.conf` as YAML and the role appended old-format lines. 2cd508c writes the file as YAML (CI not read). The next commit (not run) adds the DNSDist split by source address (LAN, server, VPN get recursion and the VPN names, everyone else the public names only) with IPv6, and its test in the `recursor` mode. Idempotent record changes (dd0a66e) are unverified in a real zone; the open findings are in [ci](todo/ci.md).
 
 ## Categories
 
@@ -34,7 +34,7 @@ State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-
 State in progress, done 4, in progress 0, to do 17:
 [tests: a CI test per change, area tests](todo/tests.md)
 
-State in progress, done 12, in progress 9, to do 11 (recounted 2026-12-08):
+State in progress, done 12, in progress 10, to do 11 (recounted 2026-12-08):
 [ci: CI first, test containers, timeouts](todo/ci.md)
 
 State done, done 9, in progress 0, to do 0:
@@ -111,7 +111,7 @@ Likely bugs:
 - fixed as drafts in cc4a4e4, unverified: the domain entry delete and recreate, and the `mydestination_3.cf` line that pointed at itself ([role](todo/role.md))
 - `templates/systemd/ldap-backup.service.j2` has `Requires=dirsrv@<host>.service` and the backup timers use `OnCalendar=daily` with `Persistent=true`: a timer that fires while the instance is stopped starts it (handled for the deploy window by 4274cb2; the LDAP test is green on 1af6f7c)
 - `tasks/dns/dns_records.yml`: the SOA task registered its result under the name of its loop variable (fixed in 5d4e6b2; the ACME test passed the task)
-- the DNSDist rules treat all private ranges as internal, serve the VPN names (zone `vpn.<domain>`) to any source, and leave out the IPv6 ranges and addresses: the VPN client addresses are readable from outside (found 2026-12-08, fix in commit 2, not written)
+- the DNSDist rules treated all private ranges as internal, served the VPN names (zone `vpn.<domain>`) to any source, and left out the IPv6 ranges and addresses: the VPN client addresses were readable from outside (found 2026-12-08; fixed in the next commit, not run)
 
 Secrets and security:
 
@@ -120,6 +120,7 @@ Secrets and security:
 - `ldap/convert_user_to_ldif.yml`: `migrate_passwd.pl` gets the password as `LDAP_BINDCRED` in its environment (not yet an item)
 - `ldap/main.yml`: `sssd.conf` binds as `cn=Directory Manager` with the admin password, and `ldap_tls_reqcert` is `allow`; the commented `dsconf` blocks show `-w` with the password and would bring the exposure back if enabled
 - `backups/main.yml`: all of `/backup`, with the `ssl` archive (private keys) and the LDAP dumps, is BindFS-mounted into the WebDAV tree; the access control is not in the files read
+- DNS ports: the authoritative server (5300) and the recursor (5301) may be reachable from outside and bypass DNSDist; the firewall rules were not inspected (see the DNS views item in [ci](todo/ci.md))
 
 Leftovers and checks:
 
@@ -127,7 +128,7 @@ Leftovers and checks:
 - dead code: the commented `dsconf` blocks in `ldap/main.yml` and a `TODO` in `kolab/add_kolab_user.yml`; the PostfixAdmin install task and the commented SQL block in `mail/postfix.yml` were removed on 2026-11-30 (see [role](todo/role.md))
 - order: Kolab runs before `mail/postfix.yml`, so `postconf -e` may overwrite what Kolab set in `main.cf`; check on a server
 - `kolab/add_kolab_user.yml` still writes `mail` and `alias` from `user.name` and `user.aliases`, not from the generated addresses (open item in [addresses](todo/addresses.md))
-- WireGuard IPv6: the tasks derive the server address from the pool with `regex_replace(':0$', ':1')`, which does nothing for a pool that ends in `::`; the pool format is not known (seen 2026-12-08)
+- WireGuard IPv6: the tasks derive the server address from the pool with `regex_replace(':0$', ':1')`, which does nothing for a pool that ends in `::`; the pool format is not known (seen 2026-12-08); the DNSDist template handles a pool that ends in `:` or `:0` only
 
 ## Working rules of the owner
 
@@ -136,4 +137,4 @@ Leftovers and checks:
 
 ## Resume prompt
 
-In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the logs of the commit after aad07e0 (lint, `test-pdns-recursor.json`, the ACME test, the quick tests, the SSH twins, the container job). Then write commit 2 of the DNS work: the DNSDist split by source address with IPv6, the DNS-views test in the `recursor` mode of `tests/container_deploy.sh` and the progress lines while waiting (drafted in the chat of 2026-12-08, not in the repository). The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.
+In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the logs of 2cd508c and of the commit after it (lint, `test-pdns-recursor.json` with its `dns-views` lines, the ACME test, the quick tests, the SSH twins, the container job). The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.

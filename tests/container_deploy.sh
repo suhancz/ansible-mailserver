@@ -12,9 +12,14 @@
 # (job "ACME test" of .github/workflows/tests-acme.yml).
 #
 # With the argument recursor the script runs only the part of the role that sets
-# up the DNS service (the tags os, mariadb and dns) and checks that
-# pdns-recursor is active and that port 53 is served (job "PowerDNS recursor
-# test" of .github/workflows/tests-pdns-recursor.yml). Pebble starts in this
+# up the DNS service (the tags os, mariadb and dns) and checks that pdns,
+# pdns-recursor and dnsdist run, that ports 5301 and 53 are served, and the DNS
+# views (job "PowerDNS recursor test" of
+# .github/workflows/tests-pdns-recursor.yml): a source in the LAN, on the
+# loopback or the server itself gets the VPN names and recursion, a source
+# outside gets the public names of the authoritative server only, REFUSED for
+# the VPN names and no recursion. The sources are addresses added to the
+# loopback of the test container and used with dig -b. Pebble starts in this
 # mode too, because start_container needs its network and CA file.
 #
 # The certificates come from Pebble, the ACME test server of Let's Encrypt, in a
@@ -28,12 +33,14 @@
 # The network has an IPv6 subnet (a private fd00::/8 range, no route to the
 # internet), so the test container has an IPv6 address like a real server. When
 # Docker refuses it, the script goes on with IPv4 only: the role leaves out the
-# DNS records of a missing IPv6 address.
+# DNS records of a missing IPv6 address, and the IPv6 views are not tested.
 #
 # On any error the script prints lines that start with "##### acme: " for both
-# hosts (see diagnose_acme). tests/ci_log_to_json.py turns every "##### " line
-# into an event, so they are at the top of the events of test-container.json,
-# after the masking of tests/mask_log.sh.
+# hosts (see diagnose_acme). While the configuration runs, wait_converged
+# prints lines that start with "##### progress: " at every poll. tests/
+# ci_log_to_json.py turns every "##### " line into an event, so they are at the
+# top of the events of test-container.json, after the masking of
+# tests/mask_log.sh.
 set -Eeuo pipefail
 
 mode="${1:-full}"
@@ -47,7 +54,12 @@ esac
 
 image=ansible-mailserver:ci
 name=testhost
+# The limit of the wait for the configuration; the partial modes are short
 wait_minutes=60
+case "${mode}" in
+acme) wait_minutes=25 ;;
+recursor) wait_minutes=18 ;;
+esac
 vars_file=tests/extra_vars.yml
 # The two values are plain scalars on one line of the file
 host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
@@ -66,12 +78,17 @@ host_ipv6=fd00:172:30::10
 acme_tags=os,mariadb,dns,ssl
 # The tags of the recursor mode: the same without lego
 recursor_tags=os,mariadb,dns
+# The VPN name of the DNS views test, in the zone vpn.<domain>
+vpn_zone="vpn.${domain}"
+vpn_host="poweradmin.vpn.${domain}"
+vpn_ip=10.99.0.1
 # Set by start_pebble when the network has IPv6
 ip6_args=()
 pebble_ca=/etc/pebble.minica.pem
 # The extra vars win over the variable file and over the set_fact of the role
 extra_vars="{\"mailserver_no_log\": false, \"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
 ca_file="$(mktemp)"
+converge_started=0
 
 # What the two hosts look like when something failed: the test container (the
 # PowerDNS recursor first, so that it is at the top of the events of the log)
@@ -95,10 +112,20 @@ diagnose_acme() (
 			'mkdir -p /tmp/recursor-test && timeout 10 /usr/sbin/pdns_recursor --socket-dir=/tmp/recursor-test --daemon=no --disable-syslog' 2>&1 |
 			head -n 20
 		echo 'testhost: packages'
-		docker exec "${name}" rpm -q pdns pdns-recursor 2>&1
+		docker exec "${name}" rpm -q pdns pdns-recursor dnsdist 2>&1
 		echo 'testhost: pdns-recursor configuration without comments'
 		docker exec "${name}" bash -c \
 			'cat /etc/pdns-recursor/recursor.conf /etc/pdns-recursor/recursor.d/* 2>&1 | grep -v "^ *#" | grep -v "^$" | grep -v -i -e password -e secret -e key'
+		echo 'testhost: dnsdist status'
+		docker exec "${name}" systemctl status dnsdist --no-pager -l 2>&1 |
+			tail -n 8
+		echo 'testhost: dnsdist journal (last 15 lines)'
+		docker exec "${name}" journalctl -u dnsdist --no-pager -n 15 2>&1
+		echo 'testhost: dnsdist configuration without comments'
+		docker exec "${name}" bash -c \
+			'grep -v "^ *--" /etc/dnsdist/dnsdist.conf 2>&1 | grep -v "^$"'
+		echo 'testhost: pdns journal (last 10 lines)'
+		docker exec "${name}" journalctl -u pdns --no-pager -n 10 2>&1
 		echo 'testhost: TCP sockets'
 		docker exec "${name}" ss -ltnp 2>&1
 		echo 'testhost: UDP sockets (port 53)'
@@ -212,9 +239,28 @@ report_network() {
 	} 2>&1 | cut -c1-480 | sed 's/^/##### network: /' || true
 }
 
+# What the configuration is doing now: the seconds since the start, the last
+# task that ansible printed, the last line of the journal and the two busiest
+# processes. It only prints and never fails.
+report_progress() {
+	local task last busy
+	task="$(docker exec "${name}" journalctl -u mailserver-converge --no-pager \
+		-n 400 -o cat 2>/dev/null | grep -E '^(TASK|RUNNING HANDLER)' |
+		tail -n 1 | cut -c1-200)" || true
+	last="$(docker exec "${name}" journalctl -u mailserver-converge --no-pager \
+		-n 1 -o cat 2>/dev/null | cut -c1-200)" || true
+	busy="$(docker exec "${name}" ps -eo etime,pcpu,args --sort=-pcpu \
+		2>/dev/null | sed -n '2,3p' | cut -c1-120 | tr '\n' ';')" || true
+	echo "##### progress: $((SECONDS - converge_started)) s, task: ${task:-none yet}"
+	echo "##### progress: last line: ${last:-none}"
+	echo "##### progress: busiest: ${busy:-unknown}"
+}
+
 wait_converged() {
 	local deadline state running
+	converge_started="${SECONDS}"
 	deadline=$((SECONDS + wait_minutes * 60))
+	echo "Waiting up to ${wait_minutes} minutes for mailserver-converge.service"
 	while [ "${SECONDS}" -lt "${deadline}" ]; do
 		running="$(docker inspect -f '{{.State.Running}}' "${name}")"
 		if [ "${running}" != true ]; then
@@ -223,11 +269,12 @@ wait_converged() {
 		fi
 		state="$(docker exec "${name}" systemctl is-active \
 			mailserver-converge.service || true)"
-		echo "mailserver-converge.service: ${state}"
+		echo "mailserver-converge.service: ${state} after $((SECONDS - converge_started)) s"
 		case "${state}" in
 		active) return 0 ;;
 		failed) return 1 ;;
 		esac
+		report_progress
 		sleep 30
 	done
 	echo 'The configuration did not finish in time' >&2
@@ -238,11 +285,103 @@ check_services() {
 	docker exec "${name}" systemctl is-active postfix cyrus-imapd httpd mariadb
 }
 
-# The recursor mode: the recursor runs and the DNS service is served on port
-# 53, where Pebble asks for the TXT records of the challenge
+# The recursor mode: the three DNS services run, the recursor listens on port
+# 5301 and DNSDist on port 53, where Pebble asks for the TXT records of the
+# challenge
 check_recursor() {
-	docker exec "${name}" systemctl is-active pdns-recursor
+	docker exec "${name}" systemctl is-active pdns pdns-recursor dnsdist
+	docker exec "${name}" bash -c 'ss -lun | grep -q ":5301 "'
 	docker exec "${name}" bash -c 'ss -lun | grep -q ":53 "'
+}
+
+# One answer of dig, from the source address given: the header comments (status
+# and flags) and the answer section. A dig that gets no answer fails the test.
+dig_view() {
+	docker exec "${name}" dig -b "$1" "@$2" +time=5 +tries=2 +noall \
+		+comments +answer "$3" "$4" 2>&1
+}
+
+show_view() {
+	echo "$2" | sed "s/^/##### dns-views: $1: /"
+}
+
+expect() {
+	if ! grep -Eq -- "$3" <<<"$2"; then
+		echo "##### dns-views: FAILED $1: expected $3" >&2
+		return 1
+	fi
+	echo "##### dns-views: ok $1"
+}
+
+reject() {
+	if grep -Eq -- "$3" <<<"$2"; then
+		echo "##### dns-views: FAILED $1: unexpected $3" >&2
+		return 1
+	fi
+	echo "##### dns-views: ok $1"
+}
+
+# The views of one address family: a LAN source gets the VPN name from the
+# recursor (the ra flag), an outside source gets the public zone from the
+# authoritative server (the aa flag, no ra), is refused the VPN name and gets no
+# recursion for another domain
+check_view_set() {
+	local lan="$1" outside="$2" server="$3" out
+	out="$(dig_view "${lan}" "${server}" "${vpn_host}" A)"
+	show_view "LAN ${lan} asks for the VPN name" "${out}"
+	expect "LAN ${lan} gets the VPN name" "${out}" "${vpn_ip}"
+	expect "LAN ${lan} is answered by the recursor" "${out}" \
+		'flags:[a-z ]* ra[ ;]'
+	out="$(dig_view "${outside}" "${server}" "${domain}" SOA)"
+	show_view "outside ${outside} asks for the public zone" "${out}"
+	expect "outside ${outside} gets the public zone" "${out}" 'status: NOERROR'
+	expect "outside ${outside} gets an authoritative answer" "${out}" \
+		'flags:[a-z ]* aa[ ;]'
+	reject "outside ${outside} gets no recursion flag" "${out}" \
+		'flags:[a-z ]* ra[ ;]'
+	out="$(dig_view "${outside}" "${server}" "${vpn_host}" A)"
+	show_view "outside ${outside} asks for the VPN name" "${out}"
+	expect "outside ${outside} is refused the VPN name" "${out}" \
+		'status: REFUSED'
+	out="$(dig_view "${outside}" "${server}" example.com A)"
+	show_view "outside ${outside} asks for another domain" "${out}"
+	expect "outside ${outside} gets no recursion" "${out}" 'status: REFUSED'
+}
+
+# The DNS views of the recursor mode. The test creates the VPN name in the
+# zone vpn.<domain> of the authoritative server, puts the source addresses on
+# the loopback of the container (a LAN address, an address that is in no
+# private range, and the same two for IPv6; the second pair only when the
+# network has IPv6) and asks DNSDist on the address of the container.
+check_dns_views() {
+	local out
+	docker exec "${name}" dnf -y -q install bind-utils
+	docker exec "${name}" bash -c \
+		"pdnsutil list-zone '${vpn_zone}' >/dev/null 2>&1 || pdnsutil create-zone '${vpn_zone}' 'ns.${domain}.'"
+	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" "${vpn_host}." \
+		A 3600 "${vpn_ip}"
+	docker exec "${name}" ip addr add 10.99.0.7/32 dev lo
+	docker exec "${name}" ip addr add 198.51.100.7/32 dev lo
+	check_view_set 10.99.0.7 198.51.100.7 "${host_ip}"
+	out="$(docker exec "${name}" dig @127.0.0.1 +time=5 +tries=2 +noall \
+		+comments +answer "${vpn_host}" A 2>&1)"
+	show_view 'loopback asks for the VPN name' "${out}"
+	expect 'loopback gets the VPN name' "${out}" "${vpn_ip}"
+	out="$(docker exec "${name}" dig "@${host_ip}" +time=5 +tries=2 +noall \
+		+comments +answer "${vpn_host}" A 2>&1)"
+	show_view 'the server itself asks for the VPN name' "${out}"
+	expect 'the server itself gets the VPN name' "${out}" "${vpn_ip}"
+	if [ "${#ip6_args[@]}" -gt 0 ]; then
+		docker exec "${name}" ip -6 addr add fd99::7/128 dev lo
+		docker exec "${name}" ip -6 addr add 2001:db8::7/128 dev lo
+		check_view_set fd99::7 2001:db8::7 "${host_ipv6}"
+		out="$(docker exec "${name}" dig @::1 +time=5 +tries=2 +noall \
+			+comments +answer "${vpn_host}" A 2>&1)"
+		show_view 'IPv6 loopback asks for the VPN name' "${out}"
+		expect 'IPv6 loopback gets the VPN name' "${out}" "${vpn_ip}"
+	else
+		echo '##### dns-views: no IPv6 in this network, IPv6 views not tested'
+	fi
 }
 
 # The acme mode: lego has issued the certificate of the main domain, and Pebble
@@ -322,6 +461,8 @@ check_input_hidden
 if [ "${mode}" = recursor ]; then
 	check_recursor
 	echo 'The PowerDNS recursor runs and port 53 is served'
+	check_dns_views
+	echo 'The DNS views are as intended'
 	docker rm -f pebble
 	rm -f "${ca_file}"
 	exit 0
