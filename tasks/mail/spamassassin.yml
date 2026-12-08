@@ -59,7 +59,7 @@
     append: yes
 - name: Configure SPAMAssassin rules
   ansible.builtin.lineinfile:
-    regexp: "^{{ item.type }} {{ item.key }}"
+    regexp: '^{{ item.type | regex_escape }}\s+{{ item.key | regex_escape }}\s'
     line: "{{ item.type }} {{ item.key }}    {{ item.value }}"
     path: /etc/mail/spamassassin/local.cf
     mode: u=rw,og=r
@@ -77,11 +77,17 @@
     backup: yes
     owner: root
     group: root
+  register: spam_sieve_upload
   notify: Restart spamassassin
+- name: Look for the compiled sieve config
+  ansible.builtin.stat:
+    path: /var/mail/SpamToJunk.svbin
+  register: spam_sieve_compiled
 - name: Enable sieve config
   ansible.builtin.command: sievec /var/mail/SpamToJunk.sieve
-  args:
-    creates: /var/mail/SpamToJunk.svbin
+  when: spam_sieve_upload is changed or not spam_sieve_compiled.stat.exists
+  register: spam_sieve_compile
+  changed_when: spam_sieve_compile.rc == 0
 - name: Enable SpamAssassin update service
   ansible.builtin.systemd_service:
     name: sa-update.timer

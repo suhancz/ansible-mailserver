@@ -6,7 +6,7 @@
 #     port: 8891/tcp # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
 - name: Configure OpenDKIM
   ansible.builtin.lineinfile:
-    regexp: "{{ item.key }}"
+    regexp: '^\s*#?\s*{{ item.key }}\s'
     line: "{{ '#' if item.comment }}{{ item.key }}\t{{ item.value }}"
     path: /etc/opendkim.conf
     mode: u=rw,og=r
@@ -39,7 +39,7 @@
   notify: Restart opendkim
 - name: Configure OpenDKIM key table
   ansible.builtin.lineinfile:
-    regexp: "{{ item }}"
+    regexp: '^{{ dkim_selector | regex_escape }}\._domainkey\.{{ item | regex_escape }}\s'
     line: >-
       {{ dkim_selector }}._domainkey.{{ item }} {{ item }}:{{ dkim_selector
       }}:/etc/opendkim/keys/{{ item }}/{{ dkim_selector }}.private
@@ -53,7 +53,7 @@
   notify: Restart opendkim
 - name: Configure OpenDKIM trusted hosts
   ansible.builtin.lineinfile:
-    regexp: "{{ item }}"
+    regexp: '^\*\.{{ item | regex_escape }}\s*$'
     line: "*.{{ item }}"
     path: /etc/opendkim/TrustedHosts
     mode: u=rw,og=r
@@ -65,7 +65,7 @@
   notify: Restart opendkim
 - name: Configure OpenDKIM signing table
   ansible.builtin.lineinfile:
-    regexp: "{{ item }}"
+    regexp: '^\*@{{ item | regex_escape }}\s'
     line: "*@{{ item }} {{ dkim_selector }}._domainkey.{{ item }}"
     path: /etc/opendkim/SigningTable
     mode: u=rw,o=r
@@ -107,7 +107,7 @@
 - name: Check DKIM TXT records
   ansible.builtin.include_tasks: dns/propagate_dkim_txt_records.yml
   vars:
-    current_domain: "{{ item }}"
+    current_domain: "{{ domain_item }}"
   loop: "{{ [mailserver_domain] + custom_domains }}"
   loop_control:
     loop_var: domain_item

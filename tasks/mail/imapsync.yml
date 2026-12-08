@@ -50,6 +50,9 @@
           --nodelete1
         backup: yes
         user: "{{ current_user.name }}"
+    # The line is written without a validate command: a validate command with
+    # the password in it would be run by a shell and break on quotes and
+    # dollar signs in the password.
     # yamllint disable-line rule:line-length
     - name: "Save {{ current_user.old_imap_mail.user }}'s password in a file" # noqa name[template] we need to be informative, even if we deviate from the standards
       when: current_user.imap_dedup is defined and current_user.imap_dedup
@@ -58,10 +61,9 @@
         line: "IMAP_PASSWORD={{ current_user.password }}"
         owner: "{{ current_user.name }}"
         group: "{{ current_user.name }}"
-        mode: ug=rw,o=
+        mode: u=rw,go=
         create: true
         regexp: "^IMAP_PASSWORD="
-        validate: 'grep ^IMAP_PASSWORD="{{ current_user.password }}"$ %s'
     - name: De-duplicate IMAP mail
       when: current_user.imap_dedup is defined and current_user.imap_dedup
       become: yes
@@ -71,7 +73,7 @@
         special_time: daily
         job: >-
           /usr/bin/bash -c 'export IMAP_PASSWORD="$(grep ^IMAP_PASSWORD= ~{{
-          current_user.name }}/.cron_secrets|cut -d= -f2)";
+          current_user.name }}/.cron_secrets|cut -d= -f2-)";
           /usr/local/bin/imapdedup.py -s mail.{{ mailserver_domain }} -u {{
           current_user.name }}@{{ mailserver_domain }} -w ${IMAP_PASSWORD} -c -r
           -m INBOX'

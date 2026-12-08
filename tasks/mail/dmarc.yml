@@ -1,7 +1,7 @@
 ---
 - name: Configure OpenDMARC
   ansible.builtin.lineinfile:
-    regexp: '\b{{ item.key }}\b'
+    regexp: '^\s*#?\s*{{ item.key }}\s'
     line: "{{ '#' if item.comment }}{{ item.key }}    {{ item.value }}"
     path: /etc/opendmarc.conf
     mode: u=rw,og=r
@@ -12,13 +12,9 @@
   loop:
     - { key: "AuthservID", value: "OpenDMARC", comment: false }
     - key: "TrustedAuthservIDs"
-      # noqa jinja[spacing] brackets here are as an empty list
-      value: >
-        {%- set domains = [mailserver_domain] %}
-        {%- for domain in custom_domains | default([]) %}
-        {%- set domains = domains.append( domain ) %}
-        {%- endfor %}
-        {{- domains | join(',') -}}
+      value: >-
+        {{ ([mailserver_domain] + (custom_domains | default([]))) |
+        join(',') }}
       comment: false
     - { key: "IgnoreAuthenticatedClients", value: "true", comment: false }
     - { key: "RejectFailures", value: "true", comment: false }
@@ -53,3 +49,4 @@
   ansible.builtin.wait_for:
     # yamllint disable-line rule:line-length
     port: 53 # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
+  when: 'public_dns == "yes"'
