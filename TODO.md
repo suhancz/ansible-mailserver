@@ -6,9 +6,9 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 76, in progress 22, to do 82 (180 in total)
+- Items: done 76, in progress 23, to do 82 (181 in total)
 - Categories: done 1, in progress 9, not started 1
-- 2026-12-08: the ci line was recounted from `todo/ci.md` (12 done, 10 in progress, 11 to do); the other category lines were not recounted.
+- 2026-12-08: the ci line was recounted from `todo/ci.md` (12 done, 11 in progress, 11 to do); the other category lines were not recounted.
 
 ## Goal
 
@@ -24,7 +24,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - Cyrus restore conditions (2026-12-01): the four-case test in `tests/restore_after_deploy.yml` and `tests/restore_cyrus_case.yml` passed in CI on f81676d (tests and lint); the item is closed in [backups](todo/backups.md). The test uses dummy services and sample files, so the mailbox restore items stay open. Results of 69d071f (Black fix) and 3aa4006 (the [Dovecot to Cyrus plan](todo/dovecot-to-cyrus.md)) are unread; see [recent CI](todo/recent-ci.md).
 - CI timeout (2026-12-01): the `tests.yml` job limits (10, 20 and 5 min) are closed by the owner without a run that shows the cutoff; the manual smoke test was removed unrun (edee83b); see [ci](todo/ci.md).
 - Kolab-native (2026-12-01): top priority of the owner; a first inventory of custom code with possible native equivalents is in [kolab-native](todo/kolab-native.md); it is partial and its native candidates are not checked on Kolab 16.
-- Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c). The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md). 2026-12-08: the absolute names (2e28873) and the SOA names (5d4e6b2) moved the ACME test on to 1159 tasks. aad07e0: the container, ACME and `pdns-recursor` logs fail at `Make sure PowerDNS recursor is running`: the recursor package (5.5.0 alpha) reads `recursor.conf` as YAML and the role appended old-format lines. 2cd508c writes the file as YAML (CI not read). The next commit (not run) adds the DNSDist split by source address (LAN, server, VPN get recursion and the VPN names, everyone else the public names only) with IPv6, and its test in the `recursor` mode. Idempotent record changes (dd0a66e) are unverified in a real zone; the open findings are in [ci](todo/ci.md).
+- Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c). The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md). 2026-12-08: the absolute names (2e28873) and the SOA names (5d4e6b2) moved the ACME test on to 1159 tasks. aad07e0: the container, ACME and `pdns-recursor` logs fail at `Make sure PowerDNS recursor is running`: the recursor package (5.5.0 alpha) reads `recursor.conf` as YAML and the role appended old-format lines. 2cd508c writes the file as YAML (lint failed in Prettier on one file, fixed in 970aa35; tests not read); afe592b adds the DNSDist split by source address (LAN, server, VPN get recursion and the VPN names, everyone else the public names only) with IPv6 and its test in the `recursor` mode (its run was cancelled by the next push). The next commit (not run) moves the recursor settings to `defaults/main.yml` (`recursor_config`, `recursor_config_extra` merged over it), writes the file with `copy` and `to_nice_yaml` (owner request) and adds the quick test `recursor-config`. Idempotent record changes (dd0a66e) are unverified in a real zone; the open findings are in [ci](todo/ci.md).
 
 ## Categories
 
@@ -34,7 +34,7 @@ State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-
 State in progress, done 4, in progress 0, to do 17:
 [tests: a CI test per change, area tests](todo/tests.md)
 
-State in progress, done 12, in progress 10, to do 11 (recounted 2026-12-08):
+State in progress, done 12, in progress 11, to do 11 (recounted 2026-12-08):
 [ci: CI first, test containers, timeouts](todo/ci.md)
 
 State done, done 9, in progress 0, to do 0:
@@ -86,6 +86,7 @@ State in progress, done 1, in progress 2, to do 3:
 - 2026-12-08: DNS changes must be idempotent and must not delete existing records; updates are allowed ([ci](todo/ci.md))
 - 2026-12-08: the PowerDNS recursor test is split off into its own workflow, and its log is masked and saved on the `ci-results` branch ([ci](todo/ci.md))
 - 2026-12-08: internal DNS clients are LAN addresses, the server itself and the VPN; they get recursion and the VPN names; every other source gets the public names only, VPN names refused. Pure PowerDNS cannot split by source on one address, so DNSDist and the recursor stay ([ci](todo/ci.md))
+- 2026-12-08: YAML files are produced with `copy` and `to_nice_yaml` (with the `---` document start in the content), not from a Jinja text template; their settings are variables in `defaults/main.yml`, with an `_extra` variable that is merged over them ([ci](todo/ci.md))
 
 ## Open decisions
 
@@ -103,7 +104,7 @@ Each is an item in its category file; none is a new item.
 
 ## Findings of the task file review
 
-2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`), later also `ldap/add_admin_user_to_ldap_groups.yml` and `backups/restore_service_tarball_backup.yml`. Not read then (44 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`, the last one deleted on 2026-11-30), `mariadb` 3, `httpd` 2 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`. 2026-12-07: more of these files were read (parts of `dns`, `wireguard`, `security`, `httpd`, `mail` and `kolab`); their container findings are in the container items of [ci](todo/ci.md). 2026-12-08: `tasks/backups/backup_before_deploy.yml`, `restore.yml`, `backup_units.yml`, `vars/backup_services.yml`, the LDAP backup unit template, `tasks/dns/dns_records.yml`, `dyndns.yml`, `dnsdist.yml`, `pdns.yml`, `pdns_recursor.yml`, `local_dns_cache.yml`, `main.yml`, `configure_dyndns_subdomain.yml`, `tasks/wireguard/main.yml`, `dns_records.yml`, `templates/dnsdist/dnsdist.conf.j2`, `tests/container_deploy.sh`, `docker/mailserver-converge.sh` and the service unit, and the workflows `tests-acme.yml`, `tests-report.yml`, `tests-unit.yml` and `tests.yml` were read.
+2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`), later also `ldap/add_admin_user_to_ldap_groups.yml` and `backups/restore_service_tarball_backup.yml`. Not read then (44 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`, the last one deleted on 2026-11-30), `mariadb` 3, `httpd` 2 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`. 2026-12-07: more of these files were read (parts of `dns`, `wireguard`, `security`, `httpd`, `mail` and `kolab`); their container findings are in the container items of [ci](todo/ci.md). 2026-12-08: `tasks/backups/backup_before_deploy.yml`, `restore.yml`, `backup_units.yml`, `vars/backup_services.yml`, the LDAP backup unit template, `tasks/dns/dns_records.yml`, `dyndns.yml`, `dnsdist.yml`, `pdns.yml`, `pdns_recursor.yml`, `local_dns_cache.yml`, `main.yml`, `configure_dyndns_subdomain.yml`, `tasks/wireguard/main.yml`, `dns_records.yml`, `templates/dnsdist/dnsdist.conf.j2`, `tests/container_deploy.sh`, `docker/mailserver-converge.sh` and the service unit, `defaults/main.yml`, and the workflows `tests-acme.yml`, `tests-report.yml`, `tests-unit.yml` and `tests.yml` were read.
 
 Likely bugs:
 
@@ -111,7 +112,7 @@ Likely bugs:
 - fixed as drafts in cc4a4e4, unverified: the domain entry delete and recreate, and the `mydestination_3.cf` line that pointed at itself ([role](todo/role.md))
 - `templates/systemd/ldap-backup.service.j2` has `Requires=dirsrv@<host>.service` and the backup timers use `OnCalendar=daily` with `Persistent=true`: a timer that fires while the instance is stopped starts it (handled for the deploy window by 4274cb2; the LDAP test is green on 1af6f7c)
 - `tasks/dns/dns_records.yml`: the SOA task registered its result under the name of its loop variable (fixed in 5d4e6b2; the ACME test passed the task)
-- the DNSDist rules treated all private ranges as internal, served the VPN names (zone `vpn.<domain>`) to any source, and left out the IPv6 ranges and addresses: the VPN client addresses were readable from outside (found 2026-12-08; fixed in the next commit, not run)
+- the DNSDist rules treated all private ranges as internal, served the VPN names (zone `vpn.<domain>`) to any source, and left out the IPv6 ranges and addresses: the VPN client addresses were readable from outside (found 2026-12-08; fixed in afe592b, not tested: its run was cancelled)
 
 Secrets and security:
 
@@ -129,6 +130,7 @@ Leftovers and checks:
 - order: Kolab runs before `mail/postfix.yml`, so `postconf -e` may overwrite what Kolab set in `main.cf`; check on a server
 - `kolab/add_kolab_user.yml` still writes `mail` and `alias` from `user.name` and `user.aliases`, not from the generated addresses (open item in [addresses](todo/addresses.md))
 - WireGuard IPv6: the tasks derive the server address from the pool with `regex_replace(':0$', ':1')`, which does nothing for a pool that ends in `::`; the pool format is not known (seen 2026-12-08); the DNSDist template handles a pool that ends in `:` or `:0` only
+- other YAML written from a text template: not searched; only `recursor.conf` is known (found 2026-12-08)
 
 ## Working rules of the owner
 
@@ -137,4 +139,4 @@ Leftovers and checks:
 
 ## Resume prompt
 
-In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the logs of 2cd508c and of the commit after it (lint, `test-pdns-recursor.json` with its `dns-views` lines, the ACME test, the quick tests, the SSH twins, the container job). The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.
+In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the logs of the commit that moves the recursor settings to `defaults/main.yml` and writes `recursor.conf` with `copy` and `to_nice_yaml`, and of the one after it (lint, the quick test `recursor-config`, `test-pdns-recursor.json` with its `dns-views` lines, the ACME test, the other quick tests, the SSH twins, the container job). Delete `templates/pdns-recursor/recursor.conf.yml.j2` if the deletion commit has not been made. The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.

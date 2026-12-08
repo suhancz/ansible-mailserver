@@ -17,21 +17,9 @@
 #     group: pdns-recursor
 #     backup: yes
 #   when: 'public_dns == "yes"'
-# PowerDNS Recursor 5 reads recursor.conf as YAML (the package ships it in this
-# format), so the role writes the whole file; lines in the old key=value format
-# make the recursor refuse to start. The zones of the mail domain and the custom
-# domains, which include the VPN and DynDNS subdomains, go to the authoritative
-# server. The backup keeps the file that was there before.
 - name: Configure PowerDNS recursor
-  ansible.builtin.template:
-    src: pdns-recursor/recursor.conf.yml.j2
-    dest: /etc/pdns-recursor/recursor.conf
-    owner: pdns-recursor
-    group: pdns-recursor
-    mode: u=rw,go=r
-    backup: yes
+  ansible.builtin.include_tasks: dns/pdns_recursor_config.yml
   when: 'public_dns == "yes"'
-  notify: Restart pdns-recursor
 - name: Add VPN addresses to hosts file
   tags: wireguard
   ansible.builtin.lineinfile:

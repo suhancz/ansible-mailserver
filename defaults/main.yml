@@ -8,6 +8,35 @@ dkim_selector: 20220222
 public_dns: no
 reset: no
 forgotten_mariadb_root_password: no
+# PowerDNS Recursor (tasks/dns/pdns_recursor_config.yml). recursor_config is the
+# default configuration in the YAML format of Recursor 5 and later. Set
+# recursor_config_extra to change or add settings: it is merged over
+# recursor_config (dictionaries key by key, lists are replaced), so name only
+# what differs. recursor_zones are the zones that the recursor forwards to the
+# authoritative server on port 5300.
+recursor_conf_path: /etc/pdns-recursor/recursor.conf
+recursor_conf_owner: pdns-recursor
+recursor_zones: >-
+  {{ ([mailserver_domain] + (custom_domains | default([]))) | unique }}
+recursor_config:
+  recursor:
+    include_dir: /etc/pdns-recursor/recursor.d
+    setuid: pdns-recursor
+    setgid: pdns-recursor
+    export_etc_hosts: true
+    forward_zones: >-
+      {{ recursor_zones | map('regex_replace', '^(.*)$',
+      '{"zone": "\1", "forwarders": ["127.0.0.1:5300"]}') |
+      map('from_json') | list }}
+  incoming:
+    listen:
+      - 0.0.0.0:5301
+      - "[::]:5301"
+  outgoing:
+    source_address:
+      - 0.0.0.0
+      - "::"
+recursor_config_extra: {}
 helo_access:
   - key: "optimus-webapi-prod-2.localdomain"
     value: "OK"
