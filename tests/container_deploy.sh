@@ -78,9 +78,11 @@ host_ipv6=fd00:172:30::10
 acme_tags=os,mariadb,dns,ssl
 # The tags of the recursor mode: the same without lego
 recursor_tags=os,mariadb,dns
-# The VPN name of the DNS views test, in the zone vpn.<domain>
+# The VPN name of the DNS views test, in the zone vpn.<domain>. It is a name of
+# its own: poweradmin.vpn.<domain> is in /etc/hosts of the server, which the
+# recursor serves with the WireGuard address (export_etc_hosts)
 vpn_zone="vpn.${domain}"
-vpn_host="poweradmin.vpn.${domain}"
+vpn_host="dns-views.vpn.${domain}"
 vpn_ip=10.99.0.1
 # Set by start_pebble when the network has IPv6
 ip6_args=()
@@ -302,7 +304,10 @@ dig_view() {
 }
 
 show_view() {
-	echo "$2" | sed "s/^/##### dns-views: $1: /"
+	local line
+	while IFS= read -r line; do
+		echo "##### dns-views: $1: ${line}"
+	done <<<"$2"
 }
 
 expect() {
@@ -352,14 +357,26 @@ check_view_set() {
 # zone vpn.<domain> of the authoritative server, puts the source addresses on
 # the loopback of the container (a LAN address, an address that is in no
 # private range, and the same two for IPv6; the second pair only when the
-# network has IPv6) and asks DNSDist on the address of the container.
+# network has IPv6) and asks DNSDist on the address of the container. Before
+# the views, three lines show the SOA of an ACME challenge name from the
+# authoritative server, the recursor and DNSDist: the path that lego uses
+# (--dns.resolvers is the address of the server), where the ACME and container
+# jobs got SERVFAIL. They only print, so that the top of the log shows which
+# hop fails.
 check_dns_views() {
-	local out
+	local out addr port
 	docker exec "${name}" dnf -y -q install bind-utils
 	docker exec "${name}" bash -c \
 		"pdnsutil list-zone '${vpn_zone}' >/dev/null 2>&1 || pdnsutil create-zone '${vpn_zone}' 'ns.${domain}.'"
 	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" "${vpn_host}." \
 		A 3600 "${vpn_ip}"
+	printf '%s\n' '127.0.0.1 5300' '127.0.0.1 5301' "${host_ip} 53" |
+		while read -r addr port; do
+			out="$(docker exec "${name}" dig "@${addr}" -p "${port}" +time=5 \
+				+tries=1 +noall +comments +answer +authority SOA \
+				"_acme-challenge.${domain}" 2>&1 || true)"
+			show_view "SOA of the ACME name from ${addr} port ${port}" "${out}"
+		done
 	docker exec "${name}" ip addr add 10.99.0.7/32 dev lo
 	docker exec "${name}" ip addr add 198.51.100.7/32 dev lo
 	check_view_set 10.99.0.7 198.51.100.7 "${host_ip}"
@@ -382,6 +399,9 @@ check_dns_views() {
 	else
 		echo '##### dns-views: no IPv6 in this network, IPv6 views not tested'
 	fi
+	out="$(dig_view "${host_ip}" "${host_ip}" "_acme-challenge.${domain}" SOA || true)"
+	expect 'the server resolves an ACME name through DNSDist' "${out}" \
+		'status: (NOERROR|NXDOMAIN)'
 }
 
 # The acme mode: lego has issued the certificate of the main domain, and Pebble
