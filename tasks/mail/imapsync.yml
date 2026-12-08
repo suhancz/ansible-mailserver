@@ -4,6 +4,9 @@
   when: current_user.old_imap_mail is defined
   tags: imapsync
   block:
+    # A failing sync (the old server is down, a wrong password, imapsync is
+    # missing) must not stop the deploy: the daily cron job tries again, so the
+    # failure only prints a warning below.
     - name: Sync old IMAP for the first time (this might tale a while...)
       ansible.builtin.command: >-
         imapsync --host1 {{ current_user.old_imap_mail.host }} --user1 {{
@@ -16,6 +19,17 @@
         MAILTO: "{{ current_user.name }}+cron@{{ mailserver_domain }}"
       register: sync_from_old_mail
       changed_when: sync_from_old_mail.rc == 0
+      failed_when: false
+    # no_log is off here: the message holds the user name and the exit code,
+    # no password and none of the output of imapsync.
+    - name: Warn if the first sync of the old IMAP account failed
+      when: sync_from_old_mail.rc | default(0) != 0
+      no_log: false
+      ansible.builtin.debug:
+        msg: >-
+          imapsync of {{ current_user.name }} failed with the exit code
+          {{ sync_from_old_mail.rc }}; the deploy goes on. Run the sync by hand
+          to see the output; the daily cron job tries again when sync is set.
     - name: Set up password environment variables for cron jobs
       when: >-
         current_user.old_imap_mail.sync is defined and
