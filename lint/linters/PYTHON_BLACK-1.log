@@ -1,0 +1,134 @@
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/files/ldap/passwd_to_ldif.py /github/workspace/files/misc/ascii_name.py /github/workspace/filter_plugins/vpn_routes.py /github/workspace/filter_plugins/wireguard_config.py /github/workspace/templates/dyndns/dynamic_dns_client.py.j2 /github/workspace/tests/extract_tasks.py /github/workspace/tests/check_links.py /github/workspace/tests/ci_log_to_json.py /github/workspace/tests/split_lint_log.py /github/workspace/tests/vpn_udp_echo.py /github/workspace/tests/test_ascii_name.py /github/workspace/tests/test_check_links.py /github/workspace/tests/test_ci_log_to_json.py /github/workspace/tests/test_passwd_to_ldif.py /github/workspace/tests/test_split_lint_log.py
+exit: 123
+
+=== stdout ===
+--- /github/workspace/filter_plugins/wireguard_config.py	2026-12-08 23:37:30.932839+00:00
++++ /github/workspace/filter_plugins/wireguard_config.py	2026-12-08 23:37:52.659721+00:00
+@@ -11,11 +11,11 @@
+     """Return interface settings and peers without altering the inventory."""
+     sections = list(_SECTION.finditer(text))
+     result = {"interface": {}, "peers": []}
+     for index, section in enumerate(sections):
+         end = sections[index + 1].start() if index + 1 < len(sections) else len(text)
+-        body = text[section.end():end]
++        body = text[section.end() : end]
+         fields = {key: value.strip() for key, value in _FIELD.findall(body)}
+         name = section.group(1).strip().lower()
+         if name == "interface":
+             result["interface"].update(fields)
+         elif name == "peer":
+--- /github/workspace/tests/extract_tasks.py	2026-12-08 23:37:30.936305+00:00
++++ /github/workspace/tests/extract_tasks.py	2026-12-08 23:37:52.947660+00:00
+@@ -26,14 +26,34 @@
+ import sys
+ 
+ import yaml
+ 
+ KEYWORDS = {
+-    "name", "when", "loop", "loop_control", "with_items", "register", "notify",
+-    "vars", "tags", "become", "become_user", "changed_when", "failed_when",
+-    "check_mode", "no_log", "args", "environment", "ignore_errors",
+-    "delegate_to", "until", "retries", "delay", "diff", "run_once",
++    "name",
++    "when",
++    "loop",
++    "loop_control",
++    "with_items",
++    "register",
++    "notify",
++    "vars",
++    "tags",
++    "become",
++    "become_user",
++    "changed_when",
++    "failed_when",
++    "check_mode",
++    "no_log",
++    "args",
++    "environment",
++    "ignore_errors",
++    "delegate_to",
++    "until",
++    "retries",
++    "delay",
++    "diff",
++    "run_once",
+ }
+ DROPPED = {"owner", "group", "no_log", "become", "become_user"}
+ 
+ 
+ def iter_tasks(tasks):
+@@ -70,13 +90,11 @@
+ def clean(task):
+     """Remove the keywords that need users or privilege escalation."""
+     task = {k: v for k, v in task.items() if k not in DROPPED}
+     module = module_key(task)
+     if isinstance(task[module], dict):
+-        task[module] = {
+-            k: v for k, v in task[module].items() if k not in DROPPED
+-        }
++        task[module] = {k: v for k, v in task[module].items() if k not in DROPPED}
+     return task
+ 
+ 
+ def operate(task, operation):
+     """Apply one operation to a task."""
+@@ -90,21 +108,25 @@
+     elif kind == "sub":
+         old, _, new = value.partition("=>")
+         task = json.loads(json.dumps(task).replace(old, new))
+     elif kind == "debug":
+         message = task[module][value]
+-        skipped = (module, "args", "notify", "changed_when", "failed_when",
+-                   "check_mode")
++        skipped = (
++            module,
++            "args",
++            "notify",
++            "changed_when",
++            "failed_when",
++            "check_mode",
++        )
+         task = {k: v for k, v in task.items() if k not in skipped}
+         task["ansible.builtin.debug"] = {"msg": message}
+     elif kind == "fact":
+         keyword, _, variable = value.partition(":")
+         task = {
+             "name": task.get("name", variable),
+-            "ansible.builtin.set_fact": {
+-                variable: "{{ " + str(task[keyword]) + " }}"
+-            },
++            "ansible.builtin.set_fact": {variable: "{{ " + str(task[keyword]) + " }}"},
+         }
+     else:
+         raise SystemExit("unknown operation " + repr(operation))
+     return task
+ 
+@@ -122,12 +144,13 @@
+         task = clean(copy.deepcopy(find(tasks, name)))
+         for operation in operations:
+             task = operate(task, operation)
+         result.append(task)
+     with open(target, "w", encoding="utf-8") as stream:
+-        yaml.safe_dump(result, stream, sort_keys=False, width=100000,
+-                       allow_unicode=True)
++        yaml.safe_dump(
++            result, stream, sort_keys=False, width=100000, allow_unicode=True
++        )
+     return 0
+ 
+ 
+ if __name__ == "__main__":
+     sys.exit(main(sys.argv))
+
+=== stderr ===
+error: cannot format /github/workspace/templates/dyndns/dynamic_dns_client.py.j2: Cannot parse: 11:1
+    {% if wg_configs[dyndns_item]['owner'] is defined %}
+    ^
+ParseError: bad input
+would reformat /github/workspace/filter_plugins/wireguard_config.py
+would reformat /github/workspace/tests/extract_tasks.py
+
+Oh no! 💥 💔 💥
+2 files would be reformatted, 12 files would be left unchanged, 1 file would fail to reformat.
+
