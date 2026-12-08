@@ -4,8 +4,9 @@
 # rendered with test data in three states, the redirect forced, not forced
 # and the variable unset (the old behaviour, which tests/httpd_redirects.yml
 # relies on), and the result is checked: no redirect without the switch, no
-# redirect for the loopback, the [OR] chains in order, the Kolab vhost with
-# RewriteEngine and the autodiscover names. A second play reads the task files
+# redirect for the loopback, the [OR] chains in order (the last name without
+# [OR]), the Kolab vhost with RewriteEngine, the autodiscover names and the
+# vpn. names. A second play reads the task files
 # and checks the order of the tasks (the marker is read before anything is
 # rendered, the gate runs after WireGuard and before the backups, and it
 # checks the certificate and the HTTPS answers before it renders the
@@ -93,8 +94,10 @@
           - "'=kolab.suhan.cz [OR]' in conf"
           - "'=autodiscover.suhan.cz [OR]' in conf"
           - "'=kolab.example.org [OR]' in conf"
-          - "'=autodiscover.example.org' in conf"
-          - "'=autodiscover.example.org [OR]' not in conf"
+          - "'=autodiscover.example.org [OR]' in conf"
+          - "'=kolab.vpn.suhan.cz [OR]' in conf"
+          - "'=autodiscover.vpn.suhan.cz' in conf"
+          - "'=autodiscover.vpn.suhan.cz [OR]' not in conf"
         quiet: true
     - name: Check the chains of the domain and WebDAV vhosts
       vars:
@@ -106,14 +109,15 @@
           - "item.first in conf"
           - "item.last in conf"
           - "item.first ~ ' [OR]' in conf"
+          - "item.last ~ ' [OR]' not in conf"
         quiet: true
       loop:
         - t: domain.conf.j2
           first: "=mail.suhan.cz"
-          last: "=example.org"
+          last: "=mail.vpn.suhan.cz"
         - t: webdav.conf.j2
           first: "=webdav.suhan.cz"
-          last: "=webdav.example.org"
+          last: "=webdav.vpn.suhan.cz"
 
 - name: Check the order of the tasks and the files of the HTTPS gate
   hosts: localhost
@@ -212,6 +216,7 @@
           - "'rescue:' in gate_text"
           - "'state: absent' in gate_text"
           - "'poweradmin.vpn' in gate_text"
+          - "'.vpn.' in gate_text"
         quiet: true
     - name: Check that the names of the VPN clients are not gated
       ansible.builtin.assert:

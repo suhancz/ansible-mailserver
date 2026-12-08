@@ -1,18 +1,13 @@
 <VirtualHost *:80>
   ServerName webdav.{{ mailserver_domain }}
-{% if custom_domains | length > 0 %}
-  ServerAlias {{ custom_domains | map('regex_replace', '^', 'webdav.') | join(' ') }}
-{% endif %}
+  ServerAlias {{ (custom_domains | map('regex_replace', '^', 'webdav.') | list + ['webdav.vpn.' ~ mailserver_domain]) | join(' ') }}
 {% if httpd_force_https | default(true) | bool %}
 
   RewriteEngine on
   RewriteCond %{HTTPS} off
   RewriteCond %{REMOTE_ADDR} !^(127\.[0-9.]+|::1)$
-{% for custom_domain in [mailserver_domain] + custom_domains %}
-  RewriteCond %{SERVER_NAME} =webdav.{{ custom_domain }}
-{%- if loop.index != loop.length %}
-   [OR]
-{% endif %}
+{% for name in ([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'webdav.') | list + ['webdav.vpn.' ~ mailserver_domain] %}
+  RewriteCond %{SERVER_NAME} ={{ name }}{{ ' [OR]' if not loop.last else '' }}
 {% endfor %}
 
   RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]

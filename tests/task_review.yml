@@ -1,20 +1,21 @@
 ---
 # Static test of the fixes that the review of the task files found (nothing
 # here runs Apache, Postfix, DNSDist or the tasks). The first play renders the
-# Kolab and WebDAV vhosts with test data and checks the alias lines (every
-# custom domain gets its prefixed alias, none without custom domains for
-# WebDAV) and that the two LDAP directives of the WebDAV vhost are on separate
-# lines; it also renders the DNSDist config and checks the health checks of
-# the two backends. The second play reads task files and checks that the HTTPS
-# config of WebDAV is not world readable, that no task name is used twice in
-# fail2ban.yml, that the Postfix whitelist regexps are not double quoted with
-# a backslash, that the Razor steps have creates:, that the SpamAssassin timer
-# is started and not restarted on every run, and that the MongoDB limit uses
-# pam_limits. Every list entry that contains a colon and a space is a folded
-# or quoted scalar: as a plain scalar YAML reads it as a mapping. Run it from
-# the root of the repository:
+# mail, Kolab and WebDAV vhosts with test data and checks the alias lines
+# (every custom domain gets its prefixed alias, the vpn. equivalent comes
+# last, with and without custom domains) and that the two LDAP directives of
+# the WebDAV vhost are on separate lines; it also renders the DNSDist config
+# and checks the health checks of the two backends. The second play reads
+# task files and checks that the HTTPS config of WebDAV is not world
+# readable, that no task name is used twice in fail2ban.yml, that the Postfix
+# whitelist regexps are not double quoted with a backslash, that the Razor
+# steps have creates:, that the SpamAssassin timer is started and not
+# restarted on every run, and that the MongoDB limit uses pam_limits. Every
+# list entry that contains a colon and a space is a folded or quoted scalar:
+# as a plain scalar YAML reads it as a mapping. Run it from the root of the
+# repository:
 #   ansible-playbook -i localhost, -c local tests/task_review.yml
-- name: Render the Kolab, WebDAV and DNSDist configs
+- name: Render the vhosts and the DNSDist config
   hosts: localhost
   connection: local
   gather_facts: false
@@ -34,24 +35,39 @@
           {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
       ansible.builtin.assert:
         that:
-          - item.alias in conf
+          - >-
+            (item.alias ~ '\n') in conf
           - conf.count('ServerAlias') == 1
         quiet: true
       loop:
+        - t: domain.conf.j2
+          alias: >-
+            ServerAlias suhan.cz example.org example.net
+            mail.vpn.suhan.cz
+        - t: domain-le-ssl.conf.j2
+          alias: >-
+            ServerAlias suhan.cz example.org example.net
+            mail.vpn.suhan.cz
         - t: kolab.conf.j2
           alias: >-
             ServerAlias autodiscover.suhan.cz kolab.example.org
             kolab.example.net autodiscover.example.org
-            autodiscover.example.net
+            autodiscover.example.net kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
         - t: kolab-le-ssl.conf.j2
           alias: >-
             ServerAlias autodiscover.suhan.cz kolab.example.org
             kolab.example.net autodiscover.example.org
-            autodiscover.example.net
+            autodiscover.example.net kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
         - t: webdav.conf.j2
-          alias: "ServerAlias webdav.example.org webdav.example.net"
+          alias: >-
+            ServerAlias webdav.example.org webdav.example.net
+            webdav.vpn.suhan.cz
         - t: webdav-le-ssl.conf.j2
-          alias: "ServerAlias webdav.example.org webdav.example.net"
+          alias: >-
+            ServerAlias webdav.example.org webdav.example.net
+            webdav.vpn.suhan.cz
     - name: Check the alias lines without custom domains
       vars:
         custom_domains: []
@@ -59,21 +75,29 @@
           {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
       ansible.builtin.assert:
         that:
-          - "('ServerAlias' in conf) == item.has"
           - >-
-            'ServerAlias autodiscover.suhan.cz\n' in conf or not item.has
+            (item.alias ~ '\n') in conf
+          - conf.count('ServerAlias') == 1
           - >-
             'ServerAlias \n' not in conf
         quiet: true
       loop:
+        - t: domain.conf.j2
+          alias: "ServerAlias suhan.cz mail.vpn.suhan.cz"
+        - t: domain-le-ssl.conf.j2
+          alias: "ServerAlias suhan.cz mail.vpn.suhan.cz"
         - t: kolab.conf.j2
-          has: true
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
         - t: kolab-le-ssl.conf.j2
-          has: true
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
         - t: webdav.conf.j2
-          has: false
+          alias: "ServerAlias webdav.vpn.suhan.cz"
         - t: webdav-le-ssl.conf.j2
-          has: false
+          alias: "ServerAlias webdav.vpn.suhan.cz"
     - name: Check the LDAP directives of the WebDAV vhost
       vars:
         conf: >-
@@ -135,6 +159,8 @@
       role_dir ~ '/tasks/mail/spamassassin.yml') }}
     mongodb_text: >-
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/misc/mongodb.yml') }}
+    ssl_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/security/ssl.yml') }}
   tasks:
     - name: Check the WebDAV config modes
       ansible.builtin.assert:
@@ -169,4 +195,10 @@
         that:
           - "'community.general.pam_limits' in mongodb_text"
           - "'lineinfile' not in mongodb_text"
+        quiet: true
+    - name: Check that lego asks for the wildcard of the VPN names
+      ansible.builtin.assert:
+        that:
+          - >-
+            "-d '*.vpn.{{ mailserver_domain }}'" in ssl_text
         quiet: true

@@ -2,9 +2,7 @@
 SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
   ServerName webdav.{{ mailserver_domain }}
-{% if custom_domains | length > 0 %}
-  ServerAlias {{ custom_domains | map('regex_replace', '^', 'webdav.') | join(' ') }}
-{% endif %}
+  ServerAlias {{ (custom_domains | map('regex_replace', '^', 'webdav.') | list + ['webdav.vpn.' ~ mailserver_domain]) | join(' ') }}
 
   DocumentRoot /var/www/html/webdav/
 

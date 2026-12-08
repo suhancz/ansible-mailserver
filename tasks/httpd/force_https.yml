@@ -10,7 +10,9 @@
 # nothing. Requests from the loopback are never redirected, so local tools
 # that call this server over plain HTTP keep working. Only Ansible modules.
 # The names of the VPN clients are not checked: it is not known whether the
-# clients serve HTTPS (owner).
+# clients serve HTTPS (owner). The vpn. equivalents of the mail, Kolab and
+# WebDAV names are checked: they are aliases of vhosts of this server and the
+# wildcard certificate *.vpn.<domain> covers them.
 - name: Apply the pending handlers so that Apache serves the HTTPS vhosts
   ansible.builtin.meta: flush_handlers
 - name: Define the names that Apache serves over HTTPS
@@ -24,6 +26,8 @@
       + (https_domains | map('regex_replace', '^', 'webdav.') | list)
       + (['vpn', 'dyndns', 'clientip', 'poweradmin.vpn']
       | map('regex_replace', '$', '.' ~ mailserver_domain) | list)
+      + ([mailserver_hostname, 'kolab', 'autodiscover', 'webdav']
+      | map('regex_replace', '$', '.vpn.' ~ mailserver_domain) | list)
       + (['postfixadmin.vpn.' ~ mailserver_domain]
       if postfixadmin_legacy | default(false) | bool else []) }}
 - name: Check that HTTPS works

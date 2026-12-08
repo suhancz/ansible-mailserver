@@ -1,14 +1,13 @@
 <VirtualHost *:80>
   ServerName kolab.{{ mailserver_domain }}
-  ServerAlias {{ (['autodiscover.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'kolab.') | list) + (custom_domains | map('regex_replace', '^', 'autodiscover.') | list)) | join(' ') }}
+  ServerAlias {{ (['autodiscover.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'kolab.') | list) + (custom_domains | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain]) | join(' ') }}
 {% if httpd_force_https | default(true) | bool %}
 
   RewriteEngine on
   RewriteCond %{HTTPS} off
   RewriteCond %{REMOTE_ADDR} !^(127\.[0-9.]+|::1)$
-{% for custom_domain in [mailserver_domain] + custom_domains %}
-  RewriteCond %{SERVER_NAME} =kolab.{{ custom_domain }} [OR]
-  RewriteCond %{SERVER_NAME} =autodiscover.{{ custom_domain }}{{ ' [OR]' if not loop.last else '' }}
+{% for name in (([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'kolab.') | list) + (([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain] %}
+  RewriteCond %{SERVER_NAME} ={{ name }}{{ ' [OR]' if not loop.last else '' }}
 {% endfor %}
 
   RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
