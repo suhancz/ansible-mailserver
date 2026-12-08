@@ -199,6 +199,7 @@
 # same check. A new run of lego for the same names would count against the
 # limit of duplicate certificates, so the files and their names are looked up
 # first (the command module reports a skipped run with the return code 0).
+# The two imported files are run by tests/task_review.yml with test data.
 - name: Count the certificates that were issued in the last seven days
   ansible.builtin.find:
     paths: /etc/letsencrypt/certificates
@@ -220,33 +221,10 @@
   loop_control:
     label: "{{ item.item.id }}"
   register: client_certificate_info
-- name: Start the list of the certificates whose names changed
-  ansible.builtin.set_fact:
-    changed_certificates: []
 - name: Find the certificates whose names changed
-  vars:
-    wanted_names: "{{ item.item.item.names | sort }}"
-    current_names: >-
-      {{ item.subject_alt_name | map('regex_replace', '^DNS:', '') | sort }}
-  when: wanted_names != current_names
-  ansible.builtin.set_fact:
-    changed_certificates: "{{ changed_certificates + [item.item] }}"
-  loop: "{{ client_certificate_info.results }}"
-  loop_control:
-    label: "{{ item.item.item.id }}"
+  ansible.builtin.import_tasks: security/changed_certificates.yml
 - name: Work out how many client certificates may be requested now
-  vars:
-    missing_certificates: >-
-      {{ client_certificate_files.results | rejectattr('stat.exists') | list }}
-    wanted_certificates: "{{ changed_certificates + missing_certificates }}"
-    week_budget: >-
-      {{ [(lego_new_certificates_per_week | default(40) | int)
-      - (recent_certificates.files | length), 0] | max }}
-  ansible.builtin.set_fact:
-    certificates_to_issue: "{{ wanted_certificates[:week_budget | int] }}"
-    certificates_waiting: >-
-      {{ wanted_certificates | length - [wanted_certificates | length,
-      week_budget | int] | min }}
+  ansible.builtin.import_tasks: security/certificates_to_issue.yml
 - name: Report the client certificates that wait for the timer
   when: certificates_waiting | int > 0
   ansible.builtin.debug:

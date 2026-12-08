@@ -9,18 +9,22 @@
 # the certificates of the server (tasks/security/lego_names.yml) for three
 # domains and three VPN clients and checks the names (no client name in the
 # main certificate, two certificates for every client) and the configuration
-# of the renewal that is rendered from them. The second play reads task files
-# and checks that the HTTPS config of WebDAV is not world readable, that no
-# task name is used twice in fail2ban.yml, that the Postfix whitelist regexps
-# are not double quoted with a backslash, that the Razor steps have creates:,
-# that the SpamAssassin timer is started and not restarted on every run, that
-# the MongoDB limit uses pam_limits, that the FTP config has no SSLv2 or
-# SSLv3, that sa-update is changed on the exit code 0, that Manticore is found
-# with the package facts, that MariaDB is not restarted on every run and that
-# the scripts of the certificates are the static files that the configuration
-# is written for. Every list entry that contains a colon and a space is a
-# folded or quoted scalar: as a plain scalar YAML reads it as a mapping. Run
-# it from the root of the repository:
+# of the renewal that is rendered from them; with test data of existing
+# certificates it runs the two files that decide what is requested
+# (tasks/security/changed_certificates.yml and certificates_to_issue.yml): a
+# certificate with old names is requested first, then the missing ones, as many
+# as the budget of the week allows. The second play reads task files and
+# checks that the HTTPS config of WebDAV is not world readable, that no task
+# name is used twice in fail2ban.yml, that the Postfix whitelist regexps are
+# not double quoted with a backslash, that the Razor steps have creates:, that
+# the SpamAssassin timer is started and not restarted on every run, that the
+# MongoDB limit uses pam_limits, that the FTP config has no SSLv2 or SSLv3,
+# that sa-update is changed on the exit code 0, that Manticore is found with
+# the package facts, that MariaDB is not restarted on every run and that the
+# scripts of the certificates are the static files that the configuration is
+# written for. Every list entry that contains a colon and a space is a folded
+# or quoted scalar: as a plain scalar YAML reads it as a mapping. Run it from
+# the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/task_review.yml
 - name: Render the vhosts, the DNSDist config and the certificates
   hosts: localhost
@@ -229,6 +233,82 @@
             issues | select('search', 'vpn-bob-phone[|]/etc/wireguard/clients/bob-phone/certificates[|]bob-phone[.]vpn[.]suhan[.]cz')
             | list | length == 1
         quiet: true
+    - name: Start the simulated results of stat and x509_certificate_info
+      ansible.builtin.set_fact:
+        simulated_files: []
+        simulated_info: []
+    - name: Simulate the files of the clients, the two of bob-laptop are missing
+      ansible.builtin.set_fact:
+        simulated_files: >-
+          {{ simulated_files + [{'item': item, 'stat': {'exists': item.id not
+          in ['vpn-bob-laptop', 'dyndns-bob-laptop'], 'path': '/test/' ~
+          item.id ~ '.crt'}}] }}
+      loop: "{{ lego_certificates[1:] }}"
+      loop_control:
+        label: "{{ item.id }}"
+    - name: Simulate the names in the certificates, vpn-anna has old names
+      ansible.builtin.set_fact:
+        simulated_info: >-
+          {{ simulated_info + [{'item': item, 'subject_alt_name':
+          ['DNS:anna.vpn.suhan.cz'] if item.item.id == 'vpn-anna' else
+          (item.item.names | map('regex_replace', '^', 'DNS:') | list)}] }}
+      loop: "{{ simulated_files | selectattr('stat.exists') | list }}"
+      loop_control:
+        label: "{{ item.item.id }}"
+    - name: Use the simulated results like the tasks of the role do
+      ansible.builtin.set_fact:
+        client_certificate_files:
+          results: "{{ simulated_files }}"
+        client_certificate_info:
+          results: "{{ simulated_info }}"
+    - name: Find the certificates whose names changed
+      ansible.builtin.include_tasks: "{{ role_dir }}/tasks/security/changed_certificates.yml"
+    - name: Check the certificates whose names changed
+      ansible.builtin.assert:
+        that:
+          - >-
+            changed_certificates | map(attribute='item') |
+            map(attribute='id') | list == ['vpn-anna']
+        quiet: true
+    - name: Work out the certificates to request with a budget of three
+      vars:
+        recent_certificates:
+          files: "{{ range(37) | list }}"
+      ansible.builtin.include_tasks: "{{ role_dir }}/tasks/security/certificates_to_issue.yml"
+    - name: Check that the changed one comes first and nothing waits
+      ansible.builtin.assert:
+        that:
+          - >-
+            certificates_to_issue | map(attribute='item') |
+            map(attribute='id') | list ==
+            ['vpn-anna', 'vpn-bob-laptop', 'dyndns-bob-laptop']
+          - certificates_waiting | int == 0
+        quiet: true
+    - name: Work out the certificates to request with a budget of two
+      vars:
+        lego_new_certificates_per_week: 39
+        recent_certificates:
+          files: "{{ range(37) | list }}"
+      ansible.builtin.include_tasks: "{{ role_dir }}/tasks/security/certificates_to_issue.yml"
+    - name: Check that one certificate waits for the timer
+      ansible.builtin.assert:
+        that:
+          - >-
+            certificates_to_issue | map(attribute='item') |
+            map(attribute='id') | list == ['vpn-anna', 'vpn-bob-laptop']
+          - certificates_waiting | int == 1
+        quiet: true
+    - name: Work out the certificates to request when the budget is used up
+      vars:
+        recent_certificates:
+          files: "{{ range(45) | list }}"
+      ansible.builtin.include_tasks: "{{ role_dir }}/tasks/security/certificates_to_issue.yml"
+    - name: Check that nothing is requested and three wait
+      ansible.builtin.assert:
+        that:
+          - certificates_to_issue | length == 0
+          - certificates_waiting | int == 3
+        quiet: true
 
 - name: Check the text of the fixed task files
   hosts: localhost
@@ -313,7 +393,10 @@
           - "'security/lego_names.yml' in ssl_text"
           - "'certificate-renewal.conf.j2' in ssl_text"
           - "'certificate-issue.timer' in ssl_text"
-          - "'lego_new_certificates_per_week' in ssl_text"
+          - "'security/changed_certificates.yml' in ssl_text"
+          - "'security/certificates_to_issue.yml' in ssl_text"
+          - "'x509_certificate_info' in ssl_text"
+          - "'delivered_id not in current_ids' in ssl_text"
         quiet: true
     - name: Check the FTP config
       ansible.builtin.assert:
@@ -347,6 +430,7 @@
           - "'{%' not in renewal_text"
           - "'certificate-deliver' in issue_text"
           - "'issue_limit' in issue_text"
+          - "'subjectAltName' in issue_text"
           - "'LEGO_CERT_DOMAIN' in deliver_text"
           - "'{{' not in deliver_text"
           - "'{{' not in issue_text"
