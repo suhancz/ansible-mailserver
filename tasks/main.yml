@@ -141,6 +141,13 @@
 - name: Set up WebDav
   ansible.builtin.import_tasks: httpd/webdav.yml
   tags: webdav
+# After the web logins: SSSD and the LDAP users exist by now
+- name: Set up the LDAP login to MariaDB
+  ansible.builtin.import_tasks: mariadb/ldap_login.yml
+  tags:
+    - mariadb
+    - ldap
+    - users
 - name: Set up WireGuard
   ansible.builtin.import_tasks: wireguard/main.yml
   tags:
