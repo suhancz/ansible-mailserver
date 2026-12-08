@@ -29,8 +29,21 @@
     group: policyd-spf
     create_home: no
     shell: /bin/false
+# newaliases has no module; it runs only when the alias database is missing or
+# older than /etc/aliases
+- name: Look for the aliases file
+  ansible.builtin.stat:
+    path: /etc/aliases
+  register: aliases_file
+- name: Look for the alias database
+  ansible.builtin.stat:
+    path: /etc/aliases.db
+  register: aliases_database
 - name: Apply mail aliases
   ansible.builtin.command: newaliases
+  when: >-
+    aliases_file.stat.exists and (not aliases_database.stat.exists or
+    aliases_file.stat.mtime > aliases_database.stat.mtime)
   register: apply_new_aliases
   changed_when: apply_new_aliases.rc == 0
 - name: Set up automatic restart of services
@@ -46,29 +59,39 @@
 #     owner: root
 #     group: root
 #   notify: Restart postfix
+# mydestination is set once, further down (Clean postfix destination), because
+# the domains of the server come from LDAP, not from mydestination.
 - name: Configure postfix
-  ansible.builtin.command: 'postconf -e "{{ item }}"'
+  ansible.builtin.lineinfile:
+    regexp: "^{{ item.key }}\\s*="
+    path: /etc/postfix/main.cf
+    line: "{{ item.key }} = {{ item.value }}"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
   loop:
-    - "inet_interfaces = all"
-    - "myhostname = {{ mailserver_hostname }}.{{ mailserver_domain }}"
-    - "mydomain = {{ mailserver_domain }}"
-    - "myorigin = {{ mailserver_domain }}"
-    - >-
-      mydestination = {{ mailserver_domain }}, $myhostname, localhost.$mydomain,
-      localhost
-    - "message_size_limit = 52428800"
-    - "mailbox_size_limit = 0"
-    - >-
-      smtpd_tls_cert_file = /etc/letsencrypt/certificates/{{ mailserver_domain
-      }}.pem
-    - >-
-      smtpd_tls_key_file = /etc/letsencrypt/certificates/{{ mailserver_domain
-      }}.key
-    - "smtpd_tls_loglevel = 1"
-    - "smtp_tls_loglevel = 1"
+    - key: "inet_interfaces"
+      value: "all"
+    - key: "myhostname"
+      value: "{{ mailserver_hostname }}.{{ mailserver_domain }}"
+    - key: "mydomain"
+      value: "{{ mailserver_domain }}"
+    - key: "myorigin"
+      value: "{{ mailserver_domain }}"
+    - key: "message_size_limit"
+      value: "52428800"
+    - key: "mailbox_size_limit"
+      value: "0"
+    - key: "smtpd_tls_cert_file"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+    - key: "smtpd_tls_key_file"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+    - key: "smtpd_tls_loglevel"
+      value: "1"
+    - key: "smtp_tls_loglevel"
+      value: "1"
   notify: Restart postfix
-  register: configure_postfix
-  changed_when: configure_postfix.rc == 0
 - name: Fill authorized submit user list
   ansible.builtin.set_fact:
     authorized_submit_users: "{{ authorized_submit_users + [item.name] }}"
@@ -316,11 +339,24 @@
     state: present
     backup: yes
   notify: Restart postgrey
+# The domains of the server are virtual (LDAP), so mydestination holds only
+# the host names
 - name: Clean postfix destination
-  ansible.builtin.command: >-
-    postconf -e "mydestination = $myhostname, localhost.$mydomain, localhost"
-  register: clean_postfix_destination
-  changed_when: clean_postfix_destination.rc == 0
+  ansible.builtin.lineinfile:
+    regexp: "^mydestination\\s*="
+    path: /etc/postfix/main.cf
+    line: "mydestination = $myhostname, localhost.$mydomain, localhost"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  notify: Restart postfix
+# The whole mail store is changed recursively only when the directory is new or
+# not owned by vmail, not on every run
+- name: Look for the mail directory
+  ansible.builtin.stat:
+    path: /var/vmail/
+  register: vmail_directory
 - name: Create directory for virtuals
   ansible.builtin.file:
     path: /var/vmail/
@@ -329,7 +365,9 @@
     owner: vmail
     group: vmail
     setype: mail_spool_t
-    recurse: yes
+    recurse: >-
+      {{ not vmail_directory.stat.exists or
+      vmail_directory.stat.pw_name | default('') != 'vmail' }}
 # The report ran from the crontab of root before; the entry must go, or the
 # report would be mailed twice (this needs the crontab command of cronie)
 - name: Remove the daily Postfix log report from the crontab
