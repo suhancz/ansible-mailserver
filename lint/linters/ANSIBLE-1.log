@@ -11,6 +11,18 @@ tasks/kolab/rebuild_kolab_package.yml:58:9 Task/Handler: Check that every packag
 jinja[spacing]: Jinja2 spacing could be improved: {{ wanted_certificates[:week_budget | int] }} -> {{ wanted_certificates[: week_budget | int] }} (warning)
 tasks/security/certificates_to_issue.yml:18:28 Jinja2 template rewrite recommendation: `{{ wanted_certificates[: week_budget | int] }}`.
 
+name[casing]: All names should start with an uppercase letter.
+tests/postfix_tasks.yml:110:13 Task/Handler: mydestination has one line and is idempotent
+
+name[casing]: All names should start with an uppercase letter.
+tests/postfix_tasks.yml:142:13 Task/Handler: newaliases runs only when the database is missing or older
+
+risky-file-permissions: File permissions unset or incorrect.
+tests/postfix_tasks.yml:168 Task/Handler: Make the aliases file old
+
+risky-file-permissions: File permissions unset or incorrect.
+tests/postfix_tasks.yml:183 Task/Handler: Make the aliases file newer than the database
+
 no-tabs: Most files should not contain tabs.
 tests/task_fixes.yml:140:24 Task/Handler: The OpenDKIM files keep other domains and prose lines
 
@@ -39,10 +51,14 @@ tests/vpn_routing.yml:45 Task/Handler: Render the client configs
 === stderr ===
 /usr/local/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 304: 'Not Modified'>
   _warnings.warn(self.warn_message, ResourceWarning)
-WARNING  Listing 11 violation(s) that are fatal
+WARNING  Listing 15 violation(s) that are fatal
 ::error file=tasks/kolab/rebuild_kolab_package.yml,line=22,col=9,severity=MEDIUM,title=name[template]::Jinja templates should only be at the end of 'name'
 ::error file=tasks/kolab/rebuild_kolab_package.yml,line=58,col=9,severity=MEDIUM,title=name[template]::Jinja templates should only be at the end of 'name'
 ::warning file=tasks/security/certificates_to_issue.yml,line=18,col=28,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {{ wanted_certificates[:week_budget | int] }} -> {{ wanted_certificates[: week_budget | int] }}
+::error file=tests/postfix_tasks.yml,line=110,col=13,severity=MEDIUM,title=name[casing]::All names should start with an uppercase letter.
+::error file=tests/postfix_tasks.yml,line=142,col=13,severity=MEDIUM,title=name[casing]::All names should start with an uppercase letter.
+::error file=tests/postfix_tasks.yml,line=168,severity=VERY_HIGH,title=risky-file-permissions::File permissions unset or incorrect.
+::error file=tests/postfix_tasks.yml,line=183,severity=VERY_HIGH,title=risky-file-permissions::File permissions unset or incorrect.
 ::error file=tests/task_fixes.yml,line=140,col=24,severity=LOW,title=no-tabs::Most files should not contain tabs.
 ::error file=tests/task_fixes.yml,line=140,col=24,severity=LOW,title=no-tabs::Most files should not contain tabs.
 ::error file=tests/task_review.yml,line=468,col=13,severity=LOW,title=jinja[invalid]::Syntax error in template: unexpected char "'" at 3
