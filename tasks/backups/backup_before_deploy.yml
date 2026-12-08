@@ -12,6 +12,9 @@
 # data, a removed package) is not backed up: its backup service requires the
 # unit and would not start, and there is nothing to stop yet.
 # A failing backup stops the run before anything is stopped or changed.
+# The backup timers of the existing services are stopped before their services
+# are: a timer that fires while a service is offline starts the service again,
+# because its backup service requires the unit. restore.yml starts them again.
 # mailserver_backup_before_deploy (default true) switches the step off. The
 # backups are restored by restore.yml of this directory at the end of the run.
 - name: Load the lists of the backup services
@@ -105,6 +108,13 @@
       loop: "{{ backup_new_archives.results }}"
       loop_control:
         label: "{{ item.item.name }}"
+    - name: Stop the backup timers of the existing services
+      ansible.builtin.systemd_service:
+        name: "{{ item.name }}-backup.timer"
+        state: stopped
+      loop: "{{ mailserver_existing_services }}"
+      loop_control:
+        label: "{{ item.name }}"
     - name: Take the existing services offline
       # yamllint disable-line rule:line-length
       ansible.builtin.command: "systemctl stop {{ item.unit }}" # noqa command-instead-of-module

@@ -5,7 +5,10 @@
 # instance is named after the host name, as in the role. The data is backed up
 # with the step of the role that runs before a deploy, a deploy is simulated
 # (an entry is deleted and another added) and the restore of the role brings
-# the data of the backup back. Never run this on a real server. Run it as root:
+# the data of the backup back. The backup timer must be stopped while the
+# instance is offline (a timer that fires starts the instance again, the
+# backup service requires it) and running again after the restore. Never run
+# this on a real server. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local tests/backup_restore_ldap.yml
 - name: Back up and restore the LDAP server with the real Directory Server
@@ -78,6 +81,18 @@
       changed_when: false
       failed_when: false
       register: ldap_after_backup
+    - name: Look for the state of the backup timer after the backup
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active ldap-backup.timer" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: ldap_timer_after_backup
+    - name: Read the journal of the instance and of the backup units
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "journalctl --no-pager -n 60 -u dirsrv@{{ mailserver_hostname }} -u ldap-backup.service -u ldap-backup.timer" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: ldap_journal
     - name: Check the backup of the LDAP server
       ansible.builtin.assert:
         that:
@@ -93,6 +108,11 @@
             select('search', 'slapd-' ~ mailserver_hostname ~ '/bak/') |
             list | length > 0
           - ldap_after_backup.stdout != 'active'
+          - ldap_timer_after_backup.stdout != 'active'
+        fail_msg: >-
+          The instance is {{ ldap_after_backup.stdout }} and the backup timer
+          is {{ ldap_timer_after_backup.stdout }} after the backup. Journal:
+          {{ ldap_journal.stdout_lines | join(' | ') }}
     - name: Start the instance again for the simulated deploy
       ansible.builtin.command: "systemctl start dirsrv@{{ mailserver_hostname }}"
       changed_when: true
@@ -129,6 +149,12 @@
       changed_when: false
       failed_when: false
       register: ldap_after_restore
+    - name: Look for the state of the backup timer after the restore
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active ldap-backup.timer" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: ldap_timer_after_restore
     - name: Check the restored data
       ansible.builtin.assert:
         that:
@@ -136,3 +162,4 @@
           - "'uid: alice' in ldap_entries.stdout_lines"
           - "'uid: carol' not in ldap_entries.stdout_lines"
           - ldap_after_restore.stdout == 'active'
+          - ldap_timer_after_restore.stdout == 'active'

@@ -8,7 +8,8 @@
 # mapped to the <name>_backup_path variables of the restore block below (the
 # hyphens of the names become underscores, cyrus_imap_backup_path); a variable
 # that the caller set wins and is restored completely. The services that the
-# step stopped are started at the end, restored or not.
+# step stopped are started at the end, restored or not, and then their backup
+# timers, which the step stopped too.
 - name: Load the lists of the backup services
   when: backup_restore_include is not defined
   ansible.builtin.include_vars:
@@ -148,5 +149,13 @@
   changed_when: restore_start.rc == 0
   failed_when: restore_start.rc not in [0, 5]
   loop: "{{ mailserver_existing_services | default([]) | reverse | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+- name: Start the backup timers that were stopped before the deploy
+  when: mailserver_backup_created | default(false) | bool
+  ansible.builtin.systemd_service:
+    name: "{{ item.name }}-backup.timer"
+    state: started
+  loop: "{{ mailserver_existing_services | default([]) }}"
   loop_control:
     label: "{{ item.name }}"
