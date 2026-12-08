@@ -2,6 +2,12 @@ command: ansible-lint -c /github/workspace/.github/linters/.ansible-lint.yml # '
 exit: 2
 
 === stdout ===
+name[template]: Jinja templates should only be at the end of 'name'
+tasks/kolab/rebuild_kolab_package.yml:22:9 Task/Handler: Check that the source package of {{ kolab_package.name }} was found
+
+name[template]: Jinja templates should only be at the end of 'name'
+tasks/kolab/rebuild_kolab_package.yml:58:9 Task/Handler: Check that every package of {{ kolab_package.name }} was built
+
 jinja[spacing]: Jinja2 spacing could be improved: {{ wanted_certificates[:week_budget | int] }} -> {{ wanted_certificates[: week_budget | int] }} (warning)
 tasks/security/certificates_to_issue.yml:18:28 Jinja2 template rewrite recommendation: `{{ wanted_certificates[: week_budget | int] }}`.
 
@@ -21,7 +27,9 @@ tests/task_review.yml:475:13 Task/Handler: Check the scripts of the certificates
 === stderr ===
 /usr/local/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 304: 'Not Modified'>
   _warnings.warn(self.warn_message, ResourceWarning)
-WARNING  Listing 5 violation(s) that are fatal
+WARNING  Listing 7 violation(s) that are fatal
+::error file=tasks/kolab/rebuild_kolab_package.yml,line=22,col=9,severity=MEDIUM,title=name[template]::Jinja templates should only be at the end of 'name'
+::error file=tasks/kolab/rebuild_kolab_package.yml,line=58,col=9,severity=MEDIUM,title=name[template]::Jinja templates should only be at the end of 'name'
 ::warning file=tasks/security/certificates_to_issue.yml,line=18,col=28,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {{ wanted_certificates[:week_budget | int] }} -> {{ wanted_certificates[: week_budget | int] }}
 ::error file=tests/task_review.yml,line=468,col=13,severity=LOW,title=jinja[invalid]::Syntax error in template: unexpected char "'" at 3
 ::error file=tests/task_review.yml,line=469,col=13,severity=LOW,title=jinja[invalid]::Syntax error in template: unexpected char "'" at 3
