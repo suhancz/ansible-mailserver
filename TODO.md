@@ -6,9 +6,9 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 75, in progress 20, to do 82 (177 in total)
+- Items: done 76, in progress 20, to do 82 (178 in total)
 - Categories: done 1, in progress 9, not started 1
-- 2026-12-08: the ci line was recounted from `todo/ci.md` (11 done, 8 in progress, 11 to do); before it said 9, 2 and 4 for a file with 27 items, so the totals rose by more than the new items. The other category lines were not recounted.
+- 2026-12-08: the ci line was recounted from `todo/ci.md` (12 done, 8 in progress, 11 to do); before it said 9, 2 and 4 for a file with 27 items, so the totals rose by more than the new items. The other category lines were not recounted.
 
 ## Goal
 
@@ -18,13 +18,13 @@ Kolab role complete and releasable as 3.0.0: tested backups and restore, no copi
 
 The dated record of verified and closed work is in [closed work](todo/closed.md) (moved on 2026-11-30). Open facts stay here:
 
-- Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working. 2026-12-08: the backup timers are stopped while the services are offline (4274cb2, 183f649), after a reported LDAP test failure that a timer firing at midnight may explain; the LDAP test and the `backup_before_deploy` test with the timer checks are green on 1af6f7c, the MariaDB and vsftpd tests are unread, see [ci](todo/ci.md).
+- Backups pass only with dummy services; the ten services that failed on the server built from `main` are not yet shown fixed on a server. In progress, not working. 2026-12-08: the backup timers are stopped while the services are offline (4274cb2, 183f649), after a reported LDAP test failure that a timer firing at midnight may explain; the LDAP test and the `backup_before_deploy` test with the timer checks are green on 1af6f7c, the check runs of the MariaDB and vsftpd tests passed on 5d4e6b2 (job state, logs unread), the SSH twins are unread, see [ci](todo/ci.md).
 - `main`: Dovecot and Horde backup fixes merged as #66 (2.6.3, 2f56b83). `ai-agent-config`: PRs #15 to #19, #22 and #23 merged; its `main` was green at b6edb96 (lint and tests read), the run of 91691cc is unread.
 - PostfixAdmin (2026-11-30, ddde3dc): removal closed by the owner without server proof; the old address redirects to the Kolab web admin only on servers that had PostfixAdmin (owner rule, detection tested in CI on 3626324 and 297500e); the install task, templates, schema and Postfix SQL maps are deleted; CI and lint of ddde3dc unread; old PostfixAdmin databases, users and directories on existing servers are not cleaned; see [role](todo/role.md).
 - Cyrus restore conditions (2026-12-01): the four-case test (no restore path, config path only, data path only, both paths) in `tests/restore_after_deploy.yml` and `tests/restore_cyrus_case.yml` passed in CI on f81676d (tests and lint); the item is closed in [backups](todo/backups.md). The test uses dummy services and sample files, so the mailbox restore items stay open. Results of 69d071f (Black fix) and 3aa4006 (the [Dovecot to Cyrus plan](todo/dovecot-to-cyrus.md)) are unread; see [recent CI](todo/recent-ci.md).
 - CI timeout (2026-12-01): the `tests.yml` job limits (10, 20 and 5 min) are closed by the owner without a run that shows the cutoff; the manual smoke test was removed unrun (edee83b); see [ci](todo/ci.md).
 - Kolab-native (2026-12-01): top priority of the owner; a first inventory of custom code with possible native equivalents is in [kolab-native](todo/kolab-native.md); it is partial and its native candidates are not checked on Kolab 16.
-- Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c). The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md). 2026-12-07: the ACME test of 5c588160 fails at `pdnsutil replace-rrset` because PowerDNS 5 needs absolute names. 2026-12-08: the absolute names (2e28873) passed their quick test and moved the ACME test on to 1150 tasks; it now fails at the SOA task (`@` as the name), fixed in the next commit, not run; idempotent record changes (dd0a66e) are unverified in a real zone; the open findings are in [ci](todo/ci.md).
+- Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c). The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md). 2026-12-07: the ACME test of 5c588160 fails at `pdnsutil replace-rrset` because PowerDNS 5 needs absolute names. 2026-12-08: the absolute names (2e28873) passed their quick test and moved the ACME test on to 1150 tasks; the SOA names (5d4e6b2) passed it (`ok=1159`), and the test now fails at `Make sure PowerDNS recursor is running` (cause unknown; the diagnostics for it are in the next commit, not run); idempotent record changes (dd0a66e) are unverified in a real zone; the open findings are in [ci](todo/ci.md).
 
 ## Categories
 
@@ -34,7 +34,7 @@ State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-
 State in progress, done 4, in progress 0, to do 17:
 [tests: a CI test per change, area tests](todo/tests.md)
 
-State in progress, done 11, in progress 8, to do 11 (recounted 2026-12-08):
+State in progress, done 12, in progress 8, to do 11 (recounted 2026-12-08):
 [ci: CI first, test containers, timeouts](todo/ci.md)
 
 State done, done 9, in progress 0, to do 0:
@@ -100,14 +100,14 @@ Each is an item in its category file; none is a new item.
 
 ## Findings of the task file review
 
-2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`), later also `ldap/add_admin_user_to_ldap_groups.yml` and `backups/restore_service_tarball_backup.yml`. Not read then (44 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`, the last one deleted on 2026-11-30), `mariadb` 3, `httpd` 2 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`. 2026-12-07: more of these files were read (parts of `dns`, `wireguard`, `security`, `httpd`, `mail` and `kolab`); their container findings are in the container items of [ci](todo/ci.md). 2026-12-08: `tasks/backups/backup_before_deploy.yml`, `restore.yml`, `backup_units.yml`, `vars/backup_services.yml`, the LDAP backup unit template, `tasks/dns/dns_records.yml` and `tasks/dns/dyndns.yml` were read.
+2026-11-29, from reading the code only; nothing was run. Partial: 10 of the 56 files under `tasks/` were read (`main.yml`, `kolab/main.yml`, `kolab/add_kolab_user.yml`, `kolab/kolab_auth.yml`, `ldap/main.yml`, `ldap/convert_user_to_ldif.yml`, `backups/main.yml`, `mail/postfix.yml`, `mail/spamassassin.yml`, `mail/user_mail_alias.yml`), later also `ldap/add_admin_user_to_ldap_groups.yml` and `backups/restore_service_tarball_backup.yml`. Not read then (44 files): `dns` 15, `os` 3, `wireguard` 5, `misc` 6, `security` 5, `mail` 4 (`dkim.yml`, `dmarc.yml`, `imapsync.yml`, `postfixadmin.yml`, the last one deleted on 2026-11-30), `mariadb` 3, `httpd` 2 and `systemd` 1. These are findings, not counted items; move each to its category file when it is picked up. None of the files read mentions `TODO.md` or `todo/`. 2026-12-07: more of these files were read (parts of `dns`, `wireguard`, `security`, `httpd`, `mail` and `kolab`); their container findings are in the container items of [ci](todo/ci.md). 2026-12-08: `tasks/backups/backup_before_deploy.yml`, `restore.yml`, `backup_units.yml`, `vars/backup_services.yml`, the LDAP backup unit template, `tasks/dns/dns_records.yml`, `tasks/dns/dyndns.yml` and `tests/container_deploy.sh` were read.
 
 Likely bugs:
 
 - `kolab/main.yml`: the `labels.inc` pattern `username` matches any line with that word and `lineinfile` replaces only the last match (role, Roundcube login)
 - fixed as drafts in cc4a4e4, unverified: the domain entry delete and recreate, and the `mydestination_3.cf` line that pointed at itself ([role](todo/role.md))
 - `templates/systemd/ldap-backup.service.j2` has `Requires=dirsrv@<host>.service` and the backup timers use `OnCalendar=daily` with `Persistent=true`: a timer that fires while the instance is stopped starts it (handled for the deploy window by 4274cb2; the LDAP test is green on 1af6f7c)
-- `tasks/dns/dns_records.yml`: the SOA task registered its result under the name of its loop variable, so its `changed_when` read the `list-zone` result (fixed in the next commit, not run)
+- `tasks/dns/dns_records.yml`: the SOA task registered its result under the name of its loop variable, so its `changed_when` read the `list-zone` result (fixed in 5d4e6b2; the ACME test passed the task)
 
 Secrets and security:
 
@@ -131,4 +131,4 @@ Leftovers and checks:
 
 ## Resume prompt
 
-In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the logs of the commit after 1af6f7c (lint, ACME past the SOA task, the MariaDB and vsftpd timer checks, the SSH twins, the container job). The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.
+In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the logs of the commit after 5d4e6b2 (lint, the `pdns-recursor` diagnostics in the ACME test, the SSH twins, the container job). The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. Do not call backups working until a backup and restore ran in CI.

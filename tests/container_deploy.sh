@@ -109,6 +109,16 @@ diagnose_acme() (
 		docker exec "${name}" ip -6 route 2>&1
 		echo 'testhost: UDP sockets (port 53)'
 		docker exec "${name}" ss -lunp 2>&1
+		echo 'testhost: TCP sockets'
+		docker exec "${name}" ss -ltnp 2>&1
+		echo 'testhost: pdns-recursor status'
+		docker exec "${name}" systemctl status pdns-recursor --no-pager -l 2>&1 |
+			tail -n 12
+		echo 'testhost: pdns-recursor journal (last 30 lines)'
+		docker exec "${name}" journalctl -u pdns-recursor --no-pager -n 30 2>&1
+		echo 'testhost: pdns-recursor configuration without comments'
+		docker exec "${name}" bash -c \
+			'cat /etc/pdns-recursor/recursor.conf /etc/pdns-recursor/recursor.d/* 2>&1 | grep -v "^ *#" | grep -v "^$"'
 		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
 			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
