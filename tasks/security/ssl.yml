@@ -190,13 +190,15 @@
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
 # Every client has two certificates of their own (see lego_names.yml). They
-# are requested once, and not more than Let's Encrypt allows in a week (50 new
-# certificates per registered domain; lego_new_certificates_per_week, 40 by
-# default, leaves room for the main certificate and for retries). The ones that
-# do not fit are issued by certificate-issue.timer, a day at a time. A new run
-# of lego for the same names would count against the limit of duplicate
-# certificates, so the files are looked up first (the command module reports a
-# skipped run with the return code 0).
+# are requested when they are missing or when their names changed (a new
+# custom domain, a changed client list), and not more than Let's Encrypt
+# allows in a week (50 new certificates per registered domain;
+# lego_new_certificates_per_week, 40 by default, leaves room for the main
+# certificate and for retries). Changed certificates come first. The ones that
+# do not fit are issued by certificate-issue.timer, a day at a time, with the
+# same check. A new run of lego for the same names would count against the
+# limit of duplicate certificates, so the files and their names are looked up
+# first (the command module reports a skipped run with the return code 0).
 - name: Count the certificates that were issued in the last seven days
   ansible.builtin.find:
     paths: /etc/letsencrypt/certificates
@@ -210,17 +212,40 @@
   loop_control:
     label: "{{ item.id }}"
   register: client_certificate_files
+- name: Read the names of the existing certificates of the clients
+  community.crypto.x509_certificate_info:
+    path: "{{ item.stat.path }}"
+  loop: >-
+    {{ client_certificate_files.results | selectattr('stat.exists') | list }}
+  loop_control:
+    label: "{{ item.item.id }}"
+  register: client_certificate_info
+- name: Start the list of the certificates whose names changed
+  ansible.builtin.set_fact:
+    changed_certificates: []
+- name: Find the certificates whose names changed
+  vars:
+    wanted_names: "{{ item.item.item.names | sort }}"
+    current_names: >-
+      {{ item.subject_alt_name | map('regex_replace', '^DNS:', '') | sort }}
+  when: wanted_names != current_names
+  ansible.builtin.set_fact:
+    changed_certificates: "{{ changed_certificates + [item.item] }}"
+  loop: "{{ client_certificate_info.results }}"
+  loop_control:
+    label: "{{ item.item.item.id }}"
 - name: Work out how many client certificates may be requested now
   vars:
     missing_certificates: >-
       {{ client_certificate_files.results | rejectattr('stat.exists') | list }}
+    wanted_certificates: "{{ changed_certificates + missing_certificates }}"
     week_budget: >-
       {{ [(lego_new_certificates_per_week | default(40) | int)
       - (recent_certificates.files | length), 0] | max }}
   ansible.builtin.set_fact:
-    certificates_to_issue: "{{ missing_certificates[:week_budget | int] }}"
+    certificates_to_issue: "{{ wanted_certificates[:week_budget | int] }}"
     certificates_waiting: >-
-      {{ missing_certificates | length - [missing_certificates | length,
+      {{ wanted_certificates | length - [wanted_certificates | length,
       week_budget | int] | min }}
 - name: Report the client certificates that wait for the timer
   when: certificates_waiting | int > 0
@@ -282,6 +307,31 @@
     {'ext': 'key', 'mode': 'u=rw,go='}]) | list }}
   loop_control:
     label: "{{ item.0.item.id }}.{{ item.1.ext }}"
+# The files of a client that is not in the list any more are removed from the
+# directories of the clients (the files in /etc/letsencrypt stay)
+- name: Find the delivered certificates of all clients
+  ansible.builtin.find:
+    paths: /etc/wireguard/clients
+    patterns:
+      - "vpn-*.crt"
+      - "vpn-*.key"
+      - "dyndns-*.crt"
+      - "dyndns-*.key"
+    recurse: true
+  register: delivered_certificates
+- name: Remove the delivered certificates of clients that are gone
+  vars:
+    delivered_id: >-
+      {{ item.path | basename | regex_replace('[.](crt|key)$', '') }}
+    current_ids: "{{ lego_certificates | map(attribute='id') | list }}"
+  when: >-
+    ('/certificates/' in item.path) and (delivered_id not in current_ids)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ delivered_certificates.files }}"
+  loop_control:
+    label: "{{ item.path }}"
 - name: Create symlink to the full certificate chain
   ansible.builtin.file:
     path: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Managed by Ansible. Issues the certificates of the clients that do not exist
-# yet (the list is issue_certificates in
+# yet or whose names changed (the list is issue_certificates in
 # /etc/letsencrypt/certificate-renewal.conf). Let's Encrypt allows 50 new
 # certificates per registered domain per week, so at most issue_limit
 # certificates are issued in seven days, counting the ones that lego wrote in
@@ -17,8 +17,13 @@ for entry in "${issue_certificates[@]}"; do
 	id="${entry%%|*}"
 	rest="${entry#*|}"
 	read -r -a names <<<"${rest#*|}"
-	if [ -e "${certificates}/${names[0]}.crt" ]; then
-		continue
+	crt="${certificates}/${names[0]}.crt"
+	if [ -e "${crt}" ]; then
+		current=$(openssl x509 -in "${crt}" -noout -ext subjectAltName | grep -o 'DNS:[^, ]*' | sed 's/^DNS://' | sort | tr '\n' ' ')
+		wanted=$(printf '%s\n' "${names[@]}" | sort | tr '\n' ' ')
+		if [ "${current}" = "${wanted}" ]; then
+			continue
+		fi
 	fi
 	if [ "${recent}" -ge "${issue_limit}" ]; then
 		echo "The limit of ${issue_limit} certificates in seven days is reached, ${id} waits for the next run"
