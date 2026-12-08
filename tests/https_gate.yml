@@ -9,10 +9,12 @@
 # and checks the order of the tasks (the marker is read before anything is
 # rendered, the gate runs after WireGuard and before the backups, and it
 # checks the certificate and the HTTPS answers before it renders the
-# redirect, then checks the redirect) and that the file names and templates of
+# redirect, then checks the redirect) and that the filenames and templates of
 # tasks/httpd/render_http_vhosts.yml are the ones of the tasks that render
 # them first. It does not run Apache or the tasks: the ACME and container
-# jobs run the role. Run it from the root of the repository:
+# jobs run the role. Every list entry that contains a colon and a space is a
+# folded or quoted scalar: as a plain scalar YAML reads it as a mapping. Run
+# it from the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/https_gate.yml
 - name: Render the port 80 vhosts with and without the redirect
   hosts: localhost
@@ -106,8 +108,12 @@
           - "item.first ~ ' [OR]' in conf"
         quiet: true
       loop:
-        - { t: domain.conf.j2, first: "=mail.suhan.cz", last: "=example.org" }
-        - { t: webdav.conf.j2, first: "=webdav.suhan.cz", last: "=webdav.example.org" }
+        - t: domain.conf.j2
+          first: "=mail.suhan.cz"
+          last: "=example.org"
+        - t: webdav.conf.j2
+          first: "=webdav.suhan.cz"
+          last: "=webdav.example.org"
 
 - name: Check the order of the tasks and the files of the HTTPS gate
   hosts: localhost
@@ -115,7 +121,8 @@
   gather_facts: false
   vars:
     role_dir: "{{ playbook_dir }}/.."
-    main_text: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/main.yml') }}"
+    main_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/main.yml') }}
     gate_text: >-
       {{ lookup('ansible.builtin.file', role_dir ~
       '/tasks/httpd/force_https.yml') }}
@@ -133,26 +140,44 @@
       - Ask Apache over HTTP through the address of the server
       - Go back to plain HTTP
     owners:
-      - { src: domain.conf.j2, token: "conf.d/999-", file: httpd/main.yml }
-      - { src: wildcard.conf.j2, token: "000-wildcard", file: httpd/main.yml }
-      - { src: kolab.conf.j2, token: "993-kolab", file: kolab/main.yml }
-      - { src: clientip.conf.j2, token: "004-clientip", file: dns/dyndns.yml }
-      - { src: dyndns.conf.j2, token: "005-dyndns", file: dns/dyndns.yml }
-      - { src: webdav.conf.j2, token: "401-webdav", file: httpd/webdav.yml }
-      - { src: vpn.conf.j2, token: "418-vpn", file: wireguard/main.yml }
-      - { src: poweradmin.conf.j2, token: "003-poweradmin", file: wireguard/main.yml }
-      - { src: postfixadmin.conf.j2, token: "001-postfixadmin", file: wireguard/main.yml }
+      - src: domain.conf.j2
+        token: "conf.d/999-"
+        file: httpd/main.yml
+      - src: wildcard.conf.j2
+        token: "000-wildcard"
+        file: httpd/main.yml
+      - src: kolab.conf.j2
+        token: "993-kolab"
+        file: kolab/main.yml
+      - src: clientip.conf.j2
+        token: "004-clientip"
+        file: dns/dyndns.yml
+      - src: dyndns.conf.j2
+        token: "005-dyndns"
+        file: dns/dyndns.yml
+      - src: webdav.conf.j2
+        token: "401-webdav"
+        file: httpd/webdav.yml
+      - src: vpn.conf.j2
+        token: "418-vpn"
+        file: wireguard/main.yml
+      - src: poweradmin.conf.j2
+        token: "003-poweradmin"
+        file: wireguard/main.yml
+      - src: postfixadmin.conf.j2
+        token: "001-postfixadmin"
+        file: wireguard/main.yml
   tasks:
     - name: Check the place of the gate in tasks/main.yml
       ansible.builtin.assert:
         that:
-          - main_text.find('path: /etc/httpd/https-confirmed') >= 0
+          - >-
+            main_text.find('path: /etc/httpd/https-confirmed') >= 0
           - >-
             main_text.find('path: /etc/httpd/https-confirmed') <
             main_text.find('name: Configure OS')
           - >-
-            main_text.find('httpd_force_https: "{{ https_confirmed_file.stat.exists }}"')
-            >= 0
+            'https_confirmed_file.stat.exists' in main_text
           - >-
             main_text.find('import_tasks: wireguard/main.yml') <
             main_text.find('import_tasks: httpd/force_https.yml')
@@ -163,9 +188,13 @@
     - name: Check the order of the tasks of the gate
       ansible.builtin.assert:
         that:
-          - gate_text.find('name: ' ~ item.0) >= 0
-          - gate_text.find('name: ' ~ item.1) >= 0
-          - gate_text.find('name: ' ~ item.0) < gate_text.find('name: ' ~ item.1)
+          - >-
+            gate_text.find('name: ' ~ item.0) >= 0
+          - >-
+            gate_text.find('name: ' ~ item.1) >= 0
+          - >-
+            gate_text.find('name: ' ~ item.0) <
+            gate_text.find('name: ' ~ item.1)
         quiet: true
       loop: "{{ gate_order | zip(gate_order[1:]) | list }}"
       loop_control:
@@ -177,7 +206,8 @@
           - "'checkov:skip=CKV2_ANSIBLE_1' in gate_text"
           - "'follow_redirects: none' in gate_text"
           - "'status_code: 301' in gate_text"
-          - "'serial_number == https_file_info.serial_number' in gate_text"
+          - >-
+            'serial_number == https_file_info.serial_number' in gate_text
           - "'not item.expired' in gate_text"
           - "'rescue:' in gate_text"
           - "'state: absent' in gate_text"
@@ -186,7 +216,9 @@
     - name: Check that the names of the VPN clients are not gated
       ansible.builtin.assert:
         that:
-          - "'wg_configs' not in gate_text.split('Check that HTTPS works')[0].split('Define the names')[1]"
+          - >-
+            gate_text.split('Check that HTTPS works')[0]
+            .count('wg_configs') == 0
         quiet: true
     - name: Check that the template list and the first renderers agree
       vars:

@@ -1,17 +1,20 @@
 ---
 # Static test of the fixes that the review of the task files found (nothing
-# here runs Apache, Postfix or the tasks). The first play renders the Kolab
-# and WebDAV vhosts with test data and checks the alias lines (every custom
-# domain gets its prefixed alias, none without custom domains for WebDAV) and
-# that the two LDAP directives of the WebDAV vhost are on separate lines. The
-# second play reads task files and checks that the HTTPS config of WebDAV is
-# not world readable, that no task name is used twice in fail2ban.yml, that
-# the Postfix whitelist regexps are not double quoted with a backslash, that
-# the Razor steps have creates:, that the SpamAssassin timer is started and
-# not restarted on every run, and that the MongoDB limit uses pam_limits.
-# Run it from the root of the repository:
+# here runs Apache, Postfix, DNSDist or the tasks). The first play renders the
+# Kolab and WebDAV vhosts with test data and checks the alias lines (every
+# custom domain gets its prefixed alias, none without custom domains for
+# WebDAV) and that the two LDAP directives of the WebDAV vhost are on separate
+# lines; it also renders the DNSDist config and checks the health checks of
+# the two backends. The second play reads task files and checks that the HTTPS
+# config of WebDAV is not world readable, that no task name is used twice in
+# fail2ban.yml, that the Postfix whitelist regexps are not double quoted with
+# a backslash, that the Razor steps have creates:, that the SpamAssassin timer
+# is started and not restarted on every run, and that the MongoDB limit uses
+# pam_limits. Every list entry that contains a colon and a space is a folded
+# or quoted scalar: as a plain scalar YAML reads it as a mapping. Run it from
+# the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/task_review.yml
-- name: Render the Kolab and WebDAV vhosts
+- name: Render the Kolab, WebDAV and DNSDist configs
   hosts: localhost
   connection: local
   gather_facts: false
@@ -59,13 +62,18 @@
           - "('ServerAlias' in conf) == item.has"
           - >-
             'ServerAlias autodiscover.suhan.cz\n' in conf or not item.has
-          - "'ServerAlias \n' not in conf"
+          - >-
+            'ServerAlias \n' not in conf
         quiet: true
       loop:
-        - { t: kolab.conf.j2, has: true }
-        - { t: kolab-le-ssl.conf.j2, has: true }
-        - { t: webdav.conf.j2, has: false }
-        - { t: webdav-le-ssl.conf.j2, has: false }
+        - t: kolab.conf.j2
+          has: true
+        - t: kolab-le-ssl.conf.j2
+          has: true
+        - t: webdav.conf.j2
+          has: false
+        - t: webdav-le-ssl.conf.j2
+          has: false
     - name: Check the LDAP directives of the WebDAV vhost
       vars:
         conf: >-
@@ -82,6 +90,30 @@
           - >-
             conf.splitlines() | select('search', 'AuthLDAPURL') | list |
             length == 1
+        quiet: true
+    - name: Check the health checks of the DNSDist backends
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        ansible_default_ipv6:
+          address: ""
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dnsdist/dnsdist.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            conf.splitlines() | select('search', '^newServer') | list |
+            length == 2
+          - >-
+            conf.splitlines() | select('search', '^newServer') |
+            select('search', "checkName='suhan.cz.'") | list | length == 2
+          - >-
+            conf.splitlines() | select('search', '^newServer') |
+            select('search', "checkType='SOA'") | list | length == 2
+          - >-
+            'a.root-servers.net' not in
+            conf.splitlines() | select('search', '^newServer') | join(' ')
         quiet: true
 
 - name: Check the text of the fixed task files
@@ -113,7 +145,8 @@
     - name: Check the fail2ban task names
       ansible.builtin.assert:
         that:
-          - fail2ban_text.count('- name: Enable fail2ban jails') == 1
+          - >-
+            fail2ban_text.count('- name: Enable fail2ban jails') == 1
         quiet: true
     - name: Check the Postfix whitelist tasks
       ansible.builtin.assert:
