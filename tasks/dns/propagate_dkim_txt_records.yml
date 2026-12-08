@@ -1,15 +1,14 @@
 ---
 # yamllint disable-line rule:line-length
 - name: "Read DKIM keys for {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
-  ansible.builtin.command: >-
-    cat /etc/opendkim/keys/{{ domain_item }}/{{ dkim_selector }}.txt
+  ansible.builtin.slurp:
+    src: "/etc/opendkim/keys/{{ domain_item }}/{{ dkim_selector }}.txt"
   register: dkim_keys
-  changed_when: dkim_keys.rc == 0
 # yamllint disable-line rule:line-length
 - name: "Parse DKIM keys for {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.set_fact:
     # yamllint disable-line rule:line-length
-    desired_dkim_record: "{{ dkim_keys.stdout.replace(dkim_selector ~ '._domainkey\tIN\tTXT\t( \"', '').replace('\t', '').replace('\n', '').replace('\"  \"', '').replace('\" )  ; ----- DKIM key ' ~ dkim_selector ~ ' for ' ~ domain_item, '') }}" # noqa no-tabs we need tabs in this content
+    desired_dkim_record: "{{ (dkim_keys.content | b64decode).replace(dkim_selector ~ '._domainkey\tIN\tTXT\t( \"', '').replace('\t', '').replace('\n', '').replace('\"  \"', '').replace('\" )  ; ----- DKIM key ' ~ dkim_selector ~ ' for ' ~ domain_item, '') }}" # noqa no-tabs we need tabs in this content
     # yamllint disable-line rule:line-length
     current_dkim_record: '{{ lookup(''community.general.dig'', dkim_selector ~ ''._domainkey.'' ~ domain_item ~ ''./TXT'').replace(''" "'', '''') }}' # noqa no-tabs we need tabs in this content
 - name: Publish DKIM in local public DNS
