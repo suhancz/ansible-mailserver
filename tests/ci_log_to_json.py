@@ -13,14 +13,15 @@ big file still sees the useful part first:
 - source: the relative path of the text file
 - meta: the "key: value" lines at the top of the file (result, commit, run)
 - summary: whether anything failed, the names of the failed tasks, the failure
-  events (fatal errors, failed checks, recaps with failures and errors, each
-  with the task that ran before it; at most 30, the most telling first), the
-  number of events per kind and the dropped sections; the cause of a failure
-  is in the first lines of the file, however long the log is. A fatal event
-  also has the keys rc, msg, stderr and stdout of the failed task (when the
-  line has them): up to 3000 characters each, the first ones of msg and the
-  last ones of stdout and stderr, because the text of an event is cut at 500
-  characters and a command prints its error at the end of its output
+  events (fatal errors, failed checks, failed stage lines of the test scripts
+  ("##### name: FAILED ..."), recaps with failures and errors, each with the
+  task that ran before it; at most 30, the most telling first), the number of
+  events per kind and the dropped sections; the cause of a failure is in the
+  first lines of the file, however long the log is. A fatal event also has the
+  keys rc, msg, stderr and stdout of the failed task (when the line has
+  them): up to 3000 characters each, the first ones of msg and the last ones
+  of stdout and stderr, because the text of an event is cut at 500 characters
+  and a command prints its error at the end of its output
 - events: the tasks, failures, recaps, stages and errors with their line number
 - sections: the text of every "=== title ===" section as a list of lines; the
   excerpt sections are not repeated, because the events replace them
@@ -45,6 +46,8 @@ EVENTS = (
     ("task", re.compile(r"TASK \[(?P<name>.*?)\]")),
     ("fatal", re.compile(r"fatal: \[(?P<host>[^\]]*)\]: (?P<what>[A-Z]+)")),
     ("failed_check", re.compile(r"FAILED for resource: (?P<resource>.*)")),
+    # A check of a test script that failed, e.g. "##### dns-views: FAILED ..."
+    ("failed_stage", re.compile(r"##### (?P<name>[A-Za-z-]+: FAILED .*)")),
     ("stage", re.compile(r"##### (?P<name>.*)")),
     ("systemd_state", re.compile(r"systemd state: (?P<state>\S+)")),
     ("error", re.compile(r"\[ERROR\]|\bERROR\b|Error:")),
@@ -60,9 +63,15 @@ RESULT_FIELDS = {
 }
 RETURN_CODE = re.compile(r'"rc": (\d+)')
 # Events that say what failed, and the task that ran before them is added
-FAILURE_KINDS = ("fatal", "failed_check", "error")
+FAILURE_KINDS = ("fatal", "failed_check", "failed_stage", "error")
 # The order of the failures in the summary: the fatal ones first
-FAILURE_ORDER = {"fatal": 0, "failed_check": 0, "recap": 1, "error": 2}
+FAILURE_ORDER = {
+    "fatal": 0,
+    "failed_check": 0,
+    "failed_stage": 0,
+    "recap": 1,
+    "error": 2,
+}
 MAX_FAILURES = 30
 
 
@@ -203,6 +212,7 @@ def convert(text, source=""):
     failed = bool(
         counts.get("fatal")
         or counts.get("failed_check")
+        or counts.get("failed_stage")
         or any(e["kind"] == "recap" and e.get("failed", 0) for e in events)
     )
     failures, failed_tasks = collect_failures(events)

@@ -73,6 +73,27 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(summary["failures"][1]["task"], "a : first")
         self.assertEqual(summary["failed_tasks"], ["a : second"])
 
+    def test_failed_stage(self):
+        """A failed check of a test script is a failure of the summary."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : b] ***\n"
+            "##### dns-views: ok first\n"
+            "##### dns-views: FAILED second: expected x, got: status: SERVFAIL\n"
+        )
+        summary = ci_log_to_json.convert(text, "s.log")["summary"]
+        self.assertTrue(summary["failed"])
+        self.assertEqual(summary["events"]["failed_stage"], 1)
+        self.assertEqual(summary["events"]["stage"], 1)
+        failure = summary["failures"][0]
+        self.assertEqual(failure["kind"], "failed_stage")
+        self.assertEqual(
+            failure["name"],
+            "dns-views: FAILED second: expected x, got: status: SERVFAIL",
+        )
+        self.assertEqual(failure["task"], "a : b")
+        self.assertEqual(summary["failed_tasks"], [])
+
     def test_fatal_details(self):
         """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
         command = " ".join(["-d x.test"] * 100)
