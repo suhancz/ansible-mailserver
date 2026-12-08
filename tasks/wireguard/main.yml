@@ -310,8 +310,8 @@
   ansible.builtin.import_tasks: wireguard/dns_records.yml
   when: 'public_dns == "yes"'
 # The recursor forwards the whole mail domain, and so vpn.<domain>, to the
-# authoritative server (templates/pdns-recursor/recursor.conf.yml.j2), so no
-# forward zone is added for the VPN names here.
+# authoritative server (recursor_zones in defaults/main.yml), so no forward
+# zone is added for the VPN names here.
 - name: Deploy WireGuard SystemD config path watcher
   tags: wireguard
   ansible.builtin.copy:
