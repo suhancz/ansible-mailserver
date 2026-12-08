@@ -1,94 +1,97 @@
 ---
-# php-kolabformat of EPEL 8 is built for the php:7.2 stream of AlmaLinux 8 and
-# does not install next to php:remi-7.4, which Roundcube of Kolab 16 runs on.
-# The source package of libkolabxml in the EPEL source repository builds it for
-# the PHP that is enabled: the build dependencies bring php-devel of the
-# enabled stream. The result replaces libkolabxml of the same version. Not
-# tested in CI yet; a failure only prints a warning, the role runs without the
-# extension as before (the calendar, task and note objects need it). Started
-# from tasks/kolab/options.yml when the package is missing.
-- name: Rebuild php-kolabformat for the enabled PHP
-  when: "'php-kolabformat' not in ansible_facts.packages"
+# The Kolab repository builds php-kolabformat (from libkolabxml) and php-kolab
+# (from libkolab) for the PHP 7.2 ABI of AlmaLinux 8. They do not install next
+# to php:remi-7.4, which Roundcube of Kolab 16 runs on: the log of the ACME
+# test (run 48095958761) shows dnf saying that both packages require
+# php(api) = 20170718-64 and php(zend-abi) = 20170718-64 and that the
+# providers of PHP 7.2 are filtered out by the modular filtering.
+# The source packages of libkolabxml and libkolab build both for the PHP that
+# is enabled: the build dependencies bring php-devel of the enabled stream.
+# libkolabxml comes first, because libkolab builds against its development
+# package. The results replace the PHP 7.2 builds, and dnf versionlock keeps
+# the five packages at their version, so that a later state latest does not
+# install the PHP 7.2 builds again (they would fail to resolve). A new build
+# of the Kolab repository is not rebuilt automatically while they are locked.
+# Not tested in CI yet; a failure only prints a warning, the role runs without
+# the extensions as before (the calendar, task and note objects need them).
+# Started from tasks/kolab/options.yml when a package is missing.
+- name: Rebuild php-kolabformat and php-kolab for the enabled PHP
+  when: >-
+    ('php-kolabformat' not in ansible_facts.packages) or
+    ('php-kolab' not in ansible_facts.packages)
+  vars:
+    kolab_build_dir: /var/cache/mailserver-build
+    kolab_build_top: /var/cache/mailserver-build/rpmbuild
+    kolab_build_packages:
+      - name: libkolabxml
+        install:
+          - libkolabxml
+          - libkolabxml-devel
+          - php-kolabformat
+      - name: libkolab
+        install:
+          - php-kolab
   block:
-    - name: Enable the source repository of EPEL
-      community.general.dnf_config_manager:
-        name: epel-source
-        state: enabled
     - name: Install the tools to rebuild a package
       ansible.builtin.dnf:
         name:
           - rpm-build
           - dnf-plugins-core
+          - python3-dnf-plugin-versionlock
         state: present
     - name: Create the build directory
       ansible.builtin.file:
-        path: /var/cache/mailserver-build
+        path: "{{ kolab_build_dir }}"
         state: directory
         mode: u=rwx,go=
         owner: root
         group: root
-    - name: Download the source package of libkolabxml
-      ansible.builtin.command:
-        cmd: dnf download --source libkolabxml --destdir /var/cache/mailserver-build
-        creates: /var/cache/mailserver-build/libkolabxml-*.src.rpm
-    - name: Find the source package
-      ansible.builtin.find:
-        paths: /var/cache/mailserver-build
-        patterns: "libkolabxml-*.src.rpm"
-      register: libkolabxml_srpm
-    - name: Check that the source package was found
-      ansible.builtin.assert:
-        that:
-          - libkolabxml_srpm.files | length > 0
-        quiet: true
-    - name: Install the build dependencies of libkolabxml
-      ansible.builtin.command:
-        argv:
-          - dnf
-          - builddep
-          - -y
-          - "{{ libkolabxml_srpm.files[0].path }}"
-        creates: /var/cache/mailserver-build/rpmbuild/builddep-done
-      register: libkolabxml_builddep
-      changed_when: libkolabxml_builddep.rc == 0
-    - name: Rebuild libkolabxml and php-kolabformat
-      ansible.builtin.command:
-        argv:
-          - timeout
-          - "3000"
-          - rpmbuild
-          - --rebuild
-          - --define
-          - _topdir /var/cache/mailserver-build/rpmbuild
-          - "{{ libkolabxml_srpm.files[0].path }}"
-        creates: /var/cache/mailserver-build/rpmbuild/RPMS/x86_64/php-kolabformat-*.rpm
-    - name: Find the rebuilt packages
-      ansible.builtin.find:
-        paths: /var/cache/mailserver-build/rpmbuild/RPMS/x86_64
-        patterns:
-          - "php-kolabformat-1*.rpm"
-          - "libkolabxml-1*.rpm"
-        excludes:
-          - "*debuginfo*"
-          - "*debugsource*"
-          - "*devel*"
-      register: rebuilt_kolab_packages
-    - name: Install the rebuilt packages
-      ansible.builtin.dnf:
-        name: "{{ rebuilt_kolab_packages.files | map(attribute='path') | list }}"
-        state: present
-        allow_downgrade: true
-        disable_gpg_check: true
-      notify:
-        - Restart httpd
-        - Restart php-fpm
+    - name: List the repositories
+      ansible.builtin.command: dnf -q repolist --all
+      register: kolab_repolist
+      changed_when: false
+    - name: Enable the source repositories
+      community.general.dnf_config_manager:
+        name: "{{ item }}"
+        state: enabled
+      loop: >-
+        {{ kolab_repolist.stdout_lines | map('split') | map('first') |
+        select('search', 'source$') | list }}
+    - name: Rebuild the Kolab packages one after the other
+      ansible.builtin.include_tasks: kolab/rebuild_kolab_package.yml
+      loop: "{{ kolab_build_packages }}"
+      loop_control:
+        loop_var: kolab_package
+        label: "{{ kolab_package.name }}"
     - name: Read the installed packages again
       ansible.builtin.package_facts:
         manager: rpm
+    - name: Keep the rebuilt packages at their version
+      vars:
+        kolab_locked: >-
+          {{ ['libkolabxml', 'libkolabxml-devel', 'php-kolabformat',
+          'libkolab', 'php-kolab'] | select('in', ansible_facts.packages) |
+          list }}
+      ansible.builtin.command:
+        argv: "{{ ['dnf', 'versionlock', 'add'] + kolab_locked }}"
+      register: kolab_versionlock
+      changed_when: "'Adding versionlock' in kolab_versionlock.stdout"
+    - name: Check that PHP loads the Kolab extensions
+      ansible.builtin.command:
+        argv:
+          - php
+          - -r
+          - >-
+            foreach (['kolabformat', 'kolab'] as $e) { if
+            (!extension_loaded($e)) { fwrite(STDERR, 'not loaded: ' . $e);
+            exit(1); } }
+      register: kolab_php_check
+      changed_when: false
   rescue:
-    - name: Warn that php-kolabformat could not be rebuilt
+    - name: Warn that the Kolab PHP extensions could not be rebuilt
       ansible.builtin.debug:
         msg: >-
-          php-kolabformat could not be rebuilt for the enabled PHP: {{
-          ansible_failed_result.msg | default('') }}. The Kolab calendar,
+          php-kolabformat and php-kolab could not be rebuilt for the enabled
+          PHP: {{ ansible_failed_result.msg | default('') }} {{
+          ansible_failed_result.stderr | default('') }}. The Kolab calendar,
           task and note objects may not work in Roundcube.

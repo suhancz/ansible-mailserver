@@ -1,0 +1,75 @@
+---
+# Rebuilds one source package of the Kolab repository for the enabled PHP and
+# installs the packages that the item names. Needs kolab_package (name and
+# install), kolab_build_dir and kolab_build_top from
+# tasks/kolab/php_kolabformat.yml, which runs it once for libkolabxml and once
+# for libkolab.
+- name: Download the source package of {{ kolab_package.name }}
+  ansible.builtin.command:
+    argv:
+      - dnf
+      - download
+      - --source
+      - "{{ kolab_package.name }}"
+      - --destdir
+      - "{{ kolab_build_dir }}"
+    creates: "{{ kolab_build_dir }}/{{ kolab_package.name }}-[0-9]*.src.rpm"
+- name: Find the source package of {{ kolab_package.name }}
+  ansible.builtin.find:
+    paths: "{{ kolab_build_dir }}"
+    patterns: "{{ kolab_package.name }}-[0-9]*.src.rpm"
+  register: kolab_srpm
+- name: Check that the source package of {{ kolab_package.name }} was found
+  ansible.builtin.assert:
+    that:
+      - kolab_srpm.files | length > 0
+    fail_msg: >-
+      dnf download --source found no source package of {{
+      kolab_package.name }}; the source repositories that dnf lists were
+      enabled before this step.
+    quiet: true
+- name: Install the build dependencies of {{ kolab_package.name }}
+  ansible.builtin.command:
+    argv:
+      - dnf
+      - builddep
+      - -y
+      - "{{ (kolab_srpm.files | sort(attribute='mtime') | last).path }}"
+  register: kolab_builddep
+  changed_when: kolab_builddep.rc == 0
+- name: Rebuild {{ kolab_package.name }}
+  ansible.builtin.command:
+    argv:
+      - timeout
+      - "3000"
+      - rpmbuild
+      - --rebuild
+      - --define
+      - "_topdir {{ kolab_build_top }}"
+      - "{{ (kolab_srpm.files | sort(attribute='mtime') | last).path }}"
+    creates: "{{ kolab_build_top }}/RPMS/x86_64/{{ kolab_package.install | last }}-[0-9]*.rpm"
+- name: Find the rebuilt packages of {{ kolab_package.name }}
+  ansible.builtin.find:
+    paths: "{{ kolab_build_top }}/RPMS/x86_64"
+    patterns: >-
+      {{ kolab_package.install | map('regex_replace', '$', '-[0-9]*.rpm') |
+      list }}
+  register: kolab_rebuilt
+- name: Check that every package of {{ kolab_package.name }} was built
+  ansible.builtin.assert:
+    that:
+      - kolab_rebuilt.files | length == kolab_package.install | length
+    fail_msg: >-
+      The build of {{ kolab_package.name }} gave {{
+      kolab_rebuilt.files | map(attribute='path') | list }}, expected one
+      package for each of {{ kolab_package.install }}.
+    quiet: true
+- name: Install the rebuilt packages of {{ kolab_package.name }}
+  ansible.builtin.dnf:
+    name: "{{ kolab_rebuilt.files | map(attribute='path') | list }}"
+    state: present
+    allow_downgrade: true
+    disable_gpg_check: true
+  notify:
+    - Restart httpd
+    - Restart php-fpm
