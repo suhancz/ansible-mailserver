@@ -1,21 +1,24 @@
 ---
 # Static test of the fixes that the review of the task files found (nothing
-# here runs Apache, Postfix, DNSDist or the tasks). The first play renders the
-# mail, Kolab and WebDAV vhosts with test data and checks the alias lines
-# (every custom domain gets its prefixed alias, the vpn. equivalent comes
-# last, with and without custom domains) and that the two LDAP directives of
-# the WebDAV vhost are on separate lines; it also renders the DNSDist config
-# and checks the health checks of the two backends. The second play reads
-# task files and checks that the HTTPS config of WebDAV is not world
-# readable, that no task name is used twice in fail2ban.yml, that the Postfix
-# whitelist regexps are not double quoted with a backslash, that the Razor
-# steps have creates:, that the SpamAssassin timer is started and not
-# restarted on every run, and that the MongoDB limit uses pam_limits. Every
-# list entry that contains a colon and a space is a folded or quoted scalar:
-# as a plain scalar YAML reads it as a mapping. Run it from the root of the
-# repository:
+# here runs Apache, Postfix, DNSDist, lego or the tasks). The first play
+# renders the mail, Kolab and WebDAV vhosts with test data and checks the
+# alias lines (every custom domain gets its prefixed alias, the vpn.
+# equivalent comes last, with and without custom domains) and that the two
+# LDAP directives of the WebDAV vhost are on separate lines; it renders the
+# DNSDist config and checks the health checks of the two backends; it builds
+# the names of the certificate (tasks/security/lego_names.yml) for three
+# domains and three VPN clients and checks the list and the renewal service
+# that is rendered from it. The second play reads task files and checks that
+# the HTTPS config of WebDAV is not world readable, that no task name is used
+# twice in fail2ban.yml, that the Postfix whitelist regexps are not double
+# quoted with a backslash, that the Razor steps have creates:, that the
+# SpamAssassin timer is started and not restarted on every run, that the
+# MongoDB limit uses pam_limits and that the FTP config has no SSLv2 or SSLv3.
+# Every list entry that contains a colon and a space is a folded or quoted
+# scalar: as a plain scalar YAML reads it as a mapping. Run it from the root of
+# the repository:
 #   ansible-playbook -i localhost, -c local tests/task_review.yml
-- name: Render the vhosts and the DNSDist config
+- name: Render the vhosts, the DNSDist config and the certificate names
   hosts: localhost
   connection: local
   gather_facts: false
@@ -139,6 +142,53 @@
             'a.root-servers.net' not in
             conf.splitlines() | select('search', '^newServer') | join(' ')
         quiet: true
+    - name: Build the names of the certificate for three clients
+      vars:
+        users:
+          - name: anna
+          - name: bob
+            vpn:
+              - name: bob-phone
+              - name: bob-laptop
+      ansible.builtin.include_tasks: "{{ role_dir }}/tasks/security/lego_names.yml"
+    - name: Check the names of the certificate
+      ansible.builtin.assert:
+        that:
+          - lego_names | length == 28
+          - lego_names | unique | length == 28
+          - "'suhan.cz' in lego_names"
+          - "'*.example.org' in lego_names"
+          - "'*.vpn.suhan.cz' in lego_names"
+          - "'*.vpn.example.net' in lego_names"
+          - "'*.dyndns.suhan.cz' in lego_names"
+          - "'anna.vpn.suhan.cz' in lego_names"
+          - "'*.anna.vpn.example.net' in lego_names"
+          - "'bob-phone.vpn.suhan.cz' in lego_names"
+          - "'*.bob-laptop.vpn.example.org' in lego_names"
+          - "'bob.vpn.suhan.cz' not in lego_names"
+        quiet: true
+    - name: Check the renewal service
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        acme_directory: https://acme.example.test/directory
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/systemd/certificate-renewal.service.j2') }}
+        lego_part: >-
+          {{ conf.split('--dns pdns')[1].split('--server')[0] }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            "-d '*.suhan.cz'" in conf
+          - >-
+            "-d '*.bob-phone.vpn.example.org'" in conf
+          - >-
+            lego_part.split() | select('equalto', '-d') | list | length ==
+            lego_names | length
+          - >-
+            lego_part.split() | length == 2 * (lego_names | length)
+        quiet: true
 
 - name: Check the text of the fixed task files
   hosts: localhost
@@ -161,6 +211,8 @@
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/misc/mongodb.yml') }}
     ssl_text: >-
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/security/ssl.yml') }}
+    ftp_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/misc/ftp.yml') }}
   tasks:
     - name: Check the WebDAV config modes
       ansible.builtin.assert:
@@ -177,7 +229,8 @@
     - name: Check the Postfix whitelist tasks
       ansible.builtin.assert:
         that:
-          - "('regexp: \"' ~ backslash ~ 'b') not in postfix_text"
+          - >-
+            ('regexp: "' ~ backslash ~ 'b') not in postfix_text
           - "'when: helo_access_lines is changed' in postfix_text"
           - "'when: rbl_override_lines is changed' in postfix_text"
           - "'regex_escape' in postfix_text"
@@ -196,9 +249,21 @@
           - "'community.general.pam_limits' in mongodb_text"
           - "'lineinfile' not in mongodb_text"
         quiet: true
-    - name: Check that lego asks for the wildcard of the VPN names
+    - name: Check that lego gets its names from the list
+      ansible.builtin.assert:
+        that:
+          - "'lego_names' in ssl_text"
+          - "'security/lego_names.yml' in ssl_text"
+        quiet: true
+    - name: Check the FTP config
       ansible.builtin.assert:
         that:
           - >-
-            "-d '*.vpn.{{ mailserver_domain }}'" in ssl_text
+            '{ key: "ssl_sslv2", value: "NO" }' in ftp_text
+          - >-
+            '{ key: "ssl_sslv3", value: "NO" }' in ftp_text
+          - >-
+            '{ key: "ssl_sslv2", value: "YES" }' not in ftp_text
+          - >-
+            '{ key: "ssl_sslv3", value: "YES" }' not in ftp_text
         quiet: true

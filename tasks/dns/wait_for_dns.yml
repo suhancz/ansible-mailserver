@@ -86,55 +86,56 @@
       retries: 10
       delay: 6
   rescue:
-    # The diagnosis: ask every hop for the status of its answer, so that the
-    # first hop that fails is known. dig has no Ansible module; these tasks
-    # run only when the lookup above failed.
-    - name: Ask every hop for the status of its answer
+    # The diagnosis: ask every hop the same questions, so that the first hop
+    # that fails is known. +cd switches the DNSSEC validation off for that
+    # question: SERVFAIL without it and an answer with it means that the
+    # validation fails. dig has no Ansible module; these tasks run only when
+    # the lookup above failed.
+    - name: Ask every hop for the status of its answers
+      vars:
+        dig_servers: >-
+          {{ [{'server': '127.0.0.1', 'port': 5300},
+          {'server': '127.0.0.1', 'port': 5301},
+          {'server': ansible_default_ipv4.address, 'port': 53}] }}
+        dig_questions: >-
+          {{ [{'type': 'SOA', 'name': mailserver_domain, 'extra': ''},
+          {'type': 'NS', 'name': '_acme-challenge.' ~ mailserver_domain,
+          'extra': ''},
+          {'type': 'NS', 'name': '_acme-challenge.dyndns.' ~ mailserver_domain,
+          'extra': ''},
+          {'type': 'NS', 'name': '_acme-challenge.dyndns.' ~ mailserver_domain,
+          'extra': '+cd'},
+          {'type': 'NS', 'name': '_acme-challenge.vpn.' ~ mailserver_domain,
+          'extra': ''},
+          {'type': 'DS', 'name': 'dyndns.' ~ mailserver_domain, 'extra': ''},
+          {'type': 'DS', 'name': 'vpn.' ~ mailserver_domain, 'extra': ''},
+          {'type': 'A', 'name': 'a.root-servers.net', 'extra': ''}] }}
       ansible.builtin.command: >-
-        dig +time=3 +tries=1 +noall +comments @{{ item.server }}
-        -p {{ item.port }} {{ item.type }} {{ item.name }}
-      loop:
-        - server: 127.0.0.1
-          port: 5300
-          type: SOA
-          name: "{{ mailserver_domain }}"
-        - server: 127.0.0.1
-          port: 5300
-          type: NS
-          name: "_acme-challenge.{{ mailserver_domain }}"
-        - server: 127.0.0.1
-          port: 5301
-          type: SOA
-          name: "{{ mailserver_domain }}"
-        - server: 127.0.0.1
-          port: 5301
-          type: NS
-          name: "_acme-challenge.{{ mailserver_domain }}"
-        - server: 127.0.0.1
-          port: 5301
-          type: A
-          name: a.root-servers.net
-        - server: "{{ ansible_default_ipv4.address }}"
-          port: 53
-          type: SOA
-          name: "{{ mailserver_domain }}"
-        - server: "{{ ansible_default_ipv4.address }}"
-          port: 53
-          type: NS
-          name: "_acme-challenge.{{ mailserver_domain }}"
+        dig +time=3 +tries=1 +noall +comments {{ item.1.extra }}
+        @{{ item.0.server }} -p {{ item.0.port }} {{ item.1.type }}
+        {{ item.1.name }}
+      loop: "{{ dig_servers | product(dig_questions) | list }}"
+      loop_control:
+        label: >-
+          {{ item.0.server }}:{{ item.0.port }} {{ item.1.type }}
+          {{ item.1.name }} {{ item.1.extra }}
       register: dns_hops
       changed_when: false
       failed_when: false
-    - name: Show the status of every hop
+    - name: Show the status of every answer
       ansible.builtin.debug:
         msg: >-
-          {{ item.item.server }}:{{ item.item.port }}
-          {{ item.item.type }} {{ item.item.name }}:
-          {{ item.stdout_lines | default([]) | select('search', 'status:')
-          | list }} {{ item.stderr | default('') }}
+          {{ item.item.0.server }}:{{ item.item.0.port }}
+          {{ item.item.1.type }} {{ item.item.1.name }}
+          {{ item.item.1.extra }}:
+          {{ item.stdout_lines | default([]) |
+          select('search', 'status:|flags:') | list }}
+          {{ item.stderr | default('') }}
       loop: "{{ dns_hops.results }}"
       loop_control:
-        label: "{{ item.item.server }}:{{ item.item.port }}"
+        label: >-
+          {{ item.item.0.server }}:{{ item.item.0.port }}
+          {{ item.item.1.type }} {{ item.item.1.name }}
     - name: Read the journals of the DNS services
       ansible.builtin.command: >-
         journalctl --no-pager -n 60 -u dnsdist -u pdns-recursor -u pdns

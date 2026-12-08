@@ -14,8 +14,10 @@
 # tasks/httpd/render_http_vhosts.yml are the ones of the tasks that render
 # them first. It does not run Apache or the tasks: the ACME and container
 # jobs run the role. Every list entry that contains a colon and a space is a
-# folded or quoted scalar: as a plain scalar YAML reads it as a mapping. Run
-# it from the root of the repository:
+# folded or quoted scalar: as a plain scalar YAML reads it as a mapping. The
+# key of the file parts is not called token: the secret scanner of Checkov
+# reads every quoted value after that key as a secret. Run it from the root of
+# the repository:
 #   ansible-playbook -i localhost, -c local tests/https_gate.yml
 - name: Render the port 80 vhosts with and without the redirect
   hosts: localhost
@@ -145,31 +147,31 @@
       - Go back to plain HTTP
     owners:
       - src: domain.conf.j2
-        token: "conf.d/999-"
+        part: "conf.d/999-"
         file: httpd/main.yml
       - src: wildcard.conf.j2
-        token: "000-wildcard"
+        part: "000-wildcard"
         file: httpd/main.yml
       - src: kolab.conf.j2
-        token: "993-kolab"
+        part: "993-kolab"
         file: kolab/main.yml
       - src: clientip.conf.j2
-        token: "004-clientip"
+        part: "004-clientip"
         file: dns/dyndns.yml
       - src: dyndns.conf.j2
-        token: "005-dyndns"
+        part: "005-dyndns"
         file: dns/dyndns.yml
       - src: webdav.conf.j2
-        token: "401-webdav"
+        part: "401-webdav"
         file: httpd/webdav.yml
       - src: vpn.conf.j2
-        token: "418-vpn"
+        part: "418-vpn"
         file: wireguard/main.yml
       - src: poweradmin.conf.j2
-        token: "003-poweradmin"
+        part: "003-poweradmin"
         file: wireguard/main.yml
       - src: postfixadmin.conf.j2
-        token: "001-postfixadmin"
+        part: "001-postfixadmin"
         file: wireguard/main.yml
   tasks:
     - name: Check the place of the gate in tasks/main.yml
@@ -234,8 +236,8 @@
         that:
           - "'httpd/' ~ item.src in render_text"
           - "'httpd/' ~ item.src in owner_text"
-          - "item.token in render_text"
-          - "item.token in owner_text"
+          - "item.part in render_text"
+          - "item.part in owner_text"
         quiet: true
       loop: "{{ owners }}"
       loop_control:

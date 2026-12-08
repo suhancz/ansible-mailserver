@@ -7,4 +7,4 @@ OnFailure=mailserver-notify-failure@%n.service
 [Service]
 Type=oneshot
 EnvironmentFile=/etc/letsencrypt/lego.env
-ExecStart=/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }} --path /etc/letsencrypt --pem renew --days 90 --must-staple "--renew-hook=/usr/bin/systemctl reload httpd postfix kolabd cyrus-imap"
+ExecStart=/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns{% for name in lego_names %} -d '{{ name }}'{% endfor %} --server {{ acme_directory }} --path /etc/letsencrypt --pem renew --days 90 --must-staple "--renew-hook=/usr/bin/systemctl reload httpd postfix kolabd cyrus-imap"

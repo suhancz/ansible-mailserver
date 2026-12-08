@@ -134,20 +134,22 @@
 - name: Wait until the DNS services are up and configured
   ansible.builtin.import_tasks: dns/wait_for_dns.yml
   when: 'public_dns == "yes"'
+# The names of the certificate (the same list is used by the renewal service)
+- name: Define the names of the certificate
+  ansible.builtin.import_tasks: security/lego_names.yml
 # The optional variables lego_ca_certificates (path of a PEM file with the CA
 # of a private ACME server, LEGO_CA_CERTIFICATES) and lego_ca_server_name
 # (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
 # They are not set on a server. The renewal service gets them from lego.env.
 - name: Generate LetsEncrypt certificates
   ansible.builtin.command:
-    "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
-    --dns.resolvers {{ ansible_default_ipv4.address }} \
-    --email ssl@{{ mailserver_domain }} --dns pdns \
-    -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} \
-    -d *.{{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} \
-    -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' \
-    --server {{ acme_directory }} --path /etc/letsencrypt --pem run \
-    --must-staple"
+    argv: >-
+      {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
+      '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
+      'ssl@' ~ mailserver_domain, '--dns', 'pdns']
+      + (['-d'] | product(lego_names) | map('list') | flatten)
+      + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
+      'run', '--must-staple'] }}
   vars:
     lego_ca_env: >-
       {{ ({'LEGO_CA_CERTIFICATES': lego_ca_certificates}

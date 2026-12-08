@@ -37,9 +37,13 @@
     - { key: "user_sub_token", value: "$USER" }
     - { key: "local_root", value: "/home/$USER/ftp" }
     - { key: "ssl_enable", value: "YES" }
+    # Only TLS 1.2: SSLv2, SSLv3, TLS 1.0 and TLS 1.1 are off (the SSLv2 and
+    # SSLv3 lines said YES before)
     - { key: "ssl_tlsv1_2", value: "YES" }
-    - { key: "ssl_sslv2", value: "YES" }
-    - { key: "ssl_sslv3", value: "YES" }
+    - { key: "ssl_tlsv1_1", value: "NO" }
+    - { key: "ssl_tlsv1", value: "NO" }
+    - { key: "ssl_sslv2", value: "NO" }
+    - { key: "ssl_sslv3", value: "NO" }
     - key: "rsa_cert_file"
       value: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem"
     - key: "rsa_private_key_file"
@@ -76,11 +80,13 @@
     name: ftpd_full_access
     state: yes
     persistent: yes
+# The root of the chroot is not writable and not owned by the user. It is not
+# recursive: a recursive change would set the owner and the mode of everything
+# below it on every run, and the next task would change it back.
 - name: Create user FTP roots
   ansible.builtin.file:
     path: "/home/{{ item.name }}/ftp"
     state: directory
-    recurse: yes
     owner: nobody
     group: nobody
     mode: a-w

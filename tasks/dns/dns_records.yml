@@ -54,6 +54,25 @@
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] }}
   when: >-
     (reset == "yes") or (item not in all_dns_zones.stdout_lines)
+# vpn. and dyndns. are zones of their own on this server. The parent zone is
+# signed and the two sub zones are not: a validating resolver needs the
+# delegation (an NS record without a DS record, an insecure delegation) to
+# accept the unsigned answers, otherwise it answers SERVFAIL for every name
+# below them, the _acme-challenge names that lego asks for included. The NS
+# record of vpn is also added in tasks/wireguard/dns_records.yml, later; the
+# same record twice is no problem.
+- name: Delegate the VPN and DynDNS zones to this server
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "{{ mailserver_domain }}"
+      name: "{{ item }}"
+      ttl: "3600"
+      type: NS
+      content: "ns.{{ mailserver_domain }}"
+  loop:
+    - vpn
+    - dyndns
 - name: Set up DNSSEC
   ansible.builtin.command: "pdnsutil secure-zone {{ item }}"
   become: yes
