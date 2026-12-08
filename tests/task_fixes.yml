@@ -1,0 +1,643 @@
+---
+# Behavior test of the fixes in tasks/mail, tasks/kolab and files/ldap. It runs
+# the real task files against test data: tests/extract_tasks.py pulls the
+# tested tasks out of their files, so the test never copies a pattern or a
+# filter, the fixtures are written to the real paths of the tasks and the
+# results are checked. LDAP is replaced by a debug task, sievec and imapdedup
+# by fake tools. It writes to /etc, /var and /root, so it runs only in the
+# disposable container of the CI job (the first task checks
+# MAILSERVER_TEST_CONTAINER=1). Run it from the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/task_fixes.yml
+- name: Run the fixed tasks against test data
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    extractor: "{{ playbook_dir }}/extract_tasks.py"
+    work_dir: /tmp/task-fixes
+    fake_dir: /tmp/task-fixes/bin
+    auth_cases:
+      - { name: ok, auth: { status: 200, json: { status: OK } }, failed: false }
+      - { name: no json, auth: { status: 200 }, failed: true }
+      - name: error status
+        auth: { status: 200, json: { status: ERROR } }
+        failed: true
+      - { name: http error, auth: { status: 500, json: { status: OK } }, failed: true }
+      - { name: no answer, auth: { status: -1 }, failed: true }
+    series_cases:
+      - { name: loaded, probe: { stdout: "7.4", rc: 0 }, expect: "7.4" }
+      - { name: missing extension, probe: { stdout: "7.4", rc: 1 }, expect: "7.4" }
+      - { name: no php, probe: { stdout: "", rc: 127 }, expect: unknown }
+      - { name: garbage, probe: { stdout: "PHP Fatal error", rc: 255 }, expect: unknown }
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - name: Restart opendkim
+      ansible.builtin.debug:
+        msg: Handler of the test
+    - name: Restart opendmarc
+      ansible.builtin.debug:
+        msg: Handler of the test
+    - name: Restart spamassassin
+      ansible.builtin.debug:
+        msg: Handler of the test
+    - name: Restart postfix
+      ansible.builtin.debug:
+        msg: Handler of the test
+  tasks:
+    - name: Refuse to run outside the test container
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.env', 'MAILSERVER_TEST_CONTAINER') == '1'
+        fail_msg: >-
+          This test writes to /etc, /var and /root; run it only in the
+          disposable container of the CI job (MAILSERVER_TEST_CONTAINER=1)
+        quiet: true
+    - name: Create the directories of the test
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: u=rwx,go=rx
+      loop:
+        - "{{ work_dir }}"
+        - "{{ work_dir }}/dns"
+        - "{{ fake_dir }}"
+        - /etc/opendkim
+        - /etc/mail/spamassassin
+        - /etc/postfix
+        - /var/mail
+    - name: Install the fake tools
+      ansible.builtin.copy:
+        dest: "{{ item.dest }}"
+        mode: u=rwx,og=rx
+        content: "{{ item.content }}"
+      loop:
+        - dest: "{{ fake_dir }}/sievec"
+          content: |
+            #!/bin/sh
+            echo "$1" >> "$FAKE_DIR/sievec.calls"
+            touch "${1%.sieve}.svbin"
+        - dest: /usr/local/bin/imapdedup.py
+          content: |
+            #!/bin/sh
+            printf '%s\n' "$@" > "$FAKE_DIR/dedup.args"
+    - name: Install the stub of the DKIM TXT check
+      ansible.builtin.copy:
+        dest: "{{ work_dir }}/dns/propagate_dkim_txt_records.yml"
+        mode: u=rw,og=r
+        content: !unsafe |
+          ---
+          - name: Note the domain of the DKIM check
+            ansible.builtin.set_fact:
+              seen_domains: "{{ seen_domains | default([]) + [current_domain] }}"
+    - name: Add the local test accounts
+      ansible.builtin.lineinfile:
+        path: "{{ item.path }}"
+        regexp: "{{ item.regexp }}"
+        line: "{{ item.line }}"
+      loop:
+        - path: /etc/passwd
+          regexp: "^ldaptest:"
+          line: "ldaptest:x:4711:4712:Test:/home/ldaptest:/bin/bash"
+        - path: /etc/shadow
+          regexp: "^ldaptest:"
+          line: "ldaptest:$6$testsalt$abcdef:19000:0:99999:7:::"
+        - path: /etc/passwd
+          regexp: "^ldaplock:"
+          line: "ldaplock:x:4713:4713:Lock:/home/ldaplock:/bin/bash"
+        - path: /etc/shadow
+          regexp: "^ldaplock:"
+          line: "ldaplock:!!:19000::::::"
+        - path: /etc/passwd
+          regexp: "^ad:"
+          line: "ad:x:1500:1500::/home/ad:/bin/bash"
+        - path: /etc/shadow
+          regexp: "^ad:"
+          line: "ad:$6$x$y:19000:0:99999:7:::"
+        - path: /etc/passwd
+          regexp: "^admx:"
+          line: "admx:x:300:300::/:/sbin/nologin"
+        - path: /etc/shadow
+          regexp: "^admx:"
+          line: "admx:*:19000:0:99999:7:::"
+
+    - name: The OpenDKIM files keep other domains and prose lines
+      vars:
+        mailserver_domain: example.com
+        dkim_selector: default
+        custom_domains: []
+      block:
+        - name: Write the OpenDKIM files of the test
+          ansible.builtin.copy:
+            dest: "{{ item.dest }}"
+            content: "{{ item.content }}"
+            mode: u=rw,og=r
+          loop:
+            - dest: /etc/opendkim.conf
+              content: "# Mode  v\n# This prose line mentions Selector and KeyTable but is no setting.\nSelector\toldselector\n"
+            - dest: /etc/opendkim/KeyTable
+              content: "default._domainkey.sub.example.com sub.example.com:default:/etc/opendkim/keys/sub.example.com/default.private\n"
+            - dest: /etc/opendkim/TrustedHosts
+              content: "*.sub.example.com\n"
+            - dest: /etc/opendkim/SigningTable
+              content: "*@sub.example.com default._domainkey.sub.example.com\n"
+        - name: Run the OpenDKIM tasks the first time
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/dkim.yml
+            fx_out: dkim.yml
+            fx_specs:
+              - Configure OpenDKIM
+              - Configure OpenDKIM key table
+              - Configure OpenDKIM trusted hosts
+              - Configure OpenDKIM signing table
+        - name: Remember the files after the first run
+          ansible.builtin.set_fact:
+            dkim_first: >-
+              {{ lookup('ansible.builtin.file', '/etc/opendkim.conf') ~
+              lookup('ansible.builtin.file', '/etc/opendkim/KeyTable') ~
+              lookup('ansible.builtin.file', '/etc/opendkim/TrustedHosts') ~
+              lookup('ansible.builtin.file', '/etc/opendkim/SigningTable') }}
+        - name: Check the OpenDKIM files
+          vars:
+            conf: "{{ lookup('ansible.builtin.file', '/etc/opendkim.conf').splitlines() }}"
+            key_table: "{{ lookup('ansible.builtin.file', '/etc/opendkim/KeyTable').splitlines() }}"
+            trusted: "{{ lookup('ansible.builtin.file', '/etc/opendkim/TrustedHosts').splitlines() }}"
+            signing: "{{ lookup('ansible.builtin.file', '/etc/opendkim/SigningTable').splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - conf | select('search', '^Selector.default$') | list | length == 1
+              - conf | select('search', 'oldselector') | list | length == 0
+              - conf | select('search', '^Mode.sv$') | list | length == 1
+              - conf | select('search', '^# Mode') | list | length == 0
+              - "'# This prose line mentions Selector and KeyTable but is no setting.' in conf"
+              - conf | select('search', '^#KeyFile.') | list | length == 1
+              - >-
+                key_table == ['default._domainkey.sub.example.com
+                sub.example.com:default:/etc/opendkim/keys/sub.example.com/default.private',
+                'default._domainkey.example.com
+                example.com:default:/etc/opendkim/keys/example.com/default.private']
+              - trusted == ['*.sub.example.com', '*.example.com']
+              - >-
+                signing == ['*@sub.example.com default._domainkey.sub.example.com',
+                '*@example.com default._domainkey.example.com']
+            quiet: true
+        - name: Run the OpenDKIM tasks the second time
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/dkim.yml
+            fx_out: dkim.yml
+            fx_specs:
+              - Configure OpenDKIM
+              - Configure OpenDKIM key table
+              - Configure OpenDKIM trusted hosts
+              - Configure OpenDKIM signing table
+        - name: Check that the second run changed nothing
+          ansible.builtin.assert:
+            that:
+              - >-
+                dkim_first == lookup('ansible.builtin.file', '/etc/opendkim.conf') ~
+                lookup('ansible.builtin.file', '/etc/opendkim/KeyTable') ~
+                lookup('ansible.builtin.file', '/etc/opendkim/TrustedHosts') ~
+                lookup('ansible.builtin.file', '/etc/opendkim/SigningTable')
+            quiet: true
+        - name: Start the list of the domains of the DKIM check
+          ansible.builtin.set_fact:
+            seen_domains: []
+        - name: Run the DKIM TXT check for two domains
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            custom_domains:
+              - example.org
+            fx_source: tasks/mail/dkim.yml
+            fx_out: dkim_check.yml
+            fx_specs:
+              - Check DKIM TXT records
+        - name: Check that the check got the domain of the loop
+          ansible.builtin.assert:
+            that:
+              - seen_domains == ['example.com', 'example.org']
+            quiet: true
+
+    - name: The OpenDMARC settings are anchored
+      vars:
+        mailserver_domain: example.com
+        custom_domains:
+          - a.test
+          - b.test
+        undeliverable_exceptions: []
+        public_dns: "no"
+      block:
+        - name: Write the OpenDMARC file of the test
+          ansible.builtin.copy:
+            dest: /etc/opendmarc.conf
+            mode: u=rw,og=r
+            content: |
+              # AuthservID name
+              # TrustedAuthservIDs list
+              RejectFailures false
+              IgnoreAuthenticatedClients false
+              ## A prose line about RejectFailures that must stay.
+        - name: Run the OpenDMARC tasks
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/dmarc.yml
+            fx_out: dmarc.yml
+            fx_specs:
+              - Configure OpenDMARC
+              - "Wait for DNS to listen::reg=dns_wait"
+        - name: Check the OpenDMARC file
+          vars:
+            conf: "{{ lookup('ansible.builtin.file', '/etc/opendmarc.conf').splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - "'AuthservID    OpenDMARC' in conf"
+              - "'TrustedAuthservIDs    example.com,a.test,b.test' in conf"
+              - "'## A prose line about RejectFailures that must stay.' in conf"
+              - conf | select('search', '^RejectFailures') | list == ['RejectFailures    true']
+              - "'IgnoreAuthenticatedClients    true' in conf"
+              - dns_wait is skipped
+            quiet: true
+
+    - name: The SpamAssassin rules and the sieve script
+      vars:
+        mailserver_domain: example.com
+        spamassassin_rules:
+          - type: score
+            key: FOO
+            value: "3.0"
+      block:
+        - name: Write the SpamAssassin rules of the test
+          ansible.builtin.copy:
+            dest: /etc/mail/spamassassin/local.cf
+            mode: u=rw,og=r
+            content: |
+              score FOO 2.0
+              score FOO_BAR 1.0
+              header X_FOO eval:foo()
+        - name: Remove the calls and the compiled sieve script of an earlier run
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ fake_dir }}/sievec.calls"
+            - /var/mail/SpamToJunk.sieve
+            - /var/mail/SpamToJunk.svbin
+        - name: Run the rule task
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/spamassassin.yml
+            fx_out: spam_rules.yml
+            fx_specs:
+              - Configure SPAMAssassin rules
+        - name: Check the rules
+          vars:
+            rules: "{{ lookup('ansible.builtin.file', '/etc/mail/spamassassin/local.cf').splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - >-
+                rules == ['score FOO    3.0', 'score FOO_BAR 1.0',
+                'header X_FOO eval:foo()']
+            quiet: true
+        - name: Pull the sieve tasks out of the file
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/mail/spamassassin.yml
+            fx_out: spam_sieve.yml
+            fx_specs:
+              - "Upload sieve config::arg=src={{ role_dir }}/files/spamassassin/SpamToJunk.sieve"
+              - Look for the compiled sieve config
+              - Enable sieve config
+        - name: Run the sieve tasks on a clean machine
+          ansible.builtin.include_tasks: "{{ work_dir }}/spam_sieve.yml"
+        - name: Run the sieve tasks again without a change
+          ansible.builtin.include_tasks: "{{ work_dir }}/spam_sieve.yml"
+        - name: Check that the sieve script was compiled once
+          ansible.builtin.assert:
+            that:
+              - >-
+                lookup('ansible.builtin.file', fake_dir ~ '/sievec.calls').splitlines()
+                | length == 1
+            quiet: true
+        - name: Change the sieve script on the machine
+          ansible.builtin.copy:
+            dest: /var/mail/SpamToJunk.sieve
+            content: "tampered\n"
+            mode: u=rw,og=r
+        - name: Run the sieve tasks after the change
+          ansible.builtin.include_tasks: "{{ work_dir }}/spam_sieve.yml"
+        - name: Check that the changed sieve script was compiled again
+          ansible.builtin.assert:
+            that:
+              - >-
+                lookup('ansible.builtin.file', fake_dir ~ '/sievec.calls').splitlines()
+                | length == 2
+            quiet: true
+
+    - name: The mail aliases of a user replace the line of the same address
+      vars:
+        mailserver_domain: example.org
+      block:
+        - name: Write the alias file of the test
+          ansible.builtin.copy:
+            dest: /etc/postfix/virtual_alias_maps_manual.cf
+            mode: u=rw,og=r
+            content: |
+              sales@example.org old@example.org
+              sales@example.org.evil other@example.org
+        - name: Set up the aliases of a user with an alias
+          ansible.builtin.include_tasks: "{{ role_dir }}/tasks/mail/user_mail_alias.yml"
+          vars:
+            user:
+              name: alice
+              aliases:
+                - sales@example.org
+        - name: Set up the aliases of a user without the key
+          ansible.builtin.include_tasks: "{{ role_dir }}/tasks/mail/user_mail_alias.yml"
+          vars:
+            user:
+              name: bob
+        - name: Check the alias file
+          ansible.builtin.assert:
+            that:
+              - >-
+                lookup('ansible.builtin.file',
+                '/etc/postfix/virtual_alias_maps_manual.cf').splitlines() ==
+                ['sales@example.org alice@example.org',
+                'sales@example.org.evil other@example.org']
+            quiet: true
+
+    - name: The IMAP password with an equals sign and a dollar sign survives
+      vars:
+        mailserver_domain: example.org
+        current_user:
+          name: root
+          password: "ab=cd$e"
+          imap_dedup: true
+          old_imap_mail:
+            user: old@example.net
+            host: imap.example.net
+            password: unused
+      block:
+        - name: Run the password file and the dedup cron tasks
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/imapsync.yml
+            fx_out: imapsync.yml
+            fx_specs:
+              - "~Save "
+              - De-duplicate IMAP mail
+        - name: Read the crontab
+          ansible.builtin.command: crontab -l
+          register: crontab_listing
+          changed_when: false
+        - name: Run the dedup job of the crontab
+          vars:
+            job: >-
+              {{ crontab_listing.stdout_lines | select('search', 'imapdedup.py')
+              | first | regex_replace('^@daily ', '') }}
+          ansible.builtin.shell: "{{ job }}"
+          changed_when: false
+        - name: Check the password file and what the dedup tool received
+          vars:
+            received: "{{ lookup('ansible.builtin.file', fake_dir ~ '/dedup.args').splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - lookup('ansible.builtin.file', '/root/.cron_secrets') == 'IMAP_PASSWORD=ab=cd$e'
+              - received[received.index('-w') + 1] == 'ab=cd$e'
+            quiet: true
+
+    - name: A missing LDAP user gets the identity of the local account
+      vars:
+        mailserver_domain: example.org
+        default_surname: Test
+        kolab_user_email_aliases:
+          - ldaptest@example.org
+        user:
+          name: ldaptest
+      block:
+        - name: Run the tasks that provision a new user
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_user.yml
+            fx_specs:
+              - Set user attributes
+              - Read the local passwd entry without consulting SSSD
+              - Read the local password hash without consulting SSSD
+              - "Create new LDAP entry with the local POSIX identity::debug=attributes::reg=created_entry"
+        - name: Check the entry of a user with a password
+          ansible.builtin.assert:
+            that:
+              - created_entry.msg.uidNumber == '4711'
+              - created_entry.msg.gidNumber == '4712'
+              - created_entry.msg.uid == 'ldaptest'
+              - created_entry.msg.mail == 'ldaptest@example.org'
+              - created_entry.msg.userPassword == '{crypt}$6$testsalt$abcdef'
+            quiet: true
+        - name: Run the same tasks for a locked account
+          ansible.builtin.include_tasks: "{{ work_dir }}/kolab_user.yml"
+          vars:
+            user:
+              name: ldaplock
+            kolab_user_email_aliases:
+              - ldaplock@example.org
+        - name: Check that the locked account gets no password
+          ansible.builtin.assert:
+            that:
+              - created_entry.msg.uidNumber == '4713'
+              - "'userPassword' not in created_entry.msg"
+            quiet: true
+        - name: Pull the lookup filter and the update DN out of the file
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            user:
+              name: 'a*b(c)\d'
+            kolab_user_entry:
+              results:
+                - dn: uid=x,ou=people,dc=example,dc=org
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_filter.yml
+            fx_specs:
+              - "Find the user by uid::debug=filter::reg=rendered_filter"
+              - "Update LDAP entry::debug=dn::reg=update_dn"
+        - name: Check the escaped filter and the DN of the update
+          ansible.builtin.assert:
+            that:
+              - >-
+                rendered_filter.msg == '(uid=a\\2ab\\28c\\29\\5cd)'
+              - update_dn.msg == 'uid=x,ou=people,dc=example,dc=org'
+            quiet: true
+
+    - name: The Kolab API login fails on anything but a clean OK
+      block:
+        - name: Pull the failure condition out of kolab_auth.yml
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/kolab_auth.yml
+            fx_out: kolab_auth.yml
+            fx_specs:
+              - "Authenticate against the Kolab API::fact=failed_when:auth_failed"
+        - name: Run the cases of the login
+          ansible.builtin.include_tasks: fixes_auth_case.yml
+          loop: "{{ auth_cases }}"
+          loop_control:
+            loop_var: case
+            label: "{{ case.name }}"
+
+    - name: The PHP series, the package check and the pspell check
+      block:
+        - name: Pull the series task out of php_kolabformat.yml
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/php_kolabformat.yml
+            fx_out: php_series.yml
+            fx_specs:
+              - Name the PHP series for the build directory
+        - name: Run the cases of the series
+          ansible.builtin.include_tasks: fixes_series_case.yml
+          loop: "{{ series_cases }}"
+          loop_control:
+            loop_var: case
+            label: "{{ case.name }}"
+        - name: Pull the package check out of rebuild_kolab_package.yml
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/rebuild_kolab_package.yml
+            fx_out: rebuild_assert.yml
+            fx_specs:
+              - "~Check that every package of"
+        - name: A complete build passes the check
+          ansible.builtin.include_tasks: "{{ work_dir }}/rebuild_assert.yml"
+          vars:
+            kolab_package:
+              name: libkolabxml
+              install:
+                - libkolabxml
+                - libkolabxml-devel
+                - php-kolabformat
+            kolab_rebuilt:
+              files:
+                - path: /x/libkolabxml-1.2.0-1.el8.x86_64.rpm
+                - path: /x/libkolabxml-devel-1.2.0-1.el8.x86_64.rpm
+                - path: /x/php-kolabformat-1.2.0-1.el8.x86_64.rpm
+        - name: A build with three files but without the devel package fails
+          block:
+            - name: Run the check
+              ansible.builtin.include_tasks: "{{ work_dir }}/rebuild_assert.yml"
+              vars:
+                kolab_package:
+                  name: libkolabxml
+                  install:
+                    - libkolabxml
+                    - libkolabxml-devel
+                    - php-kolabformat
+                kolab_rebuilt:
+                  files:
+                    - path: /x/libkolabxml-1.2.0-1.el8.x86_64.rpm
+                    - path: /x/libkolabxml-1.3.0-1.el8.x86_64.rpm
+                    - path: /x/php-kolabformat-1.2.0-1.el8.x86_64.rpm
+            - name: Note that the check did not fail
+              ansible.builtin.set_fact:
+                rebuild_check_failed: false
+          rescue:
+            - name: Note that the check failed
+              ansible.builtin.set_fact:
+                rebuild_check_failed: true
+        - name: Check that the incomplete build was caught
+          ansible.builtin.assert:
+            that:
+              - rebuild_check_failed
+            quiet: true
+        - name: Pull the pspell check out of options.yml
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/options.yml
+            fx_out: pspell.yml
+            fx_specs:
+              - "Check for the PHP pspell extension::sub=ansible_facts.packages=>test_packages"
+        - name: Run the pspell check with the package
+          ansible.builtin.include_tasks: "{{ work_dir }}/pspell.yml"
+          vars:
+            test_packages:
+              php-pspell: []
+              kolab: []
+        - name: Check that the package is found
+          ansible.builtin.assert:
+            that:
+              - kolab_pspell_present | bool
+            quiet: true
+        - name: Run the pspell check without the package
+          ansible.builtin.include_tasks: "{{ work_dir }}/pspell.yml"
+          vars:
+            test_packages:
+              kolab: []
+        - name: Check that the missing package is found
+          ansible.builtin.assert:
+            that:
+              - not (kolab_pspell_present | bool)
+            quiet: true
+        - name: Check that PHP is checked before the packages are locked
+          vars:
+            php_text: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/kolab/php_kolabformat.yml') }}"
+          ansible.builtin.assert:
+            that:
+              - >-
+                php_text.index('- name: Check that PHP loads the Kolab extensions')
+                < php_text.index('- name: Keep the rebuilt packages at their version')
+            quiet: true
+
+    - name: The migration extract matches users exactly and is private
+      block:
+        - name: Make sure that the group shadow file exists
+          ansible.builtin.copy:
+            dest: /etc/gshadow
+            content: ""
+            force: false
+            mode: u=,go=
+        - name: Run the extract script
+          ansible.builtin.command:
+            argv:
+              - bash
+              - "{{ role_dir }}/files/ldap/extract_user_data_to_migrate.sh"
+          changed_when: false
+        - name: Look at the extracted shadow file
+          ansible.builtin.stat:
+            path: /var/tmp/shadow.mig
+          register: shadow_stat
+        - name: Look for leftover work directories
+          ansible.builtin.find:
+            paths: /var/tmp
+            patterns: mailserver-migration.*
+            file_type: directory
+          register: leftovers
+        - name: Check the extracted files
+          vars:
+            shadow_mig: "{{ lookup('ansible.builtin.file', '/var/tmp/shadow.mig').splitlines() }}"
+            passwd_mig: "{{ lookup('ansible.builtin.file', '/var/tmp/passwd.mig').splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - shadow_mig | select('match', '^ad:') | list | length == 1
+              - shadow_mig | select('match', '^admx:') | list | length == 0
+              - passwd_mig | select('match', '^ad:') | list | length == 1
+              - passwd_mig | select('match', '^admx:') | list | length == 0
+              - shadow_stat.stat.mode == '0600'
+              - leftovers.matched == 0
+            quiet: true
+
+    - name: Remove the local test accounts and the crontab of the test
+      ansible.builtin.lineinfile:
+        path: "{{ item }}"
+        regexp: "^(ldaptest|ldaplock|ad|admx):"
+        state: absent
+      loop:
+        - /etc/passwd
+        - /etc/shadow

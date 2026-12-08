@@ -1,4 +1,3 @@
----
 name: Tests, quick (reusable)
 
 # The quick tests in a minimal AlmaLinux 8 container. Started by tests.yml.
@@ -140,6 +139,15 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/native_modules.yml
+          - name: task-fixes
+            title: Behavior of the fixed mail, Kolab and LDAP tasks
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/task_fixes.yml
     steps:
       - name: Check out the repository
         uses: actions/checkout@main

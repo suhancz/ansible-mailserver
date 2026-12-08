@@ -1,0 +1,13 @@
+---
+# Task file of tests/task_fixes.yml: pulls the tasks named in fx_specs out of
+# the task file fx_source of the role into work_dir/fx_out (see
+# tests/extract_tasks.py) and runs them, unless fx_run is false.
+- name: Pull the tasks out of {{ fx_source }}
+  ansible.builtin.command:
+    argv: >-
+      {{ [ansible_playbook_python, extractor, role_dir ~ '/' ~ fx_source,
+      work_dir ~ '/' ~ fx_out] + fx_specs }}
+  changed_when: false
+- name: Run the pulled tasks of {{ fx_source }}
+  when: fx_run | default(true) | bool
+  ansible.builtin.include_tasks: "{{ work_dir }}/{{ fx_out }}"

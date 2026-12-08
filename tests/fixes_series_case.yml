@@ -1,0 +1,14 @@
+---
+# One case of the PHP series check of tests/task_fixes.yml: case.probe is the
+# result of the PHP probe, case.expect the name of the build directory.
+- name: Set the result of the PHP probe
+  ansible.builtin.set_fact:
+    kolab_php_probe: "{{ case.probe }}"
+- name: Name the PHP series
+  ansible.builtin.include_tasks: "{{ work_dir }}/php_series.yml"
+- name: Check the series of the case
+  ansible.builtin.assert:
+    that:
+      - kolab_php_series == case.expect
+    fail_msg: "Wrong series for the case {{ case.name }}"
+    quiet: true
