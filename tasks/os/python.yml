@@ -8,11 +8,12 @@
 # and /opt/mailserver, which os/packages.yml sets up with the tags ldap and
 # imapsync.
 #
-# The files for the Ansible modules (requirements-mysql.txt) are installed
-# without a pip executable. The pip module then runs "python -m pip" with the
-# Python that runs the module itself (ansible_python_interpreter), so the
-# packages end up where the modules look for them, whichever Python that is.
-# That Python needs pip (python3-pip for the 3.6 of AlmaLinux 8).
+# The files for the Ansible modules (requirements-mysql.txt,
+# requirements-dns.txt) are installed without a pip executable. The pip module
+# then runs "python -m pip" with the Python that runs the module itself
+# (ansible_python_interpreter), so the packages end up where the modules look
+# for them, whichever Python that is. That Python needs pip (python3-pip for
+# the 3.6 of AlmaLinux 8).
 - name: Install the Python requirements of the MySQL modules
   tags:
     - mariadb
@@ -38,6 +39,34 @@
     - name: Install the Python packages of the MySQL modules
       ansible.builtin.pip:
         requirements: /opt/mailserver/requirements/requirements-mysql.txt
+        state: present
+- name: Install the Python requirements of the DNS modules
+  tags:
+    - dns
+    - poweradmin
+    - dyndns
+    - ssl
+    - security
+    - dkim
+    - mail
+  block:
+    - name: Create the directory of the Python requirements
+      ansible.builtin.file:
+        path: /opt/mailserver/requirements
+        state: directory
+        mode: u=rwx,go=rx
+        owner: root
+        group: root
+    - name: Install the requirements file of the DNS modules
+      ansible.builtin.copy:
+        src: python/requirements-dns.txt
+        dest: /opt/mailserver/requirements/requirements-dns.txt
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Install the Python packages of the DNS modules
+      ansible.builtin.pip:
+        requirements: /opt/mailserver/requirements/requirements-dns.txt
         state: present
 - name: Install the Python requirements of the IMAP de-duplication
   tags:

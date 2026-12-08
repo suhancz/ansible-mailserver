@@ -108,6 +108,22 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/recursor_config.yml
+          - name: dns-ready
+            title: Order of the DNS readiness tasks
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/dns_ready.yml
+          - name: native-modules
+            title: Repository task with its Ansible module
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/native_modules.yml
     steps:
       - name: Check out the repository
         uses: actions/checkout@main

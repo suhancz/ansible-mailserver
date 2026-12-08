@@ -1,0 +1,82 @@
+---
+# Static test of the DNS readiness tasks (tasks/dns/wait_for_dns.yml). It
+# reads the files of the role and checks that, in this order, the firewall is
+# opened and checked, the handlers are flushed, the services are started, the
+# ports and the PowerDNS API are waited for and DNSDist is asked for the
+# nameservers of the ACME names; that the file is imported after DNSDist is
+# started in tasks/dns/main.yml and before lego in tasks/security/ssl.yml,
+# both only with public_dns; and that dnspython is a requirement of the modules
+# and installed for the tags of the DNS and SSL tasks. It does not run the
+# tasks: the pdns-recursor and ACME jobs do. Run it from the root of the
+# repository:
+#   ansible-playbook -i localhost, -c local tests/dns_ready.yml
+- name: Check the order of the DNS readiness tasks
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    wait_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/dns/wait_for_dns.yml') }}
+    main_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/dns/main.yml') }}
+    ssl_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/ssl.yml') }}
+    python_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/os/python.yml') }}
+    requirements_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/python/requirements-dns.txt') }}
+    wait_order:
+      - first: 'name: Open the firewall for DNS'
+        second: 'name: Check that the dns service is open in an active zone'
+      - first: 'name: Check that the dns service is open in an active zone'
+        second: 'ansible.builtin.meta: flush_handlers'
+      - first: 'ansible.builtin.meta: flush_handlers'
+        second: 'name: Make sure the DNS services are running'
+      - first: 'name: Make sure the DNS services are running'
+        second: 'name: Wait for the DNS ports'
+      - first: 'name: Wait for the DNS ports'
+        second: 'name: Wait until the PowerDNS API serves the zone'
+      - first: 'name: Wait until the PowerDNS API serves the zone'
+        second: 'community.dns.nameserver_info'
+      - first: 'community.dns.nameserver_info'
+        second: 'name: Check that DNSDist found nameservers'
+  tasks:
+    - name: Check the order of the tasks of the readiness file
+      ansible.builtin.assert:
+        that:
+          - wait_text.find(item.first) >= 0
+          - wait_text.find(item.first) < wait_text.find(item.second)
+        quiet: true
+      loop: "{{ wait_order }}"
+      loop_control:
+        label: "{{ item.first }}"
+    - name: Check the imports and the requirement
+      ansible.builtin.assert:
+        that:
+          - main_text.find('name: Make sure DNSDist is running') >= 0
+          - >-
+            main_text.find('name: Make sure DNSDist is running') <
+            main_text.find('dns/wait_for_dns.yml')
+          - >-
+            main_text.find('dns/wait_for_dns.yml') <
+            main_text.find('name: Configure PowerAdmin')
+          - >-
+            main_text is search('(?s)wait_for_dns[.]yml.{1,4}when:
+            .public_dns == .yes')
+          - ssl_text.find('dns/wait_for_dns.yml') >= 0
+          - >-
+            ssl_text.find('dns/wait_for_dns.yml') <
+            ssl_text.find('- name: Generate LetsEncrypt certificates')
+          - >-
+            ssl_text is search('(?s)wait_for_dns[.]yml.{1,4}when:
+            .public_dns == .yes')
+          - requirements_text is search('(?m)^dnspython>=2[.]0[.]0$')
+          - python_text.find('requirements-dns.txt') >= 0
+          - >-
+            python_text is search('(?s)requirements of the DNS
+            modules.{1,300}- ssl')
+        quiet: true

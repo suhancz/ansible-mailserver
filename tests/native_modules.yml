@@ -1,0 +1,24 @@
+---
+# Static test: a task that has an Ansible module does not run a command. It
+# reads tasks/os/packages.yml and checks that the PowerTools repository is
+# enabled with the module community.general.dnf_config_manager and that no
+# command of the config-manager is left. The other command tasks of that file
+# have no module (see the comment there). Run it from the root of the
+# repository:
+#   ansible-playbook -i localhost, -c local tests/native_modules.yml
+- name: Check that the repository task uses its module
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    packages_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/os/packages.yml') }}
+  tasks:
+    - name: Check the task of the PowerTools repository
+      ansible.builtin.assert:
+        that:
+          - "'community.general.dnf_config_manager' in packages_text"
+          - "'config-manager' not in packages_text"
+        quiet: true

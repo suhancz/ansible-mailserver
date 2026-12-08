@@ -129,6 +129,11 @@
       value: http://127.0.0.1:8081/
     - key: "PDNS_API_KEY"
       value: "{{ powerdns_api_key }}"
+# lego asks the DNS services of this server (the PowerDNS API and DNSDist), so
+# they must be up and configured before it runs
+- name: Wait until the DNS services are up and configured
+  ansible.builtin.import_tasks: dns/wait_for_dns.yml
+  when: 'public_dns == "yes"'
 # The optional variables lego_ca_certificates (path of a PEM file with the CA
 # of a private ACME server, LEGO_CA_CERTIFICATES) and lego_ca_server_name
 # (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
