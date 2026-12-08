@@ -108,16 +108,18 @@
   tags:
     - postfix
     - mail
-- name: Sync old IMAP account
+# The loop label hides the passwords of the users in the output; the one task
+# that writes them (the environment file) has its own no_log
+- name: Set up the IMAP sync of the users
   # noqa jinja[invalid] for some reason this was the only way I found to pass
   # the variable to the included task list
   ansible.builtin.include_tasks: mail/imapsync.yml
   loop: "{{ users }}"
   loop_control:
     loop_var: current_user
+    label: "{{ current_user.name }}"
   vars:
     current_user: "{{ current_user }}"
-  no_log: yes
   tags:
     - imapsync
     - users
@@ -167,3 +169,11 @@
 - name: Restore the backups made before the deploy
   ansible.builtin.import_tasks: backups/restore.yml
   tags: always
+# Keep this the last import: the first IMAP sync starts only after everything
+# above succeeded, and it does not block the play
+- name: Start the first IMAP sync of the old accounts
+  ansible.builtin.import_tasks: mail/imapsync_first_run.yml
+  tags:
+    - imapsync
+    - users
+    - mail

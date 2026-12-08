@@ -85,12 +85,15 @@
     state: present
   when: not (mailserver_container | default(false) | bool)
   tags: wireguard
-- name: Set up cron mailto
+# The role has no cron jobs any more, all jobs are systemd timers that mail
+# their failure. The MAILTO of the old crontab of root must go (this needs the
+# crontab command of cronie).
+- name: Remove the cron mailto
   ansible.builtin.cron:
     backup: yes
     env: yes
     name: MAILTO
-    job: "hostmaster+cron@{{ mailserver_domain }}"
+    state: absent
 - name: Set up the failure notification of the systemd timers
   ansible.builtin.import_tasks: systemd/failure_notification.yml
   tags: timers
