@@ -3,25 +3,19 @@
   ansible.builtin.stat:
     path: "{{ wg_config_file }}"
   register: wg_config_file_info
-- name: Read existing WireGuard config into variable
+- name: Read existing WireGuard config
+  ansible.builtin.slurp:
+    src: "{{ wg_config_file }}"
+  register: wg_config_content
   when: wg_config_file_info.stat.exists
   no_log: true
-  block:
-    - name: Read WireGuard config file
-      ansible.builtin.slurp:
-        src: "{{ wg_config_file }}"
-      register: wg_config_content
-    - name: Gather WireGuard config lines
-      ansible.builtin.set_fact:
-        # yamllint disable-line rule:line-length
-        wireguard_config_lines: "{{ wg_config_content.content | b64decode | split('\n') }}"
-    - name: Gather WireGuard config sections
-      ansible.builtin.include_tasks:
-        file: wireguard/gather_wireguard_config_sections.yml
-        apply:
-          no_log: true
-      vars:
-        wireguard_config_line: "{{ item }}"
-      loop: "{{ wireguard_config_lines }}"
-      loop_control:
-        extended: true
+- name: Parse saved WireGuard interface and peers
+  ansible.builtin.set_fact:
+    wg_saved_config: >-
+      {{ (wg_config_content.content | default('') | b64decode)
+      | parse_wireguard_config }}
+  no_log: true
+- name: Expose saved WireGuard interface to the server setup
+  ansible.builtin.set_fact:
+    wg_interface: "{{ wg_saved_config.interface }}"
+  no_log: true
