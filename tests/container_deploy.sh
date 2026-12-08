@@ -40,7 +40,8 @@
 # prints lines that start with "##### progress: " at every poll. tests/
 # ci_log_to_json.py turns every "##### " line into an event, so they are at the
 # top of the events of test-container.json, after the masking of
-# tests/mask_log.sh.
+# tests/mask_log.sh. A line "##### name: FAILED ..." (a failed check) is also
+# in the summary at the top of the JSON file.
 set -Eeuo pipefail
 
 mode="${1:-full}"
@@ -310,9 +311,13 @@ show_view() {
 	done <<<"$2"
 }
 
+# A failed check names itself and the status that dig got, so that the summary
+# of the JSON log shows it
 expect() {
+	local got
+	got="$(grep -o 'status: [A-Z]*' <<<"$2" | head -n 1 || true)"
 	if ! grep -Eq -- "$3" <<<"$2"; then
-		echo "##### dns-views: FAILED $1: expected $3" >&2
+		echo "##### dns-views: FAILED $1: expected $3, got: ${got:-no status}" >&2
 		return 1
 	fi
 	echo "##### dns-views: ok $1"
@@ -358,11 +363,10 @@ check_view_set() {
 # the loopback of the container (a LAN address, an address that is in no
 # private range, and the same two for IPv6; the second pair only when the
 # network has IPv6) and asks DNSDist on the address of the container. Before
-# the views, three lines show the SOA of an ACME challenge name from the
-# authoritative server, the recursor and DNSDist: the path that lego uses
-# (--dns.resolvers is the address of the server), where the ACME and container
-# jobs got SERVFAIL. They only print, so that the top of the log shows which
-# hop fails.
+# the views, three checks look up the SOA of an ACME challenge name from the
+# authoritative server, the recursor and DNSDist, in that order: the path that
+# lego uses (--dns.resolvers is the address of the server), where the ACME and
+# container jobs got SERVFAIL. The first of them that fails names the hop.
 check_dns_views() {
 	local out addr port
 	docker exec "${name}" dnf -y -q install bind-utils
@@ -376,6 +380,8 @@ check_dns_views() {
 				+tries=1 +noall +comments +answer +authority SOA \
 				"_acme-challenge.${domain}" 2>&1 || true)"
 			show_view "SOA of the ACME name from ${addr} port ${port}" "${out}"
+			expect "the SOA of the ACME name from ${addr} port ${port}" \
+				"${out}" 'status: (NOERROR|NXDOMAIN)'
 		done
 	docker exec "${name}" ip addr add 10.99.0.7/32 dev lo
 	docker exec "${name}" ip addr add 198.51.100.7/32 dev lo
