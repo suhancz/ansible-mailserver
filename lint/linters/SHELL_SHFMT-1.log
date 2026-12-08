@@ -1,7 +1,49 @@
-command: shfmt --apply-ignore --diff /github/workspace/docker/mailserver-converge.sh /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/files/systemd/mailserver-notify-failure.sh /github/workspace/files/postfix/postfix-daily-report.sh /github/workspace/install.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2 /github/workspace/tests/container_deploy.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/publish_ci_log.sh /github/workspace/tests/manticore-dropin.sh
-exit: 0
+command: shfmt --apply-ignore --diff /github/workspace/docker/mailserver-converge.sh /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/files/systemd/mailserver-notify-failure.sh /github/workspace/files/postfix/postfix-daily-report.sh /github/workspace/install.sh /github/workspace/templates/wireguard/remove-nat-routing.sh.j2 /github/workspace/templates/systemd/certificate-renewal.sh.j2 /github/workspace/tests/container_deploy.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/tests/manticore-dropin.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/publish_ci_log.sh
+exit: 1
 
 === stdout ===
+diff /github/workspace/templates/systemd/certificate-renewal.sh.j2.orig /github/workspace/templates/systemd/certificate-renewal.sh.j2
+--- /github/workspace/templates/systemd/certificate-renewal.sh.j2.orig
++++ /github/workspace/templates/systemd/certificate-renewal.sh.j2
+@@ -8,22 +8,22 @@
+ failed=0
+ 
+ renew_cert() {
+-  local hook="$1"
+-  shift
+-  local domains=()
+-  local name
+-  for name in "$@"; do
+-    domains+=(-d "${name}")
+-  done
+-  local hook_args=()
+-  if [ -n "${hook}" ]; then
+-    hook_args=("--renew-hook=${hook}")
+-  fi
+-  /usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
+-    --dns.resolvers {{ ansible_default_ipv4.address }} \
+-    --email ssl@{{ mailserver_domain }} --dns pdns "${domains[@]}" \
+-    --server {{ acme_directory }} --path /etc/letsencrypt --pem \
+-    renew --days 90 --must-staple "${hook_args[@]}" || failed=1
++	local hook="$1"
++	shift
++	local domains=()
++	local name
++	for name in "$@"; do
++		domains+=(-d "${name}")
++	done
++	local hook_args=()
++	if [ -n "${hook}" ]; then
++		hook_args=("--renew-hook=${hook}")
++	fi
++	/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
++		--dns.resolvers {{ ansible_default_ipv4.address }} \
++		--email ssl@{{ mailserver_domain }} --dns pdns "${domains[@]}" \
++		--server {{ acme_directory }} --path /etc/letsencrypt --pem \
++		renew --days 90 --must-staple "${hook_args[@]}" || failed=1
+ }
+ 
+ {% for cert in lego_certificates %}
 
 === stderr ===
 
