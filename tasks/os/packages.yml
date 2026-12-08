@@ -167,9 +167,11 @@
     create: yes
 # yamllint enable rule:line-length
 - name: Enable PowerTools
-  ansible.builtin.command: dnf config-manager --set-enable powertools
-  register: enable_powertools
-  changed_when: enable_powertools.rc == 0
+  community.general.dnf_config_manager:
+    name: powertools
+    state: enabled
+# The commands below have no Ansible module: ansible.builtin.dnf installs the
+# packages of a module stream, it does not only enable or reset it.
 - name: Enable the go-toolset DNF module
   ansible.builtin.command: dnf module enable go-toolset -y
   register: enable_go_toolset
