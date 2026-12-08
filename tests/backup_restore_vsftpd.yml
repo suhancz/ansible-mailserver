@@ -5,9 +5,11 @@
 # up with the step of the role that runs before a deploy, a deploy is simulated
 # (a file is deleted and the configuration is changed) and the restore of the
 # role brings the files of the user back, with their owner, and keeps the
-# configuration as the deploy wrote it. The checks read the files on the target
-# (not with a lookup, which reads on the machine that runs Ansible), so the
-# test also works over ssh. Never run this on a real server. Run it as root:
+# configuration as the deploy wrote it. The backup timer must be stopped while
+# vsftpd is offline (a timer that fires starts it again) and running again after
+# the restore. The checks read the files on the target (not with a lookup,
+# which reads on the machine that runs Ansible), so the test also works over
+# ssh. Never run this on a real server. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local \
 #     tests/backup_restore_vsftpd.yml
@@ -77,6 +79,12 @@
       changed_when: false
       failed_when: false
       register: vsftpd_after_backup
+    - name: Look for the state of the backup timer after the backup
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: systemctl is-active vsftpd-backup.timer # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: vsftpd_timer_after_backup
     - name: Check the backup of the FTP server
       ansible.builtin.assert:
         that:
@@ -87,6 +95,7 @@
           - "'home/bob/ftp/files/hello.txt' in vsftpd_listing.stdout_lines"
           - "'etc/vsftpd/vsftpd.conf' in vsftpd_listing.stdout_lines"
           - vsftpd_after_backup.stdout != 'active'
+          - vsftpd_timer_after_backup.stdout != 'active'
     - name: Simulate the deploy, change the configuration
       ansible.builtin.lineinfile:
         path: /etc/vsftpd/vsftpd.conf
@@ -117,6 +126,12 @@
       changed_when: false
       failed_when: false
       register: vsftpd_after_restore
+    - name: Look for the state of the backup timer after the restore
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: systemctl is-active vsftpd-backup.timer # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: vsftpd_timer_after_restore
     - name: Check the restored data
       ansible.builtin.assert:
         that:
@@ -128,3 +143,4 @@
             '# written by the deploy' in
             (vsftpd_config.content | b64decode)
           - vsftpd_after_restore.stdout == 'active'
+          - vsftpd_timer_after_restore.stdout == 'active'

@@ -4,10 +4,12 @@
 # .github/workflows/tests.yml; the job installs the packages). The data is backed
 # up with the step of the role that runs before a deploy, a deploy is simulated
 # (a row is deleted and another written, a table is added) and the restore of
-# the role brings the data of the backup back. The checks read the files on the
-# target (not with a lookup, which reads on the machine that runs Ansible), so
-# the test also works over ssh. Never run this on a real server: it replaces
-# /var/lib/mysql. Run it as root:
+# the role brings the data of the backup back. The backup timer must be stopped
+# while MariaDB is offline (a timer that fires starts it again) and running
+# again after the restore. The checks read the files on the target (not with a
+# lookup, which reads on the machine that runs Ansible), so the test also works
+# over ssh. Never run this on a real server: it replaces /var/lib/mysql. Run it
+# as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local \
 #     tests/backup_restore_mariadb.yml
@@ -63,6 +65,12 @@
       changed_when: false
       failed_when: false
       register: mariadb_after_backup
+    - name: Look for the state of the backup timer after the backup
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: systemctl is-active mariadb-backup.timer # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: mariadb_timer_after_backup
     - name: Check the backup of MariaDB
       ansible.builtin.assert:
         that:
@@ -77,6 +85,7 @@
             mariabackup_password not in
             (mariadb_backup_unit.content | b64decode)
           - mariadb_after_backup.stdout != 'active'
+          - mariadb_timer_after_backup.stdout != 'active'
     - name: Start MariaDB again for the simulated deploy
       ansible.builtin.systemd_service:
         name: mariadb
@@ -107,6 +116,12 @@
       changed_when: false
       failed_when: false
       register: mariadb_after_restore
+    - name: Look for the state of the backup timer after the restore
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: systemctl is-active mariadb-backup.timer # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      register: mariadb_timer_after_restore
     - name: Check the restored data
       ansible.builtin.assert:
         that:
@@ -114,3 +129,4 @@
           - mariadb_rows.stdout_lines == ['1:before the deploy']
           - mariadb_tables.stdout_lines == ['t']
           - mariadb_after_restore.stdout == 'active'
+          - mariadb_timer_after_restore.stdout == 'active'

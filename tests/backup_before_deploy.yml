@@ -6,11 +6,11 @@
 # Four cases run in this order: a machine without any of the services (nothing
 # happens), a machine with the data of services but without their units
 # (nothing happens: the backup services require the units), a machine with the
-# services (every service is backed up, the units are stopped, no
-# *_backup_path variable is set) and a failing backup (the run stops before any
-# service is stopped). MariaDB and LDAP are not covered here (they need real
-# servers). Never run this on a real server: it writes to /etc and /var. Run it
-# as root:
+# services (every service is backed up, the units and their backup timers are
+# stopped, no *_backup_path variable is set) and a failing backup (the run
+# stops before any service or timer is stopped). MariaDB and LDAP are not
+# covered here (they need real servers; their own tests check their timers).
+# Never run this on a real server: it writes to /etc and /var. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local tests/backup_before_deploy.yml
 - name: Back up and stop the existing services before the changes
@@ -189,6 +189,22 @@
       loop: "{{ units_after.results }}"
       loop_control:
         label: "{{ item.item }}"
+    - name: Look for the state of the backup timers
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}-backup.timer" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ sample_files.keys() | list }}"
+      register: timers_after
+    - name: Check that the backup timers are stopped
+      ansible.builtin.assert:
+        that:
+          - item.stdout != 'active'
+        fail_msg: >-
+          The timer of {{ item.item }} is {{ item.stdout }} after the step
+      loop: "{{ timers_after.results }}"
+      loop_control:
+        label: "{{ item.item }}"
     - name: Check that no variable of the restore block was set
       ansible.builtin.assert:
         that:
@@ -234,5 +250,21 @@
           - step_stopped
           - item.stdout == 'active'
       loop: "{{ units_failed.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Look for the state of the backup timers after the failure
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}-backup.timer" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ sample_files.keys() | list }}"
+      register: timers_failed
+    - name: Check that the run stopped before any timer was stopped
+      ansible.builtin.assert:
+        that:
+          - item.stdout == 'active'
+        fail_msg: >-
+          The timer of {{ item.item }} is {{ item.stdout }} after the failure
+      loop: "{{ timers_failed.results }}"
       loop_control:
         label: "{{ item.item }}"
