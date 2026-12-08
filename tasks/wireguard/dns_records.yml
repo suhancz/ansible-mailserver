@@ -33,7 +33,8 @@
   tags:
     - wireguard
     - poweradmin
-  ansible.builtin.import_tasks: dns/add_dns_record.yml
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  when: ansible_default_ipv6.address is defined
   vars:
     record:
       zone: "vpn.{{ mailserver_domain }}"
