@@ -4,8 +4,9 @@
 # firewall lets DNS through, the pending handlers have run (the restarts of
 # the recursor and DNSDist are handlers, and handlers run at the end of the
 # play, after lego), the three DNS services run and answer, and DNSDist finds
-# the nameservers of the names that lego asks for. Only Ansible modules. The
-# module nameserver_info runs on the target and needs dnspython, which
+# the nameservers of the names that lego asks for. Only Ansible modules, except
+# the diagnosis of a failed lookup at the end of this file. The module
+# nameserver_info runs on the target and needs dnspython, which
 # tasks/os/python.yml installs.
 - name: Open the firewall for DNS
   ansible.builtin.import_tasks: security/firewall.yml
@@ -69,19 +70,86 @@
 # lego asks the resolver with the address of the server for the zone of every
 # _acme-challenge name (--dns.resolvers in tasks/security/ssl.yml); the module
 # finds the nameservers of these names the same way, through DNSDist
-- name: Look up the nameservers of the ACME names through DNSDist
-  community.dns.nameserver_info:
-    name: >-
-      {{ ([mailserver_domain, 'dyndns.' ~ mailserver_domain,
-      'vpn.' ~ mailserver_domain] + custom_domains) |
-      map('regex_replace', '^', '_acme-challenge.') | list }}
-    server:
-      - "{{ ansible_default_ipv4.address }}"
-    servfail_retries: 3
-  register: acme_nameservers
-  until: acme_nameservers is succeeded
-  retries: 10
-  delay: 6
+- name: Find the nameservers of the ACME names
+  block:
+    - name: Look up the nameservers of the ACME names through DNSDist
+      community.dns.nameserver_info:
+        name: >-
+          {{ ([mailserver_domain, 'dyndns.' ~ mailserver_domain,
+          'vpn.' ~ mailserver_domain] + custom_domains) |
+          map('regex_replace', '^', '_acme-challenge.') | list }}
+        server:
+          - "{{ ansible_default_ipv4.address }}"
+        servfail_retries: 3
+      register: acme_nameservers
+      until: acme_nameservers is succeeded
+      retries: 10
+      delay: 6
+  rescue:
+    # The diagnosis: ask every hop for the status of its answer, so that the
+    # first hop that fails is known. dig has no Ansible module; these tasks
+    # run only when the lookup above failed.
+    - name: Ask every hop for the status of its answer
+      ansible.builtin.command: >-
+        dig +time=3 +tries=1 +noall +comments @{{ item.server }}
+        -p {{ item.port }} {{ item.type }} {{ item.name }}
+      loop:
+        - server: 127.0.0.1
+          port: 5300
+          type: SOA
+          name: "{{ mailserver_domain }}"
+        - server: 127.0.0.1
+          port: 5300
+          type: NS
+          name: "_acme-challenge.{{ mailserver_domain }}"
+        - server: 127.0.0.1
+          port: 5301
+          type: SOA
+          name: "{{ mailserver_domain }}"
+        - server: 127.0.0.1
+          port: 5301
+          type: NS
+          name: "_acme-challenge.{{ mailserver_domain }}"
+        - server: 127.0.0.1
+          port: 5301
+          type: A
+          name: a.root-servers.net
+        - server: "{{ ansible_default_ipv4.address }}"
+          port: 53
+          type: SOA
+          name: "{{ mailserver_domain }}"
+        - server: "{{ ansible_default_ipv4.address }}"
+          port: 53
+          type: NS
+          name: "_acme-challenge.{{ mailserver_domain }}"
+      register: dns_hops
+      changed_when: false
+      failed_when: false
+    - name: Show the status of every hop
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item.server }}:{{ item.item.port }}
+          {{ item.item.type }} {{ item.item.name }}:
+          {{ item.stdout_lines | default([]) | select('search', 'status:')
+          | list }} {{ item.stderr | default('') }}
+      loop: "{{ dns_hops.results }}"
+      loop_control:
+        label: "{{ item.item.server }}:{{ item.item.port }}"
+    - name: Read the journals of the DNS services
+      ansible.builtin.command: >-
+        journalctl --no-pager -n 60 -u dnsdist -u pdns-recursor -u pdns
+      register: dns_journal
+      changed_when: false
+      failed_when: false
+    - name: Show the journals of the DNS services
+      ansible.builtin.debug:
+        msg: "{{ dns_journal.stdout_lines | default([]) }}"
+    - name: Stop because DNSDist did not find the nameservers
+      ansible.builtin.fail:
+        msg: >-
+          The nameservers of the ACME names were not found. The status of
+          every hop and the journals are in the output above. Message of the
+          lookup: {{ ansible_failed_result.msg | default('') }}
 - name: Check that DNSDist found nameservers for every ACME name
   ansible.builtin.assert:
     that:

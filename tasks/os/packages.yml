@@ -368,16 +368,37 @@
     state: latest # noqa package-latest I do prefer fresh stuff ;)
 # The Kolab repository builds php-kolabformat for another PHP version, so it
 # may not install on php:remi-7.4. mrak runs without it too. Missing is only
-# a warning.
+# a warning. When dnf cannot install it, the rescue prints the message of dnf
+# (it names the conflict) and the builds that the repositories offer, so that
+# the cause can be read from the log.
 - name: Install the Kolab PHP extension
   tags:
     - always
-  ansible.builtin.dnf:
-    name: >-
+  vars:
+    kolab_php_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/kolab-php.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    skip_broken: yes
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+  block:
+    - name: Install the Kolab PHP extension packages
+      ansible.builtin.dnf:
+        name: "{{ kolab_php_names }}"
+        state: latest # noqa package-latest I do prefer fresh stuff ;)
+  rescue:
+    - name: List the builds of the Kolab PHP extension that are offered
+      ansible.builtin.dnf:
+        list: "{{ item }}"
+      loop: "{{ kolab_php_names }}"
+      register: kolab_php_offered
+      failed_when: false
+    - name: Show why the Kolab PHP extension could not be installed
+      ansible.builtin.debug:
+        msg: >-
+          dnf said: {{ ansible_failed_result.msg | default('') }}. Offered
+          builds (name, version, repository): {{
+          kolab_php_offered.results | default([]) |
+          selectattr('results', 'defined') | map(attribute='results') |
+          flatten | map('community.general.json_query',
+          '[name, version, repo]') | list }}
 # One read of the installed RPMs serves the checks below (the Kolab PHP
 # extension and the EL7 leftovers), so it comes after the DNF tasks above
 - name: Gather the installed packages
