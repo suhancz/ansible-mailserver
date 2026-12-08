@@ -285,13 +285,19 @@
   no_log: true
   loop: "{{ wg_configs.keys() | list }}"
   when: item != "server"
+# qrencode reads the file itself (-r), so no shell and no pipe are needed
 - name: Generate QR codes
-  ansible.builtin.shell: >-
-    set -o pipefail && cat {{ user_home[wg_configs[item]['owner']]
-    }}/public_html/.vpn/{{ item }}/wg0.conf | qrencode -o {{
-    user_home[wg_configs[item]['owner']] }}/public_html/.vpn/{{ item }}/wg0.png
-  args:
-    executable: /usr/bin/bash
+  ansible.builtin.command:
+    argv:
+      - qrencode
+      - -r
+      - >-
+        {{ user_home[wg_configs[item]['owner']] }}/public_html/.vpn/{{ item
+        }}/wg0.conf
+      - -o
+      - >-
+        {{ user_home[wg_configs[item]['owner']] }}/public_html/.vpn/{{ item
+        }}/wg0.png
   loop: "{{ wg_configs.keys() | list }}"
   when: item != "server"
   register: generate_vpn_qr_codes
@@ -373,7 +379,7 @@
       {% for dynamic_host_name in wg_configs.keys() | list %}
       {% if dynamic_host_name != "server" %}
         Require forward-dns {{ dynamic_host_name }}.dyndns.{{ mailserver_domain }}
-        Require forward-dns {{ dynamic_host_name }}.{{ mailserver_admin_user }}.dyndns.{{ mailserver_domain }}
+        Require forward-dns {{ dynamic_host_name }}.{{ wg_configs[dynamic_host_name]['owner'] | default(mailserver_admin_user) }}.dyndns.{{ mailserver_domain }}
       {% endif %}
       {% endfor %}
       </RequireAny>
