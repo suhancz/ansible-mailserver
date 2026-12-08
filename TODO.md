@@ -6,9 +6,9 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 79, in progress 24, to do 85 (188 in total)
+- Items: done 79, in progress 25, to do 85 (189 in total)
 - Categories: done 1, in progress 9, not started 1
-- 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the other category lines were not recounted.
+- 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the role line (3 in progress) was recounted from `todo/role.md`; the other category lines were not recounted.
 
 ## Goal
 
@@ -25,6 +25,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - CI timeout (2026-12-01): the `tests.yml` job limits (10, 20 and 5 min) are closed by the owner without a run that shows the cutoff; the manual smoke test was removed unrun (edee83b); see [ci](todo/ci.md).
 - Kolab-native (2026-12-01): top priority of the owner; a first inventory of custom code with possible native equivalents is in [kolab-native](todo/kolab-native.md); it is partial and its native candidates are not checked on Kolab 16.
 - Container (2026-12-02): the `Dockerfile`, `docker/`, `docker-compose.yml` and the [container docs](docs/container.md) exist (130eb3c). The job `container` in `tests.yml` tests them; it is not blocking (`continue-on-error: true`) and must be made blocking before the merge of PR #65; see [ci](todo/ci.md). 2026-12-08: the recursor package (5.5.0 alpha) reads `recursor.conf` as YAML; the role writes it as YAML since 2cd508c and 931877a (variables in `defaults/main.yml`, `copy` and `to_nice_yaml`, quick test `recursor-config`); afe592b adds the DNSDist split by source address with IPv6 and its test in the `recursor` mode. d8a12a6, read: the recursor starts; the ACME test and the container job fail at `lego` with `SERVFAIL` for the `_acme-challenge` names from DNSDist, and the failing hop is not known. 25f4ae9 makes the role wait for the DNS services (firewall, handlers, ports, PowerDNS API, DNSDist lookup, dnspython) before `lego`; 1cade415 and b5469755 make the three hops checks and put a failed check into the summary of the JSON log. Not yet read: the logs of these commits; the quick test `dns-ready` failed on 25f4ae9 with a cause that is not known. The lint job failed in Checkov (`CKV2_ANSIBLE_1`) on the PowerDNS API check of `wait_for_dns.yml`, a plain HTTP URL on the loopback; an inline `checkov:skip` comment on that task is the fix (owner), not yet shown green. Idempotent record changes (dd0a66e) are unverified in a real zone; the open findings are in [ci](todo/ci.md).
+- HTTPS redirects (2026-12-08, owner): the redirects from HTTP to HTTPS are forced only after the role has confirmed that HTTPS works (certificate files, the certificate Apache serves for every name, an HTTPS answer, then the redirect itself); the state is kept in `/etc/httpd/https-confirmed`; loopback requests are never redirected. Written, not run: the quick test `https-gate` is static, and no CI run of the role has shown the check pass; see [role](todo/role.md).
 
 ## Categories
 
@@ -58,7 +59,7 @@ State in progress, done 4, in progress 0, to do 12:
 State in progress, done 13, in progress 0, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
-State in progress, done 1, in progress 2, to do 3:
+State in progress, done 1, in progress 3, to do 3 (recounted 2026-12-08):
 [role: items from the start](todo/role.md)
 
 ## Decisions of the owner
@@ -91,6 +92,7 @@ State in progress, done 1, in progress 2, to do 3:
 - 2026-12-08: Ansible-native modules instead of commands wherever a module exists; tests are as atomic as possible; every test logs masked JSON ([ci](todo/ci.md))
 - 2026-12-08: ansible-lint (`command-instead-of-module`) is the check for the commands that it knows; `tests/native_modules.yml` covers only what lint does not know, no separate check for `systemctl`; the stale text logs of `ci-results` are deleted once by hand, no automation ([ci](todo/ci.md))
 - 2026-12-08: a linter exception is made inline on the task where the linter supports it, not for the whole repository; the Checkov `CKV2_ANSIBLE_1` skip of the PowerDNS API check is inline in `tasks/dns/wait_for_dns.yml` ([ci](todo/ci.md))
+- 2026-12-08: HTTP is redirected to HTTPS only when the certificates exist and HTTPS is confirmed to work, and the role tests that itself; an exception for plain HTTP is added only where an externally facing API needs it (none found so far); local tooling uses HTTPS where the redirect is set ([role](todo/role.md))
 
 ## Open decisions
 
@@ -121,6 +123,8 @@ Likely bugs:
 - `tasks/security/fail2ban.yml` has two tasks with the same name, `Enable fail2ban jails`; the first one sets `ignoreip` (read 2026-12-08, not changed)
 - `tasks/security/ssl.yml` writes the LEGO variables to `/root/.profile` (or `ansible_env.HOME`) with `lineinfile`, including the PowerDNS API key in clear text, mode `u=rw,go=` (read 2026-12-08; the same key is in `lego.env`)
 - `tasks/httpd/webdav.yml` gives the group `apache` read access to `/etc/shadow` (`ug=r`, task `Allow Apache read /etc/shadow`), so the web server can read every password hash, for the PAM authentication of WebDAV (read 2026-12-08, not changed)
+- `templates/httpd/kolab.conf.j2`, `kolab-le-ssl.conf.j2`, `webdav.conf.j2` and `webdav-le-ssl.conf.j2`: `ServerAlias` uses `custom_domains | join(' kolab.')`, which puts the prefix only between the items, so the first custom domain is an alias without the prefix (it can take over that domain from the main vhost) and `kolab.<first custom domain>` is missing (found 2026-12-08, not fixed)
+- `templates/httpd/wildcard-le-ssl.conf.j2`: the catch-all HTTPS vhost redirects every unknown name to a video link (seen 2026-12-08, not changed)
 
 Secrets and security:
 
@@ -151,4 +155,4 @@ Leftovers and checks:
 
 ## Resume prompt
 
-In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the quick test `dns-ready` (it failed on 25f4ae9), then `test-pdns-recursor.json` (the summary lists a failed `dns-views` check; the three `SOA of the ACME name` lines name the failing hop), then the ACME test and the container job, then the backup tests (they run the changed `backup_before_deploy.yml`), then the SSH twins; check that the Checkov failure on `wait_for_dns.yml` is gone from the lint run (if the inline skip is ignored, move it to `.github/linters/.checkov.yaml`). The JSON logs show only the first 25 KB through the connector; the part after it is not readable. The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. For the Ansible-native review, read the 25 task files not yet read (see the findings), one at a time, and convert only what a module replaces safely. Do not call backups working until a backup and restore ran in CI.
+In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the quick test `dns-ready` (it failed on 25f4ae9), then `test-pdns-recursor.json` (the summary lists a failed `dns-views` check; the three `SOA of the ACME name` lines name the failing hop), then the ACME test and the container job, then the backup tests (they run the changed `backup_before_deploy.yml`), then the SSH twins; check that the Checkov failure on `wait_for_dns.yml` is gone from the lint run (if the inline skip is ignored, move it to `.github/linters/.checkov.yaml`). Then check the HTTPS gate in the ACME or container log: the tasks of `tasks/httpd/force_https.yml` must pass, the redirect must answer 301, and a warning from the task that lists plain HTTP URLs of this server names the Kolab files that need HTTPS. The JSON logs show only the first 25 KB through the connector; the part after it is not readable. The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. For the Ansible-native review, read the 25 task files not yet read (see the findings), one at a time, and convert only what a module replaces safely. Do not call backups working until a backup and restore ran in CI.

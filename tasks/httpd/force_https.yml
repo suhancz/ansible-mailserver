@@ -1,0 +1,177 @@
+---
+# Run at the end of tasks/main.yml, after every web config is rendered. The
+# redirects from HTTP to HTTPS are forced only when the role has confirmed
+# that HTTPS works: the certificate files exist, Apache serves for every name
+# a certificate that is valid, covers the name and is the one on disk, and
+# answers over HTTPS. Until then, and when a later run fails the check, the
+# port 80 vhosts have no redirect, so a broken certificate does not lock the
+# users out. The result is kept in /etc/httpd/https-confirmed, which
+# tasks/main.yml reads at the start, so a run with the same result changes
+# nothing. Requests from the loopback are never redirected, so local tools
+# that call this server over plain HTTP keep working. Only Ansible modules.
+- name: Apply the pending handlers so that Apache serves the HTTPS vhosts
+  ansible.builtin.meta: flush_handlers
+- name: Define the names that Apache serves over HTTPS
+  vars:
+    https_domains: "{{ [mailserver_domain] + custom_domains }}"
+  ansible.builtin.set_fact:
+    https_names: >-
+      {{ [mailserver_hostname ~ '.' ~ mailserver_domain] + https_domains
+      + (https_domains | map('regex_replace', '^', 'kolab.') | list)
+      + (https_domains | map('regex_replace', '^', 'autodiscover.') | list)
+      + (https_domains | map('regex_replace', '^', 'webdav.') | list)
+      + (['vpn', 'dyndns', 'clientip', 'poweradmin.vpn']
+      | map('regex_replace', '$', '.' ~ mailserver_domain) | list) }}
+- name: Check that HTTPS works
+  block:
+    - name: Look for the certificate files
+      ansible.builtin.stat:
+        path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.{{ item }}"
+      loop:
+        - pem
+        - key
+      register: https_files
+    - name: Check that the certificate files exist
+      ansible.builtin.assert:
+        that:
+          - https_files.results | selectattr('stat.exists') | list | length == 2
+        quiet: true
+    - name: Read the certificate that Apache serves for every name
+      community.crypto.get_certificate:
+        host: 127.0.0.1
+        port: 443
+        server_name: "{{ item }}"
+      loop: "{{ https_names }}"
+      register: https_served
+    - name: Read the data of the certificates that Apache serves
+      community.crypto.x509_certificate_info:
+        content: "{{ item.cert }}"
+      loop: "{{ https_served.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      register: https_served_info
+    - name: Read the data of the certificate on disk
+      community.crypto.x509_certificate_info:
+        path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+      register: https_file_info
+    - name: Check the served certificates against the names and the disk
+      ansible.builtin.assert:
+        that:
+          - not item.expired
+          - >-
+            ('DNS:' ~ item.item.item) in item.subject_alt_name or
+            ('DNS:*.' ~ item.item.item.split('.', 1)[1]) in
+            item.subject_alt_name
+          - item.serial_number == https_file_info.serial_number
+        quiet: true
+      loop: "{{ https_served_info.results }}"
+      loop_control:
+        label: "{{ item.item.item }}"
+    - name: Ask Apache over HTTPS for the first page of every name
+      # checkov:skip=CKV_ANSIBLE_1:The request goes to the loopback with the
+      # name in the Host header; the certificate is checked above
+      ansible.builtin.uri:
+        url: https://127.0.0.1/
+        headers:
+          Host: "{{ item }}"
+        validate_certs: false
+        follow_redirects: none
+        status_code: [200, 301, 302, 303, 307, 308, 401, 403, 404]
+      loop: "{{ https_names }}"
+    - name: Note that HTTPS works
+      ansible.builtin.set_fact:
+        https_confirmed: true
+  rescue:
+    - name: Note that HTTPS is not confirmed
+      ansible.builtin.set_fact:
+        https_confirmed: false
+    - name: Warn that the redirects to HTTPS are not forced
+      ansible.builtin.debug:
+        msg: >-
+          HTTPS is not confirmed, so HTTP is not redirected to HTTPS. Failed
+          task: {{ ansible_failed_task.name | default('') }}. Message: {{
+          ansible_failed_result.msg | default('') }}
+- name: Render the port 80 vhosts for the confirmed state
+  ansible.builtin.include_tasks: httpd/render_http_vhosts.yml
+  vars:
+    httpd_force_https: "{{ https_confirmed }}"
+- name: Remember that HTTPS was confirmed
+  ansible.builtin.copy:
+    content: "HTTPS was confirmed by the role\n"
+    dest: /etc/httpd/https-confirmed
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  when: https_confirmed | bool
+- name: Forget that HTTPS was confirmed
+  ansible.builtin.file:
+    path: /etc/httpd/https-confirmed
+    state: absent
+  when: not (https_confirmed | bool)
+- name: Apply the new port 80 vhosts
+  ansible.builtin.meta: flush_handlers
+- name: Check that the redirect works
+  when: https_confirmed | bool
+  block:
+    - name: Ask Apache over HTTP through the address of the server
+      # checkov:skip=CKV2_ANSIBLE_1:The point of the request is the redirect
+      ansible.builtin.uri:
+        url: "http://{{ ansible_default_ipv4.address }}/"
+        headers:
+          Host: "{{ mailserver_hostname }}.{{ mailserver_domain }}"
+        follow_redirects: none
+        status_code: 301
+      register: https_redirect
+    - name: Check that the redirect leads to HTTPS
+      ansible.builtin.assert:
+        that:
+          - https_redirect.location is match('https://')
+        quiet: true
+  rescue:
+    - name: Go back to plain HTTP
+      ansible.builtin.include_tasks: httpd/render_http_vhosts.yml
+      vars:
+        httpd_force_https: false
+    - name: Forget that HTTPS was confirmed after the failed redirect
+      ansible.builtin.file:
+        path: /etc/httpd/https-confirmed
+        state: absent
+    - name: Apply the vhosts without the redirect
+      ansible.builtin.meta: flush_handlers
+    - name: Note that the redirect failed
+      ansible.builtin.set_fact:
+        https_confirmed: false
+    - name: Warn that the redirect did not work
+      ansible.builtin.debug:
+        msg: >-
+          The redirect from HTTP to HTTPS did not work and was taken out. Failed
+          task: {{ ansible_failed_task.name | default('') }}.
+- name: Keep the state for the rest of the run
+  ansible.builtin.set_fact:
+    httpd_force_https: "{{ https_confirmed }}"
+- name: Look for plain HTTP URLs of this server in the Kolab configuration
+  vars:
+    http_url_hosts: >-
+      {{ ['localhost', '127.0.0.1', mailserver_hostname ~ '.' ~
+      mailserver_domain, 'kolab.' ~ mailserver_domain] | map('replace', '.',
+      '[.]') | join('|') }}
+  ansible.builtin.find:
+    paths:
+      - /etc/roundcubemail
+      - /etc/kolab
+      - /usr/share/kolab-syncroton/config
+      - /usr/share/kolab-freebusy/config
+    patterns:
+      - "*.php"
+      - "*.conf"
+      - "*.ini"
+    contains: "http://({{ http_url_hosts }})"
+    recurse: true
+  register: kolab_http_urls
+- name: Report plain HTTP URLs of this server in the Kolab configuration
+  ansible.builtin.debug:
+    msg: >-
+      These files call this server over plain HTTP: {{
+      kolab_http_urls.files | map(attribute='path') | list }}. Requests from
+      the loopback are not redirected; other names are.
+  when: kolab_http_urls.files | length > 0
