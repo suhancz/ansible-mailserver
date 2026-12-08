@@ -1,6 +1,19 @@
 ---
+# Adds or updates one DNS record. It never deletes a value of the zone:
+# - present: nothing to do
+# - missing: add the record
+# - one other value: update it (replace-rrset), unless record.append is set
+# - several other values, or record.append is set: add the record next to them
 - name: Get the absolute name of the DNS record
   ansible.builtin.include_tasks: dns/record_fqdn.yml
+- name: Read the records of the zone
+  ansible.builtin.command: pdnsutil list-zone {{ record.zone }}
+  register: record_zone
+  changed_when: false
+- name: Compare the DNS record with the zone
+  ansible.builtin.include_tasks: dns/record_state.yml
+  vars:
+    zone_lines: "{{ record_zone.stdout_lines }}"
 # The names of the tasks are templates on purpose (noqa name[template]):
 # we need to be informative, even if we deviate from the standards.
 # yamllint disable-line rule:line-length
@@ -9,9 +22,8 @@
     record_content: '"{{ record.content }}"'
 - name: Add DNS record
   when: >-
-    (record.append is defined and record.append) and (record.content not in
-    lookup('community.general.dig', record_fqdn ~ './' ~ record.type) |
-    split(','))
+    record_state != 'present' and ((record.append | default(false) | bool) or
+    record_state in ['missing', 'multiple'])
   block:
     # yamllint disable-line rule:line-length
     - name: Add DNS record {{ record_fqdn }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
@@ -28,8 +40,9 @@
         }} {{ record.ttl | default('3600') }} '{{ record_content }}'
       register: add_record
       changed_when: add_record.rc == 0
-- name: Update or add DNS record
-  when: record.append is not defined or not record.append
+- name: Update DNS record
+  when: >-
+    record_state == 'single' and not (record.append | default(false) | bool)
   block:
     # yamllint disable-line rule:line-length
     - name: Update DNS record {{ record_fqdn }} {{ record.ttl | default("3600") }} IN {{ record.type }} {{ record.content }} # noqa name[template]
@@ -47,6 +60,9 @@
       register: update_record
       changed_when: update_record.rc == 0
 - name: Rectify all zones
+  when: >-
+    (add_record | default({})) is changed or (update_record | default({})) is
+    changed
   ansible.builtin.command: pdnsutil rectify-all-zones
   register: rectify_zones
   changed_when: rectify_zones.rc == 0

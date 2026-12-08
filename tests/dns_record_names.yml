@@ -1,7 +1,9 @@
 ---
 # Absolute names of DNS records (tasks/dns/record_fqdn.yml): pdnsutil of
-# PowerDNS 5 needs them. The job "Quick tests" runs it
-# (.github/workflows/tests-unit.yml).
+# PowerDNS 5 needs them. The second play checks the state of a record against
+# the content of a zone (tasks/dns/record_state.yml): the record tasks add
+# only what is missing and never delete another value. The job "Quick tests"
+# runs the file (.github/workflows/tests-unit.yml).
 - name: Absolute names of DNS records
   hosts: localhost
   gather_facts: false
@@ -63,6 +65,94 @@
             zone: example.test
             name: notexample.test
           expected: notexample.test.example.test
+      loop_control:
+        loop_var: case
+        label: "{{ case.title }}"
+
+- name: State of DNS records in a zone
+  hosts: localhost
+  gather_facts: false
+  vars:
+    zone_lines:
+      - "example.test\t3600\tIN\tSOA\tns.example.test hostmaster.example.test 1 10800 3600 604800 3600"
+      - "example.test\t3600\tIN\tA\t192.0.2.10"
+      - "example.test\t3600\tIN\tMX\t1 testhost.example.test."
+      - "example.test\t3600\tIN\tTXT\t\"v=spf1 mx ~all\""
+      - "www.example.test\t3600\tIN\tA\t192.0.2.20"
+      - "www.example.test\t3600\tIN\tA\t192.0.2.21"
+      - "notwww.example.test\t3600\tIN\tA\t192.0.2.50"
+      - "mail.example.test.\t3600\tIN\tA\t192.0.2.10"
+      - "dkim._domainkey.example.test\t3600\tIN\tTXT\t\"v=DKIM1; k=rsa; \" \"p=ABCdef\""
+  tasks:
+    - name: Check each case
+      ansible.builtin.include_tasks: dns_record_state_case.yml
+      loop:
+        - title: same A value at the apex
+          record: { zone: example.test, type: A, content: 192.0.2.10 }
+          expected: present
+        - title: other A value at the apex
+          record: { zone: example.test, type: A, content: 192.0.2.99 }
+          expected: single
+        - title: no AAAA value at the apex
+          record: { zone: example.test, type: AAAA, content: "fd00::10" }
+          expected: missing
+        - title: same MX value, trailing dot in the zone
+          record:
+            zone: example.test
+            type: MX
+            content: 1 testhost.example.test
+          expected: present
+        - title: same TXT value, quotes in the zone
+          record:
+            zone: example.test
+            type: TXT
+            content: v=spf1 mx ~all
+          expected: present
+        - title: other TXT value
+          record: { zone: example.test, type: TXT, content: v=spf1 -all }
+          expected: single
+        - title: one of two A values
+          record:
+            zone: example.test
+            name: www
+            type: A
+            content: 192.0.2.20
+          expected: present
+        - title: new A value next to two others
+          record:
+            zone: example.test
+            name: www
+            type: A
+            content: 192.0.2.30
+          expected: multiple
+        - title: a name that only ends in the label is another name
+          record:
+            zone: example.test
+            name: www
+            type: A
+            content: 192.0.2.50
+          expected: multiple
+        - title: DKIM value in two quoted parts
+          record:
+            zone: example.test
+            name: dkim._domainkey
+            type: TXT
+            content: v=DKIM1; k=rsa; p=ABCdef
+          expected: present
+        - title: name with a trailing dot in the zone
+          record:
+            zone: example.test
+            name: mail
+            type: A
+            content: 192.0.2.10
+          expected: present
+        - title: other type at the same name
+          record:
+            zone: example.test
+            name: mail
+            type: AAAA
+            content: "fd00::10"
+          expected: missing
       loop_control:
         loop_var: case
         label: "{{ case.title }}"
