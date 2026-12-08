@@ -329,55 +329,38 @@ httpd_pam_deny_users:
 # wireguard.allowed_ips is not set: the VPN pools (all clients and the server,
 # so the clients reach the server and each other), the extra routes, and the
 # Internet without the private ranges, so that a client keeps reaching the
-# devices of its own local network. The private ranges (10.0.0.0/8,
-# 172.16.0.0/12, 192.168.0.0/16; fc00::/7, fe80::/10 and ff00::/8 for IPv6)
-# are not in the lists, the VPN pools are inside them and are listed on their
-# own. The IPv6 Internet is routed only when the server has an IPv6 default
-# route. Set wireguard_internet to no to route only the VPN pools and the extra
-# routes, wireguard_extra_routes for more routes (for example the LAN of the
-# server), or wireguard.allowed_ips to replace the whole list.
+# devices of its own local network. The VPN pools are inside the private
+# ranges and are listed on their own. The Internet is split into prefixes
+# that also leave out the addresses of this server (wireguard_endpoint_ips):
+# wg-quick on Linux protects the endpoint of the tunnel only when AllowedIPs
+# holds 0.0.0.0/0 or ::/0, so a list that covers the public address of the
+# server would send the encrypted packets into the tunnel itself. When the
+# server is behind a NAT and its public address is another one, set
+# wireguard_endpoint_ips to that address. The IPv6 Internet is routed only
+# when the server has an IPv6 default route. Set wireguard_internet to no to
+# route only the VPN pools and the extra routes, wireguard_extra_routes for
+# more routes (for example the LAN of the server), or wireguard.allowed_ips
+# to replace the whole list.
 wireguard_internet: yes
 wireguard_extra_routes: []
-wireguard_internet_ipv4:
-  - 0.0.0.0/5
-  - 8.0.0.0/7
-  - 11.0.0.0/8
-  - 12.0.0.0/6
-  - 16.0.0.0/4
-  - 32.0.0.0/3
-  - 64.0.0.0/2
-  - 128.0.0.0/3
-  - 160.0.0.0/5
-  - 168.0.0.0/6
-  - 172.0.0.0/12
-  - 172.32.0.0/11
-  - 172.64.0.0/10
-  - 172.128.0.0/9
-  - 173.0.0.0/8
-  - 174.0.0.0/7
-  - 176.0.0.0/4
-  - 192.0.0.0/9
-  - 192.128.0.0/11
-  - 192.160.0.0/13
-  - 192.169.0.0/16
-  - 192.170.0.0/15
-  - 192.172.0.0/14
-  - 192.176.0.0/12
-  - 192.192.0.0/10
-  - 193.0.0.0/8
-  - 194.0.0.0/7
-  - 196.0.0.0/6
-  - 200.0.0.0/5
-  - 208.0.0.0/4
-wireguard_internet_ipv6:
-  - "::/1"
-  - "8000::/2"
-  - "c000::/3"
-  - "e000::/4"
-  - "f000::/5"
-  - "f800::/6"
-  - "fe00::/9"
-  - "fec0::/10"
+wireguard_private_ranges:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 224.0.0.0/3
+  - fc00::/7
+  - fe80::/10
+  - ff00::/8
+wireguard_endpoint_ips: >-
+  {{ [ansible_default_ipv4.address ~ '/32'] +
+  ([ansible_default_ipv6.address ~ '/128']
+  if ansible_default_ipv6.address is defined else []) }}
+wireguard_internet_ipv4: >-
+  {{ ['0.0.0.0/0'] | exclude_networks(wireguard_private_ranges +
+  wireguard_endpoint_ips) }}
+wireguard_internet_ipv6: >-
+  {{ ['::/0'] | exclude_networks(wireguard_private_ranges +
+  wireguard_endpoint_ips) }}
 wireguard_client_routes: >-
   {{ [wireguard.ipv4_pool, wireguard.ipv6_pool] + wireguard_extra_routes +
   (wireguard_internet_ipv4 if wireguard_internet | bool else []) +

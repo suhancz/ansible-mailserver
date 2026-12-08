@@ -11,6 +11,8 @@ name: Tests
 #   the rest of the role (not blocking yet)
 # - tests-pdns-recursor.yml: the DNS service of the role in a container, with
 #   the recursor checked alone (not blocking yet)
+# - tests-vpn.yml: the VPN routing in network namespaces on the runner (not
+#   blocking yet)
 # - tests-container.yml: the deployment in a container with Pebble as the ACME
 #   server (not blocking yet)
 # - tests-report.yml, tests-report-container.yml: publish the logs on the
@@ -29,6 +31,7 @@ on: # yamllint disable-line rule:truthy
       - meta/**
       - vars/**
       - collections/**
+      - filter_plugins/**
       - tests/**
       - Dockerfile
       - docker/**
@@ -75,6 +78,13 @@ jobs:
     # not count in the result of all tests (not blocking yet).
     uses: $/.github/workflows/tests-pdns-recursor.yml
 
+  vpn-routing:
+    name: VPN routing test (not blocking yet)
+    # Starts at once, in parallel with the other jobs. The report job waits
+    # for it, so its masked log is published with the others; its result does
+    # not count in the result of all tests (not blocking yet).
+    uses: $/.github/workflows/tests-vpn.yml
+
   container:
     name: Deployment in a container (not blocking yet)
     # The long job. It starts at once, in parallel with the other jobs, and no
@@ -85,15 +95,16 @@ jobs:
   report:
     name: Publish the logs on the ci-results branch
     # Does not wait for the container job. It waits for the ssh job, the ACME
-    # job and the recursor job, which are short, so that their logs are
-    # published too; their results do not count in the result of all tests
-    # (not blocking yet, their logs say what happened).
+    # job, the recursor job and the VPN job, which are short, so that their
+    # logs are published too; their results do not count in the result of all
+    # tests (not blocking yet, their logs say what happened).
     needs:
       - tests
       - systemd
       - systemd-ssh
       - acme
       - pdns-recursor
+      - vpn-routing
     # Pull requests from forks only get a read-only token; a cancelled
     # (superseded) run publishes nothing
     if: >-
