@@ -174,7 +174,7 @@
     - key: smtpd_helo_required
       value: "yes"
     - key: smtpd_helo_restrictions
-      value: >
+      value: >-
         permit_mynetworks
         permit_sasl_authenticated
         check_helo_access hash:/etc/postfix/helo_access
@@ -217,9 +217,11 @@
 - name: Set up HELO access whitelist
   when: helo_access is defined
   block:
+    # The regexp is single quoted: in a double quoted YAML string \b is a
+    # backspace and the line would be added again on every run
     - name: Create HELO access whitelist
       ansible.builtin.lineinfile:
-        regexp: "\b{{ item.key }}\b"
+        regexp: '^{{ item.key | regex_escape }}\s'
         line: "{{ item.key }}    {{ item.value }}"
         path: /etc/postfix/helo_access
         mode: u=rw,og=r
@@ -229,9 +231,11 @@
         backup: yes
         create: yes
       loop: "{{ helo_access }}"
+      register: helo_access_lines
       notify: Restart postfix
     - name: Generate HELO access database
       ansible.builtin.command: postmap /etc/postfix/helo_access
+      when: helo_access_lines is changed
       register: generate_helo_access
       changed_when: generate_helo_access.rc == 0
 # Postfix refuses to run when a hash table of the restrictions is missing.
@@ -255,7 +259,7 @@
   block:
     - name: Create RBL whitelist
       ansible.builtin.lineinfile:
-        regexp: "\b{{ item.key }}\b"
+        regexp: '^{{ item.key | regex_escape }}\s'
         line: "{{ item.key }}    {{ item.value }}"
         path: /etc/postfix/rbl_override
         mode: u=rw,og=r
@@ -265,9 +269,11 @@
         backup: yes
         create: yes
       loop: "{{ rbl_override }}"
+      register: rbl_override_lines
       notify: Restart postfix
     - name: Generate RBL database
       ansible.builtin.command: postmap /etc/postfix/rbl_override
+      when: rbl_override_lines is changed
       register: generate_rbl_override
       changed_when: generate_rbl_override.rc == 0
 - name: Set up an empty RBL whitelist

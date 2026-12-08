@@ -1,0 +1,139 @@
+---
+# Static test of the fixes that the review of the task files found (nothing
+# here runs Apache, Postfix or the tasks). The first play renders the Kolab
+# and WebDAV vhosts with test data and checks the alias lines (every custom
+# domain gets its prefixed alias, none without custom domains for WebDAV) and
+# that the two LDAP directives of the WebDAV vhost are on separate lines. The
+# second play reads task files and checks that the HTTPS config of WebDAV is
+# not world readable, that no task name is used twice in fail2ban.yml, that
+# the Postfix whitelist regexps are not double quoted with a backslash, that
+# the Razor steps have creates:, that the SpamAssassin timer is started and
+# not restarted on every run, and that the MongoDB limit uses pam_limits.
+# Run it from the root of the repository:
+#   ansible-playbook -i localhost, -c local tests/task_review.yml
+- name: Render the Kolab and WebDAV vhosts
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    template_dir: "{{ role_dir }}/templates/httpd"
+    mailserver_hostname: mail
+    mailserver_domain: suhan.cz
+    ldap_admin_password: test-only
+    custom_domains:
+      - example.org
+      - example.net
+  tasks:
+    - name: Check the alias lines with two custom domains
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
+      ansible.builtin.assert:
+        that:
+          - item.alias in conf
+          - conf.count('ServerAlias') == 1
+        quiet: true
+      loop:
+        - t: kolab.conf.j2
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.example.org
+            kolab.example.net autodiscover.example.org
+            autodiscover.example.net
+        - t: kolab-le-ssl.conf.j2
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.example.org
+            kolab.example.net autodiscover.example.org
+            autodiscover.example.net
+        - t: webdav.conf.j2
+          alias: "ServerAlias webdav.example.org webdav.example.net"
+        - t: webdav-le-ssl.conf.j2
+          alias: "ServerAlias webdav.example.org webdav.example.net"
+    - name: Check the alias lines without custom domains
+      vars:
+        custom_domains: []
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
+      ansible.builtin.assert:
+        that:
+          - "('ServerAlias' in conf) == item.has"
+          - >-
+            'ServerAlias autodiscover.suhan.cz\n' in conf or not item.has
+          - "'ServerAlias \n' not in conf"
+        quiet: true
+      loop:
+        - { t: kolab.conf.j2, has: true }
+        - { t: kolab-le-ssl.conf.j2, has: true }
+        - { t: webdav.conf.j2, has: false }
+        - { t: webdav-le-ssl.conf.j2, has: false }
+    - name: Check the LDAP directives of the WebDAV vhost
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~
+          '/webdav-le-ssl.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            conf.splitlines() | select('search', 'AuthLDAPGroupAttributeIsDN')
+            | list | length == 1
+          - >-
+            conf.splitlines() | select('search',
+            'AuthLDAPGroupAttributeIsDN.*AuthLDAPURL') | list | length == 0
+          - >-
+            conf.splitlines() | select('search', 'AuthLDAPURL') | list |
+            length == 1
+        quiet: true
+
+- name: Check the text of the fixed task files
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    backslash: "\\"
+    webdav_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/httpd/webdav.yml') }}
+    fail2ban_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/fail2ban.yml') }}
+    postfix_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mail/postfix.yml') }}
+    spam_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mail/spamassassin.yml') }}
+    mongodb_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/misc/mongodb.yml') }}
+  tasks:
+    - name: Check the WebDAV config modes
+      ansible.builtin.assert:
+        that:
+          - "'mode: u=rw,go=' in webdav_text"
+          - "'item.mode' in webdav_text"
+        quiet: true
+    - name: Check the fail2ban task names
+      ansible.builtin.assert:
+        that:
+          - fail2ban_text.count('- name: Enable fail2ban jails') == 1
+        quiet: true
+    - name: Check the Postfix whitelist tasks
+      ansible.builtin.assert:
+        that:
+          - "('regexp: \"' ~ backslash ~ 'b') not in postfix_text"
+          - "'when: helo_access_lines is changed' in postfix_text"
+          - "'when: rbl_override_lines is changed' in postfix_text"
+          - "'regex_escape' in postfix_text"
+        quiet: true
+    - name: Check the SpamAssassin tasks
+      ansible.builtin.assert:
+        that:
+          - spam_text.count('creates:') >= 4
+          - "'razor-agent.conf' in spam_text"
+          - "'state: restarted' not in spam_text"
+          - "'state: started' in spam_text"
+        quiet: true
+    - name: Check the MongoDB limit
+      ansible.builtin.assert:
+        that:
+          - "'community.general.pam_limits' in mongodb_text"
+          - "'lineinfile' not in mongodb_text"
+        quiet: true

@@ -1,4 +1,3 @@
----
 - name: Render WebDav web config templates
   tags:
     - dyndns
@@ -7,15 +6,18 @@
   ansible.builtin.template:
     src: "{{ item.src }}"
     dest: "{{ item.dest }}"
-    mode: u=rw,og=r
+    mode: "{{ item.mode }}"
     owner: root
     group: root
     backup: yes
   loop:
     - src: "httpd/webdav.conf.j2"
       dest: "/etc/httpd/conf.d/401-webdav.{{ mailserver_domain }}.conf"
+      mode: u=rw,og=r
+    # The HTTPS config holds the LDAP admin password: root only
     - src: "httpd/webdav-le-ssl.conf.j2"
       dest: "/etc/httpd/conf.d/401-webdav.{{ mailserver_domain }}-le-ssl.conf"
+      mode: u=rw,go=
   notify: Restart httpd
 - name: Create PAM module for HTTPD auth
   tags: webdav

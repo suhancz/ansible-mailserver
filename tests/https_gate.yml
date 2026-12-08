@@ -181,8 +181,12 @@
           - "'not item.expired' in gate_text"
           - "'rescue:' in gate_text"
           - "'state: absent' in gate_text"
-          - "'wg_configs' in gate_text"
           - "'poweradmin.vpn' in gate_text"
+        quiet: true
+    - name: Check that the names of the VPN clients are not gated
+      ansible.builtin.assert:
+        that:
+          - "'wg_configs' not in gate_text.split('Check that HTTPS works')[0].split('Define the names')[1]"
         quiet: true
     - name: Check that the template list and the first renderers agree
       vars:

@@ -92,6 +92,14 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/https_gate.yml
+          - name: task-review
+            title: Fixes found in the review of the task files
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/task_review.yml
           - name: dns-records
             title: Default DNS records without IPv6
             script: |

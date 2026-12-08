@@ -1,13 +1,19 @@
 ---
-- name: Configure limits
-  ansible.builtin.lineinfile:
-    regexp: "^mongod "
-    line: "mongod soft nproc 32000"
-    path: /etc/security/limits.d/2-nproc.conf
-    mode: u=rwx,og=rx
+# The file may not exist: create it empty, then let pam_limits set the line
+- name: Create the limits file
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/security/limits.d/2-nproc.conf
+    mode: u=rw,og=r
     owner: root
     group: root
-    state: present
-    backup: yes
-    create: yes
+    force: false
+- name: Configure limits
+  community.general.pam_limits:
+    domain: mongod
+    limit_type: soft
+    limit_item: nproc
+    value: "32000"
+    dest: /etc/security/limits.d/2-nproc.conf
+    backup: true
   notify: Restart mongod
