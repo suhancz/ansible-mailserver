@@ -9,6 +9,8 @@ name: Tests
 # - tests-systemd-ssh.yml: the same tests over ssh (not blocking yet)
 # - tests-acme.yml: the certificates from Pebble, the ACME test server, without
 #   the rest of the role (not blocking yet)
+# - tests-pdns-recursor.yml: the DNS service of the role in a container, with
+#   the recursor checked alone (not blocking yet)
 # - tests-container.yml: the deployment in a container with Pebble as the ACME
 #   server (not blocking yet)
 # - tests-report.yml, tests-report-container.yml: publish the logs on the
@@ -66,6 +68,13 @@ jobs:
     # count in the result of all tests (not blocking yet).
     uses: $/.github/workflows/tests-acme.yml
 
+  pdns-recursor:
+    name: PowerDNS recursor test (not blocking yet)
+    # Starts at once, in parallel with the other jobs. The report job waits
+    # for it, so its masked log is published with the others; its result does
+    # not count in the result of all tests (not blocking yet).
+    uses: $/.github/workflows/tests-pdns-recursor.yml
+
   container:
     name: Deployment in a container (not blocking yet)
     # The long job. It starts at once, in parallel with the other jobs, and no
@@ -75,15 +84,16 @@ jobs:
 
   report:
     name: Publish the logs on the ci-results branch
-    # Does not wait for the container job. It waits for the ssh job and the
-    # ACME job, which are short, so that their logs are published too; their
-    # results do not count in the result of all tests (not blocking yet, their
-    # logs say what happened).
+    # Does not wait for the container job. It waits for the ssh job, the ACME
+    # job and the recursor job, which are short, so that their logs are
+    # published too; their results do not count in the result of all tests
+    # (not blocking yet, their logs say what happened).
     needs:
       - tests
       - systemd
       - systemd-ssh
       - acme
+      - pdns-recursor
     # Pull requests from forks only get a read-only token; a cancelled
     # (superseded) run publishes nothing
     if: >-

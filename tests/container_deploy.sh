@@ -11,6 +11,12 @@
 # docker/mailserver-converge.sh) and checks that Pebble issued the certificate
 # (job "ACME test" of .github/workflows/tests-acme.yml).
 #
+# With the argument recursor the script runs only the part of the role that sets
+# up the DNS service (the tags os, mariadb and dns) and checks that
+# pdns-recursor is active and that port 53 is served (job "PowerDNS recursor
+# test" of .github/workflows/tests-pdns-recursor.yml). Pebble starts in this
+# mode too, because start_container needs its network and CA file.
+#
 # The certificates come from Pebble, the ACME test server of Let's Encrypt, in a
 # second container on a Docker network with fixed addresses: the test domains
 # cannot pass the validation of a real ACME server. Pebble validates the dns-01
@@ -32,9 +38,9 @@ set -Eeuo pipefail
 
 mode="${1:-full}"
 case "${mode}" in
-full | acme) ;;
+full | acme | recursor) ;;
 *)
-	echo "usage: $0 [full|acme]" >&2
+	echo "usage: $0 [full|acme|recursor]" >&2
 	exit 2
 	;;
 esac
@@ -58,6 +64,8 @@ host_ipv6=fd00:172:30::10
 # The tags of the acme mode: what ssl.yml needs (packages, MariaDB for
 # PowerDNS, the DNS service, lego)
 acme_tags=os,mariadb,dns,ssl
+# The tags of the recursor mode: the same without lego
+recursor_tags=os,mariadb,dns
 # Set by start_pebble when the network has IPv6
 ip6_args=()
 pebble_ca=/etc/pebble.minica.pem
@@ -65,16 +73,36 @@ pebble_ca=/etc/pebble.minica.pem
 extra_vars="{\"mailserver_no_log\": false, \"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
 ca_file="$(mktemp)"
 
-# What the two hosts look like when something failed: the Pebble container and
-# the test container. Every line starts with "##### acme: " and is at most 500
-# characters, which the JSON of the log keeps whole. Nothing here can fail the
-# script; it only prints. The function runs in a subshell (the parentheses):
-# its set +e and the removal of the trap must not reach the script, or the
-# script would go on after the first failure.
+# What the two hosts look like when something failed: the test container (the
+# PowerDNS recursor first, so that it is at the top of the events of the log)
+# and the Pebble container. Every line starts with "##### acme: " and is at most
+# 500 characters, which the JSON of the log keeps whole. Nothing here can fail
+# the script; it only prints. The function runs in a subshell (the
+# parentheses): its set +e and the removal of the trap must not reach the
+# script, or the script would go on after the first failure. The dump of the
+# recursor configuration leaves out every line with password, secret or key.
 diagnose_acme() (
 	trap - ERR
 	set +e
 	{
+		echo 'testhost: pdns-recursor status'
+		docker exec "${name}" systemctl status pdns-recursor --no-pager -l 2>&1 |
+			tail -n 12
+		echo 'testhost: pdns-recursor journal (last 30 lines)'
+		docker exec "${name}" journalctl -u pdns-recursor --no-pager -n 30 2>&1
+		echo 'testhost: pdns_recursor started by hand (10 s)'
+		docker exec "${name}" bash -c \
+			'mkdir -p /tmp/recursor-test && timeout 10 /usr/sbin/pdns_recursor --socket-dir=/tmp/recursor-test --daemon=no --disable-syslog' 2>&1 |
+			head -n 20
+		echo 'testhost: packages'
+		docker exec "${name}" rpm -q pdns pdns-recursor 2>&1
+		echo 'testhost: pdns-recursor configuration without comments'
+		docker exec "${name}" bash -c \
+			'cat /etc/pdns-recursor/recursor.conf /etc/pdns-recursor/recursor.d/* 2>&1 | grep -v "^ *#" | grep -v "^$" | grep -v -i -e password -e secret -e key'
+		echo 'testhost: TCP sockets'
+		docker exec "${name}" ss -ltnp 2>&1
+		echo 'testhost: UDP sockets (port 53)'
+		docker exec "${name}" ss -lunp 2>&1
 		echo 'pebble: log (last 60 lines)'
 		docker logs --tail 60 pebble 2>&1
 		echo 'pebble: state'
@@ -107,18 +135,6 @@ diagnose_acme() (
 		echo 'testhost: IPv6 addresses and routes'
 		docker exec "${name}" ip -6 addr show scope global 2>&1
 		docker exec "${name}" ip -6 route 2>&1
-		echo 'testhost: UDP sockets (port 53)'
-		docker exec "${name}" ss -lunp 2>&1
-		echo 'testhost: TCP sockets'
-		docker exec "${name}" ss -ltnp 2>&1
-		echo 'testhost: pdns-recursor status'
-		docker exec "${name}" systemctl status pdns-recursor --no-pager -l 2>&1 |
-			tail -n 12
-		echo 'testhost: pdns-recursor journal (last 30 lines)'
-		docker exec "${name}" journalctl -u pdns-recursor --no-pager -n 30 2>&1
-		echo 'testhost: pdns-recursor configuration without comments'
-		docker exec "${name}" bash -c \
-			'cat /etc/pdns-recursor/recursor.conf /etc/pdns-recursor/recursor.d/* 2>&1 | grep -v "^ *#" | grep -v "^$"'
 		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
 			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
@@ -162,13 +178,14 @@ start_pebble() {
 # The extra vars go through the environment, as a user would give them with
 # `docker run -e`; the value is the same as in the variable file, plus the
 # ACME server of the test. The container is created, gets the CA file and
-# then starts, so the file is there when lego runs. In the acme mode the tags
-# limit the role to the part that issues the certificates.
+# then starts, so the file is there when lego runs. In the acme and recursor
+# modes the tags limit the role to the part that the mode tests.
 start_container() {
 	local tag_args=()
-	if [ "${mode}" = acme ]; then
-		tag_args=(-e "MAILSERVER_TAGS=${acme_tags}")
-	fi
+	case "${mode}" in
+	acme) tag_args=(-e "MAILSERVER_TAGS=${acme_tags}") ;;
+	recursor) tag_args=(-e "MAILSERVER_TAGS=${recursor_tags}") ;;
+	esac
 	docker create --name "${name}" --hostname "${host}" --privileged \
 		--network "${acme_net}" --ip "${host_ip}" \
 		${ip6_args[@]+"${ip6_args[@]}"} \
@@ -219,6 +236,13 @@ wait_converged() {
 
 check_services() {
 	docker exec "${name}" systemctl is-active postfix cyrus-imapd httpd mariadb
+}
+
+# The recursor mode: the recursor runs and the DNS service is served on port
+# 53, where Pebble asks for the TXT records of the challenge
+check_recursor() {
+	docker exec "${name}" systemctl is-active pdns-recursor
+	docker exec "${name}" bash -c 'ss -lun | grep -q ":53 "'
 }
 
 # The acme mode: lego has issued the certificate of the main domain, and Pebble
@@ -294,6 +318,14 @@ report_network
 wait_converged
 check_extra_vars
 check_input_hidden
+
+if [ "${mode}" = recursor ]; then
+	check_recursor
+	echo 'The PowerDNS recursor runs and port 53 is served'
+	docker rm -f pebble
+	rm -f "${ca_file}"
+	exit 0
+fi
 
 if [ "${mode}" = acme ]; then
 	check_certificate

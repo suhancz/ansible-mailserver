@@ -1,0 +1,118 @@
+---
+name: PowerDNS recursor test (reusable)
+
+# Runs the part of the role that sets up the DNS service (the tags os,
+# mariadb and dns, tests/container_deploy.sh recursor) in a container built
+# from the Dockerfile, and checks that pdns-recursor is active and that port 53
+# is served. Split off from tests-acme.yml, where the recursor failed to start
+# and its journal was far down in a long log. The log is masked by
+# tests/mask_log.sh and published on the ci-results branch as
+# test-pdns-recursor by tests-report.yml. Started by tests.yml; not blocking
+# yet. The output recursor is the outcome of the test step, because the result
+# of the job is always success (continue-on-error).
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    outputs:
+      recursor:
+        description: Outcome of the test step
+        value: ${{ jobs.pdns-recursor.outputs.recursor }}
+
+permissions:
+  contents: read
+
+jobs:
+  pdns-recursor:
+    name: PowerDNS recursor test on AlmaLinux 8 (not blocking yet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      recursor: ${{ steps.recursor.outcome }}
+    # Not blocking yet: the recursor does not start in the test container.
+    # Before the merge of the pull request: remove continue-on-error
+    # (todo/ci.md)
+    continue-on-error: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Build the image
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker build --progress=plain -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        # The script starts Pebble in every mode (same image as pebble_image
+        # in tests/container_deploy.sh). A pull that hangs is stopped after 90
+        # seconds and tried again.
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
+      - name: Start the DNS service and check the recursor
+        id: recursor
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh recursor 2>&1 | tee result/full.log
+      - name: Add the journals of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== pdns-recursor.service (last 100 lines) ==='
+            docker exec testhost journalctl -u pdns-recursor \
+              --no-pager -n 100 || true
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: pdns-recursor
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e '##### ' -e 'mailserver-converge' \
+              -e 'pdns-recursor' -e 'The PowerDNS recursor' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-pdns-recursor-result
+          path: result/test-pdns-recursor.log
+          if-no-files-found: error
