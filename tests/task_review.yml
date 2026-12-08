@@ -8,16 +8,18 @@
 # DNSDist config and checks the health checks of the two backends; it builds
 # the certificates of the server (tasks/security/lego_names.yml) for three
 # domains and three VPN clients and checks the names (no client name in the
-# main certificate, two certificates for every client) and the renewal script
-# that is rendered from them. The second play reads task files and checks that
-# the HTTPS config of WebDAV is not world readable, that no task name is used
-# twice in fail2ban.yml, that the Postfix whitelist regexps are not double
-# quoted with a backslash, that the Razor steps have creates:, that the
-# SpamAssassin timer is started and not restarted on every run, that the
-# MongoDB limit uses pam_limits, that the FTP config has no SSLv2 or SSLv3,
-# that sa-update is changed on the exit code 0 and that Manticore is found
-# with the package facts. Every list entry that contains a colon and a space is
-# a folded or quoted scalar: as a plain scalar YAML reads it as a mapping. Run
+# main certificate, two certificates for every client) and the configuration
+# of the renewal that is rendered from them. The second play reads task files
+# and checks that the HTTPS config of WebDAV is not world readable, that no
+# task name is used twice in fail2ban.yml, that the Postfix whitelist regexps
+# are not double quoted with a backslash, that the Razor steps have creates:,
+# that the SpamAssassin timer is started and not restarted on every run, that
+# the MongoDB limit uses pam_limits, that the FTP config has no SSLv2 or
+# SSLv3, that sa-update is changed on the exit code 0, that Manticore is found
+# with the package facts, that MariaDB is not restarted on every run and that
+# the scripts of the certificates are the static files that the configuration
+# is written for. Every list entry that contains a colon and a space is a
+# folded or quoted scalar: as a plain scalar YAML reads it as a mapping. Run
 # it from the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/task_review.yml
 - name: Render the vhosts, the DNSDist config and the certificates
@@ -168,6 +170,7 @@
           - lego_certificates | length == 7
           - lego_certificates[0].id == 'main'
           - lego_certificates[0].hook
+          - lego_certificates[1].client == 'anna'
         quiet: true
     - name: Check the certificates of the clients
       vars:
@@ -188,30 +191,43 @@
             ['bob-phone.dyndns.suhan.cz', '*.bob-phone.dyndns.suhan.cz']
           - not by_id['vpn-anna'].hook
           - not by_id['dyndns-anna'].hook
+          - by_id['dyndns-bob-phone'].client == 'bob-phone'
         quiet: true
-    - name: Check the renewal script
+    - name: Check the configuration of the renewal
       vars:
         ansible_default_ipv4:
           address: 192.0.2.10
         acme_directory: https://acme.example.test/directory
         conf: >-
           {{ lookup('ansible.builtin.template', role_dir ~
-          '/templates/systemd/certificate-renewal.sh.j2') }}
-        calls: >-
-          {{ conf.splitlines() | select('match', '^renew_cert ') | list }}
+          '/templates/systemd/certificate-renewal.conf.j2') }}
+        entries: >-
+          {{ conf.splitlines() | select('match', "^  '") | list }}
+        renewals: >-
+          {{ entries | select('search', '^  .[^|]*[|][^|]*$') | list }}
+        issues: >-
+          {{ entries | select('search', '^  .vpn-|^  .dyndns-') | list }}
       ansible.builtin.assert:
         that:
-          - calls | length == 7
+          - "\"renewal_resolver='192.0.2.10'\" in conf"
+          - "'issue_limit=40' in conf"
+          - entries | length == 13
+          - renewals | length == 7
+          - issues | length == 6
           - >-
-            calls | select('search', "'systemctl reload") | list | length == 1
+            renewals | select('search', 'systemctl reload') | list | length == 1
           - >-
-            calls | select('search', "'\\*.suhan.cz'") | list | length == 1
+            renewals | select('search', 'certificate-deliver') | list |
+            length == 6
           - >-
-            calls | select('search', 'bob-phone') | list | length == 2
+            renewals | select('search', 'systemctl reload') | first
+            is search('[*][.]suhan[.]cz')
           - >-
-            calls | select('search', 'systemctl reload') |
-            select('search', 'bob-phone') | list | length == 0
-          - "'exit \"${failed}\"' in conf"
+            renewals | select('search', 'systemctl reload') | first
+            is not search('bob')
+          - >-
+            issues | select('search', 'vpn-bob-phone[|]/etc/wireguard/clients/bob-phone/certificates[|]bob-phone[.]vpn[.]suhan[.]cz')
+            | list | length == 1
         quiet: true
 
 - name: Check the text of the fixed task files
@@ -242,6 +258,17 @@
       role_dir ~ '/tasks/security/antivirus.yml') }}
     options_text: >-
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/kolab/options.yml') }}
+    mariadb_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mariadb/main.yml') }}
+    renewal_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/systemd/certificate-renewal.sh') }}
+    issue_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/systemd/certificate-issue.sh') }}
+    deliver_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/systemd/certificate-deliver.sh') }}
   tasks:
     - name: Check the WebDAV config modes
       ansible.builtin.assert:
@@ -284,7 +311,9 @@
           - "'lego_names' in ssl_text"
           - "'lego_certificates' in ssl_text"
           - "'security/lego_names.yml' in ssl_text"
-          - "'certificate-renewal.sh.j2' in ssl_text"
+          - "'certificate-renewal.conf.j2' in ssl_text"
+          - "'certificate-issue.timer' in ssl_text"
+          - "'lego_new_certificates_per_week' in ssl_text"
         quiet: true
     - name: Check the FTP config
       ansible.builtin.assert:
@@ -298,11 +327,27 @@
           - >-
             '{ key: "ssl_sslv3", value: "YES" }' not in ftp_text
         quiet: true
-    - name: Check the antivirus and Kolab option tasks
+    - name: Check the antivirus, Kolab option and MariaDB tasks
       ansible.builtin.assert:
         that:
           - "'changed_when: sa_update.rc == 0' in antivirus_text"
           - "'state: restarted' not in antivirus_text"
           - "'rpm -q' not in options_text"
           - "'package_facts' in options_text"
+          - "'kolab/php_kolabformat.yml' in options_text"
+          - "'mariadb_socket_plugin.changed' in mariadb_text"
+        quiet: true
+    - name: Check the scripts of the certificates
+      ansible.builtin.assert:
+        that:
+          - renewal_text is search('^#!/bin/bash')
+          - "'certificate-renewal.conf' in renewal_text"
+          - "'--renew-hook=' in renewal_text"
+          - "'{{' not in renewal_text"
+          - "'{%' not in renewal_text"
+          - "'certificate-deliver' in issue_text"
+          - "'issue_limit' in issue_text"
+          - "'LEGO_CERT_DOMAIN' in deliver_text"
+          - "'{{' not in deliver_text"
+          - "'{{' not in issue_text"
         quiet: true

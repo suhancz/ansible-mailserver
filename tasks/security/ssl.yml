@@ -134,9 +134,33 @@
 - name: Wait until the DNS services are up and configured
   ansible.builtin.import_tasks: dns/wait_for_dns.yml
   when: 'public_dns == "yes"'
-# The certificates and their names (the renewal script uses the same list)
+# The certificates and their names (the renewal files use the same list)
 - name: Define the names of the certificates
   ansible.builtin.import_tasks: security/lego_names.yml
+# The scripts and the configuration of the renewal, of the issue of the missing
+# client certificates and of their delivery (see files/systemd). The timers
+# are enabled at the end of this file.
+- name: Install the scripts of the certificate renewal and issue
+  ansible.builtin.copy:
+    src: "systemd/{{ item.src }}"
+    dest: "/usr/local/sbin/{{ item.dest }}"
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop:
+    - src: certificate-renewal.sh
+      dest: certificate-renewal
+    - src: certificate-issue.sh
+      dest: certificate-issue
+    - src: certificate-deliver.sh
+      dest: certificate-deliver
+- name: Install the configuration of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.conf.j2
+    dest: /etc/letsencrypt/certificate-renewal.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
 # The optional variables lego_ca_certificates (path of a PEM file with the CA
 # of a private ACME server, LEGO_CA_CERTIFICATES) and lego_ca_server_name
 # (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
@@ -166,10 +190,19 @@
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
 # Every client has two certificates of their own (see lego_names.yml). They
-# are requested once: a new run of lego for the same names would count
-# against the limit of duplicate certificates, and the renewal script renews
-# them. The command module reports a skipped run with the return code 0, so
-# the files are looked up first.
+# are requested once, and not more than Let's Encrypt allows in a week (50 new
+# certificates per registered domain; lego_new_certificates_per_week, 40 by
+# default, leaves room for the main certificate and for retries). The ones that
+# do not fit are issued by certificate-issue.timer, a day at a time. A new run
+# of lego for the same names would count against the limit of duplicate
+# certificates, so the files are looked up first (the command module reports a
+# skipped run with the return code 0).
+- name: Count the certificates that were issued in the last seven days
+  ansible.builtin.find:
+    paths: /etc/letsencrypt/certificates
+    patterns: "*.json"
+    age: "-7d"
+  register: recent_certificates
 - name: Look for the certificates of the clients
   ansible.builtin.stat:
     path: "/etc/letsencrypt/certificates/{{ item.names[0] }}.crt"
@@ -177,6 +210,24 @@
   loop_control:
     label: "{{ item.id }}"
   register: client_certificate_files
+- name: Work out how many client certificates may be requested now
+  vars:
+    missing_certificates: >-
+      {{ client_certificate_files.results | rejectattr('stat.exists') | list }}
+    week_budget: >-
+      {{ [(lego_new_certificates_per_week | default(40) | int)
+      - (recent_certificates.files | length), 0] | max }}
+  ansible.builtin.set_fact:
+    certificates_to_issue: "{{ missing_certificates[:week_budget | int] }}"
+    certificates_waiting: >-
+      {{ missing_certificates | length - [missing_certificates | length,
+      week_budget | int] | min }}
+- name: Report the client certificates that wait for the timer
+  when: certificates_waiting | int > 0
+  ansible.builtin.debug:
+    msg: >-
+      {{ certificates_waiting }} client certificates wait for the limit of
+      Let's Encrypt; certificate-issue.timer issues them in the next days.
 - name: Generate the certificates of the clients
   ansible.builtin.command:
     argv: >-
@@ -187,12 +238,50 @@
       + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
       'run', '--must-staple'] }}
   environment: "{{ lego_environment }}"
-  loop: >-
-    {{ client_certificate_files.results | rejectattr('stat.exists') | list }}
+  loop: "{{ certificates_to_issue }}"
   loop_control:
     label: "{{ item.item.id }}"
   register: generate_client_certificates
   changed_when: generate_client_certificates.rc == 0
+# The client gets the certificate and the key like the WireGuard configuration:
+# in /etc/wireguard/clients/<client>/, which the BindFS mounts show to the user
+# in public_html/.vpn/<client>/ and to WebDAV. The real directory is used, the
+# mounts are made later by tasks/wireguard/main.yml. The renewal hook
+# (certificate-deliver) copies the new files after a renewal.
+- name: Look for the issued certificates of the clients
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ item.names[0] }}.crt"
+  loop: "{{ lego_certificates[1:] }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: issued_certificate_files
+- name: Create the certificate directories of the clients
+  ansible.builtin.file:
+    path: "/etc/wireguard/clients/{{ item.item.client }}/certificates"
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop: >-
+    {{ issued_certificate_files.results | selectattr('stat.exists') | list }}
+  loop_control:
+    label: "{{ item.item.id }}"
+- name: Deliver the certificates of the clients
+  ansible.builtin.copy:
+    src: "/etc/letsencrypt/certificates/{{ item.0.item.names[0] }}.{{ item.1.ext }}"
+    dest: >-
+      /etc/wireguard/clients/{{ item.0.item.client }}/certificates/{{
+      item.0.item.id }}.{{ item.1.ext }}
+    remote_src: true
+    mode: "{{ item.1.mode }}"
+    owner: root
+    group: root
+  loop: >-
+    {{ issued_certificate_files.results | selectattr('stat.exists') |
+    product([{'ext': 'crt', 'mode': 'u=rw,go=r'},
+    {'ext': 'key', 'mode': 'u=rw,go='}]) | list }}
+  loop_control:
+    label: "{{ item.0.item.id }}.{{ item.1.ext }}"
 - name: Create symlink to the full certificate chain
   ansible.builtin.file:
     path: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem"
@@ -268,13 +357,6 @@
     owner: root
     group: root
   no_log: yes
-- name: Install the script of the certificate renewal
-  ansible.builtin.template:
-    src: systemd/certificate-renewal.sh.j2
-    dest: /usr/local/sbin/certificate-renewal
-    mode: u=rwx,go=rx
-    owner: root
-    group: root
 - name: Install the service of the certificate renewal
   ansible.builtin.template:
     src: systemd/certificate-renewal.service.j2
@@ -282,16 +364,23 @@
     mode: u=rw,og=r
     owner: root
     group: root
-- name: Install the timer of the certificate renewal
+- name: Install the units of the certificate renewal and issue
   ansible.builtin.copy:
-    src: systemd/certificate-renewal.timer
-    dest: /etc/systemd/system/certificate-renewal.timer
+    src: "systemd/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
     mode: u=rw,og=r
     owner: root
     group: root
-- name: Enable the timer of the certificate renewal
+  loop:
+    - certificate-renewal.timer
+    - certificate-issue.service
+    - certificate-issue.timer
+- name: Enable the timers of the certificate renewal and issue
   ansible.builtin.systemd_service:
-    name: certificate-renewal.timer
+    name: "{{ item }}"
     daemon_reload: yes
     enabled: yes
     state: started
+  loop:
+    - certificate-renewal.timer
+    - certificate-issue.timer

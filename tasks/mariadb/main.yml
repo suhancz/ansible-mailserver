@@ -9,13 +9,23 @@
     value: auth_socket
     mode: u=rw,go=r
     backup: true
+  register: mariadb_socket_plugin
   tags:
     - kolab
+# MariaDB is started, and restarted only when its configuration changed (it was
+# restarted on every run before)
 - name: Make sure MariaDB is running
   ansible.builtin.systemd_service:
     name: mariadb
     daemon_reload: yes
     enabled: yes
+    state: started
+  tags:
+    - kolab
+- name: Restart MariaDB after a change of its configuration
+  when: mariadb_socket_plugin.changed
+  ansible.builtin.systemd_service:
+    name: mariadb
     state: restarted
   tags:
     - kolab
@@ -119,6 +129,8 @@
     login_user: root
     login_password: "{{ mysql_root_password }}"
   no_log: yes
+# This task looped over localhost, the fqdn and the custom domains, but it
+# never used the loop variable: it did the same thing for every item
 - name: Ensure the MySQL root password for localhost
   ansible.mysql.mysql_user:
     name: root
@@ -127,7 +139,6 @@
     login_user: root
     login_password: "{{ mysql_root_password }}"
   no_log: yes
-  loop: "{{ ['localhost'] + [ansible_fqdn] + custom_domains }}"
 - name: Secure the MySQL root user for UNIX socket connections
   ansible.mysql.mysql_user:
     name: root

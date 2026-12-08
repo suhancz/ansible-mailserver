@@ -7,7 +7,8 @@
 # started in tasks/dns/main.yml and before lego in tasks/security/ssl.yml,
 # both only with public_dns; and that dnspython is a requirement of the modules
 # and installed for the tags of the DNS and SSL tasks. It does not run the
-# tasks: the pdns-recursor and ACME jobs do. Run it from the root of the
+# tasks: the pdns-recursor and ACME jobs do. Strings are double quoted (the
+# Prettier of the lint job writes double quotes). Run it from the root of the
 # repository:
 #   ansible-playbook -i localhost, -c local tests/dns_ready.yml
 - name: Check the order of the DNS readiness tasks
@@ -30,20 +31,20 @@
       {{ lookup('ansible.builtin.file',
       role_dir ~ '/files/python/requirements-dns.txt') }}
     wait_order:
-      - first: 'name: Open the firewall for DNS'
-        second: 'name: Check that the dns service is open in an active zone'
-      - first: 'name: Check that the dns service is open in an active zone'
-        second: 'ansible.builtin.meta: flush_handlers'
-      - first: 'ansible.builtin.meta: flush_handlers'
-        second: 'name: Make sure the DNS services are running'
-      - first: 'name: Make sure the DNS services are running'
-        second: 'name: Wait for the DNS ports'
-      - first: 'name: Wait for the DNS ports'
-        second: 'name: Wait until the PowerDNS API serves the zone'
-      - first: 'name: Wait until the PowerDNS API serves the zone'
-        second: 'community.dns.nameserver_info'
-      - first: 'community.dns.nameserver_info'
-        second: 'name: Check that DNSDist found nameservers'
+      - first: "name: Open the firewall for DNS"
+        second: "name: Check that the dns service is open in an active zone"
+      - first: "name: Check that the dns service is open in an active zone"
+        second: "ansible.builtin.meta: flush_handlers"
+      - first: "ansible.builtin.meta: flush_handlers"
+        second: "name: Make sure the DNS services are running"
+      - first: "name: Make sure the DNS services are running"
+        second: "name: Wait for the DNS ports"
+      - first: "name: Wait for the DNS ports"
+        second: "name: Wait until the PowerDNS API serves the zone"
+      - first: "name: Wait until the PowerDNS API serves the zone"
+        second: "community.dns.nameserver_info"
+      - first: "community.dns.nameserver_info"
+        second: "name: Check that DNSDist found nameservers"
   tasks:
     - name: Check the order of the tasks of the readiness file
       ansible.builtin.assert:

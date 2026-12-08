@@ -30,11 +30,8 @@
   notify:
     - Restart httpd
     - Restart php-fpm
-# Manticore (collaborative editing of documents) keeps its data in MongoDB and
-# fails to start when mongod is not running. The package comes from the Kolab
-# repository; if the repository does not have it for this OS, the tasks below
-# only warn. The packages are read again, because the task above may have
-# installed Manticore.
+# The packages are read here, because the tasks above and the packages task of
+# the OS may have installed or missed the packages that the next tasks look for
 - name: Read the installed packages
   ansible.builtin.package_facts:
     manager: rpm
@@ -42,6 +39,17 @@
     - kolab
     - users
     - mail
+# php-kolabformat of EPEL does not install with the PHP of this role: rebuild it
+- name: Rebuild php-kolabformat if it is missing
+  ansible.builtin.import_tasks: kolab/php_kolabformat.yml
+  tags:
+    - kolab
+    - users
+    - mail
+# Manticore (collaborative editing of documents) keeps its data in MongoDB and
+# fails to start when mongod is not running. The package comes from the Kolab
+# repository; if the repository does not have it for this OS, the tasks below
+# only warn.
 - name: Warn if Manticore is missing
   when: "'manticore' not in ansible_facts.packages"
   ansible.builtin.debug:

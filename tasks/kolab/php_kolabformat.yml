@@ -1,0 +1,94 @@
+---
+# php-kolabformat of EPEL 8 is built for the php:7.2 stream of AlmaLinux 8 and
+# does not install next to php:remi-7.4, which Roundcube of Kolab 16 runs on.
+# The source package of libkolabxml in the EPEL source repository builds it for
+# the PHP that is enabled: the build dependencies bring php-devel of the
+# enabled stream. The result replaces libkolabxml of the same version. Not
+# tested in CI yet; a failure only prints a warning, the role runs without the
+# extension as before (the calendar, task and note objects need it). Started
+# from tasks/kolab/options.yml when the package is missing.
+- name: Rebuild php-kolabformat for the enabled PHP
+  when: "'php-kolabformat' not in ansible_facts.packages"
+  block:
+    - name: Enable the source repository of EPEL
+      community.general.dnf_config_manager:
+        name: epel-source
+        state: enabled
+    - name: Install the tools to rebuild a package
+      ansible.builtin.dnf:
+        name:
+          - rpm-build
+          - dnf-plugins-core
+        state: present
+    - name: Create the build directory
+      ansible.builtin.file:
+        path: /var/cache/mailserver-build
+        state: directory
+        mode: u=rwx,go=
+        owner: root
+        group: root
+    - name: Download the source package of libkolabxml
+      ansible.builtin.command:
+        cmd: dnf download --source libkolabxml --destdir /var/cache/mailserver-build
+        creates: /var/cache/mailserver-build/libkolabxml-*.src.rpm
+    - name: Find the source package
+      ansible.builtin.find:
+        paths: /var/cache/mailserver-build
+        patterns: "libkolabxml-*.src.rpm"
+      register: libkolabxml_srpm
+    - name: Check that the source package was found
+      ansible.builtin.assert:
+        that:
+          - libkolabxml_srpm.files | length > 0
+        quiet: true
+    - name: Install the build dependencies of libkolabxml
+      ansible.builtin.command:
+        argv:
+          - dnf
+          - builddep
+          - -y
+          - "{{ libkolabxml_srpm.files[0].path }}"
+        creates: /var/cache/mailserver-build/rpmbuild/builddep-done
+      register: libkolabxml_builddep
+      changed_when: libkolabxml_builddep.rc == 0
+    - name: Rebuild libkolabxml and php-kolabformat
+      ansible.builtin.command:
+        argv:
+          - timeout
+          - "3000"
+          - rpmbuild
+          - --rebuild
+          - --define
+          - _topdir /var/cache/mailserver-build/rpmbuild
+          - "{{ libkolabxml_srpm.files[0].path }}"
+        creates: /var/cache/mailserver-build/rpmbuild/RPMS/x86_64/php-kolabformat-*.rpm
+    - name: Find the rebuilt packages
+      ansible.builtin.find:
+        paths: /var/cache/mailserver-build/rpmbuild/RPMS/x86_64
+        patterns:
+          - "php-kolabformat-1*.rpm"
+          - "libkolabxml-1*.rpm"
+        excludes:
+          - "*debuginfo*"
+          - "*debugsource*"
+          - "*devel*"
+      register: rebuilt_kolab_packages
+    - name: Install the rebuilt packages
+      ansible.builtin.dnf:
+        name: "{{ rebuilt_kolab_packages.files | map(attribute='path') | list }}"
+        state: present
+        allow_downgrade: true
+        disable_gpg_check: true
+      notify:
+        - Restart httpd
+        - Restart php-fpm
+    - name: Read the installed packages again
+      ansible.builtin.package_facts:
+        manager: rpm
+  rescue:
+    - name: Warn that php-kolabformat could not be rebuilt
+      ansible.builtin.debug:
+        msg: >-
+          php-kolabformat could not be rebuilt for the enabled PHP: {{
+          ansible_failed_result.msg | default('') }}. The Kolab calendar,
+          task and note objects may not work in Roundcube.
