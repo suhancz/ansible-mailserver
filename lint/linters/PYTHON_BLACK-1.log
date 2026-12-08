@@ -1,0 +1,30 @@
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/files/ldap/passwd_to_ldif.py /github/workspace/files/misc/ascii_name.py /github/workspace/filter_plugins/vpn_routes.py /github/workspace/filter_plugins/wireguard_config.py /github/workspace/templates/dyndns/dynamic_dns_client.py.j2 /github/workspace/tests/check_links.py /github/workspace/tests/ci_log_to_json.py /github/workspace/tests/test_check_links.py /github/workspace/tests/test_ci_log_to_json.py /github/workspace/tests/test_passwd_to_ldif.py /github/workspace/tests/test_split_lint_log.py /github/workspace/tests/vpn_udp_echo.py /github/workspace/tests/split_lint_log.py /github/workspace/tests/test_ascii_name.py
+exit: 123
+
+=== stdout ===
+--- /github/workspace/filter_plugins/wireguard_config.py	2026-12-08 20:49:49.756444+00:00
++++ /github/workspace/filter_plugins/wireguard_config.py	2026-12-08 20:50:22.176131+00:00
+@@ -11,11 +11,11 @@
+     """Return interface settings and peers without altering the inventory."""
+     sections = list(_SECTION.finditer(text))
+     result = {"interface": {}, "peers": []}
+     for index, section in enumerate(sections):
+         end = sections[index + 1].start() if index + 1 < len(sections) else len(text)
+-        body = text[section.end():end]
++        body = text[section.end() : end]
+         fields = {key: value.strip() for key, value in _FIELD.findall(body)}
+         name = section.group(1).strip().lower()
+         if name == "interface":
+             result["interface"].update(fields)
+         elif name == "peer":
+
+=== stderr ===
+error: cannot format /github/workspace/templates/dyndns/dynamic_dns_client.py.j2: Cannot parse: 11:1
+    {% if wg_configs[dyndns_item]['owner'] is defined %}
+    ^
+ParseError: bad input
+would reformat /github/workspace/filter_plugins/wireguard_config.py
+
+Oh no! 💥 💔 💥
+1 file would be reformatted, 12 files would be left unchanged, 1 file would fail to reformat.
+
