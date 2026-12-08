@@ -5,12 +5,24 @@
   no_log: true
   community.general.ldap_search:
     dn: >-
-      uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
+      ou=people,dc={{ mailserver_domain | split('.') |
       join(',dc=') }}
+    scope: onelevel
+    filter: >-
+      (uid={{ user.name | replace('\\', '\\5c') | replace('*', '\\2a') |
+      replace('(', '\\28') | replace(')', '\\29') }})
+    attrs:
+      - uid
     server_uri: ldap://127.0.0.1/
     bind_dn: "cn=Directory Manager"
     bind_pw: "{{ ldap_admin_password }}"
   register: kolab_user_entry
+- name: Reject ambiguous LDAP user matches
+  ansible.builtin.assert:
+    that:
+      - kolab_user_entry.results | length <= 1
+    fail_msg: "More than one LDAP entry has the configured uid."
+    quiet: true
 - name: Build the aliases of the user
   ansible.builtin.include_tasks: build_ldap_aliases.yml
 - name: Set user attributes
@@ -44,22 +56,58 @@
     ldap_user_attributes: >-
       {{ ldap_user_attributes | combine({'mailAlternateAddress':
       user.old_imap_mail.user}) }}
-- name: Create new LDAP entry
+- name: Provision a missing LDAP user from the local account
   when: (kolab_user_entry.results | length) == 0
-  community.general.ldap_entry:
-    dn: >-
-      uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
-      join(',dc=') }}
-    server_uri: ldap://127.0.0.1/
-    bind_dn: "cn=Directory Manager"
-    bind_pw: "{{ ldap_admin_password }}"
-    attributes: "{{ ldap_user_attributes }}"
+  block:
+    - name: Read the local passwd entry without consulting SSSD
+      ansible.builtin.command:
+        argv:
+          - getent
+          - -s
+          - files
+          - passwd
+          - "{{ user.name }}"
+      register: kolab_local_passwd
+      changed_when: false
+      check_mode: false
+    - name: Read the local password hash without consulting SSSD
+      ansible.builtin.command:
+        argv:
+          - getent
+          - -s
+          - files
+          - shadow
+          - "{{ user.name }}"
+      register: kolab_local_shadow
+      changed_when: false
+      check_mode: false
+      no_log: true
+    - name: Create new LDAP entry with the local POSIX identity
+      vars:
+        kolab_passwd_fields: "{{ kolab_local_passwd.stdout.split(':') }}"
+        kolab_shadow_hash: "{{ kolab_local_shadow.stdout.split(':')[1] }}"
+        kolab_create_attributes: >-
+          {{ {'uidNumber': kolab_passwd_fields[2],
+          'gidNumber': kolab_passwd_fields[3]} }}
+        kolab_create_password: >-
+          {{ {'userPassword': '{crypt}' ~ kolab_shadow_hash}
+          if kolab_shadow_hash and kolab_shadow_hash[0] not in ['!', '*']
+          else {} }}
+      community.general.ldap_entry:
+        dn: >-
+          uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
+          join(',dc=') }}
+        server_uri: ldap://127.0.0.1/
+        bind_dn: "cn=Directory Manager"
+        bind_pw: "{{ ldap_admin_password }}"
+        attributes: >-
+          {{ ldap_user_attributes |
+          combine(kolab_create_attributes, kolab_create_password) }}
+      no_log: true
 - name: Update LDAP entry
   when: (kolab_user_entry.results | length) > 0
   community.general.ldap_attrs:
-    dn: >-
-      uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
-      join(',dc=') }}
+    dn: "{{ kolab_user_entry.results[0].dn }}"
     server_uri: ldap://127.0.0.1/
     bind_dn: "cn=Directory Manager"
     bind_pw: "{{ ldap_admin_password }}"
