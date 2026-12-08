@@ -54,10 +54,13 @@
       loop: "{{ wait_order }}"
       loop_control:
         label: "{{ item.first }}"
+    # Every entry that contains a colon followed by a space is a folded scalar
+    # or quoted: as a plain scalar YAML would read it as a mapping
     - name: Check the imports and the requirement
       ansible.builtin.assert:
         that:
-          - main_text.find('name: Make sure DNSDist is running') >= 0
+          - >-
+            main_text.find('name: Make sure DNSDist is running') >= 0
           - >-
             main_text.find('name: Make sure DNSDist is running') <
             main_text.find('dns/wait_for_dns.yml')

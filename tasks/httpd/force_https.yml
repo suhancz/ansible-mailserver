@@ -21,7 +21,11 @@
       + (https_domains | map('regex_replace', '^', 'autodiscover.') | list)
       + (https_domains | map('regex_replace', '^', 'webdav.') | list)
       + (['vpn', 'dyndns', 'clientip', 'poweradmin.vpn']
-      | map('regex_replace', '$', '.' ~ mailserver_domain) | list) }}
+      | map('regex_replace', '$', '.' ~ mailserver_domain) | list)
+      + ((wg_configs | default({})).keys() | list | difference(['server'])
+      | map('regex_replace', '$', '.vpn.' ~ mailserver_domain) | list)
+      + (['postfixadmin.vpn.' ~ mailserver_domain]
+      if postfixadmin_legacy | default(false) | bool else []) }}
 - name: Check that HTTPS works
   block:
     - name: Look for the certificate files
@@ -118,15 +122,22 @@
       ansible.builtin.uri:
         url: "http://{{ ansible_default_ipv4.address }}/"
         headers:
-          Host: "{{ mailserver_hostname }}.{{ mailserver_domain }}"
+          Host: "{{ item }}"
         follow_redirects: none
         status_code: 301
+      loop:
+        - "{{ mailserver_hostname }}.{{ mailserver_domain }}"
+        - "vpn.{{ mailserver_domain }}"
+        - "poweradmin.vpn.{{ mailserver_domain }}"
       register: https_redirect
-    - name: Check that the redirect leads to HTTPS
+    - name: Check that the redirects lead to HTTPS
       ansible.builtin.assert:
         that:
-          - https_redirect.location is match('https://')
+          - item.location is match('https://' ~ item.item)
         quiet: true
+      loop: "{{ https_redirect.results }}"
+      loop_control:
+        label: "{{ item.item }}"
   rescue:
     - name: Go back to plain HTTP
       ansible.builtin.include_tasks: httpd/render_http_vhosts.yml
