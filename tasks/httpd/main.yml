@@ -27,6 +27,8 @@
 - name: Set up SELinux rules
   when: getenforce.stdout | default('Disabled') != 'Disabled'
   block:
+    # httpd_mod_auth_pam: Apache may use the PAM module of the web logins
+    # (tasks/httpd/webdav.yml)
     - name: Set SELinux booleans
       ansible.posix.seboolean:
         name: "{{ item }}"
@@ -36,12 +38,7 @@
         - httpd_can_network_connect
         - httpd_execmem
         - httpd_read_user_content
-    # Apache does not use the PAM module any more (see tasks/httpd/webdav.yml)
-    - name: Turn off the SELinux boolean of the Apache PAM module
-      ansible.posix.seboolean:
-        name: httpd_mod_auth_pam
-        state: no
-        persistent: yes
+        - httpd_mod_auth_pam
     # - name: Generate SELinux policy
     #   ansible.builtin.shell: |
     #     set -o pipefail &&

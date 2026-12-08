@@ -3,8 +3,9 @@
 # here runs Apache, Postfix, DNSDist, lego or the tasks). The first play
 # renders the mail, Kolab and WebDAV vhosts with test data and checks the
 # alias lines (every custom domain gets its prefixed alias, the vpn.
-# equivalent comes last, with and without custom domains) and that the two
-# LDAP directives of the WebDAV vhost are on separate lines; it renders the
+# equivalent comes last, with and without custom domains) and that the WebDAV
+# vhost logs in through the PAM provider with the SSSD service (no LDAP or
+# external directives left); it renders the
 # DNSDist config and checks the health checks of the two backends; it builds
 # the certificates of the server (tasks/security/lego_names.yml) for three
 # domains and three VPN clients and checks the names (no client name in the
@@ -110,7 +111,7 @@
           alias: "ServerAlias webdav.vpn.suhan.cz"
         - t: webdav-le-ssl.conf.j2
           alias: "ServerAlias webdav.vpn.suhan.cz"
-    - name: Check the LDAP directives of the WebDAV vhost
+    - name: Check the PAM provider of the WebDAV vhost
       vars:
         conf: >-
           {{ lookup('ansible.builtin.template', template_dir ~
@@ -118,14 +119,14 @@
       ansible.builtin.assert:
         that:
           - >-
-            conf.splitlines() | select('search', 'AuthLDAPGroupAttributeIsDN')
+            conf.splitlines() | select('search', 'AuthBasicProvider PAM') |
+            list | length == 1
+          - >-
+            conf.splitlines() | select('search', 'AuthPAMService httpd-sssd')
             | list | length == 1
-          - >-
-            conf.splitlines() | select('search',
-            'AuthLDAPGroupAttributeIsDN.*AuthLDAPURL') | list | length == 0
-          - >-
-            conf.splitlines() | select('search', 'AuthLDAPURL') | list |
-            length == 1
+          - "'AuthLDAP' not in conf"
+          - "'AddExternalAuth' not in conf"
+          - "'test-only' not in conf"
         quiet: true
     - name: Check the health checks of the DNSDist backends
       vars:

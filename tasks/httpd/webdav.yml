@@ -14,15 +14,14 @@
     - src: "httpd/webdav.conf.j2"
       dest: "/etc/httpd/conf.d/401-webdav.{{ mailserver_domain }}.conf"
       mode: u=rw,og=r
-    # The HTTPS config holds the LDAP admin password: root only
+    # Root only, as the file held the LDAP admin password before
     - src: "httpd/webdav-le-ssl.conf.j2"
       dest: "/etc/httpd/conf.d/401-webdav.{{ mailserver_domain }}-le-ssl.conf"
       mode: u=rw,go=
   notify: Restart httpd
-# Apache logs in the users against LDAP (the WebDAV and PowerAdmin vhosts). The
-# earlier runs let Apache read /etc/shadow for the PAM module, which no vhost
-# uses. Before that access is taken back, a login to LDAP with the password of
-# the admin user must work, so that the LDAP logins are known to be in place.
+# The users of the web logins live in LDAP. Before Apache loses the access to
+# /etc/shadow, a login to LDAP with the password of the admin user must work,
+# so that the LDAP logins are known to be in place.
 - name: Check that the LDAP login of the admin user works
   tags: webdav
   block:
@@ -53,12 +52,10 @@
       ansible.builtin.fail:
         msg: >-
           The admin user {{ mailserver_admin_user }} cannot log in to LDAP with
-          the password of the users list. Apache logs in the users against
+          the password of the users list. The web logins go through SSSD to
           LDAP, so fix the LDAP entry (the password hash, uid=...,ou=people)
           before the rest of the web setup goes on.
-# Apache reads no password file. The PAM service, the list of denied users and
-# the loading of the PAM module are removed for the same reason: no vhost uses
-# the PAM provider (the old checks of the vhosts are in tests/native_modules.yml)
+# Apache reads no password file
 - name: Take back the read access of Apache to /etc/shadow
   tags: webdav
   ansible.builtin.file:
@@ -67,22 +64,47 @@
     owner: root
     group: root
     mode: "0000"
-- name: Remove the PAM service of the Apache authentication
+# WebDAV and the VPN site log in through PAM and SSSD (AuthBasicProvider PAM
+# with the service httpd-sssd). SSSD asks LDAP and answers from its credential
+# cache (cache_credentials in tasks/ldap/main.yml) when LDAP is down. The PAM
+# service has only pam_sss, so Apache needs no access to /etc/shadow. The
+# SELinux boolean httpd_mod_auth_pam is set in tasks/httpd/main.yml.
+- name: Install the Apache PAM module
+  tags: webdav
+  ansible.builtin.dnf:
+    name: mod_authnz_pam
+    state: present
+- name: Install the PAM service of the Apache logins
+  tags: webdav
+  ansible.builtin.copy:
+    src: pam/httpd-sssd
+    dest: /etc/pam.d/httpd-sssd
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: yes
+  notify: Restart httpd
+- name: Enable HTTPD PAM auth
+  tags: webdav
+  ansible.builtin.copy:
+    src: httpd/55-authnz_pam.conf
+    dest: /etc/httpd/conf.modules.d/55-authnz_pam.conf
+    mode: u=rw,og=r
+    backup: yes
+    owner: root
+    group: root
+  notify: Restart httpd
+# The old service included system-auth (pam_unix, which needs /etc/shadow)
+- name: Remove the old PAM service of the Apache authentication
   tags: webdav
   ansible.builtin.file:
     path: /etc/pam.d/httpd-auth
     state: absent
   notify: Restart httpd
-- name: Remove the list of the users denied by PAM
+- name: Remove the list of the users denied by the old PAM service
   tags: webdav
   ansible.builtin.file:
     path: /etc/httpd/conf.d/denyusers
-    state: absent
-  notify: Restart httpd
-- name: Remove the loading of the Apache PAM module
-  tags: webdav
-  ansible.builtin.file:
-    path: /etc/httpd/conf.modules.d/55-authnz_pam.conf
     state: absent
   notify: Restart httpd
 - name: Create WebDAV directory

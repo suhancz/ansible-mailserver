@@ -16,10 +16,11 @@
 #   cat.
 # The other command tasks of these files have no module (see the comments
 # there and todo/ci.md). A second play checks the hardening of Apache in
-# tasks/httpd and templates/httpd: Apache gets no access to /etc/shadow, no
-# vhost uses the PAM provider, and the BindFS mounts are read-only and carry
-# the SELinux context of content that Apache may read. Run it from the root
-# of the repository:
+# tasks/httpd and templates/httpd: Apache gets no access to /etc/shadow, the
+# WebDAV and VPN vhosts log in through the PAM provider with the SSSD-only
+# service httpd-sssd (and no other vhost uses PAM or pwauth), and the BindFS
+# mounts are read-only and carry the SELinux context of content that Apache
+# may read. Run it from the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/native_modules.yml
 - name: Check that the tasks use their modules
   hosts: localhost
@@ -77,6 +78,12 @@
     httpd_webdav_text: >-
       {{ lookup('ansible.builtin.file',
       role_dir ~ '/tasks/httpd/webdav.yml') }}
+    pam_service_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/pam/httpd-sssd') }}
+    pam_vhosts:
+      - webdav-le-ssl
+      - vpn-le-ssl
     httpd_templates:
       - clientip-le-ssl
       - clientip
@@ -104,23 +111,36 @@
           - "'path: /etc/shadow' in httpd_webdav_text"
           - "'mode: \"0000\"' in httpd_webdav_text"
           - "'group: root' in httpd_webdav_text"
-          - "'src: pam/httpd-auth' not in httpd_webdav_text"
-          - "'src: httpd/55-authnz_pam.conf' not in httpd_webdav_text"
           - "'ldap_search' in httpd_webdav_text"
           - >-
             httpd_webdav_text.index('Check that the LDAP login of the admin user works')
             < httpd_webdav_text.index('Take back the read access of Apache to /etc/shadow')
         quiet: true
-    - name: Check that no vhost uses the PAM provider
+    - name: Check the PAM service of the web logins
+      ansible.builtin.assert:
+        that:
+          - "'pam_sss.so' in pam_service_text"
+          - "'pam_unix' not in pam_service_text"
+          - "'system-auth' not in pam_service_text"
+          - "'src: pam/httpd-sssd' in httpd_webdav_text"
+          - "'dest: /etc/pam.d/httpd-sssd' in httpd_webdav_text"
+          - "'src: httpd/55-authnz_pam.conf' in httpd_webdav_text"
+          - "'name: mod_authnz_pam' in httpd_webdav_text"
+          - "'src: pam/httpd-auth' not in httpd_webdav_text"
+          - "'path: /etc/pam.d/httpd-auth' in httpd_webdav_text"
+        quiet: true
+    - name: Check that only the WebDAV and VPN vhosts use the PAM provider
       vars:
         vhost_text: >-
           {{ lookup('ansible.builtin.file', role_dir ~ '/templates/httpd/' ~
           item ~ '.conf.j2') | lower }}
       ansible.builtin.assert:
         that:
-          - "'authpam' not in vhost_text"
-          - "'authbasicprovider pam' not in vhost_text"
-          - "'authbasicprovider ldap pam' not in vhost_text"
+          - "(item in pam_vhosts) == ('authbasicprovider pam' in vhost_text)"
+          - "(item in pam_vhosts) == ('authpamservice httpd-sssd' in vhost_text)"
+          - "'addexternalauth' not in vhost_text"
+          - "'authexternal' not in vhost_text"
+          - "'authldapbindpassword' not in vhost_text or item == 'poweradmin-le-ssl'"
         quiet: true
       loop: "{{ httpd_templates }}"
     - name: Check that the BindFS mounts are read-only with the SELinux context
@@ -131,7 +151,7 @@
           - "'httpd_bindfs_context' in httpd_main_text"
           - "'httpd_bindfs_context' in httpd_webdav_text"
           - "'context=system_u:object_r:httpd_sys_content_t:s0' in httpd_main_text"
-          - "'httpd_use_fusefs' not in httpd_main_text"
-          - "'        - httpd_mod_auth_pam' not in httpd_main_text"
-          - "'name: httpd_mod_auth_pam' in httpd_main_text"
+          - "'name: httpd_use_fusefs' not in httpd_main_text"
+          - "'        - httpd_mod_auth_pam' in httpd_main_text"
+          - "'Turn off the SELinux boolean' not in httpd_main_text"
         quiet: true

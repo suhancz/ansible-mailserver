@@ -9,25 +9,18 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   ErrorLog /var/log/httpd/webdav_error.log
   CustomLog /var/log/httpd/webdav_access.log combined
 
-  AddExternalAuth pwauth /usr/bin/pwauth
-  SetExternalAuthMethod pwauth pipe
-
   <IfModule mod_dav_fs.c>
       DAVLockDB /var/lib/dav/lockdb
   </IfModule>
+  # The login goes through PAM and SSSD (tasks/httpd/webdav.yml): SSSD asks
+  # LDAP and uses its credential cache when LDAP is down
   <Location />
     DAV On
     Options +Indexes
     AuthType Basic
-    AuthName "Enter LDAP credentials"
-    AuthBasicProvider ldap external
-    AuthLDAPGroupAttribute member
-    AuthLDAPSubGroupClass group
-    AuthLDAPGroupAttributeIsDN On
-    AuthLDAPURL ldaps://{{ mailserver_domain }}/ou=People,dc={{ mailserver_domain | split('.') | join(',dc=') }}
-    AuthLDAPBindDN cn=Directory Manager
-    AuthLDAPBindPassword {{ ldap_admin_password }}
-    AuthExternal pwauth
+    AuthName "Enter your login"
+    AuthBasicProvider PAM
+    AuthPAMService httpd-sssd
     Require valid-user
     Require file-owner
     AllowOverride All
