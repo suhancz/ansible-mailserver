@@ -1,7 +1,16 @@
 #!/usr/bin/env bash
-# idea taken from https://www.cyberciti.biz/faq/howto-move-migrate-user-accounts-old-to-new-server/
-export UGIDLIMIT=1000
-awk -v LIMIT=$UGIDLIMIT -F: '($3>=LIMIT) && ($3!=65534)' /etc/passwd >/var/tmp/passwd.mig
-awk -v LIMIT=$UGIDLIMIT -F: '($3>=LIMIT) && ($3!=65534)' /etc/group >/var/tmp/group.mig
-awk -v LIMIT=$UGIDLIMIT -F: '($3>=LIMIT) && ($3!=65534) {print $1}' /etc/passwd | tee - | grep -E -f - /etc/shadow >/var/tmp/shadow.mig
-cp /etc/gshadow /var/tmp/gshadow.mig
+set -euo pipefail
+umask 077
+
+workdir=$(mktemp -d /var/tmp/mailserver-migration.XXXXXXXX)
+trap 'rm -rf -- "$workdir"' EXIT
+
+awk -F: '$3 >= 1000 && $3 != 65534' /etc/passwd >"$workdir/passwd.mig"
+awk -F: '$3 >= 1000 && $3 != 65534' /etc/group >"$workdir/group.mig"
+awk -F: 'FILENAME == ARGV[1] { users[$1] = 1; next } $1 in users' \
+    "$workdir/passwd.mig" /etc/shadow >"$workdir/shadow.mig"
+cat /etc/gshadow >"$workdir/gshadow.mig"
+
+for file in passwd.mig group.mig shadow.mig gshadow.mig; do
+    mv -fT -- "$workdir/$file" "/var/tmp/$file"
+done
