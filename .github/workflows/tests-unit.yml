@@ -148,6 +148,15 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/task_fixes.yml
+          - name: postfix-tasks
+            title: Idempotent Postfix tasks
+            script: |
+              microdnf -y install python3.12 python3.12-pip shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/postfix_tasks.yml
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
