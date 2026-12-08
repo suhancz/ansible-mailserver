@@ -9,10 +9,8 @@
   tags: always
 # yamllint disable-line rule:line-length
 - name: "Set hostname to {{ mailserver_hostname }}.{{ mailserver_domain }}" # noqa name[template] we need to be informative, even if we deviate from the standards
-  ansible.builtin.command: >-
-    hostnamectl set-hostname {{ mailserver_hostname }}.{{ mailserver_domain }}
-  register: set_hostname
-  changed_when: set_hostname.rc == 0
+  ansible.builtin.hostname:
+    name: "{{ mailserver_hostname }}.{{ mailserver_domain }}"
   when: not (mailserver_container | default(false) | bool)
 - name: Check the host name of the container
   ansible.builtin.assert:

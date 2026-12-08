@@ -1,13 +1,19 @@
 ---
 # Static test: a task that has an Ansible module does not run a command. It
-# reads three files of the role and checks that
+# covers what ansible-lint does not: the rule command-instead-of-module knows
+# a fixed list of 20 commands (systemctl, rpm, sed, tar, ...), but not
+# hostnamectl, cat or dnf. The systemctl tasks need no check here: lint flags
+# them, and the tasks carry no noqa for that rule. The test reads four files of
+# the role and checks that
 # - tasks/os/packages.yml enables the PowerTools repository with the module
 #   community.general.dnf_config_manager and has no command of the
 #   config-manager left,
 # - tasks/dns/propagate_dkim_txt_records.yml reads the DKIM key with the
 #   slurp module, not with a command,
-# - tasks/backups/backup_before_deploy.yml starts and stops the units with
-#   the systemd_service module, not with systemctl commands.
+# - tasks/os/main.yml sets the host name with the hostname module, not with
+#   hostnamectl,
+# - tasks/mariadb/main.yml reads the PID file with the slurp module, not with
+#   cat.
 # The other command tasks of these files have no module (see the comments
 # there and todo/ci.md). Run it from the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/native_modules.yml
@@ -23,9 +29,12 @@
     dkim_text: >-
       {{ lookup('ansible.builtin.file',
       role_dir ~ '/tasks/dns/propagate_dkim_txt_records.yml') }}
-    backup_text: >-
+    os_text: >-
       {{ lookup('ansible.builtin.file',
-      role_dir ~ '/tasks/backups/backup_before_deploy.yml') }}
+      role_dir ~ '/tasks/os/main.yml') }}
+    mariadb_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/main.yml') }}
   tasks:
     - name: Check the task of the PowerTools repository
       ansible.builtin.assert:
@@ -39,10 +48,15 @@
           - "'ansible.builtin.slurp' in dkim_text"
           - "'ansible.builtin.command' not in dkim_text"
         quiet: true
-    - name: Check the control of the backup units
+    - name: Check the host name task
       ansible.builtin.assert:
         that:
-          - "'ansible.builtin.systemd_service' in backup_text"
-          - "'systemctl start' not in backup_text"
-          - "'systemctl stop' not in backup_text"
+          - "'ansible.builtin.hostname' in os_text"
+          - "'hostnamectl' not in os_text"
+        quiet: true
+    - name: Check the read of the MariaDB PID file
+      ansible.builtin.assert:
+        that:
+          - "'ansible.builtin.slurp' in mariadb_text"
+          - "'cat /var/run' not in mariadb_text"
         quiet: true

@@ -73,12 +73,12 @@
           no_log: yes
         - name: Read MariaDB PID
           when: reset == "yes" or forgotten_mariadb_root_password
-          ansible.builtin.command: cat /var/run/mariadb/mariadb.pid
+          ansible.builtin.slurp:
+            src: /var/run/mariadb/mariadb.pid
           register: mariadb_pid
-          changed_when: mariadb_pid.rc == 0
         - name: Stop MariaDB
           when: reset == "yes" or forgotten_mariadb_root_password
-          ansible.builtin.command: "kill {{ mariadb_pid.stdout }}"
+          ansible.builtin.command: "kill {{ mariadb_pid.content | b64decode | trim }}"
           register: kill_mariadb
           changed_when: kill_mariadb.rc == 0
         - name: Make sure MariaDB is running
