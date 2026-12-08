@@ -170,12 +170,14 @@
   tags:
     - users
 - name: Correct SOA record for user DynDNS domains
+  # PowerDNS 5 needs an absolute name: the zone with a trailing dot, not @
   when: public_dns == "yes"
   ansible.builtin.command: >-
-    pdnsutil replace-rrset {{ user_zone.user }}.dyndns.{{ mailserver_domain }} @
-    SOA 3600 "ns.{{ mailserver_domain }} hostmaster\\.{{ user_zone.user }}.{{
-    mailserver_domain }} {{ user_zone.stdout_lines | length }} 10800 3600 604800
-    3600"
+    pdnsutil replace-rrset {{ user_zone.user }}.dyndns.{{ mailserver_domain }}
+    {{ user_zone.user }}.dyndns.{{ mailserver_domain }}. SOA 3600
+    "ns.{{ mailserver_domain }} hostmaster\\.{{ user_zone.user }}.{{
+    mailserver_domain }} {{ user_zone.stdout_lines | length }} 10800 3600
+    604800 3600"
   loop: "{{ zone_records.results }}"
   loop_control:
     loop_var: user_zone
