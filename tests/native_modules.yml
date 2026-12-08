@@ -15,7 +15,11 @@
 # - tasks/mariadb/main.yml reads the PID file with the slurp module, not with
 #   cat.
 # The other command tasks of these files have no module (see the comments
-# there and todo/ci.md). Run it from the root of the repository:
+# there and todo/ci.md). A second play checks the hardening of Apache in
+# tasks/httpd and templates/httpd: Apache gets no access to /etc/shadow, no
+# vhost uses the PAM provider, and the BindFS mounts are read-only and carry
+# the SELinux context of content that Apache may read. Run it from the root
+# of the repository:
 #   ansible-playbook -i localhost, -c local tests/native_modules.yml
 - name: Check that the tasks use their modules
   hosts: localhost
@@ -59,4 +63,75 @@
         that:
           - "'ansible.builtin.slurp' in mariadb_text"
           - "'cat /var/run' not in mariadb_text"
+        quiet: true
+
+- name: Check the hardening of Apache
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    httpd_main_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/httpd/main.yml') }}
+    httpd_webdav_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/httpd/webdav.yml') }}
+    httpd_templates:
+      - clientip-le-ssl
+      - clientip
+      - domain-le-ssl
+      - domain
+      - dyndns-le-ssl
+      - dyndns
+      - kolab-le-ssl
+      - kolab
+      - postfixadmin-le-ssl
+      - postfixadmin
+      - poweradmin-le-ssl
+      - poweradmin
+      - vpn-le-ssl
+      - vpn
+      - webdav-le-ssl
+      - webdav
+      - wildcard-le-ssl
+      - wildcard
+  tasks:
+    - name: Check that Apache has no access to the password file
+      ansible.builtin.assert:
+        that:
+          - "'mode: ug=r' not in httpd_webdav_text"
+          - "'path: /etc/shadow' in httpd_webdav_text"
+          - "'mode: \"0000\"' in httpd_webdav_text"
+          - "'group: root' in httpd_webdav_text"
+          - "'src: pam/httpd-auth' not in httpd_webdav_text"
+          - "'src: httpd/55-authnz_pam.conf' not in httpd_webdav_text"
+          - "'ldap_search' in httpd_webdav_text"
+          - >-
+            httpd_webdav_text.index('Check that the LDAP login of the admin user works')
+            < httpd_webdav_text.index('Take back the read access of Apache to /etc/shadow')
+        quiet: true
+    - name: Check that no vhost uses the PAM provider
+      vars:
+        vhost_text: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/templates/httpd/' ~
+          item ~ '.conf.j2') | lower }}
+      ansible.builtin.assert:
+        that:
+          - "'authpam' not in vhost_text"
+          - "'authbasicprovider pam' not in vhost_text"
+          - "'authbasicprovider ldap pam' not in vhost_text"
+        quiet: true
+      loop: "{{ httpd_templates }}"
+    - name: Check that the BindFS mounts are read-only with the SELinux context
+      ansible.builtin.assert:
+        that:
+          - "'ro,map=root/' in httpd_main_text"
+          - "'ro,map=root/apache' in httpd_webdav_text"
+          - "'httpd_bindfs_context' in httpd_main_text"
+          - "'httpd_bindfs_context' in httpd_webdav_text"
+          - "'context=system_u:object_r:httpd_sys_content_t:s0' in httpd_main_text"
+          - "'httpd_use_fusefs' not in httpd_main_text"
+          - "'        - httpd_mod_auth_pam' not in httpd_main_text"
+          - "'name: httpd_mod_auth_pam' in httpd_main_text"
         quiet: true
