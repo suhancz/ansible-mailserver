@@ -1,14 +1,20 @@
 ---
-# The names of the certificate, for the run of lego (tasks/security/ssl.yml)
-# and for its renewal service (templates/systemd/certificate-renewal.service.j2).
-# For every domain (the main domain and the custom domains): the domain, its
-# wildcard and the wildcard of its vpn. names. For every VPN client: the name
-# <client>.vpn.<domain> and the wildcard *.<client>.vpn.<domain> (a wildcard
-# covers one label, so the clients need names of their own). A client is a
-# user without a vpn list, named after the user, or an entry of the vpn list of
-# the user, the same rule as tasks/wireguard/define_vpn_clients.yml. Let's
-# Encrypt allows 100 names in a certificate.
-- name: Define the names of the certificate
+# The certificates of the server, for the run of lego (tasks/security/ssl.yml)
+# and for their renewal (templates/systemd/certificate-renewal.sh.j2).
+# lego_certificates is a list of entries with an id, the names and a hook
+# (whether the services are reloaded after a renewal). The first entry is the
+# main certificate: every domain (the main domain and the custom domains), its
+# wildcard, the wildcard of its vpn. names, and the wildcard of the dyndns
+# names of the main domain. The names of the clients are not in it, so that
+# they cannot be read from the certificate of the server. Every client has two
+# certificates of its own, vpn-<client> (<client>.vpn.<domain> and
+# *.<client>.vpn.<domain> for every domain) and dyndns-<client>
+# (<client>.dyndns.<main domain> and *.<client>.dyndns.<main domain>). A client
+# is a user without a vpn list, named after the user, or an entry of the vpn
+# list of the user, the same rule as tasks/wireguard/define_vpn_clients.yml.
+# Only DNS names: Let's Encrypt gives IP addresses only public ones, in
+# six-day certificates, validated by http-01 or tls-alpn-01, never by dns-01.
+- name: Define the names of the main certificate
   vars:
     cert_domains: "{{ [mailserver_domain] + custom_domains }}"
     vpn_clients_without_list: >-
@@ -16,25 +22,46 @@
     vpn_clients_with_list: >-
       {{ users | selectattr('vpn', 'defined') | map(attribute='vpn') |
       flatten | map(attribute='name') | list }}
-    vpn_client_names: >-
-      {{ (vpn_clients_without_list + vpn_clients_with_list) | unique | list }}
-    vpn_client_hosts: >-
-      {{ vpn_client_names | product(cert_domains) | map('join', '.vpn.') |
-      list }}
   ansible.builtin.set_fact:
+    lego_cert_domains: "{{ cert_domains }}"
+    lego_vpn_clients: >-
+      {{ (vpn_clients_without_list + vpn_clients_with_list) | unique | list }}
     lego_names: >-
       {{ (cert_domains
       + (cert_domains | map('regex_replace', '^', '*.') | list)
       + (cert_domains | map('regex_replace', '^', '*.vpn.') | list)
-      + ['*.dyndns.' ~ mailserver_domain]
-      + vpn_client_hosts
-      + (vpn_client_hosts | map('regex_replace', '^', '*.') | list))
-      | unique | list }}
-- name: Check that the certificate stays within the limit of Let's Encrypt
+      + ['*.dyndns.' ~ mailserver_domain]) | unique | list }}
+- name: Start the list of the certificates with the main certificate
+  ansible.builtin.set_fact:
+    lego_certificates:
+      - id: main
+        hook: true
+        names: "{{ lego_names }}"
+- name: Add the certificates of the VPN and dyndns clients
+  vars:
+    vpn_hosts: >-
+      {{ lego_cert_domains | map('regex_replace', '^', lego_client ~ '.vpn.') |
+      list }}
+    vpn_wildcards: "{{ vpn_hosts | map('regex_replace', '^', '*.') | list }}"
+    dyndns_host: "{{ lego_client ~ '.dyndns.' ~ mailserver_domain }}"
+  ansible.builtin.set_fact:
+    lego_certificates: >-
+      {{ lego_certificates + [
+      {'id': 'vpn-' ~ lego_client, 'hook': false,
+      'names': vpn_hosts + vpn_wildcards},
+      {'id': 'dyndns-' ~ lego_client, 'hook': false,
+      'names': [dyndns_host, '*.' ~ dyndns_host]}] }}
+  loop: "{{ lego_vpn_clients }}"
+  loop_control:
+    loop_var: lego_client
+- name: Check that every certificate stays within the limit of Let's Encrypt
   ansible.builtin.assert:
     that:
-      - lego_names | length <= 100
+      - item.names | length <= 100
     fail_msg: >-
-      The certificate would have {{ lego_names | length }} names, Let's Encrypt
-      allows 100. Fewer clients or domains are needed.
+      The certificate {{ item.id }} would have {{ item.names | length }}
+      names, Let's Encrypt allows 100.
     quiet: true
+  loop: "{{ lego_certificates }}"
+  loop_control:
+    label: "{{ item.id }}"

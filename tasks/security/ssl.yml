@@ -134,13 +134,25 @@
 - name: Wait until the DNS services are up and configured
   ansible.builtin.import_tasks: dns/wait_for_dns.yml
   when: 'public_dns == "yes"'
-# The names of the certificate (the same list is used by the renewal service)
-- name: Define the names of the certificate
+# The certificates and their names (the renewal script uses the same list)
+- name: Define the names of the certificates
   ansible.builtin.import_tasks: security/lego_names.yml
 # The optional variables lego_ca_certificates (path of a PEM file with the CA
 # of a private ACME server, LEGO_CA_CERTIFICATES) and lego_ca_server_name
 # (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
 # They are not set on a server. The renewal service gets them from lego.env.
+# The PowerDNS API key is in the environment, so the fact is not logged.
+- name: Define the environment of lego
+  no_log: true
+  ansible.builtin.set_fact:
+    lego_environment: >-
+      {{ {'EXEC_PROPAGATION_TIMEOUT': '4242',
+      'PDNS_API_URL': 'http://127.0.0.1:8081/',
+      'PDNS_API_KEY': powerdns_api_key}
+      | combine(({'LEGO_CA_CERTIFICATES': lego_ca_certificates}
+      | combine({'LEGO_CA_SERVER_NAME': lego_ca_server_name}
+      if lego_ca_server_name is defined else {}))
+      if lego_ca_certificates is defined else {}) }}
 - name: Generate LetsEncrypt certificates
   ansible.builtin.command:
     argv: >-
@@ -150,18 +162,37 @@
       + (['-d'] | product(lego_names) | map('list') | flatten)
       + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
       'run', '--must-staple'] }}
-  vars:
-    lego_ca_env: >-
-      {{ ({'LEGO_CA_CERTIFICATES': lego_ca_certificates}
-      | combine({'LEGO_CA_SERVER_NAME': lego_ca_server_name}
-      if lego_ca_server_name is defined else {}))
-      if lego_ca_certificates is defined else {} }}
-  environment: >-
-    {{ {'EXEC_PROPAGATION_TIMEOUT': '4242',
-    'PDNS_API_URL': 'http://127.0.0.1:8081/',
-    'PDNS_API_KEY': powerdns_api_key} | combine(lego_ca_env) }}
+  environment: "{{ lego_environment }}"
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
+# Every client has two certificates of their own (see lego_names.yml). They
+# are requested once: a new run of lego for the same names would count
+# against the limit of duplicate certificates, and the renewal script renews
+# them. The command module reports a skipped run with the return code 0, so
+# the files are looked up first.
+- name: Look for the certificates of the clients
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ item.names[0] }}.crt"
+  loop: "{{ lego_certificates[1:] }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: client_certificate_files
+- name: Generate the certificates of the clients
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
+      '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
+      'ssl@' ~ mailserver_domain, '--dns', 'pdns']
+      + (['-d'] | product(item.item.names) | map('list') | flatten)
+      + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
+      'run', '--must-staple'] }}
+  environment: "{{ lego_environment }}"
+  loop: >-
+    {{ client_certificate_files.results | rejectattr('stat.exists') | list }}
+  loop_control:
+    label: "{{ item.item.id }}"
+  register: generate_client_certificates
+  changed_when: generate_client_certificates.rc == 0
 - name: Create symlink to the full certificate chain
   ansible.builtin.file:
     path: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem"
@@ -237,6 +268,13 @@
     owner: root
     group: root
   no_log: yes
+- name: Install the script of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.sh.j2
+    dest: /usr/local/sbin/certificate-renewal
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
 - name: Install the service of the certificate renewal
   ansible.builtin.template:
     src: systemd/certificate-renewal.service.j2

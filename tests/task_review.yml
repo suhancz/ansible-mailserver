@@ -6,19 +6,21 @@
 # equivalent comes last, with and without custom domains) and that the two
 # LDAP directives of the WebDAV vhost are on separate lines; it renders the
 # DNSDist config and checks the health checks of the two backends; it builds
-# the names of the certificate (tasks/security/lego_names.yml) for three
-# domains and three VPN clients and checks the list and the renewal service
-# that is rendered from it. The second play reads task files and checks that
+# the certificates of the server (tasks/security/lego_names.yml) for three
+# domains and three VPN clients and checks the names (no client name in the
+# main certificate, two certificates for every client) and the renewal script
+# that is rendered from them. The second play reads task files and checks that
 # the HTTPS config of WebDAV is not world readable, that no task name is used
 # twice in fail2ban.yml, that the Postfix whitelist regexps are not double
 # quoted with a backslash, that the Razor steps have creates:, that the
 # SpamAssassin timer is started and not restarted on every run, that the
-# MongoDB limit uses pam_limits and that the FTP config has no SSLv2 or SSLv3.
-# Every list entry that contains a colon and a space is a folded or quoted
-# scalar: as a plain scalar YAML reads it as a mapping. Run it from the root of
-# the repository:
+# MongoDB limit uses pam_limits, that the FTP config has no SSLv2 or SSLv3,
+# that sa-update is changed on the exit code 0 and that Manticore is found
+# with the package facts. Every list entry that contains a colon and a space is
+# a folded or quoted scalar: as a plain scalar YAML reads it as a mapping. Run
+# it from the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/task_review.yml
-- name: Render the vhosts, the DNSDist config and the certificate names
+- name: Render the vhosts, the DNSDist config and the certificates
   hosts: localhost
   connection: local
   gather_facts: false
@@ -142,7 +144,7 @@
             'a.root-servers.net' not in
             conf.splitlines() | select('search', '^newServer') | join(' ')
         quiet: true
-    - name: Build the names of the certificate for three clients
+    - name: Build the certificates for three clients
       vars:
         users:
           - name: anna
@@ -151,43 +153,65 @@
               - name: bob-phone
               - name: bob-laptop
       ansible.builtin.include_tasks: "{{ role_dir }}/tasks/security/lego_names.yml"
-    - name: Check the names of the certificate
+    - name: Check the main certificate
       ansible.builtin.assert:
         that:
-          - lego_names | length == 28
-          - lego_names | unique | length == 28
+          - lego_names | length == 10
+          - lego_names | unique | length == 10
           - "'suhan.cz' in lego_names"
           - "'*.example.org' in lego_names"
           - "'*.vpn.suhan.cz' in lego_names"
           - "'*.vpn.example.net' in lego_names"
           - "'*.dyndns.suhan.cz' in lego_names"
-          - "'anna.vpn.suhan.cz' in lego_names"
-          - "'*.anna.vpn.example.net' in lego_names"
-          - "'bob-phone.vpn.suhan.cz' in lego_names"
-          - "'*.bob-laptop.vpn.example.org' in lego_names"
-          - "'bob.vpn.suhan.cz' not in lego_names"
+          - "'anna.vpn.suhan.cz' not in lego_names"
+          - "'bob-phone.vpn.suhan.cz' not in lego_names"
+          - lego_certificates | length == 7
+          - lego_certificates[0].id == 'main'
+          - lego_certificates[0].hook
         quiet: true
-    - name: Check the renewal service
+    - name: Check the certificates of the clients
+      vars:
+        by_id: >-
+          {{ dict(lego_certificates | map(attribute='id') |
+          zip(lego_certificates)) }}
+      ansible.builtin.assert:
+        that:
+          - by_id['vpn-anna'].names | length == 6
+          - by_id['vpn-anna'].names[0] == 'anna.vpn.suhan.cz'
+          - "'*.anna.vpn.example.net' in by_id['vpn-anna'].names"
+          - "'bob-phone.vpn.suhan.cz' not in by_id['vpn-anna'].names"
+          - by_id['vpn-bob-laptop'].names | length == 6
+          - "'*.bob-laptop.vpn.example.org' in by_id['vpn-bob-laptop'].names"
+          - by_id['dyndns-bob-phone'].names | length == 2
+          - >-
+            by_id['dyndns-bob-phone'].names ==
+            ['bob-phone.dyndns.suhan.cz', '*.bob-phone.dyndns.suhan.cz']
+          - not by_id['vpn-anna'].hook
+          - not by_id['dyndns-anna'].hook
+        quiet: true
+    - name: Check the renewal script
       vars:
         ansible_default_ipv4:
           address: 192.0.2.10
         acme_directory: https://acme.example.test/directory
         conf: >-
           {{ lookup('ansible.builtin.template', role_dir ~
-          '/templates/systemd/certificate-renewal.service.j2') }}
-        lego_part: >-
-          {{ conf.split('--dns pdns')[1].split('--server')[0] }}
+          '/templates/systemd/certificate-renewal.sh.j2') }}
+        calls: >-
+          {{ conf.splitlines() | select('match', '^renew_cert ') | list }}
       ansible.builtin.assert:
         that:
+          - calls | length == 7
           - >-
-            "-d '*.suhan.cz'" in conf
+            calls | select('search', "'systemctl reload") | list | length == 1
           - >-
-            "-d '*.bob-phone.vpn.example.org'" in conf
+            calls | select('search', "'\\*.suhan.cz'") | list | length == 1
           - >-
-            lego_part.split() | select('equalto', '-d') | list | length ==
-            lego_names | length
+            calls | select('search', 'bob-phone') | list | length == 2
           - >-
-            lego_part.split() | length == 2 * (lego_names | length)
+            calls | select('search', 'systemctl reload') |
+            select('search', 'bob-phone') | list | length == 0
+          - "'exit \"${failed}\"' in conf"
         quiet: true
 
 - name: Check the text of the fixed task files
@@ -213,6 +237,11 @@
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/security/ssl.yml') }}
     ftp_text: >-
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/misc/ftp.yml') }}
+    antivirus_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/antivirus.yml') }}
+    options_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/kolab/options.yml') }}
   tasks:
     - name: Check the WebDAV config modes
       ansible.builtin.assert:
@@ -253,7 +282,9 @@
       ansible.builtin.assert:
         that:
           - "'lego_names' in ssl_text"
+          - "'lego_certificates' in ssl_text"
           - "'security/lego_names.yml' in ssl_text"
+          - "'certificate-renewal.sh.j2' in ssl_text"
         quiet: true
     - name: Check the FTP config
       ansible.builtin.assert:
@@ -266,4 +297,12 @@
             '{ key: "ssl_sslv2", value: "YES" }' not in ftp_text
           - >-
             '{ key: "ssl_sslv3", value: "YES" }' not in ftp_text
+        quiet: true
+    - name: Check the antivirus and Kolab option tasks
+      ansible.builtin.assert:
+        that:
+          - "'changed_when: sa_update.rc == 0' in antivirus_text"
+          - "'state: restarted' not in antivirus_text"
+          - "'rpm -q' not in options_text"
+          - "'package_facts' in options_text"
         quiet: true

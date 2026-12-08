@@ -19,18 +19,21 @@
   register: start_freshclam
   changed_when: start_freshclam.rc == 0
   notify: Restart clamav-freshclam
+# sa-update exits with 0 when it installed new rules, with 1 when there was
+# nothing new, and with a higher code on errors
 - name: Update SPAMAssassin's signatures
   ansible.builtin.command: sa-update -D
   register: sa_update
   failed_when: sa_update.rc >= 4
-  changed_when: sa_update.rc != 0
+  changed_when: sa_update.rc == 0
   notify: Restart spamassassin
+# The handlers restart the two services when their configuration changed
 - name: Enable systemd services
   ansible.builtin.systemd_service:
     name: "{{ item }}"
     daemon_reload: yes
     enabled: yes
-    state: restarted
+    state: started
   loop:
     - amavisd
     - spamassassin

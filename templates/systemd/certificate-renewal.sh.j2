@@ -1,0 +1,33 @@
+#!/bin/bash
+# Managed by Ansible. Renews every certificate of this server with lego
+# (the list is lego_certificates of tasks/security/lego_names.yml). A failing
+# certificate does not stop the others; the exit code is 1 if one failed, so
+# that the service reports it. Only the main certificate has a hook: it
+# reloads the services that use the certificate.
+set -u
+failed=0
+
+renew_cert() {
+  local hook="$1"
+  shift
+  local domains=()
+  local name
+  for name in "$@"; do
+    domains+=(-d "${name}")
+  done
+  local hook_args=()
+  if [ -n "${hook}" ]; then
+    hook_args=("--renew-hook=${hook}")
+  fi
+  /usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
+    --dns.resolvers {{ ansible_default_ipv4.address }} \
+    --email ssl@{{ mailserver_domain }} --dns pdns "${domains[@]}" \
+    --server {{ acme_directory }} --path /etc/letsencrypt --pem \
+    renew --days 90 --must-staple "${hook_args[@]}" || failed=1
+}
+
+{% for cert in lego_certificates %}
+renew_cert '{{ 'systemctl reload httpd postfix kolabd cyrus-imap' if cert.hook else '' }}'{% for name in cert.names %} '{{ name }}'{% endfor %}{{ '' }}
+
+{% endfor %}
+exit "${failed}"

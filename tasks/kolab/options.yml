@@ -33,24 +33,23 @@
 # Manticore (collaborative editing of documents) keeps its data in MongoDB and
 # fails to start when mongod is not running. The package comes from the Kolab
 # repository; if the repository does not have it for this OS, the tasks below
-# only warn.
-- name: Check that Manticore is installed
-  ansible.builtin.command: rpm -q manticore
-  register: manticore_check
-  changed_when: false
-  failed_when: false
+# only warn. The packages are read again, because the task above may have
+# installed Manticore.
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+    manager: rpm
   tags:
     - kolab
     - users
     - mail
 - name: Warn if Manticore is missing
-  when: manticore_check.rc != 0
+  when: "'manticore' not in ansible_facts.packages"
   ansible.builtin.debug:
     msg: >-
       The manticore package is not in the repositories of this OS, so the
       collaborative editing of Kolab is not set up.
 - name: Set up Manticore
-  when: manticore_check.rc == 0
+  when: "'manticore' in ansible_facts.packages"
   block:
     - name: Start MongoDB before Manticore
       ansible.builtin.systemd_service:
