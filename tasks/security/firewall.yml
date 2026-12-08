@@ -7,22 +7,28 @@
     state: started
   # In a container the runtime publishes the ports, there is no firewalld
   when: not (mailserver_container | default(false) | bool)
+# mailserver_firewall_port is either a port with its protocol (51820/udp, a
+# range is 6000-6010/tcp) or the name of a firewalld service (http,
+# smtp-submission). The two kinds are told apart by their form, not by trying
+# the port first and falling back to the service when firewalld refuses it.
+# The rules are applied at once (immediate), so firewalld is not restarted.
 # yamllint disable-line rule:line-length
-- name: "Open Firewall for {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
-  when: not (mailserver_container | default(false) | bool)
-  block:
-    - name: "Open firewall for numeric port {{ mailserver_firewall_port }}"
-      ansible.posix.firewalld:
-        port: "{{ mailserver_firewall_port }}"
-        permanent: yes
-        state: enabled
-        immediate: yes
-      notify: Restart firewalld
-  rescue:
-    - name: "Open firewall for service {{ mailserver_firewall_port }}"
-      ansible.posix.firewalld:
-        service: "{{ mailserver_firewall_port }}"
-        permanent: yes
-        state: enabled
-        immediate: yes
-      notify: Restart firewalld
+- name: "Open firewall for the port {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: >-
+    not (mailserver_container | default(false) | bool) and
+    (mailserver_firewall_port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$')
+  ansible.posix.firewalld:
+    port: "{{ mailserver_firewall_port }}"
+    permanent: yes
+    state: enabled
+    immediate: yes
+# yamllint disable-line rule:line-length
+- name: "Open firewall for the service {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: >-
+    not (mailserver_container | default(false) | bool) and
+    (mailserver_firewall_port | string) is not match('^[0-9]+(-[0-9]+)?/(tcp|udp)$')
+  ansible.posix.firewalld:
+    service: "{{ mailserver_firewall_port }}"
+    permanent: yes
+    state: enabled
+    immediate: yes

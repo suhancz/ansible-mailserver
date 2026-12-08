@@ -1,6 +1,7 @@
 ---
+# A container has no getenforce: no stdout counts as SELinux off
 - name: Set SELinux booleans
-  when: getenforce.stdout != 'Disabled'
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
   ansible.posix.seboolean:
     name: antivirus_can_scan_system
     state: yes
@@ -14,7 +15,18 @@
     group: root
     backup: yes
   notify: Restart amavisd
-- name: Refresh ClamAV database
+# freshclam ran on every run and restarted the freshclam service every time.
+# Now it runs only when there is no database yet; the service clamav-freshclam
+# keeps the database up to date after that.
+- name: Look for the ClamAV database
+  ansible.builtin.find:
+    paths: /var/lib/clamav
+    patterns:
+      - daily.cvd
+      - daily.cld
+  register: clamav_database
+- name: Download the ClamAV database for the first time
+  when: clamav_database.matched == 0
   ansible.builtin.command: freshclam
   register: start_freshclam
   changed_when: start_freshclam.rc == 0

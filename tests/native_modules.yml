@@ -20,7 +20,11 @@
 # WebDAV and VPN vhosts log in through the PAM provider with the SSSD-only
 # service httpd-sssd (and no other vhost uses PAM or pwauth), and the BindFS
 # mounts are read-only and carry the SELinux context of content that Apache
-# may read. Run it from the root of the repository:
+# may read. A third play checks the firewall, antivirus and MariaDB tasks: the
+# firewall tells ports from services by their form and does not restart
+# firewalld, freshclam runs only without a database, the MariaDB tasks start
+# the safe mode without a shell, keep the SQL files private and remove them.
+# Run it from the root of the repository:
 #   ansible-playbook -i localhost, -c local tests/native_modules.yml
 - name: Check that the tasks use their modules
   hosts: localhost
@@ -154,4 +158,85 @@
           - "'name: httpd_use_fusefs' not in httpd_main_text"
           - "'        - httpd_mod_auth_pam' in httpd_main_text"
           - "'Turn off the SELinux boolean' not in httpd_main_text"
+        quiet: true
+
+- name: Check the firewall, antivirus and MariaDB tasks
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    firewall_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/firewall.yml') }}
+    antivirus_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/antivirus.yml') }}
+    mariadb_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/main.yml') }}
+    schema_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/create_mariadb_schema.yml') }}
+    data_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/fill_mariadb_data.yml') }}
+    port_pattern: '^[0-9]+(-[0-9]+)?/(tcp|udp)$'
+    ports:
+      - { value: "51820/udp", port: true }
+      - { value: "6000-6010/tcp", port: true }
+      - { value: "http", port: false }
+      - { value: "smtp-submission", port: false }
+      - { value: "51820", port: false }
+      - { value: "25/icmp", port: false }
+  tasks:
+    - name: Check that the firewall tells ports from services by their form
+      ansible.builtin.assert:
+        that:
+          - "'rescue:' not in firewall_text"
+          - "'Restart firewalld' not in firewall_text"
+          - "firewall_text.count('ansible.posix.firewalld:') == 2"
+          - "'    service: ' in firewall_text"
+          - "'    port: ' in firewall_text"
+          - "firewall_text.count('immediate: yes') == 2"
+        quiet: true
+    - name: Check the pattern that the firewall uses for ports
+      ansible.builtin.assert:
+        that:
+          - "(item.value is match(port_pattern)) == item.port"
+          - "port_pattern in firewall_text"
+        quiet: true
+      loop: "{{ ports }}"
+      loop_control:
+        label: "{{ item.value }}"
+    - name: Check the antivirus tasks
+      ansible.builtin.assert:
+        that:
+          - "'getenforce.stdout | default' in antivirus_text"
+          - "'ansible.builtin.find' in antivirus_text"
+          - "'when: clamav_database.matched == 0' in antivirus_text"
+          - "'changed_when: sa_update.rc == 0' in antivirus_text"
+        quiet: true
+    - name: Check the safe mode and the reset file of MariaDB
+      ansible.builtin.assert:
+        that:
+          - "'ansible.builtin.shell' not in mariadb_text"
+          - "'async: 3600' in mariadb_text"
+          - "'poll: 0' in mariadb_text"
+          - "'ansible.builtin.wait_for' in mariadb_text"
+          - "'mode: u=rw,go=' in mariadb_text"
+          - "'backup: yes' not in mariadb_text[mariadb_text.index('Generate MariaDB root password reset SQL'):mariadb_text.index('Force-reset the MariaDB root password')]"
+          - "'state: absent' in mariadb_text[mariadb_text.index('Remove the MariaDB root password reset SQL'):mariadb_text.index('Read MariaDB PID')]"
+          - "'mariadb_socket_plugin.changed' in mariadb_text"
+        quiet: true
+    - name: Check that the SQL files are private and removed
+      ansible.builtin.assert:
+        that:
+          - "'/tmp/' not in schema_text"
+          - "'/tmp/' not in data_text"
+          - "'/opt/mailserver/sql' in schema_text"
+          - "'mode: u=rw,go=' in schema_text"
+          - "'mode: u=rw,go=' in data_text"
+          - "'backup: yes' not in data_text"
+          - "'state: absent' in data_text"
         quiet: true

@@ -1,13 +1,22 @@
 ---
+- name: Create the private directory of the SQL files
+  ansible.builtin.file:
+    path: /opt/mailserver/sql
+    state: directory
+    mode: u=rwx,go=
+    owner: root
+    group: root
+# The data file can hold passwords: root only, no backup copy, and it is
+# removed after the import
 # yamllint disable-line rule:line-length
 - name: "Render {{ mariadb_database.db }} data" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.template:
     src: "mariadb/{{ mariadb_database.db }}.sql.j2"
-    dest: "/tmp/ansible-mailserver-install.{{ mariadb_database.db }}_data.sql"
-    mode: u=rw,og=r
+    dest: "/opt/mailserver/sql/{{ mariadb_database.db }}_data.sql"
+    mode: u=rw,go=
     owner: root
     group: root
-    backup: yes
+  no_log: yes
 # yamllint disable-line rule:line-length
 - name: "Fill {{ mariadb_database.db }} DB" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.mysql.mysql_db:
@@ -15,5 +24,10 @@
     state: import
     login_user: "{{ mariadb_database.user }}"
     login_password: "{{ mariadb_database.password }}"
-    target: "/tmp/ansible-mailserver-install.{{ mariadb_database.db }}_data.sql"
+    target: "/opt/mailserver/sql/{{ mariadb_database.db }}_data.sql"
   no_log: yes
+# yamllint disable-line rule:line-length
+- name: "Remove the {{ mariadb_database.db }} data file" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.file:
+    path: "/opt/mailserver/sql/{{ mariadb_database.db }}_data.sql"
+    state: absent
