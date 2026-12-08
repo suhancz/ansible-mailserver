@@ -111,6 +111,10 @@
 - name: Set the next client's last IP segment
   ansible.builtin.set_fact:
     next_ip_segment: 2
+# The cidr values of wg_configs are bare addresses on purpose: the DynDNS A
+# and AAAA records and the web access lists read them with split(', '). The
+# templates add the masks that wg-quick(8) and wg(8) document (see
+# templates/wireguard/server.conf.j2 and client.conf.j2).
 - name: Generate WireGuard server keys
   tags:
     - wireguard
@@ -123,13 +127,14 @@
     wg_publickey: "{{ wg_server.publickey | default('') }}"
     wg_owner: root
     wg_cidr: >-
-      {{ wireguard.ipv4_pool.split('/') | first | replace('.0','.1') ~ ', ' ~
-      wireguard.ipv6_pool.split('/') | first | replace(':0',':1') }}
+      {{ wireguard.ipv4_pool.split('/') | first | regex_replace('[.]0$','.1')
+      ~ ', ' ~ wireguard.ipv6_pool.split('/') | first |
+      regex_replace(':0$',':1') }}
 - name: Define read client values
   ansible.builtin.include_tasks: wireguard/define_vpn_clients.yml
   vars:
     current_ipv4: >-
-      {{ wireguard.ipv4_pool.split('/') | first | regex_replace('.0$','.' ~
+      {{ wireguard.ipv4_pool.split('/') | first | regex_replace('[.]0$','.' ~
       next_ip_segment) }}
     current_ipv6: >-
       {{ wireguard.ipv6_pool.split('/') | first | regex_replace(':0$',':' ~
