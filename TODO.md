@@ -8,7 +8,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 - Items: done 79, in progress 25, to do 85 (189 in total)
 - Categories: done 1, in progress 9, not started 1
-- 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the role line (3 in progress) was recounted from `todo/role.md`; the other category lines were not recounted.
+- 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the role line was recounted from `todo/role.md` (1 done, 5 in progress, 3 to do, with the VPN item; it said 3 in progress before, the file had 4); the other category lines and the totals above were not recounted.
 
 ## Goal
 
@@ -28,6 +28,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 - Tests of 2026-12-08: the quick tests `dns-ready`, `https-gate` and `task-review` did not parse (plain YAML list entries with a colon and a space); fixed in 5e374496 and 38c6cb99, not yet shown green. The lint job failed in Checkov (`CKV2_ANSIBLE_1`) on the PowerDNS API check of `wait_for_dns.yml` before the inline skip of 19dfb3ea; not yet shown green.
 - HTTPS redirects (2026-12-08, owner): the redirects from HTTP to HTTPS are forced only after the role has confirmed that HTTPS works (certificate files, the certificate Apache serves for every name, an HTTPS answer, then the redirect itself); the state is kept in `/etc/httpd/https-confirmed`; loopback requests are never redirected. The names of the VPN clients are not gated (not known whether they serve HTTPS); the owner wants them proxied instead of redirected, not done, see [role](todo/role.md). Written, not run: the quick test `https-gate` is static, and no CI run of the role has shown the check pass.
 - Client certificates (2026-12-08): the selection of the certificates to request again, its test and the DynDNS name fix are pushed (d82fdb69, c75631f9, e149665e). Not run: no CI or server result read. See [ci](todo/ci.md) and [role](todo/role.md).
+- VPN (2026-12-08, owner): the clients should reach the server and each other, use the server as DNS, and reach the Internet and their own local network. Pushed, not run: forwarding from `wg0` to `wg0`, client routes in `wireguard_client_routes` (the Internet without the private ranges), CIDR masks in the configs, the server address calculation, `no_log` on the key tasks (03ac1e7e, 997c7b39, 48718622). No test shows two clients reaching each other; how firewalld treats `wg0` is not known. See [role](todo/role.md).
 
 ## Categories
 
@@ -61,7 +62,7 @@ State in progress, done 4, in progress 0, to do 12:
 State in progress, done 13, in progress 0, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
-State in progress, done 1, in progress 3, to do 3 (recounted 2026-12-08):
+State in progress, done 1, in progress 5, to do 3 (recounted 2026-12-08):
 [role: items from the start](todo/role.md)
 
 ## Decisions of the owner
@@ -97,6 +98,7 @@ State in progress, done 1, in progress 3, to do 3 (recounted 2026-12-08):
 - 2026-12-08: HTTP is redirected to HTTPS only when the certificates exist and HTTPS is confirmed to work, and the role tests that itself; an exception for plain HTTP is added only where an externally facing API needs it (none found so far); local tooling uses HTTPS where the redirect is set ([role](todo/role.md))
 - 2026-12-08: the names of the VPN clients are not gated on HTTPS, because it is not known whether the clients serve it; they should be proxied, not redirected (scheme, port and reach open) ([role](todo/role.md))
 - 2026-12-08: when the cause of a failure is not known, the role or the test prints what is needed to find it (diagnosis in a rescue), instead of a guess alone ([ci](todo/ci.md))
+- 2026-12-08: all VPN clients reach the server and each other, use the server as DNS, and reach the Internet and the other addresses of their own local network ([role](todo/role.md))
 
 ## Open decisions
 
@@ -131,6 +133,7 @@ Likely bugs:
 - `tasks/mail/imapsync.yml` keeps the IMAP passwords in the cron environment of the user and in `~/.cron_secrets`, and the dedup job passes the password on the command line (read 2026-12-08, not changed)
 - `tasks/mail/postfix.yml`: `newaliases`, `postconf -e` and `postmap` report changed on every run (no module exists; `postmap` of the whitelists runs only on a change since 1bc3ae03); `/var/vmail` is changed recursively on every run (read 2026-12-08, not changed)
 - fixed in 1bc3ae03, not run: the `ServerAlias` of the Kolab and WebDAV templates (prefix dropped for the first custom domain, empty line without custom domains), the two LDAP directives of the WebDAV HTTPS vhost on one line, the WebDAV HTTPS config (LDAP admin password) readable by every local user, two tasks named `Enable fail2ban jails`, the Postfix HELO and RBL whitelist regular expressions (a double-quoted `\b` is a backspace, so the lines were added on every run), the Razor steps and the SpamAssassin timer restart on every run, the executable mode of the MongoDB limits file
+- fixed in 03ac1e7e and 997c7b39, not run: the WireGuard private and pre-shared keys were not hidden from the output of a failed task or `-v` (`no_log` now); the Kolab web admin access list named a client of another user with the admin user (the owner now); the server cidr with `replace('.0','.1')` (see [role](todo/role.md))
 
 Secrets and security:
 
@@ -148,11 +151,12 @@ Leftovers and checks:
 - dead code: the commented `dsconf` blocks in `ldap/main.yml` and a `TODO` in `kolab/add_kolab_user.yml`; the PostfixAdmin install task and the commented SQL block in `mail/postfix.yml` were removed on 2026-11-30 (see [role](todo/role.md)); the large commented ACME block in `tasks/security/ssl.yml` (read 2026-12-08)
 - order: Kolab runs before `mail/postfix.yml`, so `postconf -e` may overwrite what Kolab set in `main.cf`; check on a server
 - `kolab/add_kolab_user.yml` still writes `mail` and `alias` from `user.name` and `user.aliases`, not from the generated addresses (open item in [addresses](todo/addresses.md))
-- WireGuard IPv6: the tasks derive the server address from the pool with `regex_replace(':0$', ':1')`, which does nothing for a pool that ends in `::`; the pool format is not known (seen 2026-12-08); the DNSDist template handles a pool that ends in `:` or `:0` only
+- WireGuard IPv6: the tasks derive the server address from the pool with `regex_replace(':0$',':1')`, which does nothing for a pool that ends in `::`; the pool format is not known (seen 2026-12-08); the DNSDist template handles a pool that ends in `:` or `:0` only
 - other YAML written from a text template: not searched; only `recursor.conf` is known (found 2026-12-08)
 - the recursor serves `/etc/hosts` (`export_etc_hosts`), which holds the WireGuard names of `poweradmin.vpn.<domain>`, to every source that reaches it; DNSDist lets only the internal sources through (seen 2026-12-08 in the views test)
 - `tasks/dns/poweradmin.yml` downloads PowerAdmin 3.4.2 on every run and renames the directory with `mv`; the DKIM and the ACME TXT tasks restart `pdns`, `pdns-recursor` and `dnsdist` on every run (read 2026-12-08, not run)
 - `tasks/security/antivirus.yml` and `aide.yml` run `freshclam`, `sa-update -D` and `aide -u` on every run and report changed by exit code (read 2026-12-08, not changed)
+- read 2026-12-08 for the Ansible-native review (not counted in the 37 above, the count was not updated): `tasks/systemd/autorestart.yml`, `failure_notification.yml`, `tasks/wireguard/main.yml` and `generate_wireguard_keys.yml`; not yet read in `tasks/wireguard/`: `define_vpn_clients.yml` (read for the pool check), `detect_legacy_postfixadmin.yml`, `dns_records.yml`, `gather_wireguard_config_sections.yml`, `read_wireguard_config.yml`
 
 ## Working rules of the owner
 
@@ -161,4 +165,4 @@ Leftovers and checks:
 
 ## Resume prompt
 
-In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the quick tests `dns-ready`, `https-gate` and `task-review` (their YAML was fixed), then `test-pdns-recursor.json` (the summary lists a failed `dns-views` check), then the ACME test and the container job: the task `Find the nameservers of the ACME names` of `tasks/dns/wait_for_dns.yml` prints the status of every hop when it fails, and `tasks/kolab/php_kolabformat.yml` rebuilds `php-kolabformat` and `php-kolab` (7062ca0b; read what the warning or the PHP check says); then the backup tests, then the SSH twins; check that the Checkov failure on `wait_for_dns.yml` and the Prettier finding on `tests/dns_ready.yml` are gone from the lint run (if the inline skip is ignored, move it to `.github/linters/.checkov.yaml`). Then check the HTTPS gate in the ACME or container log: the tasks of `tasks/httpd/force_https.yml` must pass, the redirect must answer 301, and a warning from the task that lists plain HTTP URLs of this server names the Kolab files that need HTTPS. The JSON logs show only the first 25 KB through the connector; the part after it is not readable. The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. For the Ansible-native review, read the 19 task files not yet read (see the findings), one at a time, convert only what a module replaces safely and fix the mistakes that the reading shows. Do not call backups working until a backup and restore ran in CI.
+In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. Read the CI logs of the head commit and close proven in-progress items; first the quick tests `dns-ready`, `https-gate` and `task-review` (their YAML was fixed), then `test-pdns-recursor.json` (the summary lists a failed `dns-views` check), then the ACME test and the container job: the task `Find the nameservers of the ACME names` of `tasks/dns/wait_for_dns.yml` prints the status of every hop when it fails, and `tasks/kolab/php_kolabformat.yml` rebuilds `php-kolabformat` and `php-kolab` (7062ca0b; read what the warning or the PHP check says); then the backup tests, then the SSH twins; check that the Checkov failure on `wait_for_dns.yml` and the Prettier finding on `tests/dns_ready.yml` are gone from the lint run (if the inline skip is ignored, move it to `.github/linters/.checkov.yaml`). Then check the HTTPS gate in the ACME or container log: the tasks of `tasks/httpd/force_https.yml` must pass, the redirect must answer 301, and a warning from the task that lists plain HTTP URLs of this server names the Kolab files that need HTTPS. The JSON logs show only the first 25 KB through the connector; the part after it is not readable. The container deployment (request 2) has a first version and a job that is not blocking yet: read its log, fix what it shows, and make it blocking before the merge; then backup and restore stages 2 and 3. For the Ansible-native review, read the task files not yet read (see the findings; the count of 19 was not updated), one at a time, convert only what a module replaces safely and fix the mistakes that the reading shows. A CI test for the VPN (two container peers ping each other through the server) is still to do. Do not call backups working until a backup and restore ran in CI.
