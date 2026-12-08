@@ -309,20 +309,9 @@
 - name: Add the VPN DNS records
   ansible.builtin.import_tasks: wireguard/dns_records.yml
   when: 'public_dns == "yes"'
-- name: Configure PowerDNS recursor to forward VPN domains
-  tags:
-    - wireguard
-    - poweradmin
-    - postfixadmin
-  ansible.builtin.lineinfile:
-    path: /etc/pdns-recursor/recursor.conf
-    line: "forward-zones+=vpn.{{ mailserver_domain }}=127.0.0.1:5301"
-    regex: "^forward-zones+=vpn.{{ mailserver_domain }}="
-    state: present
-    backup: yes
-  no_log: yes
-  when: 'public_dns == "yes"'
-  notify: Restart pdns-recursor
+# The recursor forwards the whole mail domain, and so vpn.<domain>, to the
+# authoritative server (templates/pdns-recursor/recursor.conf.yml.j2), so no
+# forward zone is added for the VPN names here.
 - name: Deploy WireGuard SystemD config path watcher
   tags: wireguard
   ansible.builtin.copy:

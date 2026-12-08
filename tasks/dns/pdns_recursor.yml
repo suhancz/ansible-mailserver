@@ -17,23 +17,19 @@
 #     group: pdns-recursor
 #     backup: yes
 #   when: 'public_dns == "yes"'
+# PowerDNS Recursor 5 reads recursor.conf as YAML (the package ships it in this
+# format), so the role writes the whole file; lines in the old key=value format
+# make the recursor refuse to start. The zones of the mail domain and the custom
+# domains, which include the VPN and DynDNS subdomains, go to the authoritative
+# server. The backup keeps the file that was there before.
 - name: Configure PowerDNS recursor
-  ansible.builtin.lineinfile:
-    path: /etc/pdns-recursor/recursor.conf
-    line: "{{ item.key }}={{ item.value }}"
-    regex: "^{{ item.key }}="
-    state: present
+  ansible.builtin.template:
+    src: pdns-recursor/recursor.conf.yml.j2
+    dest: /etc/pdns-recursor/recursor.conf
     owner: pdns-recursor
     group: pdns-recursor
+    mode: u=rw,go=r
     backup: yes
-  loop:
-    - { key: "local-address", value: "0.0.0.0 [::]" }
-    - { key: "local-port", value: "5301" }
-    - { key: "forward-zones", value: "{{ mailserver_domain }}=127.0.0.1:5300" }
-    # - { key: "lua-config-file", value: "/etc/pdns-recursor/recursorconf.lua" }
-    - { key: "query-local-address", value: "0.0.0.0 [::]" }
-    - { key: "export-etc-hosts", value: "yes" }
-  no_log: yes
   when: 'public_dns == "yes"'
   notify: Restart pdns-recursor
 - name: Add VPN addresses to hosts file
@@ -52,17 +48,6 @@
       {{ wireguard.ipv6_pool | split('/') | first | regex_replace('\:0$', ':1')
       }}
   when: wireguard is defined
-  notify: Restart pdns-recursor
-- name: Configure PowerDNS recursor to forward custom domains
-  ansible.builtin.lineinfile:
-    path: /etc/pdns-recursor/recursor.conf
-    line: "forward-zones+={{ item }}=127.0.0.1:5300"
-    regex: "^forward-zones+={{ item }}="
-    state: present
-    backup: yes
-  loop: "{{ custom_domains }}"
-  no_log: yes
-  when: 'public_dns == "yes"'
   notify: Restart pdns-recursor
 - name: Set IPv6 route size
   ansible.posix.sysctl:

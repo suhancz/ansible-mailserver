@@ -111,14 +111,26 @@ jobs:
         # so python3.12 from AlmaLinux 8 runs Ansible and is the interpreter of
         # the test hosts too. The repository is mounted as the role
         # ansible_mailserver. The test data contains no secrets, so no_log is
-        # switched off to see failures.
+        # switched off to see failures. The mirror of the package manager
+        # sometimes stalls (the log of kolab-aliases stopped at Downloading
+        # metadata), so every microdnf call is limited to 4 minutes and tried
+        # three times.
         env:
           TEST_SCRIPT: ${{ matrix.script }}
+          TEST_PREFIX: |
+            microdnf() {
+              for attempt in 1 2 3; do
+                timeout 240 /usr/bin/microdnf "$@" && return 0
+                echo "microdnf attempt ${attempt} failed" >&2
+              done
+              return 1
+            }
         run: |
           mkdir -p result
           docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
             -w /roles/ansible_mailserver almalinux:8-minimal \
-            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
+            bash -euxc "${TEST_PREFIX}${TEST_SCRIPT}" 2>&1 |
+            tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}
         shell: bash

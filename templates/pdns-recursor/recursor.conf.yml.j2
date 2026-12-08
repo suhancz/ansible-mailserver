@@ -1,0 +1,20 @@
+# Managed by Ansible. YAML format of PowerDNS Recursor 5 and later.
+recursor:
+  include_dir: /etc/pdns-recursor/recursor.d
+  setuid: pdns-recursor
+  setgid: pdns-recursor
+  export_etc_hosts: true
+  forward_zones:
+{% for zone in ([mailserver_domain] + (custom_domains | default([]))) | unique %}
+    - zone: {{ zone }}
+      forwarders:
+        - 127.0.0.1:5300
+{% endfor %}
+incoming:
+  listen:
+    - 0.0.0.0:5301
+    - '[::]:5301'
+outgoing:
+  source_address:
+    - 0.0.0.0
+    - '::'
