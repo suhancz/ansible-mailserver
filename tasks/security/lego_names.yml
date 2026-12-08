@@ -9,22 +9,29 @@
 # the clients are not in it, so that they cannot be read from the certificate
 # of the server. Every client has two certificates of its own, vpn-<client>
 # (<client>.vpn.<domain> and *.<client>.vpn.<domain> for every domain) and
-# dyndns-<client> (<client>.dyndns.<main domain> and
-# *.<client>.dyndns.<main domain>). A client is a user without a vpn list,
-# named after the user, or an entry of the vpn list of the user, the same rule
-# as tasks/wireguard/define_vpn_clients.yml. Only DNS names: Let's Encrypt
-# gives IP addresses only public ones, in six-day certificates, validated by
-# http-01 or tls-alpn-01, never by dns-01. The values are facts, built in
-# steps: ansible-lint renders the variables of one task as strings.
+# dyndns-<client> (<client>.<owner>.dyndns.<main domain> and
+# *.<client>.<owner>.dyndns.<main domain>: the name that the DynDNS updater of
+# the client keeps on the public address of the client, in the zone of the
+# owner). A client is a user without a vpn list, named after the user, or an
+# entry of the vpn list of the user, the same rule as
+# tasks/wireguard/define_vpn_clients.yml; its owner is the user. Only DNS
+# names: Let's Encrypt gives IP addresses only public ones, in six-day
+# certificates, validated by http-01 or tls-alpn-01, never by dns-01. The
+# values are facts, built in steps: ansible-lint renders the variables of one
+# task as strings.
 - name: Define the domains of the certificates
   ansible.builtin.set_fact:
     lego_cert_domains: "{{ [mailserver_domain] + custom_domains }}"
     lego_vpn_clients: []
+    lego_client_owners: {}
 - name: Collect the VPN clients of every user
   ansible.builtin.set_fact:
     lego_vpn_clients: >-
       {{ (lego_vpn_clients + (lego_user.vpn | default([{'name':
       lego_user.name}]) | map(attribute='name') | list)) | unique | list }}
+    lego_client_owners: >-
+      {{ lego_client_owners | combine(dict(lego_user.vpn | default([{'name':
+      lego_user.name}]) | map(attribute='name') | product([lego_user.name]))) }}
   loop: "{{ users }}"
   loop_control:
     loop_var: lego_user
@@ -47,7 +54,9 @@
       {{ lego_cert_domains | map('regex_replace', '^', lego_client ~ '.vpn.') |
       list }}
     vpn_wildcards: "{{ vpn_hosts | map('regex_replace', '^', '*.') | list }}"
-    dyndns_host: "{{ lego_client ~ '.dyndns.' ~ mailserver_domain }}"
+    dyndns_host: >-
+      {{ lego_client ~ '.' ~ lego_client_owners[lego_client] ~ '.dyndns.' ~
+      mailserver_domain }}
   ansible.builtin.set_fact:
     lego_certificates: >-
       {{ lego_certificates + [

@@ -8,9 +8,10 @@
 # DNSDist config and checks the health checks of the two backends; it builds
 # the certificates of the server (tasks/security/lego_names.yml) for three
 # domains and three VPN clients and checks the names (no client name in the
-# main certificate, two certificates for every client) and the configuration
-# of the renewal that is rendered from them; with test data of existing
-# certificates it runs the two files that decide what is requested
+# main certificate, two certificates for every client), that the rendered
+# DynDNS updaters of a client use the first name of its dyndns certificate and
+# the configuration of the renewal that is rendered from them; with test data
+# of existing certificates it runs the two files that decide what is requested
 # (tasks/security/changed_certificates.yml and certificates_to_issue.yml): a
 # certificate with old names is requested first, then the missing ones, as many
 # as the budget of the week allows. The second play reads task files and
@@ -192,10 +193,48 @@
           - by_id['dyndns-bob-phone'].names | length == 2
           - >-
             by_id['dyndns-bob-phone'].names ==
-            ['bob-phone.dyndns.suhan.cz', '*.bob-phone.dyndns.suhan.cz']
+            ['bob-phone.bob.dyndns.suhan.cz',
+            '*.bob-phone.bob.dyndns.suhan.cz']
+          - >-
+            by_id['dyndns-anna'].names ==
+            ['anna.anna.dyndns.suhan.cz', '*.anna.anna.dyndns.suhan.cz']
           - not by_id['vpn-anna'].hook
           - not by_id['dyndns-anna'].hook
           - by_id['dyndns-bob-phone'].client == 'bob-phone'
+        quiet: true
+    - name: Check that the generated DynDNS updaters use the certificate name
+      vars:
+        dyndns_item: bob-phone
+        wg_configs:
+          bob-phone:
+            owner: bob
+        mailserver_admin_user: bob
+        users:
+          - name: bob
+            password: test-only
+        dyndns_names: >-
+          {{ (lego_certificates | selectattr('id', 'equalto',
+          'dyndns-bob-phone') | first).names }}
+        shell_client: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dyndns/dynamic_dns_client.sh.j2') }}
+        python_client: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dyndns/dynamic_dns_client.py.j2') }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            ('target_hostname=' ~ dyndns_item ~ '.bob') in
+            shell_client.splitlines()
+          - >-
+            ('${target_hostname}.dyndns.' ~ mailserver_domain) in shell_client
+          - >-
+            dyndns_names[0] == dyndns_item ~ '.bob.dyndns.' ~ mailserver_domain
+          - >-
+            ('dyndns = ' ~ (dyndns_names[0] | to_json)) in
+            python_client.splitlines()
+          - "'/bin/hostname' not in shell_client"
+          - "'socket.gethostname()' not in python_client"
         quiet: true
     - name: Check the configuration of the renewal
       vars:
