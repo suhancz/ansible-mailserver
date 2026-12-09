@@ -118,39 +118,84 @@
         owner: apache
         group: apache
         mode: ug=rw,o=r
-- name: Create DynDNS zones
+# Read only: the zones that exist and, among them, the primary ones. The tasks
+# below create and change only the zones that need it. A zone is listed
+# without a trailing dot; the tests below accept both spellings. If a run with
+# tags skips these two tasks, the lists are empty and a zone that exists is
+# tolerated by the create task.
+- name: List the DNS zones
+  when: public_dns == "yes"
+  ansible.builtin.command: pdnsutil list-all-zones
+  become: yes
+  become_user: pdns
+  register: dyndns_all_zones
+  changed_when: false
+  check_mode: false
   tags:
     - users
-  block:
-    - name: Create DynDNS zones
-      when: public_dns == "yes"
-      ansible.builtin.command: >-
-        pdnsutil create-zone {{ user.name }}.dyndns.{{ mailserver_domain }}
-        ns.{{ mailserver_domain }}
-      become: yes
-      become_user: pdns
-      loop: "{{ users }}"
-      loop_control:
-        loop_var: user
-      register: create_dns_zones
-      changed_when: create_dns_zones.rc == 0
-  rescue:
-    - name: Create DynDNS zones
-      when: reset and (public_dns == "yes")
-      ansible.builtin.command: >-
-        pdnsutil --force create-zone {{ user.name }}.dyndns.{{ mailserver_domain
-        }} ns.{{ mailserver_domain }}
-      become: yes
-      become_user: pdns
-      loop: "{{ users }}"
-      loop_control:
-        loop_var: user
-      register: create_dns_zones
-      changed_when: create_dns_zones.rc == 0
-- name: Make sure DynDNS zones are master zones
+- name: List the primary DNS zones
   when: public_dns == "yes"
+  ansible.builtin.command: pdnsutil list-all-zones primary
+  become: yes
+  become_user: pdns
+  register: dyndns_primary_zones
+  changed_when: false
+  check_mode: false
+  tags:
+    - users
+- name: Create DynDNS zones
+  when: >-
+    public_dns == "yes" and (dyndns_zone not in dyndns_zone_list) and
+    ((dyndns_zone ~ '.') not in dyndns_zone_list)
+  vars:
+    dyndns_zone: "{{ user.name }}.dyndns.{{ mailserver_domain }}"
+    dyndns_zone_list: >-
+      {{ (dyndns_all_zones | default({})).stdout_lines | default([]) }}
   ansible.builtin.command: >-
-    pdnsutil set-kind {{ user.name }}.dyndns.{{ mailserver_domain }} primary
+    pdnsutil create-zone {{ dyndns_zone }} ns.{{ mailserver_domain }}
+  become: yes
+  become_user: pdns
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user
+  register: create_dns_zones
+  changed_when: create_dns_zones.rc == 0
+  failed_when: >-
+    create_dns_zones.rc != 0 and 'already exists' not in
+    (create_dns_zones.stderr | default('') | lower)
+  tags:
+    - users
+# With reset the zones that exist are created again
+- name: Recreate DynDNS zones
+  when: >-
+    public_dns == "yes" and (reset | default(false) | bool) and
+    ((dyndns_zone in dyndns_zone_list) or
+    ((dyndns_zone ~ '.') in dyndns_zone_list))
+  vars:
+    dyndns_zone: "{{ user.name }}.dyndns.{{ mailserver_domain }}"
+    dyndns_zone_list: >-
+      {{ (dyndns_all_zones | default({})).stdout_lines | default([]) }}
+  ansible.builtin.command: >-
+    pdnsutil --force create-zone {{ dyndns_zone }} ns.{{ mailserver_domain }}
+  become: yes
+  become_user: pdns
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user
+  register: recreate_dns_zones
+  changed_when: recreate_dns_zones.rc == 0
+  tags:
+    - users
+- name: Make sure DynDNS zones are master zones
+  when: >-
+    public_dns == "yes" and ((reset | default(false) | bool) or
+    ((dyndns_zone not in dyndns_primary_list) and
+    ((dyndns_zone ~ '.') not in dyndns_primary_list)))
+  vars:
+    dyndns_zone: "{{ user.name }}.dyndns.{{ mailserver_domain }}"
+    dyndns_primary_list: >-
+      {{ (dyndns_primary_zones | default({})).stdout_lines | default([]) }}
+  ansible.builtin.command: pdnsutil set-kind {{ dyndns_zone }} primary
   become: yes
   become_user: pdns
   loop: "{{ users }}"
