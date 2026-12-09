@@ -151,6 +151,8 @@
       dest: certificate-issue
     - src: certificate-deliver.sh
       dest: certificate-deliver
+    - src: certificate-reload.sh
+      dest: certificate-reload
 - name: Install the configuration of the certificate renewal
   ansible.builtin.template:
     src: systemd/certificate-renewal.conf.j2
@@ -197,6 +199,8 @@
       | default([]) | map('regex_replace', '^DNS:', '') | sort)
       or ((production | default(false) | bool)
       and ('STAGING' in (main_certificate_info.issuer.commonName | default('')))) }}
+# No OCSP Must-Staple extension (--must-staple): Let's Encrypt rejects requests
+# with it since May 2025 and has no OCSP responders any more.
 - name: Generate LetsEncrypt certificates
   when: main_certificate_needed | bool
   ansible.builtin.command:
@@ -206,10 +210,17 @@
       'ssl@' ~ mailserver_domain, '--dns', 'pdns']
       + (['-d'] | product(lego_names) | map('list') | flatten)
       + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
-      'run', '--must-staple'] }}
+      'run'] }}
   environment: "{{ lego_environment }}"
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
+# The directory server and the other services use the files of the main
+# certificate; the script skips a directory server instance that does not exist
+# yet and a service that does not run
+- name: Apply the new main certificate to the services
+  when: main_certificate_needed | bool
+  ansible.builtin.command: /usr/local/sbin/certificate-reload
+  changed_when: true
 # Every client has two certificates of their own (see lego_names.yml). They
 # are requested when they are missing or when their names changed (a new
 # custom domain, a changed client list), and not more than Let's Encrypt
@@ -260,7 +271,7 @@
       'ssl@' ~ mailserver_domain, '--dns', 'pdns']
       + (['-d'] | product(item.item.names) | map('list') | flatten)
       + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
-      'run', '--must-staple'] }}
+      'run'] }}
   environment: "{{ lego_environment }}"
   loop: "{{ certificates_to_issue }}"
   loop_control:

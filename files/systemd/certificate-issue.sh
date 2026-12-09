@@ -5,7 +5,8 @@
 # certificates per registered domain per week, so at most issue_limit
 # certificates are issued in seven days, counting the ones that lego wrote in
 # that time; the rest waits for the next run of the timer. A new certificate
-# is delivered to the directory of its client with certificate-deliver.
+# is delivered to the directory of its client with certificate-deliver. No OCSP
+# Must-Staple extension is requested (Let's Encrypt rejects it since May 2025).
 # shellcheck disable=SC2154
 set -u
 # shellcheck source=/dev/null
@@ -36,7 +37,7 @@ for entry in "${issue_certificates[@]}"; do
 	if /usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
 		--dns.resolvers "${renewal_resolver}" --email "${renewal_email}" \
 		--dns pdns "${domains[@]}" --server "${renewal_server}" \
-		--path /etc/letsencrypt --pem run --must-staple; then
+		--path /etc/letsencrypt --pem run; then
 		recent=$((recent + 1))
 		/usr/local/sbin/certificate-deliver "${names[0]}" || failed=1
 	else

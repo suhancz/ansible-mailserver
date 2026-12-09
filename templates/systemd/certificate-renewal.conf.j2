@@ -1,14 +1,18 @@
 # Managed by Ansible. Read by /usr/local/sbin/certificate-renewal,
-# certificate-issue and certificate-deliver (shell syntax). Every entry is
-# hook|names for the renewal, id|directory|names for the issue list. The first
-# name of a certificate is the name of its files.
+# certificate-issue, certificate-deliver and certificate-reload (shell syntax).
+# Every entry is hook|names for the renewal, id|directory|names for the issue
+# list. The first name of a certificate is the name of its files. The hook of
+# the main certificate is certificate-reload; it also puts the certificate into
+# the directory server instance directory_instance.
 renewal_resolver='{{ ansible_default_ipv4.address }}'
 renewal_email='ssl@{{ mailserver_domain }}'
 renewal_server='{{ acme_directory }}'
+renewal_main_name='{{ lego_certificates[0].names[0] }}'
+directory_instance='{{ mailserver_hostname }}'
 issue_limit={{ lego_new_certificates_per_week | default(40) | int }}
 renewal_certificates=(
 {% for cert in lego_certificates %}
-  '{{ '/usr/bin/systemctl reload httpd postfix kolabd cyrus-imap' if cert.hook else '/usr/local/sbin/certificate-deliver' }}|{{ cert.names | join(' ') }}'
+  '{{ '/usr/local/sbin/certificate-reload' if cert.hook else '/usr/local/sbin/certificate-deliver' }}|{{ cert.names | join(' ') }}'
 {% endfor %}
 )
 issue_certificates=(
