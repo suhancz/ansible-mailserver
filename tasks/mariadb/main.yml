@@ -31,9 +31,11 @@
     - kolab
 - name: Set MariaDB root password
   vars:
-    # The variables reset and forgotten_mariadb_root_password are optional
+    # The variables reset and forgotten_mariadb_root_password are optional;
+    # reset is a boolean in a variable file and the string "yes" on the command
+    # line, | bool takes both
     mariadb_reset_requested: >-
-      {{ (reset | default('no')) == 'yes' or
+      {{ (reset | default(false) | bool) or
       (forgotten_mariadb_root_password | default(false) | bool) }}
   block:
     - name: Set the MariaDB root password
