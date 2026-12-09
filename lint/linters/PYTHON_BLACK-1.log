@@ -2,8 +2,8 @@ command: black --config /action/lib/.automation/.python-black --diff --check /gi
 exit: 123
 
 === stdout ===
---- /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 23:19:55.366358+00:00
-+++ /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 23:20:19.500654+00:00
+--- /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 23:24:00.683652+00:00
++++ /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 23:24:34.673091+00:00
 @@ -11,11 +11,11 @@
      """Return interface settings and peers without altering the inventory."""
      sections = list(_SECTION.finditer(text))
@@ -17,8 +17,8 @@ exit: 123
          if name == "interface":
              result["interface"].update(fields)
          elif name == "peer":
---- /github/workspace/tests/sssd_passwd.py	2026-12-09 23:19:55.371145+00:00
-+++ /github/workspace/tests/sssd_passwd.py	2026-12-09 23:20:19.660184+00:00
+--- /github/workspace/tests/sssd_passwd.py	2026-12-09 23:24:00.689864+00:00
++++ /github/workspace/tests/sssd_passwd.py	2026-12-09 23:24:34.804398+00:00
 @@ -8,10 +8,11 @@
  
  With a new password the program runs passwd as the user, without it su -c true.
@@ -31,41 +31,8 @@ exit: 123
  import pexpect
  
  CURRENT = 0
---- /github/workspace/tests/test_all_dynamic_includes.py	2026-12-09 23:19:55.371145+00:00
-+++ /github/workspace/tests/test_all_dynamic_includes.py	2026-12-09 23:20:19.782710+00:00
-@@ -81,13 +81,11 @@
-             if destination is None:
-                 continue
-             if dynamic_arguments(task) is not None:
-                 passed = block_tags | applied_tags(task)
-             else:
--                passed = block_tags | set(
--                    role_tags.as_list(task.get("tags"))
--                )
-+                passed = block_tags | set(role_tags.as_list(task.get("tags")))
-             edges.append((name, destination, passed))
-     inherited = {name: set() for name in files}
-     changed = True
-     while changed:
-         changed = False
-@@ -110,14 +108,11 @@
-                 yield name, task, block_tags, inherited[name]
- 
- 
- class AllDynamicIncludesTest(unittest.TestCase):
-     def test_the_role_has_dynamic_includes(self):
--        names = {
--            (name, task.get("name"))
--            for name, task, _, _ in dynamic_includes()
--        }
-+        names = {(name, task.get("name")) for name, task, _, _ in dynamic_includes()}
-         self.assertIn(("main.yml", "Set up the IMAP sync of the users"), names)
-         self.assertIn(("dns/dyndns.yml", "Configure DynDNS subdomains"), names)
-         self.assertGreaterEqual(len(names), 8)
- 
-     def test_tags_that_the_tasks_do_not_inherit_are_applied(self):
---- /github/workspace/tests/extract_tasks.py	2026-12-09 23:19:55.370310+00:00
-+++ /github/workspace/tests/extract_tasks.py	2026-12-09 23:20:19.806432+00:00
+--- /github/workspace/tests/extract_tasks.py	2026-12-09 23:24:00.689333+00:00
++++ /github/workspace/tests/extract_tasks.py	2026-12-09 23:24:34.889254+00:00
 @@ -26,14 +26,34 @@
  import sys
  
@@ -167,8 +134,41 @@ exit: 123
  
  if __name__ == "__main__":
      sys.exit(main(sys.argv))
---- /github/workspace/tests/test_certificate_before_consumers.py	2026-12-09 23:19:55.371145+00:00
-+++ /github/workspace/tests/test_certificate_before_consumers.py	2026-12-09 23:20:19.828730+00:00
+--- /github/workspace/tests/test_all_dynamic_includes.py	2026-12-09 23:24:00.689864+00:00
++++ /github/workspace/tests/test_all_dynamic_includes.py	2026-12-09 23:24:34.935061+00:00
+@@ -81,13 +81,11 @@
+             if destination is None:
+                 continue
+             if dynamic_arguments(task) is not None:
+                 passed = block_tags | applied_tags(task)
+             else:
+-                passed = block_tags | set(
+-                    role_tags.as_list(task.get("tags"))
+-                )
++                passed = block_tags | set(role_tags.as_list(task.get("tags")))
+             edges.append((name, destination, passed))
+     inherited = {name: set() for name in files}
+     changed = True
+     while changed:
+         changed = False
+@@ -110,14 +108,11 @@
+                 yield name, task, block_tags, inherited[name]
+ 
+ 
+ class AllDynamicIncludesTest(unittest.TestCase):
+     def test_the_role_has_dynamic_includes(self):
+-        names = {
+-            (name, task.get("name"))
+-            for name, task, _, _ in dynamic_includes()
+-        }
++        names = {(name, task.get("name")) for name, task, _, _ in dynamic_includes()}
+         self.assertIn(("main.yml", "Set up the IMAP sync of the users"), names)
+         self.assertIn(("dns/dyndns.yml", "Configure DynDNS subdomains"), names)
+         self.assertGreaterEqual(len(names), 8)
+ 
+     def test_tags_that_the_tasks_do_not_inherit_are_applied(self):
+--- /github/workspace/tests/test_certificate_before_consumers.py	2026-12-09 23:24:00.689864+00:00
++++ /github/workspace/tests/test_certificate_before_consumers.py	2026-12-09 23:24:34.944885+00:00
 @@ -62,13 +62,11 @@
          parts.append(text)
          for source in SOURCE.findall(text):
@@ -199,30 +199,8 @@ exit: 123
              "misc/ftp.yml",
              "httpd/main.yml",
              "mail/postfix.yml",
---- /github/workspace/tests/test_static_import_tags.py	2026-12-09 23:19:55.371145+00:00
-+++ /github/workspace/tests/test_static_import_tags.py	2026-12-09 23:20:20.065080+00:00
-@@ -108,17 +108,14 @@
-                     continue
-                 name = found[1]
-                 if not isinstance(name, str) or "{{" in name:
-                     continue
-                 if not (
--                    (role_tags.TASKS / name).is_file()
--                    or (path.parent / name).is_file()
-+                    (role_tags.TASKS / name).is_file() or (path.parent / name).is_file()
-                 ):
-                     missing.append(
--                        "{}: {}".format(
--                            path.relative_to(role_tags.ROOT), name
--                        )
-+                        "{}: {}".format(path.relative_to(role_tags.ROOT), name)
-                     )
-         self.assertEqual([], missing)
- 
-     def test_static_imports_have_no_loop(self):
-         looped = []
---- /github/workspace/tests/test_ldaps_only.py	2026-12-09 23:19:55.371145+00:00
-+++ /github/workspace/tests/test_ldaps_only.py	2026-12-09 23:20:20.083031+00:00
+--- /github/workspace/tests/test_ldaps_only.py	2026-12-09 23:24:00.690864+00:00
++++ /github/workspace/tests/test_ldaps_only.py	2026-12-09 23:24:35.130773+00:00
 @@ -53,13 +53,11 @@
      ),
      "tests/sssd_attributes.sh": (
@@ -308,8 +286,30 @@ exit: 123
  
  if __name__ == "__main__":
      unittest.main()
---- /github/workspace/tests/test_task_tags.py	2026-12-09 23:19:55.371145+00:00
-+++ /github/workspace/tests/test_task_tags.py	2026-12-09 23:20:20.153828+00:00
+--- /github/workspace/tests/test_static_import_tags.py	2026-12-09 23:24:00.690864+00:00
++++ /github/workspace/tests/test_static_import_tags.py	2026-12-09 23:24:35.200668+00:00
+@@ -108,17 +108,14 @@
+                     continue
+                 name = found[1]
+                 if not isinstance(name, str) or "{{" in name:
+                     continue
+                 if not (
+-                    (role_tags.TASKS / name).is_file()
+-                    or (path.parent / name).is_file()
++                    (role_tags.TASKS / name).is_file() or (path.parent / name).is_file()
+                 ):
+                     missing.append(
+-                        "{}: {}".format(
+-                            path.relative_to(role_tags.ROOT), name
+-                        )
++                        "{}: {}".format(path.relative_to(role_tags.ROOT), name)
+                     )
+         self.assertEqual([], missing)
+ 
+     def test_static_imports_have_no_loop(self):
+         looped = []
+--- /github/workspace/tests/test_task_tags.py	2026-12-09 23:24:00.690864+00:00
++++ /github/workspace/tests/test_task_tags.py	2026-12-09 23:24:35.279480+00:00
 @@ -177,13 +177,11 @@
      def test_tags_are_lower_case_words(self):
          pattern = re.compile(r"[a-z][a-z0-9_-]*")
@@ -363,11 +363,11 @@ error: cannot format /github/workspace/templates/dyndns/dynamic_dns_client.py.j2
 ParseError: bad input
 would reformat /github/workspace/filter_plugins/wireguard_config.py
 would reformat /github/workspace/tests/sssd_passwd.py
-would reformat /github/workspace/tests/test_all_dynamic_includes.py
 would reformat /github/workspace/tests/extract_tasks.py
+would reformat /github/workspace/tests/test_all_dynamic_includes.py
 would reformat /github/workspace/tests/test_certificate_before_consumers.py
-would reformat /github/workspace/tests/test_static_import_tags.py
 would reformat /github/workspace/tests/test_ldaps_only.py
+would reformat /github/workspace/tests/test_static_import_tags.py
 would reformat /github/workspace/tests/test_task_tags.py
 
 Oh no! 💥 💔 💥
