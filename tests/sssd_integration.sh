@@ -4,11 +4,11 @@
 # It creates an instance, runs the real task files tasks/ldap/schema.yml and
 # tasks/ldap/sudo_ssh.yml (through tests/sssd_integration.yml), adds three
 # users and checks what SSSD, sudo and sshd make of them, how the users and the
-# admin change passwords (directly in LDAP and through SSSD and PAM) and that
-# nobody changes a password without authenticating. The sssd.conf of the test
-# repeats the sudo and ssh options of tasks/ldap/main.yml (that task also needs
-# Kolab); the last checks compare the option names. All passwords here are test
-# data.
+# admin change passwords (directly in LDAP and through SSSD and PAM), that
+# nobody changes a password without authenticating and how the admin resets
+# the passwords of others. The sssd.conf of the test repeats the sudo and ssh
+# options of tasks/ldap/main.yml (that task also needs Kolab); the last checks
+# compare the option names. All passwords here are test data.
 set -u
 export ANSIBLE_ROLES_PATH=/roles
 export ANSIBLE_NOCOLOR=1
@@ -18,11 +18,15 @@ domain=example.test
 base='dc=example,dc=test'
 export DM_PASSWORD='Dm-test-password-1'
 admin_password='Admin-test-password-1'
+admin_new_password='Admin-test-password-2'
 alice_password='Alice-test-password-1'
 alice_new_password='Alice-test-password-2'
 alice_pam_password='Alice-pam-Pw-3-9xZ!'
+alice_reset_password='Alice-reset-Pw-4-7qW!'
+alice_modify_password='Alice-reset-Pw-5-3kL!'
 bob_password='Bob-test-password-1'
 bob_reset_password='Bob-test-password-2'
+bob_second_reset_password='Bob-test-password-3'
 failures=0
 
 step() { printf '\n##### %s\n' "$*"; }
@@ -76,14 +80,17 @@ ldap_as() {
 		-D "uid=${user},ou=people,${base}" -w "${password}" "$@"
 }
 # ldappasswd as a user: the user, the password, the user whose password
-# changes, the new password and the options for the connection (-ZZ)
+# changes, the new password and the options for the connection (-ZZ); the
+# server is 127.0.0.1 unless LDAP_HOST is set
 passwd_as() {
 	local user="$1" password="$2" target="$3" new="$4"
 	shift 4
-	LDAPTLS_REQCERT=never ldappasswd -x -H ldap://127.0.0.1 "$@" \
-		-D "uid=${user},ou=people,${base}" -w "${password}" \
+	LDAPTLS_REQCERT=never ldappasswd -x -H "ldap://${LDAP_HOST:-127.0.0.1}" \
+		"$@" -D "uid=${user},ou=people,${base}" -w "${password}" \
 		-s "${new}" "uid=${target},ou=people,${base}"
 }
+# The same through the other address of the host, which is not 127.0.0.1
+remote_passwd_as() { LDAP_HOST="${host_address}" passwd_as "$@"; }
 # ldappasswd without a bind: the user whose password changes, the new
 # password and the options for the connection (-ZZ)
 anonymous_passwd() {
@@ -360,6 +367,56 @@ check 'Bob logs in with the password the admin set' \
 	pam_passwd bob "${bob_reset_password}"
 check 'The key of alice still works after the change through PAM' \
 	wait_for 10 ssh_as alice
+
+# The admin has full access over TLS and from 127.0.0.1 only
+# (templates/ldap/admin_full_access.ldif.j2): a reset over the other address
+# of the host without TLS must fail
+step 'Check the administrative password resets'
+host_address="$(hostname -I | awk '{print $1}')"
+check 'The admin resets the password of alice over StartTLS' \
+	passwd_as admin "${admin_password}" alice "${alice_reset_password}" -ZZ
+check 'Alice binds with the password set by the admin' \
+	bind_as alice "${alice_reset_password}"
+check 'Alice cannot bind with the password she set herself' \
+	must_fail bind_as alice "${alice_pam_password}"
+check 'The reset password is stored as a hash' \
+	stored_hashed alice "${alice_reset_password}"
+check 'su accepts the reset password through pam_sss' \
+	wait_for 10 pam_passwd alice "${alice_reset_password}"
+check 'su refuses the password before the reset' \
+	must_fail pam_passwd alice "${alice_pam_password}"
+check 'Alice changes the reset password herself with passwd' \
+	pam_passwd alice "${alice_reset_password}" "${alice_pam_password}"
+check 'The admin resets the password of bob from the host' \
+	passwd_as admin "${admin_password}" bob "${bob_second_reset_password}"
+check 'Bob binds with the second reset password' \
+	bind_as bob "${bob_second_reset_password}"
+check 'The admin sets a password with ldapmodify over StartTLS' \
+	bash -c "$(declare -f modify_ldif ldap_as); base='${base}'; \
+		modify_ldif alice userPassword '${alice_modify_password}' >/tmp/alice_modify.ldif; \
+		ldap_as admin '${admin_password}' -ZZ -f /tmp/alice_modify.ldif"
+check 'Alice binds with the password set by ldapmodify' \
+	bind_as alice "${alice_modify_password}"
+if [ -n "${host_address}" ]; then
+	check 'The admin cannot reset a password over the other address without TLS' \
+		must_fail remote_passwd_as admin "${admin_password}" alice 'Remote-pw-1'
+	check 'The admin resets a password over the other address with StartTLS' \
+		remote_passwd_as admin "${admin_password}" alice "${alice_reset_password}" -ZZ
+	check 'Alice binds with the password set over the other address' \
+		bind_as alice "${alice_reset_password}"
+fi
+check 'Alice cannot reset the password of the admin' \
+	must_fail passwd_as alice "${alice_reset_password}" admin 'Not-allowed-2' -ZZ
+check 'The admin still binds with the old password' \
+	bind_as admin "${admin_password}"
+check 'The admin changes the own password' \
+	passwd_as admin "${admin_password}" admin "${admin_new_password}" -ZZ
+check 'The admin binds with the new password' \
+	bind_as admin "${admin_new_password}"
+check 'The admin cannot bind with the old password' \
+	must_fail bind_as admin "${admin_password}"
+check 'The admin may still run sudo after the password change' sudo_admin
+check 'The key of alice still works after the resets' wait_for 10 ssh_as alice
 
 step 'Check that a second run changes nothing'
 run_play ldap/schema.yml schema-2
