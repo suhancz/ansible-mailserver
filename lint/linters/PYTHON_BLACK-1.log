@@ -1,9 +1,9 @@
-command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/filter_plugins/wireguard_config.py /github/workspace/files/ldap/passwd_to_ldif.py /github/workspace/files/misc/ascii_name.py /github/workspace/filter_plugins/vpn_routes.py /github/workspace/templates/dyndns/dynamic_dns_client.py.j2 /github/workspace/tests/check_links.py /github/workspace/tests/ci_log_to_json.py /github/workspace/tests/extract_tasks.py /github/workspace/tests/test_split_lint_log.py /github/workspace/tests/sssd_passwd.py /github/workspace/tests/vpn_udp_echo.py /github/workspace/tests/split_lint_log.py /github/workspace/tests/test_ascii_name.py /github/workspace/tests/test_check_links.py /github/workspace/tests/test_ci_log_to_json.py /github/workspace/tests/test_passwd_to_ldif.py
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/filter_plugins/vpn_routes.py /github/workspace/filter_plugins/wireguard_config.py /github/workspace/files/ldap/passwd_to_ldif.py /github/workspace/files/misc/ascii_name.py /github/workspace/templates/dyndns/dynamic_dns_client.py.j2 /github/workspace/tests/ci_log_to_json.py /github/workspace/tests/extract_tasks.py /github/workspace/tests/check_links.py /github/workspace/tests/test_passwd_to_ldif.py /github/workspace/tests/test_split_lint_log.py /github/workspace/tests/vpn_udp_echo.py /github/workspace/tests/sssd_passwd.py /github/workspace/tests/split_lint_log.py /github/workspace/tests/test_ascii_name.py /github/workspace/tests/test_check_links.py /github/workspace/tests/test_ci_log_to_json.py
 exit: 123
 
 === stdout ===
---- /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 16:35:30.396810+00:00
-+++ /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 16:36:03.095593+00:00
+--- /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 16:48:03.092868+00:00
++++ /github/workspace/filter_plugins/wireguard_config.py	2026-12-09 16:48:37.134121+00:00
 @@ -11,11 +11,11 @@
      """Return interface settings and peers without altering the inventory."""
      sections = list(_SECTION.finditer(text))
@@ -17,22 +17,8 @@ exit: 123
          if name == "interface":
              result["interface"].update(fields)
          elif name == "peer":
---- /github/workspace/tests/sssd_passwd.py	2026-12-09 16:35:30.403226+00:00
-+++ /github/workspace/tests/sssd_passwd.py	2026-12-09 16:36:03.277757+00:00
-@@ -8,10 +8,11 @@
- 
- With a new password the program runs passwd as the user, without it su -c true.
- The exit status is the one of the command; 1 if it hangs or asks for
- something unknown.
- """
-+
- import sys
- 
- import pexpect
- 
- CURRENT = 0
---- /github/workspace/tests/extract_tasks.py	2026-12-09 16:35:30.402775+00:00
-+++ /github/workspace/tests/extract_tasks.py	2026-12-09 16:36:03.362595+00:00
+--- /github/workspace/tests/extract_tasks.py	2026-12-09 16:48:03.099058+00:00
++++ /github/workspace/tests/extract_tasks.py	2026-12-09 16:48:37.289982+00:00
 @@ -26,14 +26,34 @@
  import sys
  
@@ -134,6 +120,20 @@ exit: 123
  
  if __name__ == "__main__":
      sys.exit(main(sys.argv))
+--- /github/workspace/tests/sssd_passwd.py	2026-12-09 16:48:03.100176+00:00
++++ /github/workspace/tests/sssd_passwd.py	2026-12-09 16:48:37.309714+00:00
+@@ -8,10 +8,11 @@
+ 
+ With a new password the program runs passwd as the user, without it su -c true.
+ The exit status is the one of the command; 1 if it hangs or asks for
+ something unknown.
+ """
++
+ import sys
+ 
+ import pexpect
+ 
+ CURRENT = 0
 
 === stderr ===
 error: cannot format /github/workspace/templates/dyndns/dynamic_dns_client.py.j2: Cannot parse: 11:1
@@ -141,8 +141,8 @@ error: cannot format /github/workspace/templates/dyndns/dynamic_dns_client.py.j2
     ^
 ParseError: bad input
 would reformat /github/workspace/filter_plugins/wireguard_config.py
-would reformat /github/workspace/tests/sssd_passwd.py
 would reformat /github/workspace/tests/extract_tasks.py
+would reformat /github/workspace/tests/sssd_passwd.py
 
 Oh no! 💥 💔 💥
 3 files would be reformatted, 12 files would be left unchanged, 1 file would fail to reformat.
