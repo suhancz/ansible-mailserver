@@ -5,10 +5,11 @@ name: SSSD integration test (reusable)
 # rules, the ACIs and the SSH keys against it, and checks what SSSD, sudo and
 # sshd make of them, the password changes and the administrative resets
 # (tests/sssd_integration.sh), and then the LDAP attributes
-# (tests/sssd_attributes.sh, in the same container). The log is masked by
-# tests/mask_log.sh and published on the ci-results branch as test-sssd by
-# tests-report.yml. Started by tests.yml; blocking: a failed check fails the
-# job, and tests.yml counts the result of the job in the result of all tests.
+# (tests/sssd_attributes.sh) and the nested groups (tests/sssd_groups.sh), in
+# the same container. The log is masked by tests/mask_log.sh and published on
+# the ci-results branch as test-sssd by tests-report.yml. Started by tests.yml;
+# blocking: a failed check fails the job, and tests.yml counts the result of
+# the job in the result of all tests.
 
 on: # yamllint disable-line rule:truthy
   workflow_call:
@@ -24,7 +25,7 @@ jobs:
   sssd:
     name: SSSD, sudo rules and SSH keys on AlmaLinux 8
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     outputs:
       sssd: ${{ steps.sssd.outcome }}
     steps:
@@ -70,6 +71,17 @@ jobs:
           mkdir -p result
           docker exec testhost bash \
             /roles/ansible_mailserver/tests/sssd_attributes.sh 2>&1 |
+            tee -a result/full.log
+      - name: Run the test cases of the nested LDAP groups
+        id: groups
+        if: ${{ always() && steps.sssd.outcome != 'skipped' }}
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker exec testhost bash \
+            /roles/ansible_mailserver/tests/sssd_groups.sh 2>&1 |
             tee -a result/full.log
       - name: Add the journals of the container to the log
         if: ${{ always() }}
