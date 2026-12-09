@@ -12,7 +12,7 @@
     # yamllint disable-line rule:line-length
     current_dkim_record: '{{ lookup(''community.general.dig'', dkim_selector ~ ''._domainkey.'' ~ domain_item ~ ''./TXT'').replace(''" "'', '''') }}' # noqa no-tabs we need tabs in this content
 - name: Publish DKIM in local public DNS
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   block:
     # yamllint disable-line rule:line-length
     - name: "Set up the {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record" # noqa name[template] we need to be informative, even if we deviate from the standards

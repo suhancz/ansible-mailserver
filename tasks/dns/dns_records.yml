@@ -117,8 +117,18 @@
     ['dyndns.' ~ mailserver_domain] }}
   changed_when: false
   check_mode: false
+# The serial is the number of the records. A SOA record that already has the
+# wanted name server, serial and timers is left alone, so a quiet run reports
+# no change (the contact name is not compared).
 - name: Correct SOA record for all domains
   # PowerDNS 5 needs an absolute name: the zone with a trailing dot, not @
+  vars:
+    soa_pattern: >-
+      \sSOA\s+ns\.{{ mailserver_domain | regex_escape }}\.?\s+\S+\s+{{
+      zone_record.stdout_lines | length }}\s+10800\s+3600\s+604800\s+3600\s*$
+  when: >-
+    zone_record.stdout_lines | select('search', soa_pattern) | list |
+    length == 0
   ansible.builtin.command: >-
     pdnsutil replace-rrset {{ zone_record.item }} {{ zone_record.item }}. SOA
     3600 "ns.{{ mailserver_domain }} hostmaster\\.{{ zone_record.item }} {{

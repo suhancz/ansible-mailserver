@@ -1,6 +1,6 @@
 ---
 - name: Publish ACME challenge in local public DNS
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   block:
     # yamllint disable-line rule:line-length
     - name: "Set up ACME challenge TXT records for {{ challenge_item.key }}" # noqa name[template] we need to be informative, even if we deviate from the standards

@@ -23,7 +23,7 @@
   tags:
     - dyndns
     - users
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   notify: Warn on passwords
   ansible.mysql.mysql_query:
     login_db: powerdnsdb
@@ -95,12 +95,12 @@
   ansible.builtin.stat:
     path: /var/www/poweradmin/.htaccess
   register: htaccess_exists
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Set up DynDNS .htaccess
   tags:
     - dyndns
     - poweradmin
-  when: 'public_dns == "yes" and not htaccess_exists.stat.exists'
+  when: (public_dns | bool) and not htaccess_exists.stat.exists
   block:
     - name: Set up DynDNS .htaccess from installer files
       ansible.builtin.copy:
@@ -124,7 +124,7 @@
 # tags skips these two tasks, the lists are empty and a zone that exists is
 # tolerated by the create task.
 - name: List the DNS zones
-  when: public_dns == "yes"
+  when: public_dns | bool
   ansible.builtin.command: pdnsutil list-all-zones
   become: yes
   become_user: pdns
@@ -134,7 +134,7 @@
   tags:
     - users
 - name: List the primary DNS zones
-  when: public_dns == "yes"
+  when: public_dns | bool
   ansible.builtin.command: pdnsutil list-all-zones primary
   become: yes
   become_user: pdns
@@ -145,7 +145,7 @@
     - users
 - name: Create DynDNS zones
   when: >-
-    public_dns == "yes" and (dyndns_zone not in dyndns_zone_list) and
+    (public_dns | bool) and (dyndns_zone not in dyndns_zone_list) and
     ((dyndns_zone ~ '.') not in dyndns_zone_list)
   vars:
     dyndns_zone: "{{ user.name }}.dyndns.{{ mailserver_domain }}"
@@ -168,7 +168,7 @@
 # With reset the zones that exist are created again
 - name: Recreate DynDNS zones
   when: >-
-    public_dns == "yes" and (reset | default(false) | bool) and
+    (public_dns | bool) and (reset | default(false) | bool) and
     ((dyndns_zone in dyndns_zone_list) or
     ((dyndns_zone ~ '.') in dyndns_zone_list))
   vars:
@@ -188,7 +188,7 @@
     - users
 - name: Make sure DynDNS zones are master zones
   when: >-
-    public_dns == "yes" and ((reset | default(false) | bool) or
+    (public_dns | bool) and ((reset | default(false) | bool) or
     ((dyndns_zone not in dyndns_primary_list) and
     ((dyndns_zone ~ '.') not in dyndns_primary_list)))
   vars:
@@ -205,20 +205,29 @@
   changed_when: set_primary_zone.rc == 0
 # Read only, so it runs in check mode too and never reports a change
 - name: Count user DNS records
-  when: public_dns == "yes"
+  when: public_dns | bool
   ansible.builtin.command: >-
     pdnsutil list-zone {{ user }}.dyndns.{{ mailserver_domain }}
   register: zone_records
-  loop: "{{ users | map(attribute='name') }}"
+  loop: "{{ users | map(attribute='name') | list }}"
   loop_control:
     loop_var: user
   changed_when: false
   check_mode: false
   tags:
     - users
+# The serial is the number of the records. A SOA record that already has the
+# wanted name server, serial and timers is left alone (the contact name is not
+# compared).
 - name: Correct SOA record for user DynDNS domains
   # PowerDNS 5 needs an absolute name: the zone with a trailing dot, not @
-  when: public_dns == "yes"
+  when: >-
+    (public_dns | bool) and (user_zone.stdout_lines | select('search',
+    soa_pattern) | list | length == 0)
+  vars:
+    soa_pattern: >-
+      \sSOA\s+ns\.{{ mailserver_domain | regex_escape }}\.?\s+\S+\s+{{
+      user_zone.stdout_lines | length }}\s+10800\s+3600\s+604800\s+3600\s*$
   ansible.builtin.command: >-
     pdnsutil replace-rrset {{ user_zone.user }}.dyndns.{{ mailserver_domain }}
     {{ user_zone.user }}.dyndns.{{ mailserver_domain }}. SOA 3600
@@ -329,7 +338,7 @@
     - dyndns
     - poweradmin
     - users
-  when: public_dns == "yes"
+  when: public_dns | bool
   loop: "{{ users }}"
   loop_control:
     loop_var: user
