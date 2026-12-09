@@ -1,0 +1,8 @@
+---
+# Entry point of tests/sssd_integration.yml (include_role with tasks_from):
+# the role runs only the sudo rules, the ACIs and the SSH key setup of the
+# LDAP setup. The entry file lies in the tasks directory, so that
+# ldap/sudo_ssh.yml and ldap/run_ldap_tool.yml are found as they are from
+# tasks/main.yml. The deployment does not use this file.
+- name: Add the sudo rules, the ACIs and the SSH key setup
+  ansible.builtin.import_tasks: ldap/sudo_ssh.yml
