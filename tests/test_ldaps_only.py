@@ -9,10 +9,13 @@ runs:
   has a plain ldap:// URL, except the ones in ALLOWED, each with its reason
   (there are none now). The ldap:/// of an ACI (userdn = "ldap:///uid=...")
   is not a connection and does not count;
+- no comment of tasks/ shows a plain ldap:// URL either, so that nobody
+  copies it;
 - every entry of ALLOWED is still there, so a fixed exception is removed;
 - in tests/ the plain ldap:// stays only in the files of TESTS_PLAIN, each
   with the reason, and every one of them still has it;
 - the SSSD of the integration test gets ldaps:// URIs like the role;
+- the LDAP modules of the Kolab user tasks use ldaps://;
 - the tool that runs ldapadd and ldapmodify uses -H with an ldaps:// URL and
   not the old -h (plain LDAP);
 - the LDAP tables of Postfix get an ldaps:// server_host and the CA check;
@@ -58,33 +61,35 @@ TESTS_PLAIN = {
 }
 
 
-def active_lines():
-    for directory in DIRECTORIES:
+def lines_of(directories, comments):
+    """(file, line number, line) of the files; the comment lines or not."""
+    for directory in directories:
         for path in sorted((ROOT / directory).rglob("*")):
             if not path.is_file():
                 continue
             text = path.read_text(encoding="utf-8", errors="ignore")
             for number, line in enumerate(text.splitlines(), start=1):
-                stripped = line.strip()
-                if stripped.startswith(("#", ";")):
-                    continue
-                yield path.relative_to(ROOT).as_posix(), number, line
+                is_comment = line.strip().startswith(("#", ";"))
+                if is_comment == comments:
+                    yield path.relative_to(ROOT).as_posix(), number, line
+
+
+def active_lines():
+    return lines_of(DIRECTORIES, comments=False)
 
 
 def test_files_with_plain_url():
     """The files of tests/ (but this one) with an active plain URL."""
     found = {}
-    for path in sorted((ROOT / "tests").rglob("*")):
-        if not path.is_file() or path.name == pathlib.Path(__file__).name:
-            continue
-        name = path.relative_to(ROOT).as_posix()
-        text = path.read_text(encoding="utf-8", errors="ignore")
-        for number, line in enumerate(text.splitlines(), start=1):
-            if line.strip().startswith(("#", ";")):
-                continue
-            if PLAIN_URL.search(line):
-                found.setdefault(name, []).append(number)
+    this_file = "tests/" + pathlib.Path(__file__).name
+    for name, number, line in active_lines_of_tests():
+        if name != this_file and PLAIN_URL.search(line):
+            found.setdefault(name, []).append(number)
     return found
+
+
+def active_lines_of_tests():
+    return lines_of(("tests",), comments=False)
 
 
 class PlainUrlPatternTest(unittest.TestCase):
@@ -120,6 +125,14 @@ class LdapsOnlyTest(unittest.TestCase):
         ]
         self.assertEqual([], found)
 
+    def test_no_comment_of_the_tasks_shows_a_plain_url(self):
+        found = [
+            "{}:{}: {}".format(name, number, line.strip())
+            for name, number, line in lines_of(("tasks",), comments=True)
+            if PLAIN_URL.search(line)
+        ]
+        self.assertEqual([], found)
+
     def test_every_allowed_exception_still_exists(self):
         lines = list(active_lines())
         for name, text in ALLOWED:
@@ -150,6 +163,15 @@ class LdapsOnlyTest(unittest.TestCase):
         self.assertIn("ldap_uri = ldaps://${domain}", text)
         self.assertIn("ldap_chpass_uri = ldaps://${domain}", text)
         self.assertNotIn("ldap_uri = ldap://", text)
+
+    def test_the_kolab_user_tasks_use_ldaps(self):
+        text = (ROOT / "tasks/kolab/add_kolab_user.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertEqual(
+            3, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
+        )
+        self.assertEqual(3, text.count("server_uri:"))
 
     def test_the_ldap_tool_uses_ldaps(self):
         text = (ROOT / "tasks/ldap/run_ldap_tool.yml").read_text(

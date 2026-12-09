@@ -1,6 +1,9 @@
 ---
 # yamllint disable-line rule:line-length
-# TODO: Users probably also need to be created via plain LDAP ldapsearch -x -LLL -h ip -D "cn=Directory Manager" -w "{{ ldap_admin_password }}" -s sub '(alias={{ user.name ~ '@' ~ mailserver_domain }})'
+# TODO: Users probably also need to be created via plain LDAP ldapsearch -x -LLL -H ldaps://{{ mailserver_domain }} -D "cn=Directory Manager" -w "{{ ldap_admin_password }}" -s sub '(alias={{ user.name ~ '@' ~ mailserver_domain }})'
+# The LDAP tasks below connect over LDAPS: they run from tasks/ldap/main.yml,
+# after the certificate is in the directory server and /etc/openldap/ldap.conf
+# names the CA file and the certificate check (ldap/tls_clients.yml).
 - name: Find the user by uid
   no_log: true
   community.general.ldap_search:
@@ -13,7 +16,7 @@
       replace('(', '\\28') | replace(')', '\\29') }})
     attrs:
       - uid
-    server_uri: ldap://127.0.0.1/
+    server_uri: "ldaps://{{ mailserver_domain }}/"
     bind_dn: "cn=Directory Manager"
     bind_pw: "{{ ldap_admin_password }}"
   register: kolab_user_entry
@@ -99,7 +102,7 @@
         dn: >-
           uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
           join(',dc=') }}
-        server_uri: ldap://127.0.0.1/
+        server_uri: "ldaps://{{ mailserver_domain }}/"
         bind_dn: "cn=Directory Manager"
         bind_pw: "{{ ldap_admin_password }}"
         attributes: >-
@@ -110,7 +113,7 @@
   when: (kolab_user_entry.results | length) > 0
   community.general.ldap_attrs:
     dn: "{{ kolab_user_entry.results[0].dn }}"
-    server_uri: ldap://127.0.0.1/
+    server_uri: "ldaps://{{ mailserver_domain }}/"
     bind_dn: "cn=Directory Manager"
     bind_pw: "{{ ldap_admin_password }}"
     attributes: "{{ ldap_user_attributes }}"
