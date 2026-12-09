@@ -241,20 +241,20 @@
   loop_control:
     loop_var: wg_client
   when: wg_client != "server"
-- name: Collect user info
-  ansible.builtin.user:
-    name: "{{ wg_configs[wg_client]['owner'] }}"
-  register: user_info
-  loop: "{{ wg_configs.keys() | list }}"
-  loop_control:
-    loop_var: wg_client
-  when: wg_client != "server"
+# The home directories come from the passwd database (getent), not from the
+# user module: that module would create a missing account, and its result
+# replaced user_info of tasks/os/users.yml, which other tasks may read. The
+# fifth field of an entry (index 4) is the home directory (password, uid,
+# gid, comment, home, shell).
+- name: Read the passwd database
+  ansible.builtin.getent:
+    database: passwd
 - name: Collect user home directories
   ansible.builtin.set_fact:
     user_home: >-
-      {{ user_home | default({}) | combine({item['name']: item['home']}) }}
-  when: item.name is defined
-  loop: "{{ user_info.results }}"
+      {{ dict(ansible_facts.getent_passwd.keys() | list |
+      zip(ansible_facts.getent_passwd.values() | list |
+      map(attribute='4') | list)) }}
 - name: Ensure user VPN config directories exist
   ansible.builtin.file:
     path: >-
@@ -299,9 +299,11 @@
       {{ user_home[wg_configs[item]['owner']] }}/public_html/.vpn/{{ item }}
     qr_owner: "{{ wg_configs[item]['owner'] }}"
   loop: "{{ wg_configs.keys() | list | difference(['server']) }}"
+# public_dns is a boolean in defaults/main.yml and the string "yes" on the
+# command line; | bool takes both
 - name: Add the VPN DNS records
   ansible.builtin.import_tasks: wireguard/dns_records.yml
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 # The recursor forwards the whole mail domain, and so vpn.<domain>, to the
 # authoritative server (recursor_zones in defaults/main.yml), so no forward
 # zone is added for the VPN names here.
@@ -351,6 +353,9 @@
     daemon_reload: yes
     enabled: no
 
+# No validate here: blockinfile needs the placeholder of the temporary file in
+# validate, and apachectl cannot test a fragment of the configuration. The
+# handler Restart httpd shows a broken configuration.
 - name: Safeguard Kolab web admin interface
   tags:
     - wireguard
@@ -376,5 +381,4 @@
     group: root
     state: present
     backup: yes
-    validate: apachectl configtest
   notify: Restart httpd
