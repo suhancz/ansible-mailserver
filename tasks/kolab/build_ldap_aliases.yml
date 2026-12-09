@@ -1,5 +1,9 @@
 ---
+# all_addresses comes from tasks/misc/generate_addresses.yml: the primary
+# address, the addresses generated from mail_domains and the aliases that the
+# administrator set
 - name: Build the email addresses of the Kolab user
   ansible.builtin.set_fact:
     kolab_user_email_aliases: >-
-      {{ [user.name ~ '@' ~ mailserver_domain] + (user.aliases | default([])) }}
+      {{ user.all_addresses | default([user.name ~ '@' ~ mailserver_domain]
+      + (user.aliases | default([]))) }}

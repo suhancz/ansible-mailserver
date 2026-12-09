@@ -40,7 +40,8 @@
         {{ user.firstname | default(user.name) }} {{ user.surname |
         default(default_surname) }}
       displayName: "{{ user.display_name | default(user.name) }}"
-      mail: "{{ user.name }}@{{ mailserver_domain }}"
+      mail: >-
+        {{ user.primary_address | default(user.name ~ '@' ~ mailserver_domain) }}
       alias: "{{ kolab_user_email_aliases }}"
       uid: "{{ user.name }}"
       # ldapPublicKey lets the user hold sshPublicKey (tasks/ldap/schema.yml)
@@ -65,16 +66,12 @@
   when: (kolab_user_entry.results | length) == 0
   block:
     - name: Read the local passwd entry without consulting SSSD
-      ansible.builtin.command:
-        argv:
-          - getent
-          - -s
-          - files
-          - passwd
-          - "{{ user.name }}"
-      register: kolab_local_passwd
-      changed_when: false
-      check_mode: false
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ user.name }}"
+        service: files
+    # The command keeps the hash out of the host facts, which the getent
+    # module would fill
     - name: Read the local password hash without consulting SSSD
       ansible.builtin.command:
         argv:
@@ -89,11 +86,11 @@
       no_log: true
     - name: Create new LDAP entry with the local POSIX identity
       vars:
-        kolab_passwd_fields: "{{ kolab_local_passwd.stdout.split(':') }}"
+        kolab_passwd_fields: "{{ ansible_facts.getent_passwd[user.name] }}"
         kolab_shadow_hash: "{{ kolab_local_shadow.stdout.split(':')[1] }}"
         kolab_create_attributes: >-
-          {{ {'uidNumber': kolab_passwd_fields[2],
-          'gidNumber': kolab_passwd_fields[3]} }}
+          {{ {'uidNumber': kolab_passwd_fields[1],
+          'gidNumber': kolab_passwd_fields[2]} }}
         kolab_create_password: >-
           {{ {'userPassword': '{crypt}' ~ kolab_shadow_hash}
           if kolab_shadow_hash and kolab_shadow_hash[0] not in ['!', '*']
@@ -109,11 +106,28 @@
           {{ ldap_user_attributes |
           combine(kolab_create_attributes, kolab_create_password) }}
       no_log: true
-- name: Update LDAP entry
+# Exact: a changed name replaces the value (state present would add a second
+# value to a single-valued attribute and fail), and an address that is not in
+# the list any more is removed. The object classes are only added, so that the
+# classes that Kolab itself put on the entry stay.
+- name: Update the attributes of the LDAP entry
   when: (kolab_user_entry.results | length) > 0
   community.general.ldap_attrs:
     dn: "{{ kolab_user_entry.results[0].dn }}"
     server_uri: "ldaps://{{ mailserver_domain }}/"
     bind_dn: "cn=Directory Manager"
     bind_pw: "{{ ldap_admin_password }}"
-    attributes: "{{ ldap_user_attributes }}"
+    attributes: >-
+      {{ ldap_user_attributes | dict2items |
+      rejectattr('key', 'in', ['objectClass', 'uid']) | items2dict }}
+    state: exact
+- name: Add the missing object classes to the LDAP entry
+  when: (kolab_user_entry.results | length) > 0
+  community.general.ldap_attrs:
+    dn: "{{ kolab_user_entry.results[0].dn }}"
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: "cn=Directory Manager"
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes:
+      objectClass: "{{ ldap_user_attributes.objectClass }}"
+    state: present

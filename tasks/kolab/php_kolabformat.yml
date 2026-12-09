@@ -108,10 +108,9 @@
           {{ ['libkolabxml', 'libkolabxml-devel', 'php-kolabformat',
           'libkolab', 'php-kolab'] | select('in', ansible_facts.packages) |
           list }}
-      ansible.builtin.command:
-        argv: "{{ ['dnf', 'versionlock', 'add'] + kolab_locked }}"
-      register: kolab_versionlock
-      changed_when: "'Adding versionlock' in kolab_versionlock.stdout"
+      community.general.dnf_versionlock:
+        name: "{{ kolab_locked }}"
+        state: present
   rescue:
     - name: Warn that the Kolab PHP extensions could not be rebuilt
       ansible.builtin.debug:
