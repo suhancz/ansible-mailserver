@@ -3,10 +3,11 @@
 # .github/workflows/tests-sssd.yml in an AlmaLinux 8 container with systemd.
 # It creates an instance, runs the real task files tasks/ldap/schema.yml and
 # tasks/ldap/sudo_ssh.yml (through tests/sssd_integration.yml), adds three
-# users and checks what SSSD, sudo and sshd make of them, and how the users
-# and the admin change passwords. The sssd.conf of the test repeats the sudo
-# and ssh options of tasks/ldap/main.yml (that task also needs TLS and Kolab);
-# the last checks compare the option names. All passwords here are test data.
+# users and checks what SSSD, sudo and sshd make of them, how the users and the
+# admin change passwords and that nobody changes a password without
+# authenticating. The sssd.conf of the test repeats the sudo and ssh options of
+# tasks/ldap/main.yml (that task also needs TLS and Kolab); the last checks
+# compare the option names. All passwords here are test data.
 set -u
 export ANSIBLE_ROLES_PATH=/roles
 export ANSIBLE_NOCOLOR=1
@@ -81,6 +82,24 @@ passwd_as() {
 		-D "uid=${user},ou=people,${base}" -w "${password}" \
 		-s "${new}" "uid=${target},ou=people,${base}"
 }
+# ldappasswd without a bind: the user whose password changes, the new
+# password and the options for the connection (-ZZ)
+anonymous_passwd() {
+	local target="$1" new="$2"
+	shift 2
+	LDAPTLS_REQCERT=never ldappasswd -x -H ldap://127.0.0.1 "$@" \
+		-s "${new}" "uid=${target},ou=people,${base}"
+}
+# A bind with a DN and an empty password is an unauthenticated bind: the
+# server must refuse it, and it must not give the access of the user
+empty_password_passwd() {
+	LDAPTLS_REQCERT=never ldappasswd -x -H ldap://127.0.0.1 -ZZ \
+		-D "uid=$1,ou=people,${base}" -w '' \
+		-s "$2" "uid=$1,ou=people,${base}"
+}
+anonymous_modify() {
+	LDAPTLS_REQCERT=never ldapmodify -x -H ldap://127.0.0.1 -ZZ -f "$1"
+}
 bind_as() {
 	LDAPTLS_REQCERT=never ldapwhoami -x -H ldap://127.0.0.1 -ZZ \
 		-D "uid=$1,ou=people,${base}" -w "$2"
@@ -90,7 +109,6 @@ stored_hashed() {
 	stored="$(ldapsearch -x -LLL -H ldap://127.0.0.1 \
 		-D 'cn=Directory Manager' -w "${DM_PASSWORD}" -b "${base}" \
 		"(uid=$1)" userPassword | grep -i '^userPassword' | head -n 1)"
-	echo "${stored%%\}*}}"
 	[[ "${stored}" == *'{'*'}'* ]] && [[ "${stored}" != *"$2"* ]]
 }
 user_ldif() {
@@ -244,9 +262,9 @@ check 'sss_ssh_authorizedkeys returns the key of alice' wait_for 15 key_visible
 check 'Alice logs in over ssh with the key from LDAP' wait_for 10 ssh_as alice
 check 'Bob cannot log in with the key of alice' must_fail ssh_as bob
 
-# The role has no ACI for the passwords: the default ACIs of the directory
-# server decide. A failure of the first check says that the users cannot
-# change their own password.
+# The role adds the ACI for the passwords of the users
+# (templates/ldap/user_password_access.ldif.j2). A failure of the first check
+# says that the users cannot change their own password.
 step 'Check the password updates'
 check 'The passwords are stored as hashes, not in clear text' \
 	stored_hashed alice "${alice_password}"
@@ -270,6 +288,35 @@ check 'Bob cannot bind with his old password' \
 	must_fail bind_as bob "${bob_password}"
 check 'The key of alice still works after her password change' \
 	wait_for 10 ssh_as alice
+
+step 'Check the password changes without authentication'
+modify_ldif alice userPassword 'Anonymous-3' >/tmp/anonymous_password.ldif
+sed -i '1a changetype: modify' /dev/null
+check 'An anonymous password change over StartTLS fails' \
+	must_fail anonymous_passwd alice 'Anonymous-1' -ZZ
+check 'An anonymous password change without TLS fails' \
+	must_fail anonymous_passwd alice 'Anonymous-2'
+check 'An anonymous password change of the admin fails' \
+	must_fail anonymous_passwd admin 'Anonymous-4' -ZZ
+check 'An anonymous modification of userPassword fails' \
+	must_fail anonymous_modify /tmp/anonymous_password.ldif
+check 'A bind with an empty password does not change a password' \
+	must_fail empty_password_passwd alice 'Anonymous-5'
+check 'A wrong password does not change a password' \
+	must_fail passwd_as alice 'Wrong-password-1' alice 'Anonymous-6' -ZZ
+check 'The right password without TLS does not change a password' \
+	must_fail passwd_as alice "${alice_new_password}" alice 'Anonymous-7'
+check 'Alice still binds with her own password' \
+	bind_as alice "${alice_new_password}"
+check 'Bob still binds with the password set by the admin' \
+	bind_as bob "${bob_reset_password}"
+check 'The admin still binds with the password of the admin' \
+	bind_as admin "${admin_password}"
+for attempt in Anonymous-1 Anonymous-2 Anonymous-3 Anonymous-4 Anonymous-5 \
+	Anonymous-6 Anonymous-7; do
+	check "No user binds with the password ${attempt}" \
+		must_fail bind_as alice "${attempt}"
+done
 
 step 'Check that a second run changes nothing'
 run_play ldap/schema.yml schema-2
