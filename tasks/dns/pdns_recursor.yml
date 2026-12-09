@@ -20,21 +20,32 @@
 - name: Configure PowerDNS recursor
   ansible.builtin.include_tasks: dns/pdns_recursor_config.yml
   when: 'public_dns == "yes"'
+# The server addresses of the VPN pools come from the numbering of the pools
+# (tasks/wireguard/pool_addresses.yml); this file runs before the WireGuard
+# tasks, so the numbering is read here too. It only sets facts.
+- name: Number the VPN pools for the hosts file
+  tags: wireguard
+  ansible.builtin.import_tasks: wireguard/pool_addresses.yml
+  when: wireguard is defined
+# One line for each address family; the regexp replaces the line of an earlier
+# pool, so a changed pool does not leave the old line behind
 - name: Add VPN addresses to hosts file
   tags: wireguard
   ansible.builtin.lineinfile:
-    line: "{{ item }} poweradmin.vpn.{{ mailserver_domain }}"
+    line: "{{ item.address }} poweradmin.vpn.{{ mailserver_domain }}"
+    regexp: "{{ item.regexp }}"
     path: /etc/hosts
     backup: yes
     # /etc/hosts is a bind mount in a container and cannot be replaced
     unsafe_writes: "{{ mailserver_container | default(false) | bool }}"
   loop:
-    - >-
-      {{ wireguard.ipv4_pool | split('/') | first | regex_replace('\.0$', '.1')
-      }}
-    - >-
-      {{ wireguard.ipv6_pool | split('/') | first | regex_replace('\:0$', ':1')
-      }}
+    - address: "{{ wg_server_ipv4 }}"
+      regexp: >-
+        ^[0-9.]+\s+poweradmin\.vpn\.{{ mailserver_domain | regex_escape }}\s*$
+    - address: "{{ wg_server_ipv6 }}"
+      regexp: >-
+        ^[0-9A-Fa-f]*:[0-9A-Fa-f:]*\s+poweradmin\.vpn\.{{ mailserver_domain |
+        regex_escape }}\s*$
   when: wireguard is defined
   notify: Restart pdns-recursor
 - name: Set IPv6 route size

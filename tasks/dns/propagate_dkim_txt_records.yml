@@ -24,7 +24,12 @@
           ttl: "3600"
           type: TXT
           content: "{{ desired_dkim_record }}"
+    # The DNS services are restarted only when the record was added or
+    # updated; they used to restart on every run, once for every domain
     - name: Reload PowerDNS config
+      when: >-
+        (add_record | default({})) is changed or
+        (update_record | default({})) is changed
       ansible.builtin.systemd_service:
         name: "{{ item }}"
         daemon_reload: yes
@@ -35,6 +40,9 @@
         - pdns-recursor
         - dnsdist
     - name: Wait for DNS server to come up
+      when: >-
+        (add_record | default({})) is changed or
+        (update_record | default({})) is changed
       ansible.builtin.wait_for:
         # yamllint disable-line rule:line-length
         port: "{{ item }}" # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
