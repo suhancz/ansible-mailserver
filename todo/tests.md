@@ -2,13 +2,15 @@
 
 [Index](../TODO.md) · [CI jobs and results](ci.md)
 
-Owner rule: every change of server behavior gets a CI test in the same commit (also in `AGENTS.md`). Before every commit, name the functionality and the test. Record any gap in the commit message and here. Keep individual tests until the full deployment works, then run area tests against that deployment too. Full-deployment backups and restores (request 1, stages 2 and 3) follow the deployment work (request 2).
+Owner rule: every change of server behavior gets a CI test in the same commit (also in `AGENTS.md`). Before every commit, name the functionality and the test. Record any gap in the commit message and here. Full-deployment backups and restores (request 1, stages 2 and 3) follow the deployment work (request 2).
+
+Test retention (owner, 2026-12-09): keep all tests on `main` after merging `feature/kolab`. Full-deployment tests supplement existing tests, including focused and dummy-service tests; they do not replace them. Change a test only when the behavior or contract it verifies changes, not merely because the branch merged or broader coverage was added.
 
 ## Deployment and restore
 
 - [ ] request 2: the non-blocking systemd AlmaLinux 8 deployment job exists (`tests-container.yml`, `tests/container_deploy.sh`). Still needed: a green full deployment on the branch head, a second converge with no changes, and checks for login, mail delivery, redirects, DNS and TLS. Publish masked logs to `ci-results` and make the job blocking before merging PR #65. See [CI](ci.md) for historical failures and current verification gaps.
 - [ ] request 1, stages 2 and 3: after request 2, test real MariaDB (`mariabackup`, `--prepare`, `--copy-back`, password file), Directory Server (`dsconf backup create`, `dsctl bak2db`, instance `mailserver_hostname`), and Cyrus (mailbox list dump and test mailbox restore); then validate every backup service and restore on the full deployment. See [backups](backups.md).
-- [x] request 1, stage 1: dummy-service test (`c8187f5`, `bd51374`; `tests/backups_functional.yml`, `tests/backup_restore_one.yml`). Covers archives, retention, repeat runs and restore through the role; passed on `bd51374` and `024dc51` (`ok=80 failed=0`). Keep it until the full deployment exists.
+- [x] request 1, stage 1: dummy-service test (`c8187f5`, `bd51374`; `tests/backups_functional.yml`, `tests/backup_restore_one.yml`). Covers archives, retention, repeat runs and restore through the role; passed on `bd51374` and `024dc51` (`ok=80 failed=0`). Keep it alongside full-deployment tests, including on `main` after the merge.
 - [x] shared tarball list `backup_tarball_services` in `vars/backup_services.yml`: both the role and the test consume it; the test requires sample files for each service. Verified for ten services on `024dc51`.
 
 ## Shared checks and gaps
