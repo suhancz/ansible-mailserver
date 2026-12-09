@@ -7,6 +7,9 @@ The tags decide what ansible-playbook --tags runs, so the tests pin them:
 - tasks/main.yml gives every import the tags that the role documents, and only
   the first task (Gather facts) has no tags; the tags of all its tasks are the
   26 that the role knows;
+- a dynamic include of tasks/main.yml with tags has the same tags in apply:,
+  because the tags of an include_tasks reach only the include itself, not the
+  tasks of the included file;
 - a task in another file may use only tags that tasks/main.yml also has,
   because a tag that exists only in a nested file would run a fragment of the
   role without the tasks it depends on.
@@ -155,6 +158,14 @@ def included_file(task):
     return None
 
 
+def include_arguments(task):
+    """The arguments of a dynamic include, or None if it is not one."""
+    for key in INCLUDE_KEYS:
+        if key in task:
+            return task[key]
+    return None
+
+
 class TaskTagsTest(unittest.TestCase):
     def test_every_task_file_is_a_list(self):
         files = task_files()
@@ -196,6 +207,25 @@ class TaskTagsTest(unittest.TestCase):
         for task in load(MAIN):
             used.update(as_list(task.get("tags")))
         self.assertEqual(MAIN_TAGS, used)
+
+    def test_dynamic_includes_of_main_apply_their_tags(self):
+        includes = [
+            task
+            for task in load(MAIN)
+            if include_arguments(task) is not None
+        ]
+        self.assertEqual(
+            ["mail/imapsync.yml"], [included_file(task) for task in includes]
+        )
+        for task in includes:
+            with self.subTest(include=included_file(task)):
+                arguments = include_arguments(task)
+                self.assertIsInstance(arguments, dict)
+                applied = arguments.get("apply", {}).get("tags")
+                self.assertTrue(task.get("tags"))
+                self.assertEqual(
+                    sorted(as_list(task["tags"])), sorted(as_list(applied))
+                )
 
     def test_nested_files_use_only_tags_of_main(self):
         offenders = []

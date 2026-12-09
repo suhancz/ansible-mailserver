@@ -109,11 +109,20 @@
     - postfix
     - mail
 # The loop label hides the passwords of the users in the output; the one task
-# that writes them (the environment file) has its own no_log
+# that writes them (the environment file) has its own no_log. The tags are on
+# the include (it runs when one of them is selected) and in apply (the tasks of
+# the included file get them too; tags of a dynamic include do not reach its
+# tasks otherwise).
 - name: Set up the IMAP sync of the users
   # noqa jinja[invalid] for some reason this was the only way I found to pass
   # the variable to the included task list
-  ansible.builtin.include_tasks: mail/imapsync.yml
+  ansible.builtin.include_tasks:
+    file: mail/imapsync.yml
+    apply:
+      tags:
+        - imapsync
+        - users
+        - mail
   loop: "{{ users }}"
   loop_control:
     loop_var: current_user
