@@ -484,6 +484,17 @@
     enabled: yes
     state: restarted
 
+# The first LDAP task of the role connects over LDAPS like all the others, so
+# the certificate of Let's Encrypt is put into the directory server first, and
+# the CA file and the certificate check are chosen. ldap/main.yml imports both
+# files again; the second time they change nothing (the certificate is only
+# imported when the one that the server serves differs from the one on disk).
+- name: Put the Let's Encrypt certificate into the directory server
+  ansible.builtin.import_tasks: ldap/certificate.yml
+  tags: ldap
+- name: Choose the CA file and the certificate check of the LDAP clients
+  ansible.builtin.import_tasks: ldap/tls_clients.yml
+  tags: ldap
 - name: Enable domains
   tags: ldap
   block:
@@ -491,10 +502,13 @@
     # The editing domains in the Kolab API is not documented at the tome of this writing, so I go plain LDAP here
     # The entry that setup-kolab made stays; only its associatedDomain values
     # are set, so its other attributes (such as inetDomainBaseDN) are kept.
+    # The module uses the OpenLDAP library, which reads the CA file and the
+    # certificate check from these two variables (/etc/openldap/ldap.conf is
+    # written later, in ldap/main.yml).
     - name: Set the domains of the main domain LDAP entry
       community.general.ldap_attrs:
         dn: "associateddomain={{ mailserver_domain }},cn=kolab,cn=config"
-        server_uri: ldap://127.0.0.1/
+        server_uri: "ldaps://{{ mailserver_domain }}/"
         bind_dn: "cn=Directory Manager"
         bind_pw: "{{ ldap_admin_password }}"
         attributes:
@@ -502,6 +516,9 @@
             'localhost.localdomain', 'localhost'] \
             + custom_domains }}"
         state: exact
+      environment:
+        LDAPTLS_CACERT: "{{ ldap_tls_ca_file }}"
+        LDAPTLS_REQCERT: "{{ ldap_tls_reqcert }}"
     - name: Configure primary mail
       community.general.ini_file:
         path: /etc/kolab/kolab.conf

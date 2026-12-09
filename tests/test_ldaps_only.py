@@ -6,11 +6,15 @@ and check the certificate. The tests read the files of the role; nothing
 runs:
 
 - no active line of tasks/, templates/, files/, defaults/, vars/ or handlers/
-  has a plain ldap:// URL, except the ones in ALLOWED, each with its reason;
+  has a plain ldap:// URL, except the ones in ALLOWED, each with its reason
+  (there are none now);
 - every entry of ALLOWED is still there, so a fixed exception is removed;
 - the tool that runs ldapadd and ldapmodify uses -H with an ldaps:// URL and
   not the old -h (plain LDAP);
-- the LDAP tables of Postfix get an ldaps:// server_host and the CA check.
+- the LDAP tables of Postfix get an ldaps:// server_host and the CA check;
+- the first LDAP task of tasks/kolab/main.yml uses ldaps:// too, and comes
+  after the import of the certificate and of the choice of the CA file, whose
+  values it passes to the OpenLDAP library.
 """
 
 import pathlib
@@ -19,12 +23,8 @@ import unittest
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIRECTORIES = ("tasks", "templates", "files", "defaults", "vars", "handlers")
 
-# (file, text): the plain URL that stays, and why.
-# tasks/kolab/main.yml: the first LDAP task of the role, before the
-# certificate is in the directory server and before the LDAP clients are
-# configured; it talks to the loopback address, whose name is not in the
-# certificate.
-ALLOWED = {("tasks/kolab/main.yml", "ldap://127.0.0.1/")}
+# (file, text): a plain URL that stays, and why. None now.
+ALLOWED = set()
 
 
 def active_lines():
@@ -81,6 +81,16 @@ class LdapsOnlyTest(unittest.TestCase):
         ):
             with self.subTest(wanted=wanted):
                 self.assertIn(wanted, text)
+
+    def test_the_kolab_domain_task_uses_ldaps_after_the_certificate(self):
+        text = (ROOT / "tasks/kolab/main.yml").read_text(encoding="utf-8")
+        task = text.index("name: Set the domains of the main domain LDAP entry")
+        self.assertLess(text.index("ldap/certificate.yml"), task)
+        self.assertLess(text.index("ldap/tls_clients.yml"), task)
+        after = text[task:]
+        self.assertIn('server_uri: "ldaps://{{ mailserver_domain }}/"', after)
+        self.assertIn("LDAPTLS_CACERT: \"{{ ldap_tls_ca_file }}\"", after)
+        self.assertIn("LDAPTLS_REQCERT: \"{{ ldap_tls_reqcert }}\"", after)
 
 
 if __name__ == "__main__":
