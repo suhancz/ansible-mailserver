@@ -72,6 +72,8 @@
         {{ (wg_configs[item]['cidr'].split(', ') | last).split('/') | first }}
   loop: "{{ wg_configs.keys() | list }}"
   when: item != "server"
+# The admin names point at the server address that the WireGuard config uses
+# (tasks/wireguard/pool_addresses.yml)
 - name: Add admin VPN A records
   tags:
     - wireguard
@@ -84,9 +86,7 @@
       name: "{{ item }}"
       ttl: "3600"
       type: A
-      content: >-
-        {{ wireguard.ipv4_pool.split('/') | first | regex_replace('.0$', '.1')
-        }}
+      content: "{{ wg_server_ipv4 }}"
   loop: >-
     {{ (['postfixadmin'] if postfixadmin_legacy | bool else [])
     + ['poweradmin'] }}
@@ -102,9 +102,7 @@
       name: "{{ item }}"
       ttl: "3600"
       type: AAAA
-      content: >-
-        {{ wireguard.ipv6_pool.split('/') | first | regex_replace(':0$', ':1')
-        }}
+      content: "{{ wg_server_ipv6 }}"
   loop: >-
     {{ (['postfixadmin'] if postfixadmin_legacy | bool else [])
     + ['poweradmin'] }}

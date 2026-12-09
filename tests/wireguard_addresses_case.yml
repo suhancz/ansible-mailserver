@@ -1,0 +1,37 @@
+---
+# One pool case of tests/wireguard_addresses.yml (loop variable pool_case)
+- name: A pool that must be rejected
+  when: pool_case.rejected | default(false) | bool
+  block:
+    - name: Number the rejected pool
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/pool_addresses.yml"
+      vars:
+        wireguard:
+          ipv4_pool: "{{ pool_case.ipv4 }}"
+          ipv6_pool: "{{ pool_case.ipv6 }}"
+    - name: Fail because the pool was accepted
+      ansible.builtin.fail:
+        msg: accepted
+  rescue:
+    - name: Check that the pool was rejected for the right reason
+      ansible.builtin.assert:
+        that:
+          - "'cannot be numbered' in ansible_failed_result.msg"
+        quiet: true
+- name: A pool that must be numbered
+  when: not (pool_case.rejected | default(false) | bool)
+  block:
+    - name: Number the pool
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/pool_addresses.yml"
+      vars:
+        wireguard:
+          ipv4_pool: "{{ pool_case.ipv4 }}"
+          ipv6_pool: "{{ pool_case.ipv6 }}"
+    - name: Check the server and the first client address
+      ansible.builtin.assert:
+        that:
+          - wg_server_ipv4 == pool_case.server4
+          - wg_server_ipv6 == pool_case.server6
+          - (wg_v4_prefix ~ '.2') == pool_case.client4
+          - (wg_v6_prefix ~ '2') == pool_case.client6
+        quiet: true

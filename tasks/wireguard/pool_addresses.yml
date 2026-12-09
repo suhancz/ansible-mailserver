@@ -1,0 +1,28 @@
+---
+# The numbering of the VPN pools lives here and nowhere else. The server takes
+# the first address of each pool and the clients count up from 2
+# (next_ip_segment). The IPv4 pool is numbered in its last octet, so more than
+# 253 clients are not handled. The IPv6 pool address must end in the double
+# colon or in a colon and a zero. Facts: wg_v4_prefix, wg_v6_prefix,
+# wg_server_ipv4 and wg_server_ipv6.
+- name: Check that the VPN pools can be numbered
+  ansible.builtin.assert:
+    that:
+      - (wireguard.ipv4_pool.split('/') | first).split('.') | length == 4
+      - wireguard.ipv6_pool.split('/') | first is match('.*(::|:0)$')
+    fail_msg: >-
+      The VPN pools cannot be numbered: the IPv4 pool needs a dotted network
+      address and the IPv6 pool address must end in a double colon or in a
+      colon and a zero
+    quiet: true
+- name: Derive the numbering bases of the VPN pools
+  ansible.builtin.set_fact:
+    wg_v4_prefix: >-
+      {{ (wireguard.ipv4_pool.split('/') | first).split('.')[:3] | join('.') }}
+    wg_v6_prefix: >-
+      {% set pool_address = wireguard.ipv6_pool.split('/') | first -%}
+      {{ pool_address if pool_address.endswith('::') else pool_address[:-1] }}
+- name: Derive the server addresses of the VPN pools
+  ansible.builtin.set_fact:
+    wg_server_ipv4: "{{ wg_v4_prefix ~ '.1' }}"
+    wg_server_ipv6: "{{ wg_v6_prefix ~ '1' }}"

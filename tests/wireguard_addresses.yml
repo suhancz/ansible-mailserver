@@ -1,0 +1,164 @@
+---
+# Tests for the numbering of the VPN pools, the client addresses and the check
+# for duplicate addresses. The real task files of tasks/wireguard run with test
+# data; nothing is mocked. The log is masked by the job wireguard-addresses of
+# .github/workflows/tests-unit.yml and published as JSON on ci-results.
+- name: Numbering of the VPN pools
+  hosts: localhost
+  gather_facts: false
+  vars:
+    wg_tasks: "{{ playbook_dir }}/../tasks/wireguard"
+    pool_cases:
+      - name: plain pools
+        ipv4: 10.99.0.0/24
+        ipv6: "fd00:99::/112"
+        server4: 10.99.0.1
+        client4: 10.99.0.2
+        server6: "fd00:99::1"
+        client6: "fd00:99::2"
+      - name: compressed IPv6 pool with network bits
+        ipv4: 10.99.0.0/24
+        ipv6: "fd00:0:1::/64"
+        server4: 10.99.0.1
+        client4: 10.99.0.2
+        server6: "fd00:0:1::1"
+        client6: "fd00:0:1::2"
+      - name: IPv6 pool that ends in a colon and a zero
+        ipv4: 10.99.0.0/24
+        ipv6: "fd00:0:1:0:0:0:0:0/112"
+        server4: 10.99.0.1
+        client4: 10.99.0.2
+        server6: "fd00:0:1:0:0:0:0:1"
+        client6: "fd00:0:1:0:0:0:0:2"
+      - name: IPv4 pool outside the zero network
+        ipv4: 10.8.1.0/24
+        ipv6: "fd00:8::/112"
+        server4: 10.8.1.1
+        client4: 10.8.1.2
+        server6: "fd00:8::1"
+        client6: "fd00:8::2"
+      - name: IPv6 pool address that cannot be numbered
+        ipv4: 10.99.0.0/24
+        ipv6: "fd00::5/64"
+        rejected: true
+      - name: IPv4 pool address with three octets
+        ipv4: 10.99.0/24
+        ipv6: "fd00:99::/112"
+        rejected: true
+  tasks:
+    - name: Run every pool case
+      ansible.builtin.include_tasks: wireguard_addresses_case.yml
+      loop: "{{ pool_cases }}"
+      loop_control:
+        loop_var: pool_case
+        label: "{{ pool_case.name }}"
+
+- name: Client addresses and duplicate addresses
+  hosts: localhost
+  gather_facts: false
+  vars:
+    wg_tasks: "{{ playbook_dir }}/../tasks/wireguard"
+    wireguard:
+      ipv4_pool: 10.99.0.0/24
+      ipv6_pool: "fd00:99::/112"
+    users:
+      - name: alice
+      - name: bob
+        vpn:
+          - name: phone
+          - name: laptop
+          - name: fixed
+            cidr: "10.99.0.50, fd00:99::50"
+  tasks:
+    - name: Number the pools
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/pool_addresses.yml"
+    - name: Start the client numbering like tasks/wireguard/main.yml
+      ansible.builtin.set_fact:
+        next_ip_segment: 2
+    - name: Define the clients with the variables of tasks/wireguard/main.yml
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/define_vpn_clients.yml"
+      vars:
+        current_ipv4: "{{ wg_v4_prefix ~ '.' ~ next_ip_segment }}"
+        current_ipv6: "{{ wg_v6_prefix ~ next_ip_segment }}"
+        vpn_config_data: >-
+          {{ vpn_user.vpn | default([{'name': vpn_user.name}]) }}
+        vpn_config_owner: "{{ vpn_user.name }}"
+      loop: "{{ users }}"
+      loop_control:
+        loop_var: vpn_user
+    - name: Check the generated and the explicit client addresses
+      ansible.builtin.assert:
+        that:
+          - (wg_clients | map(attribute='name') | list) == ['alice', 'phone', 'laptop', 'fixed']
+          - (wg_clients | map(attribute='owner') | list) == ['alice', 'bob', 'bob', 'bob']
+          - (wg_clients | map(attribute='cidr') | list) == ['10.99.0.2, fd00:99::2', '10.99.0.3, fd00:99::3', '10.99.0.4, fd00:99::4', '10.99.0.50, fd00:99::50']
+        quiet: true
+    - name: Accept the addresses of these clients
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
+    - name: A client with the address of another client is rejected
+      block:
+        - name: Add a client that repeats an IPv4 address
+          ansible.builtin.set_fact:
+            wg_clients: >-
+              {{ wg_clients + [{'name': 'dup', 'owner': 'bob', 'cidr':
+              '10.99.0.2, fd00:99::99'}] }}
+        - name: Check the addresses
+          ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
+        - name: Fail because the duplicate was accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'used twice' in ansible_failed_result.msg"
+            quiet: true
+    - name: A client with the address of the server is rejected
+      block:
+        - name: Replace the clients by one that takes the server address
+          ansible.builtin.set_fact:
+            wg_clients:
+              - name: dup
+                owner: bob
+                cidr: "10.99.0.9, fd00:99::1"
+        - name: Check the addresses
+          ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
+        - name: Fail because the server address was accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'used twice' in ansible_failed_result.msg"
+            quiet: true
+
+- name: The task files use the shared numbering
+  hosts: localhost
+  gather_facts: false
+  vars:
+    wg_tasks: "{{ playbook_dir }}/../tasks/wireguard"
+    main_text: "{{ lookup('ansible.builtin.file', wg_tasks ~ '/main.yml') }}"
+    dns_text: >-
+      {{ lookup('ansible.builtin.file', wg_tasks ~ '/dns_records.yml') }}
+  tasks:
+    - name: The old arithmetic on the pool strings is gone
+      ansible.builtin.assert:
+        that:
+          - item not in main_text
+          - item not in dns_text
+        quiet: true
+      loop:
+        - "regex_replace('[.]0$'"
+        - "regex_replace('.0$'"
+        - "regex_replace(':0$'"
+    - name: The task files use the shared facts and checks
+      ansible.builtin.assert:
+        that:
+          - "'wireguard/pool_addresses.yml' in main_text"
+          - "'wireguard/check_client_addresses.yml' in main_text"
+          - "'wg_server_ipv4' in main_text"
+          - "'wg_server_ipv6' in main_text"
+          - "'wg_server_ipv4' in dns_text"
+          - "'wg_server_ipv6' in dns_text"
+        quiet: true

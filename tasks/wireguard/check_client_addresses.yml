@@ -1,0 +1,17 @@
+---
+# Every address of the server and of the clients must be used once, whether a
+# client address was generated or set by the user.
+- name: Check that no VPN address is used twice
+  ansible.builtin.assert:
+    that:
+      - wg_all_addresses | length == wg_all_addresses | unique | length
+    fail_msg: >-
+      A VPN address is used twice: the addresses of the server, of the clients
+      that set one and of the generated clients must all differ
+    quiet: true
+  vars:
+    wg_all_addresses: >-
+      {{ [wg_server_ipv4, wg_server_ipv6]
+      + (wg_clients | default([]) | map(attribute='cidr')
+      | map('split', ', ') | flatten | map('split', '/') | map('first')
+      | list) }}
