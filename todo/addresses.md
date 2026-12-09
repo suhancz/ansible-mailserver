@@ -25,3 +25,4 @@ Goal: users get `givenname.surname@domain`; family domains `givenname@surname-do
 - [x] reject usernames that collide after normalization (`2191ef1`); `case_dup_name` hit the intended check in PR CI for `beadd8b` (run `46263694111`).
 - [ ] audit WireGuard, FTP, imapsync, backups, DKIM, DMARC for assumptions about `user.name`; compare with `main`
 - [ ] consider setting the OS account comment (GECOS) from first name and surname
+- [ ] allow `username@domain.tld` logins beside of `username` for backwards compatibility (owner, 2026-12-09). Not started: which services must accept it (mail login through SASL, Roundcube, IMAP, WebDAV, FTP, MariaDB) and how the address maps to the LDAP user are not read yet. Closes only with a test that logs in both ways.
