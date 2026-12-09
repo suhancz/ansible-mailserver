@@ -126,6 +126,15 @@
       value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1"
     - key: "smtp_tls_protocols"
       value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1"
+    # STARTTLS on port 25, AUTH only after it, and TLS for outgoing mail
+    # when the other server offers it (todo/tls.md). The submission and smtps
+    # listeners set their own security level in master.cf.
+    - key: smtpd_tls_security_level
+      value: "may"
+    - key: smtpd_tls_auth_only
+      value: "yes"
+    - key: smtp_tls_security_level
+      value: "may"
     - key: "smtputf8_enable"
       value: "no"
     - key: "authorized_submit_users"
