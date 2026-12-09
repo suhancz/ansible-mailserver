@@ -139,15 +139,19 @@
       loop:
         - kolab
         - ssl
+# A unit that does not exist (any more) is no error, as the exit code 5 of
+# systemctl start was none before; every other failure fails the task.
 - name: Start the services that were taken offline before the deploy
   when:
     - mailserver_backup_created | default(false) | bool
     - item.unit is defined
-  # yamllint disable-line rule:line-length
-  ansible.builtin.command: "systemctl start {{ item.unit }}" # noqa command-instead-of-module
+  ansible.builtin.systemd_service:
+    name: "{{ item.unit }}"
+    state: started
   register: restore_start
-  changed_when: restore_start.rc == 0
-  failed_when: restore_start.rc not in [0, 5]
+  failed_when: >-
+    (restore_start.failed | default(false)) and
+    ('Could not find' not in (restore_start.msg | default('')))
   loop: "{{ mailserver_existing_services | default([]) | reverse | list }}"
   loop_control:
     label: "{{ item.name }}"
