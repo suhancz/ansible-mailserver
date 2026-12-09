@@ -1,7 +1,8 @@
 ---
+# A read only check: it never changes the host. Other files read its stdout.
 - name: Check SELinux status
   ansible.builtin.command: getenforce
-  changed_when: getenforce.rc == 0
+  changed_when: false
   # A container image has no SELinux tools; the host decides there
   failed_when: >-
     getenforce.rc != 0 and not (mailserver_container | default(false) | bool)

@@ -157,8 +157,9 @@
       [mongodb-org-5.0]
       name=MongoDB 5.0 Repository
       baseurl=https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/5.0/$basearch/
-      gpgcheck=0
+      gpgcheck=1
       enabled=1
+      gpgkey=https://pgp.mongodb.com/server-5.0.asc
     mode: u=rw,og=r
     owner: root
     group: root
@@ -171,18 +172,27 @@
     name: powertools
     state: enabled
 # The commands below have no Ansible module: ansible.builtin.dnf installs the
-# packages of a module stream, it does not only enable or reset it.
+# packages of a module stream, it does not only enable or reset it. They report
+# a change only when dnf says that it changed a stream (the text is the one of
+# the dnf documentation; tests/os_packages.yml checks that the tasks read it).
 - name: Enable the go-toolset DNF module
   ansible.builtin.command: dnf module enable go-toolset -y
   register: enable_go_toolset
-  changed_when: enable_go_toolset.rc == 0
+  changed_when: "'Enabling module streams' in enable_go_toolset.stdout"
+# Read only, so it runs in check mode too. No task of this file reads the
+# result any more; it stays because other files were not searched for it.
 - name: Query DNF repo list
   tags:
     - ldap
     - dns
   ansible.builtin.command: dnf repolist
   register: dnf_repolist
-  changed_when: dnf_repolist.rc == 0
+  changed_when: false
+  check_mode: false
+# community.general.copr is not used: its documentation lists the python3-dnf
+# bindings as a requirement, and the Python 3.12 interpreter of this role has
+# no bindings for the dnf of AlmaLinux 8. The task runs only for a repository
+# that is missing, so a run of the command is a change.
 - name: Enable the COPR repositories
   # yamllint disable-line rule:line-length
   when: "{{ ('copr:copr.fedorainfracloud.org:' ~ (item | split(' ') | first | replace('@', 'group_') | replace('/', ':'))) not in dnf_repolist.stdout }}" # noqa no-jinja-when this logic starts with a variable concatenation, no other way I found to do such
@@ -205,16 +215,16 @@
     - name: Enable the php:remi-7.4 DNF module
       ansible.builtin.command: dnf module enable php:remi-7.4 -y
       register: enable_php74_module
-      changed_when: enable_php74_module.rc == 0
+      changed_when: "'Enabling module streams' in enable_php74_module.stdout"
   rescue:
     - name: Reset the php DNF module
       ansible.builtin.command: dnf module reset php -y
       register: reset_php_module
-      changed_when: reset_php_module.rc == 0
+      changed_when: "'Resetting modules' in reset_php_module.stdout"
     - name: Enable the php:remi-7.4 DNF module
       ansible.builtin.command: dnf module enable php:remi-7.4 -y
       register: enable_php74_module
-      changed_when: enable_php74_module.rc == 0
+      changed_when: "'Enabling module streams' in enable_php74_module.stdout"
 - name: Install the DNF packages that every run needs
   tags: always
   ansible.builtin.package:
@@ -469,7 +479,7 @@
   tags:
     - always
   register: reset_php_module
-  changed_when: reset_php_module.rc == 0
+  changed_when: "'Resetting modules' in reset_php_module.stdout"
 # Tools that need a newer Python than the 3.6 of the system run from a virtual
 # environment in /opt/mailserver (getmail 6 needs Python 3.7 or newer, imapdedup
 # 3.10 or newer). The interpreter is the python3.12 package of AlmaLinux 8;
@@ -525,7 +535,8 @@
     src: /opt/mailserver/venv/bin/imapdedup
     dest: /usr/local/bin/imapdedup
     state: link
-# The cron job of tasks/mail/imapsync.yml and old habits call it by the old name
+# The systemd units of tasks/mail/imapsync.yml and old habits call it by the
+# old name
 - name: Keep the old name imapdedup.py as a link
   tags: imapsync
   ansible.builtin.file:
@@ -625,4 +636,4 @@
   tags:
     - always
   register: reset_php_module
-  changed_when: reset_php_module.rc == 0
+  changed_when: "'Resetting modules' in reset_php_module.stdout"
