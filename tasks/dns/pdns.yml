@@ -1,10 +1,10 @@
 ---
-# Imported only when public_dns is "yes", see tasks/dns/main.yml
+# Imported only when public_dns is true, see tasks/dns/main.yml
 - name: Create PowerDNS DB
   ansible.builtin.import_tasks: mariadb/create_mariadb_schema.yml
   vars:
     mariadb_database: powerdnsdb
-    mariadb_state: "{{ ('import' if reset == 'yes')|default('present') }}"
+    mariadb_state: "{{ 'import' if (reset | bool) else 'present' }}"
 - name: Set up PowerDNS DB privileges
   ansible.mysql.mysql_user:
     name: powerdns
@@ -68,7 +68,7 @@
 # pdns is restarted when its config changed or when the database was imported
 # again (reset); the task used to restart it on every run
 - name: Restart pdns
-  when: pdns_config is changed or reset == "yes"
+  when: pdns_config is changed or (reset | bool)
   ansible.builtin.systemd_service:
     name: pdns
     daemon_reload: yes

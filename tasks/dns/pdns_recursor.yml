@@ -7,7 +7,7 @@
     group: pdns-recursor
     mode: ug=rw,o=r
     backup: yes
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 # - name: Create LUA config
 #   ansible.builtin.copy:
 # yamllint disable-line rule:line-length
@@ -16,10 +16,10 @@
 #     owner: pdns-recursor
 #     group: pdns-recursor
 #     backup: yes
-#   when: 'public_dns == "yes"'
+#   when: public_dns | bool
 - name: Configure PowerDNS recursor
   ansible.builtin.include_tasks: dns/pdns_recursor_config.yml
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 # The server addresses of the VPN pools come from the numbering of the pools
 # (tasks/wireguard/pool_addresses.yml); this file runs before the WireGuard
 # tasks, so the numbering is read here too. It only sets facts.

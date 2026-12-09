@@ -1,17 +1,19 @@
 ---
+# public_dns is a boolean in defaults/main.yml and the string "yes" on the
+# command line; | bool takes both
 - name: Open firewall
   ansible.builtin.import_tasks: security/firewall.yml
   vars:
     mailserver_firewall_port: dns
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Configure local DNS cache
   ansible.builtin.import_tasks: dns/local_dns_cache.yml
 - name: Configure PowerDNS
   ansible.builtin.import_tasks: dns/pdns.yml
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Set up DNS records
   ansible.builtin.import_tasks: dns/dns_records.yml
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Configure PowerDNS recursor
   ansible.builtin.import_tasks: dns/pdns_recursor.yml
 - name: Configure DNSDist
@@ -22,7 +24,7 @@
     daemon_reload: yes
     enabled: yes
     state: started
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Make sure PowerDNS recursor is running
   ansible.builtin.systemd_service:
     name: pdns-recursor
@@ -35,10 +37,10 @@
     daemon_reload: yes
     enabled: yes
     state: started
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Wait until the DNS services are up and configured
   ansible.builtin.import_tasks: dns/wait_for_dns.yml
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Configure PowerAdmin
   ansible.builtin.import_tasks: dns/poweradmin.yml
   tags:

@@ -1,5 +1,5 @@
 ---
-# Imported only when public_dns is "yes", see tasks/dns/main.yml
+# Imported only when public_dns is true, see tasks/dns/main.yml
 # Read only: the zones that exist. The list is read once, before the zones are
 # created, because "Fill DNS zone" below fills only the zones that were not
 # there.
@@ -43,7 +43,7 @@
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
     ['dyndns.' ~ mailserver_domain] }}
   when: >-
-    (reset == "yes") and ((item in all_dns_zones.stdout_lines) or
+    (reset | bool) and ((item in all_dns_zones.stdout_lines) or
     ((item ~ '.') in all_dns_zones.stdout_lines))
   register: recreate_dns_zones
   changed_when: recreate_dns_zones.rc == 0
@@ -55,7 +55,7 @@
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
     ['dyndns.' ~ mailserver_domain] }}
   when: >-
-    (reset == "yes") or ((item not in primary_dns_zones.stdout_lines) and
+    (reset | bool) or ((item not in primary_dns_zones.stdout_lines) and
     ((item ~ '.') not in primary_dns_zones.stdout_lines))
   register: set_primary_zone
   changed_when: set_primary_zone.rc == 0
@@ -65,7 +65,7 @@
     dns_zone: "{{ item }}"
   loop: "{{ [mailserver_domain] + custom_domains }}"
   when: >-
-    (reset == "yes") or (item not in all_dns_zones.stdout_lines)
+    (reset | bool) or (item not in all_dns_zones.stdout_lines)
 - name: Create default CNAME records
   ansible.builtin.include_tasks: dns/create_default_cname_records.yml
   vars:
@@ -73,7 +73,7 @@
   loop: >-
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] }}
   when: >-
-    (reset == "yes") or (item not in all_dns_zones.stdout_lines)
+    (reset | bool) or (item not in all_dns_zones.stdout_lines)
 # vpn. and dyndns. are zones of their own on this server. The parent zone is
 # signed and the two sub zones are not: a validating resolver needs the
 # delegation (an NS record without a DS record, an insecure delegation) to
