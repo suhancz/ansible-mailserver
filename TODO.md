@@ -76,6 +76,9 @@ State in progress, done 13, in progress 0, to do 1:
 State in progress, done 1, in progress 5, to do 3 (recounted 2026-12-08):
 [role: items from the start](todo/role.md)
 
+State in progress, done 0, in progress 1, to do 7 (added 2026-12-09, not recounted):
+[tls: TLS only and LDAPS](todo/tls.md)
+
 ## Decisions of the owner
 
 - Cyrus mail data backup: take a snapshot and back that up, no downtime ([backups](todo/backups.md))
@@ -148,7 +151,7 @@ Likely bugs:
 - `templates/httpd/wildcard-le-ssl.conf.j2`: the catch-all HTTPS vhost redirects every unknown name, the VPN client names included, to a video link (seen 2026-12-08, not changed)
 - `tasks/mail/imapsync.yml`: the IMAP sync moved from cron to systemd units and timers in e8dfe11b (not run); how the IMAP passwords are stored now, and the command line of the dedup job, were not read again for this index (2026-12-08 reading: passwords in the cron environment and `~/.cron_secrets`, the dedup job passed the password on the command line)
 - `tasks/mail/postfix.yml`: `newaliases`, `postconf -e` and `postmap` report changed on every run (no module exists; `postmap` of the whitelists runs only on a change since 1bc3ae03); `/var/vmail` is changed recursively on every run (read 2026-12-08); idempotence fixes in 89e7f590, not run
-- fixed in 1bc3ae03, not run: the `ServerAlias` of the Kolab and WebDAV templates (prefix dropped for the first custom domain, empty line without custom domains), the two LDAP directives of the WebDAV HTTPS vhost on one line, the WebDAV HTTPS config (LDAP admin password) readable by every local user, two tasks named `Enable fail2ban jails`, the Postfix HELO and RBL whitelist regular expressions (a double-quoted `\\b` is a backspace, so the lines were added on every run), the Razor steps and the SpamAssassin timer restart on every run, the executable mode of the MongoDB limits file
+- fixed in 1bc3ae03, not run: the `ServerAlias` of the Kolab and WebDAV templates (prefix dropped for the first custom domain, empty line without custom domains), the two LDAP directives of the WebDAV HTTPS vhost on one line, the WebDAV HTTPS config (LDAP admin password) readable by every local user, two tasks named `Enable fail2ban jails`, the Postfix HELO and RBL whitelist regular expressions (a double-quoted `\b` is a backspace, so the lines were added on every run), the Razor steps and the SpamAssassin timer restart on every run, the executable mode of the MongoDB limits file
 - fixed in 03ac1e7e and 997c7b39, not run: the WireGuard private and pre-shared keys were not hidden from the output of a failed task or `-v` (`no_log` now); the Kolab web admin access list named a client of another user with the admin user (the owner now); the server cidr with `replace('.0','.1')` (see [role](todo/role.md))
 - fixed in 4b705fbc, not run: `tasks/security/firewall.yml` tried every value as a port, let firewalld fail, and caught that in a `rescue` to try a service, and restarted firewalld on every change; `tasks/mariadb/main.yml` crashed in the reset path when `reset` or `forgotten_mariadb_root_password` was not set, started safe mode with a shell and an ampersand without waiting for the socket, and wrote the file with the new root password to `/tmp` with mode `u=rw,og=r`, with a backup copy, and left it there; the schema and data SQL files of `tasks/mariadb/` were in `/tmp` with predictable names, readable by every local user
 - `tasks/mariadb/main.yml`: the task `Secure the MySQL root user for UNIX socket connections` sets `plugin_auth_string: unix_socket` without `plugin`; `plugin: unix_socket` would replace the password of `root@localhost`, which the task above sets again on every run; left as it was, marked with a TODO (read 2026-12-09, see issue #72)
