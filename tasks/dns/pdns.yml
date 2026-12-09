@@ -64,8 +64,11 @@
     - key: "api-key"
       value: "{{ powerdns_api_key }}"
   no_log: yes
-  notify: Restart pdns
+  register: pdns_config
+# pdns is restarted when its config changed or when the database was imported
+# again (reset); the task used to restart it on every run
 - name: Restart pdns
+  when: pdns_config is changed or reset == "yes"
   ansible.builtin.systemd_service:
     name: pdns
     daemon_reload: yes

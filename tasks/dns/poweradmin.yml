@@ -1,4 +1,3 @@
----
 - name: Configure PowerAdmin when public DNS is enabled
   when: 'public_dns == "yes"'
   block:
@@ -9,6 +8,20 @@
       ansible.builtin.set_fact:
         # Enforce a version that supports PHP 7 to avoid package clashes.
         poweradmin_version: 3.4.2
+    - name: Create the PowerAdmin directory
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.file:
+        path: /var/www/poweradmin
+        state: directory
+        owner: apache
+        group: apache
+        mode: u=rwX,go=rX
+    # The archive holds one directory (poweradmin-<version>); its content is
+    # unpacked straight into /var/www/poweradmin, so no rename is needed. The
+    # task is skipped when inc/ is there, so the archive is not downloaded on
+    # every run (inc/ stays, unlike install/ that is removed below).
     - name: Unpack PowerAdmin
       tags:
         - dyndns
@@ -17,16 +30,11 @@
         src: >-
           https://github.com/poweradmin/poweradmin/archive/v{{ poweradmin_version
           }}.tar.gz
-        dest: /var/www/
+        dest: /var/www/poweradmin
         remote_src: yes
-    - name: Rename PowerAdmin directory
-      tags:
-        - dyndns
-        - poweradmin
-      ansible.builtin.command: >-
-        mv /var/www/poweradmin-{{ poweradmin_version }} /var/www/poweradmin
-      args:
-        creates: /var/www/poweradmin
+        extra_opts:
+          - --strip-components=1
+        creates: /var/www/poweradmin/inc
     - name: Set up PowerAdmin permissions
       tags:
         - dyndns
@@ -95,6 +103,8 @@
             1, 53)
       no_log: yes
       notify: Warn on passwords
+    # The config holds the database password and the session key, so it is
+    # not readable by others
     - name: Render PowerAdmin config
       tags:
         - dyndns
@@ -102,7 +112,7 @@
       ansible.builtin.template:
         src: poweradmin/config.inc.php.j2
         dest: /var/www/poweradmin/inc/config.inc.php
-        mode: ug=rw,o=r
+        mode: u=rw,g=r,o=
         owner: apache
         group: apache
         backup: yes
