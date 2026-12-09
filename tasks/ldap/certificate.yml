@@ -2,11 +2,14 @@
 # The directory server serves its self-signed certificate until the Let's
 # Encrypt certificate of this server is in its NSS database. The renewal hook
 # (certificate-reload) puts every renewed certificate there; this file does it
-# for the certificate that exists when the LDAP tasks have run (the instance
-# did not exist when tasks/security/ssl.yml issued it). The script runs only
-# when the certificate that the server serves on port 636 is not the one on
-# disk, so a second run changes nothing. It stops and starts the instance, and
-# reloads or restarts Apache, Postfix, Cyrus IMAP and Kolab.
+# for the certificate that exists when the LDAP tasks start (the instance did
+# not exist when tasks/security/ssl.yml issued it). It is the first import of
+# tasks/ldap/main.yml, so that every client of the directory server that the
+# role sets up or runs (the LDAP tools, SSSD, Postfix) meets the certificate
+# of Let's Encrypt. The script runs only when the certificate that the server
+# serves on port 636 is not the one on disk, so a second run changes nothing.
+# It stops and starts the instance, and reloads or restarts Apache, Postfix,
+# Cyrus IMAP and Kolab.
 - name: Look for the main certificate
   ansible.builtin.stat:
     path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.crt"

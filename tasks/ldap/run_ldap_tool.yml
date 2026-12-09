@@ -1,6 +1,8 @@
 ---
-# Runs ldapadd or ldapmodify as Directory Manager with an LDIF file.
-# The password goes in on stdin (-y /dev/stdin), never in the arguments, so it
+# Runs ldapadd or ldapmodify as Directory Manager with an LDIF file, over
+# LDAPS (the certificate of Let's Encrypt, checked as ldap/tls_clients.yml
+# says; the URI and the CA file are also in /etc/openldap/ldap.conf). The
+# password goes in on stdin (-y /dev/stdin), never in the arguments, so it
 # does not show in the process list. Variables:
 #   ldap_tool: ldapadd or ldapmodify
 #   ldap_ldif: path of the LDIF file
@@ -12,8 +14,8 @@
       - "{{ ldap_tool }}"
       - -c
       - -x
-      - -h
-      - "{{ mailserver_domain }}"
+      - -H
+      - "ldaps://{{ mailserver_domain }}"
       - -D
       - cn=Directory Manager
       - -y

@@ -1,4 +1,8 @@
 ---
+# The certificate of Let's Encrypt goes into the directory server first, so
+# that every LDAPS client below (the LDAP tools, SSSD, Postfix) meets it
+- name: Put the Let's Encrypt certificate into the directory server
+  ansible.builtin.import_tasks: ldap/certificate.yml
 - name: Add the schema of the sudo rules and of the SSH keys
   ansible.builtin.import_tasks: ldap/schema.yml
 # The CA file and the certificate check of the LDAP clients depend on
@@ -349,5 +353,6 @@
     ldap_ldif: /var/tmp/fix_domain_aci.ldif
 - name: Set up the sudo rules, the access of the admin and the SSH keys
   ansible.builtin.import_tasks: ldap/sudo_ssh.yml
-- name: Put the Let's Encrypt certificate into the directory server
-  ansible.builtin.import_tasks: ldap/certificate.yml
+# After the CA choice (ldap/tls_clients.yml), which the tables use
+- name: Connect the LDAP tables of Postfix over LDAPS
+  ansible.builtin.import_tasks: ldap/postfix.yml

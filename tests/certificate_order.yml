@@ -4,7 +4,8 @@
 #   requests the main certificate, and applies the certificate to the services
 #   after it;
 # - tasks/ldap/main.yml puts the certificate into the directory server as its
-#   last task, after the sudo rules and the CA choice of the clients;
+#   first task, before the schema, the choice of the CA, SSSD, the LDAP tools
+#   and the Postfix tables, which are the clients of the directory server;
 # - tasks/ldap/certificate.yml looks, reads and compares before it runs the
 #   script;
 # - files/systemd/certificate-reload.sh backs up, stops, imports, restores on
@@ -73,13 +74,17 @@
             'Apply the new main certificate to the services') | first)
             .when is search('main_certificate_needed')
         quiet: true
-    - name: The directory server gets the certificate last in the LDAP tasks
+    - name: The directory server gets the certificate first in the LDAP tasks
       ansible.builtin.assert:
         that:
-          - "(ldap_main | from_yaml)[-1]['ansible.builtin.import_tasks'] == 'ldap/certificate.yml'"
-          - "ldap_main.index('ldap/tls_clients.yml') < ldap_main.index('ldap/certificate.yml')"
-          - "ldap_main.index('ldap/sudo_ssh.yml') < ldap_main.index('ldap/certificate.yml')"
-          - "ldap_main.index('name: Configure sssd') < ldap_main.index('ldap/certificate.yml')"
+          - "(ldap_main | from_yaml)[0]['ansible.builtin.import_tasks'] == 'ldap/certificate.yml'"
+          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/schema.yml')"
+          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/tls_clients.yml')"
+          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('name: Configure sssd')"
+          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/run_ldap_tool.yml')"
+          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/sudo_ssh.yml')"
+          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/postfix.yml')"
+          - "ldap_main.index('ldap/tls_clients.yml') < ldap_main.index('ldap/postfix.yml')"
           - "ldap_main.count('ldap/certificate.yml') == 1"
         quiet: true
     - name: certificate.yml looks, reads and compares before it runs the script

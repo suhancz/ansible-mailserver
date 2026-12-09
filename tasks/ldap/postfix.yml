@@ -1,0 +1,34 @@
+---
+# The LDAP tables of Postfix (/etc/postfix/ldap/*.cf, the ones of Kolab and the
+# copies *_3.cf) connect to the directory server over LDAPS and check its
+# certificate as the other clients do (ldap/tls_clients.yml). The server_host
+# URL carries the port, so server_port is not used. Both forms of TLS need
+# LDAP version 3. The lookups work after ldap/certificate.yml, which is the
+# first import of ldap/main.yml.
+- name: Collect the LDAP tables of Postfix
+  ansible.builtin.find:
+    paths: /etc/postfix/ldap
+    patterns: "*.cf"
+  register: postfix_ldap_tables
+- name: Connect the LDAP tables of Postfix over LDAPS
+  ansible.builtin.lineinfile:
+    path: "{{ postfix_ldap_option.0.path }}"
+    regexp: "^{{ postfix_ldap_option.1.key }}[ \t]*="
+    line: "{{ postfix_ldap_option.1.key }} = {{ postfix_ldap_option.1.value }}"
+    backup: yes
+  loop: >-
+    {{ postfix_ldap_tables.files | product(postfix_ldap_options) | list }}
+  loop_control:
+    loop_var: postfix_ldap_option
+    label: "{{ postfix_ldap_option.0.path }}: {{ postfix_ldap_option.1.key }}"
+  vars:
+    postfix_ldap_options:
+      - key: server_host
+        value: "ldaps://{{ mailserver_domain }}"
+      - key: version
+        value: "3"
+      - key: tls_ca_cert_file
+        value: "{{ ldap_tls_ca_file }}"
+      - key: tls_require_cert
+        value: "{{ 'yes' if (production | default(false) | bool) else 'no' }}"
+  notify: Restart postfix
