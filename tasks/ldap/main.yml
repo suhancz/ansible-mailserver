@@ -267,48 +267,47 @@
 #   changed_when: enable_contentsync.rc == 0 or 'There is nothing to set in the cn=Content Synchronization,cn=plugins,cn=config plugin entry' in enable_contentsync.stderr
 #   failed_when: enable_contentsync.rc != 0 and 'There is nothing to set in the cn=Content Synchronization,cn=plugins,cn=config plugin entry' not in enable_contentsync.stderr
 #   notify: "Restart dirsrv@{{ mailserver_hostname }}"
-
-#   ansible.builtin.command: /usr/share/migrationtools/migrate_all_online.sh
-#   environment:
-#     DEFAULT_MAIL_DOMAIN: "{{ mailserver_domain }}"
-#     DEFAULT_MAIL_HOST: "{{ mailserver_domain }}"
-#     LDAP_BASEDN: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
-#     LDAPHOST: "{{ mailserver_domain }}"
-#     LDAP_BINDDN: "cn=Directory Manager"
-#     LDAP_BINDCRED: "{{ ldap_admin_password }}"
-#     LDAP_PROFILE: "yes"
-#   no_log: true
 # yamllint enable rule:line-length
-- name: Clean up former migration attempts
-  ansible.builtin.file:
-    path: "/var/tmp/{{ migration_file }}"
-    state: absent
-  loop:
-    - passwd.mig
-    - group.mig
-    - shadow.mig
-    - gshadow.mig
-    - group.ldif
-    - passwd.ldif
-  loop_control:
-    loop_var: migration_file
-- name: Deploy user data extraction script
-  ansible.builtin.copy:
-    src: files/ldap/extract_user_data_to_migrate.sh
-    dest: /var/tmp/
-    mode: u=rwx,og=rx
-    backup: yes
-    force: yes
-    owner: root
-    group: root
-- name: Extract user data from the OS
-  ansible.builtin.command: /var/tmp/extract_user_data_to_migrate.sh
-- name: "Update LDAP entries: {{ user_data_item }}"
-  ansible.builtin.include_tasks: ldap/convert_user_to_ldif.yml
-  loop: "{{ users }}"
-  loop_control:
-    loop_var: user_data_item
 
+# The users go into the directory server in tasks/kolab/add_kolab_user.yml
+# below, with the LDAP modules: a user that is missing there is made from the
+# local passwd and shadow entries. The tasks that extracted the passwd file,
+# turned it into LDIF with passwd_to_ldif and loaded it with ldapadd are gone;
+# both tools stay in /opt/mailserver/bin for use by hand (os/packages.yml).
+# This removes the files that those tasks and the former LDIF tasks left in
+# /var/tmp.
+- name: Remove the files of the former LDIF tasks
+  ansible.builtin.file:
+    path: "/var/tmp/{{ ldap_leftover_item }}"
+    state: absent
+  vars:
+    ldap_leftover_files:
+      - passwd.mig
+      - group.mig
+      - shadow.mig
+      - gshadow.mig
+      - group.ldif
+      - passwd.ldif
+      - extract_user_data_to_migrate.sh
+      - fix_domain_aci.ldif
+      - wheel.ldif
+      - sudo_rules.ldif
+      - admin_full_access.ldif
+      - ssh_key_access.ldif
+      - user_password_access.ldif
+      - dyndns_account.ldif
+      - dyndns_password.ldif
+      - "{{ mailserver_admin_user }}_Directory_Administrators.ldif"
+      - "{{ mailserver_admin_user }}_Accounting_Managers.ldif"
+      - "{{ mailserver_admin_user }}_HR_Managers.ldif"
+      - "{{ mailserver_admin_user }}_QA_Managers.ldif"
+      - "{{ mailserver_admin_user }}_PD_Managers.ldif"
+    ldap_leftover_user_files: >-
+      {{ users | map(attribute='name') | product(['.mig', '.ldif']) |
+      map('join') | list }}
+  loop: "{{ ldap_leftover_files + ldap_leftover_user_files }}"
+  loop_control:
+    loop_var: ldap_leftover_item
 - name: Add Kolab users
   no_log: true
   tags:
@@ -347,19 +346,30 @@
       join(',dc=') }}
   loop_control:
     loop_var: group_dn
-- name: Prepare LDIF to LDAP admin access
-  ansible.builtin.template:
-    src: ldap/fix_domain_aci.ldif.j2
-    dest: /var/tmp/fix_domain_aci.ldif
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    backup: yes
+# Once, not once for each group above
+- name: Add the wheel POSIX group to LDAP
+  ansible.builtin.import_tasks: ldap/wheel.yml
+# An ACI that the directory server already holds answers "Type or value
+# exists"; that is no error
 - name: LDAP admin access
-  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
-  vars:
-    ldap_tool: ldapmodify
-    ldap_ldif: /var/tmp/fix_domain_aci.ldif
+  community.general.ldap_attrs:
+    dn: cn=kolab,cn=config
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: cn=Directory Manager
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes:
+      aci: >-
+        (targetattr = "*") (version 3.0;acl "Admin Access for
+        {{ mailserver_admin_user }} at {{ mailserver_domain }}";allow
+        (all)(userdn = "ldap:///uid={{ mailserver_admin_user }},ou=people,dc={{
+        mailserver_domain | split('.') | join(',dc=') }}??sub?(objectclass=*)");)
+    state: present
+  register: ldap_admin_access
+  failed_when:
+    - ldap_admin_access.failed | default(false)
+    - >-
+      'Type or value exists' not in
+      (ldap_admin_access.details | default('') | string)
 - name: Set up the sudo rules, the access of the admin and the SSH keys
   ansible.builtin.import_tasks: ldap/sudo_ssh.yml
 - name: Add the LDAP account of the generic DynDNS clients

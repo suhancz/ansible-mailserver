@@ -11,33 +11,75 @@
 # - Users may write their own sshPublicKey and their own userPassword over
 #   TLS. The users have the ldapPublicKey object class
 #   (tasks/kolab/add_kolab_user.yml).
-- name: Prepare the LDIF files of the sudo rules, the ACIs and the SSH keys
-  ansible.builtin.template:
-    src: "ldap/{{ ldif_item }}.j2"
-    dest: "/var/tmp/{{ ldif_item }}"
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    backup: yes
-  loop:
-    - sudo_rules.ldif
-    - admin_full_access.ldif
-    - ssh_key_access.ldif
-    - user_password_access.ldif
-  loop_control:
-    loop_var: ldif_item
+# The entries and the ACIs are set with the LDAP modules. An ACI that the
+# directory server already holds answers "Type or value exists"; that is no
+# error.
 - name: Add the sudo rules and the ACIs to LDAP
-  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
   vars:
-    ldap_tool: ldapmodify
-    ldap_ldif: "/var/tmp/{{ ldif_item }}"
-  loop:
-    - sudo_rules.ldif
-    - admin_full_access.ldif
-    - ssh_key_access.ldif
-    - user_password_access.ldif
-  loop_control:
-    loop_var: ldif_item
+    ldap_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    ldap_admin_dn: "uid={{ mailserver_admin_user }},ou=people,{{ ldap_suffix }}"
+    ldap_suffix_acis:
+      - >-
+        (targetattr = "*")(version 3.0; acl "Admin full access over TLS for
+        {{ mailserver_admin_user }}"; allow (all) userdn =
+        "ldap:///{{ ldap_admin_dn }}" and authmethod = "ssl";)
+      - >-
+        (targetattr = "*")(version 3.0; acl "Admin full access from the host
+        for {{ mailserver_admin_user }}"; allow (all) userdn =
+        "ldap:///{{ ldap_admin_dn }}" and ip = "127.0.0.1";)
+      - >-
+        (targetattr = "sshPublicKey")(version 3.0; acl "Users edit their own
+        SSH keys"; allow (write) userdn = "ldap:///self" and authmethod =
+        "ssl";)
+      - >-
+        (targetattr = "userPassword")(version 3.0; acl "Users change their own
+        password"; allow (write) userdn = "ldap:///self" and authmethod =
+        "ssl";)
+  module_defaults:
+    community.general.ldap_entry: &ldap_connection
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
+  block:
+    - name: Add the organizational unit of the sudo rules
+      community.general.ldap_entry:
+        dn: "ou=SUDOers,{{ ldap_suffix }}"
+        objectClass:
+          - top
+          - organizationalUnit
+        attributes:
+          ou: SUDOers
+    - name: Add the sudo rule of the admin
+      community.general.ldap_entry:
+        dn: "cn={{ mailserver_admin_user }},ou=SUDOers,{{ ldap_suffix }}"
+        objectClass:
+          - top
+          - sudoRole
+        attributes:
+          cn: "{{ mailserver_admin_user }}"
+          description: The admin may run every command as every user and group
+          sudoUser: "{{ mailserver_admin_user }}"
+          sudoHost: ALL
+          sudoRunAsUser: ALL
+          sudoRunAsGroup: ALL
+          sudoCommand: ALL
+    - name: Add the ACIs of the suffix
+      community.general.ldap_attrs:
+        dn: "{{ ldap_suffix }}"
+        attributes:
+          aci: "{{ aci_item }}"
+        state: present
+      loop: "{{ ldap_suffix_acis }}"
+      loop_control:
+        loop_var: aci_item
+        label: "{{ aci_item | truncate(60) }}"
+      register: ldap_suffix_aci_result
+      failed_when:
+        - ldap_suffix_aci_result.failed | default(false)
+        - >-
+          'Type or value exists' not in
+          (ldap_suffix_aci_result.details | default('') | string)
 # sshd asks SSSD for the keys of the user; the keys in ~/.ssh/authorized_keys
 # still work
 - name: Make sure that sshd reads the drop-in directory

@@ -1,34 +1,17 @@
 ---
-- name: >-
-    Prepare LDIF to add admin user as {{ group_dn | split(',') | first |
-    split('=') | last }}
-  ansible.builtin.template:
-    src: ldap/ldap_admin_user.ldif.j2
-    dest: >-
-      /var/tmp/{{ mailserver_admin_user }}_{{ group_dn | split(',') | first |
-      split('=') | last | replace(' ', '_') }}.ldif
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    backup: yes
+# Makes the admin user a member of the group in group_dn (one of the groups
+# that tasks/ldap/main.yml loops over). The LDAP module adds the value only when
+# the group does not hold it yet, so a second run changes nothing.
 - name: >-
     Add admin user as {{ group_dn | split(',') | first | split('=') | last }}
-  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
-  vars:
-    ldap_tool: ldapmodify
-    ldap_ldif: >-
-      /var/tmp/{{ mailserver_admin_user }}_{{ group_dn | split(",") | first |
-      split("=") | last | replace(" ", "_") }}.ldif
-- name: "Prepare LDIF for the wheel group"
-  ansible.builtin.template:
-    src: ldap/wheel.ldif.j2
-    dest: /var/tmp/wheel.ldif
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    backup: yes
-- name: "Add the wheel POSIX group to LDAP"
-  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
-  vars:
-    ldap_tool: ldapmodify
-    ldap_ldif: /var/tmp/wheel.ldif
+  community.general.ldap_attrs:
+    dn: "{{ group_dn }}"
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: cn=Directory Manager
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes:
+      uniqueMember: >-
+        uid={{ mailserver_admin_user }},ou=people,dc={{ mailserver_domain |
+        split('.') | join(',dc=') }}
+    state: present
+  no_log: true

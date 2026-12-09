@@ -8,6 +8,7 @@
 # client scripts; without it no account is made. It is stored as a crypt hash
 # with a fixed salt (made from the domain, so that the same password gives the
 # same hash) and set again only when the account does not accept the password.
+# All of it is done with the LDAP modules over LDAPS.
 - name: Set up the LDAP account of the generic DynDNS clients
   when:
     - public_dns | bool
@@ -25,71 +26,55 @@
     dyndns_account_hash: >-
       {CRYPT}{{ dyndns_account_passwords | first | password_hash('sha512',
       (mailserver_domain | hash('sha256'))[:16]) }}
-    dyndns_account_id: 60053
+    dyndns_account_id: "60053"
+  module_defaults:
+    community.general.ldap_entry: &ldap_connection
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
+    community.general.ldap_search: *ldap_connection
   block:
-    - name: Write the LDIF of the generic DynDNS account
-      ansible.builtin.copy:
-        content: |
-          dn: {{ dyndns_account_dn }}
-          objectClass: top
-          objectClass: person
-          objectClass: organizationalPerson
-          objectClass: inetOrgPerson
-          objectClass: posixAccount
+    - name: Add the generic DynDNS account
+      community.general.ldap_entry:
+        dn: "{{ dyndns_account_dn }}"
+        objectClass:
+          - top
+          - person
+          - organizationalPerson
+          - inetOrgPerson
+          - posixAccount
+        attributes:
           uid: dyndns
           cn: Dynamic DNS
           sn: dyndns
           displayName: Dynamic DNS
-          description: Generic account of the DynDNS clients, for the update endpoint only
-          uidNumber: {{ dyndns_account_id }}
-          gidNumber: {{ dyndns_account_id }}
+          description: >-
+            Generic account of the DynDNS clients, for the update endpoint only
+          uidNumber: "{{ dyndns_account_id }}"
+          gidNumber: "{{ dyndns_account_id }}"
           homeDirectory: /nonexistent
           loginShell: /sbin/nologin
-          userPassword: {{ dyndns_account_hash }}
-        dest: /var/tmp/dyndns_account.ldif
-        mode: u=rw,og=
-        owner: root
-        group: root
+          userPassword: "{{ dyndns_account_hash }}"
       no_log: true
-    - name: Add the generic DynDNS account
-      ansible.builtin.import_tasks: ldap/run_ldap_tool.yml
-      vars:
-        ldap_tool: ldapadd
-        ldap_ldif: /var/tmp/dyndns_account.ldif
-    # Error 49 is a wrong password (or no entry); the account is added above
+    # A bind of the account itself: it fails when the password is wrong
     - name: Check that the generic DynDNS account accepts the password
-      ansible.builtin.command:
-        argv:
-          - ldapwhoami
-          - -x
-          - -H
-          - "ldaps://{{ mailserver_domain }}"
-          - -D
-          - "{{ dyndns_account_dn }}"
-          - -y
-          - /dev/stdin
-        stdin: "{{ dyndns_account_passwords | first }}"
-        stdin_add_newline: false
+      community.general.ldap_search:
+        dn: "{{ dyndns_account_dn }}"
+        scope: base
+        attrs:
+          - uid
+        bind_dn: "{{ dyndns_account_dn }}"
+        bind_pw: "{{ dyndns_account_passwords | first }}"
       register: dyndns_account_bind
+      ignore_errors: true
       changed_when: false
-      failed_when: dyndns_account_bind.rc not in [0, 49]
-      no_log: true
-    - name: Write the LDIF that sets the password of the generic DynDNS account
-      when: dyndns_account_bind.rc == 49
-      ansible.builtin.copy:
-        content: |
-          dn: {{ dyndns_account_dn }}
-          changetype: modify
-          replace: userPassword
-          userPassword: {{ dyndns_account_hash }}
-        dest: /var/tmp/dyndns_password.ldif
-        mode: u=rw,og=
-        owner: root
-        group: root
       no_log: true
     - name: Set the password of the generic DynDNS account
-      when: dyndns_account_bind.rc == 49
-      ansible.builtin.import_tasks: ldap/run_ldap_tool.yml
-      vars:
-        ldap_tool: ldapmodify
-        ldap_ldif: /var/tmp/dyndns_password.ldif
+      when: dyndns_account_bind is failed
+      community.general.ldap_attrs:
+        dn: "{{ dyndns_account_dn }}"
+        attributes:
+          userPassword: "{{ dyndns_account_hash }}"
+        state: exact
+      no_log: true
