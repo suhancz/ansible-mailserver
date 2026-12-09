@@ -1,6 +1,6 @@
 # Closed work (record)
 
-Moved from `Current state` in [the work-status index](../TODO.md) on 2026-11-30, word for word, so that the index stays small enough to edit. Nothing here is an open item.
+Moved from `Current state` in [the work-status index](../TODO.md) on 2026-11-30, word for word, so that the index stays small enough to edit. The first part is closed work. The section on the CI results of 2026-12-08 is a record of what the logs showed: its failures have follow-ups that stay open in [CI](ci.md).
 
 - CI reporting change: `a069164` updated `linter.yml` so `lint.log` starts with a checked-files section.
 - CI of a069164 (2026-11-29, pull request run): all 12 checks green, five test jobs, DevSkim, the executable check and the lint job. `lint.log` names a069164, no failed linters, and its checked-files section shows `meta/main.yml` (yamllint, Prettier) and both WireGuard `.sh.j2` templates (shfmt, shellcheck, bash-exec) with exit 0. This closes the `BASH` and `SHELL_SHFMT` errors of the 18f8388 run. CI of beadd8b: `case_dup_name` and `case_dup_address` stopped at the intended checks, the other cases passed. CI of f817394 (Markdown only): all 16 checks green, `test-unit.log` shows `test_repository_links_resolve` passing.
