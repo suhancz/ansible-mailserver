@@ -132,3 +132,16 @@
     users: "{{ normalized_users }}"
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
+# Ansible never lets a task change an extra var (-e): if `users` came from
+# -e, the set_fact above has no effect and the tasks that follow would read the
+# list without effective names and addresses.
+- name: Check that the users with effective names are in use
+  ansible.builtin.assert:
+    that: >-
+      users | selectattr('name_input', 'defined') | list | length
+      == users | length
+    fail_msg: >-
+      The variable `users` cannot be changed by the role, because it was given
+      as an extra var (-e or MAILSERVER_EXTRA_VARS). Give `users` in a
+      variable file (the directory of --config) instead.
+  tags: always
