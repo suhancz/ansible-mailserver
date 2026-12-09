@@ -10,6 +10,9 @@ runs:
   (there are none now). The ldap:/// of an ACI (userdn = "ldap:///uid=...")
   is not a connection and does not count;
 - every entry of ALLOWED is still there, so a fixed exception is removed;
+- in tests/ the plain ldap:// stays only in the files of TESTS_PLAIN, each
+  with the reason, and every one of them still has it;
+- the SSSD of the integration test gets ldaps:// URIs like the role;
 - the tool that runs ldapadd and ldapmodify uses -H with an ldaps:// URL and
   not the old -h (plain LDAP);
 - the LDAP tables of Postfix get an ldaps:// server_host and the CA check;
@@ -32,6 +35,28 @@ PLAIN_URL = re.compile(r"ldap://(?!/)")
 # (file, text): a plain URL that stays, and why. None now.
 ALLOWED = set()
 
+# The plain ldap:// that stays in the tests, and why. The integration tests
+# fill a throwaway instance over the loopback address and check the ACIs, which
+# need a connection without TLS (that must be refused), with StartTLS and
+# without a bind. The test of the backups has no certificate at all.
+TESTS_PLAIN = {
+    "tests/backup_restore_ldap.yml": (
+        "a throwaway instance without a certificate (self_sign_cert = False), "
+        "on the loopback address, for the backup and the restore only"
+    ),
+    "tests/sssd_integration.sh": (
+        "fills the instance over the loopback address and checks that the "
+        "ACIs refuse a connection without TLS and without a bind"
+    ),
+    "tests/sssd_attributes.sh": (
+        "fills the instance over the loopback address; StartTLS (-ZZ) for "
+        "the writes of a user"
+    ),
+    "tests/sssd_groups.sh": (
+        "fills the instance over the loopback address"
+    ),
+}
+
 
 def active_lines():
     for directory in DIRECTORIES:
@@ -44,6 +69,22 @@ def active_lines():
                 if stripped.startswith(("#", ";")):
                     continue
                 yield path.relative_to(ROOT).as_posix(), number, line
+
+
+def test_files_with_plain_url():
+    """The files of tests/ (but this one) with an active plain URL."""
+    found = {}
+    for path in sorted((ROOT / "tests").rglob("*")):
+        if not path.is_file() or path.name == pathlib.Path(__file__).name:
+            continue
+        name = path.relative_to(ROOT).as_posix()
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        for number, line in enumerate(text.splitlines(), start=1):
+            if line.strip().startswith(("#", ";")):
+                continue
+            if PLAIN_URL.search(line):
+                found.setdefault(name, []).append(number)
+    return found
 
 
 class PlainUrlPatternTest(unittest.TestCase):
@@ -86,6 +127,29 @@ class LdapsOnlyTest(unittest.TestCase):
                 self.assertTrue(
                     any(n == name and text in line for n, _, line in lines)
                 )
+
+    def test_the_tests_use_plain_ldap_only_where_listed(self):
+        found = test_files_with_plain_url()
+        unlisted = {
+            name: numbers
+            for name, numbers in found.items()
+            if name not in TESTS_PLAIN
+        }
+        self.assertEqual({}, unlisted)
+
+    def test_every_listed_test_still_has_a_plain_url(self):
+        found = test_files_with_plain_url()
+        for name in TESTS_PLAIN:
+            with self.subTest(file=name):
+                self.assertIn(name, found)
+
+    def test_sssd_of_the_integration_test_uses_ldaps(self):
+        text = (ROOT / "tests/sssd_integration.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("ldap_uri = ldaps://${domain}", text)
+        self.assertIn("ldap_chpass_uri = ldaps://${domain}", text)
+        self.assertNotIn("ldap_uri = ldap://", text)
 
     def test_the_ldap_tool_uses_ldaps(self):
         text = (ROOT / "tasks/ldap/run_ldap_tool.yml").read_text(

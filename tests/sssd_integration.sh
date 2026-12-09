@@ -9,6 +9,12 @@
 # the passwords of others. The sssd.conf of the test repeats the sudo and ssh
 # options of tasks/ldap/main.yml (that task also needs Kolab); the last checks
 # compare the option names. All passwords here are test data.
+#
+# The connections of SSSD use ldaps:// as in the role. The helpers below that
+# use ldap://127.0.0.1 are on purpose (tests/test_ldaps_only.py lists the
+# reasons): the instance is filled over the loopback address, and the checks of
+# the ACIs need a connection without TLS (which must be refused), with
+# StartTLS (-ZZ) and without a bind.
 set -u
 export ANSIBLE_ROLES_PATH=/roles
 export ANSIBLE_NOCOLOR=1
@@ -217,9 +223,11 @@ done
 step 'Run tasks/ldap/sudo_ssh.yml of the role'
 must run_play ldap/sudo_ssh.yml rules-1
 
-# SSSD talks to the directory server over StartTLS (the self-signed
-# certificate is not checked), as the role does: the ACI for the passwords
-# needs a TLS connection, so SSSD cannot change a password without it
+# SSSD talks to the directory server over LDAPS, as the role does: the ldaps://
+# URI, ldap_id_use_start_tls and the certificate check are the options of
+# tasks/ldap/main.yml (the self-signed certificate of the test is not
+# checked). The ACI for the passwords needs a TLS connection, so SSSD cannot
+# change a password without it
 step 'Configure SSSD with the options of the role'
 cat >/etc/sssd/sssd.conf <<EOF
 [sssd]
@@ -231,7 +239,8 @@ id_provider = ldap
 auth_provider = ldap
 chpass_provider = ldap
 sudo_provider = ldap
-ldap_uri = ldap://127.0.0.1
+ldap_uri = ldaps://${domain}
+ldap_chpass_uri = ldaps://${domain}
 ldap_search_base = ${base}
 ldap_sudo_search_base = ou=SUDOers,${base}
 ldap_user_ssh_public_key = sshPublicKey
@@ -425,7 +434,7 @@ run_play ldap/sudo_ssh.yml rules-2
 check 'The second run of sudo_ssh.yml reports no change' recap_unchanged rules-2
 
 step 'Check that the test repeats the options of the role'
-for option in ldap_sudo_search_base ldap_user_ssh_public_key \
+for option in ldap_sudo_search_base ldap_user_ssh_public_key ldap_chpass_uri \
 	'nss, pam, autofs, sudo, ssh' 'ou=SUDOers,dc='; do
 	check "tasks/ldap/main.yml sets ${option}" \
 		grep -qF "${option}" "${repo}/tasks/ldap/main.yml"
