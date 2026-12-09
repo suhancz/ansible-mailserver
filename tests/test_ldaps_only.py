@@ -7,7 +7,8 @@ runs:
 
 - no active line of tasks/, templates/, files/, defaults/, vars/ or handlers/
   has a plain ldap:// URL, except the ones in ALLOWED, each with its reason
-  (there are none now);
+  (there are none now). The ldap:/// of an ACI (userdn = "ldap:///uid=...")
+  is not a connection and does not count;
 - every entry of ALLOWED is still there, so a fixed exception is removed;
 - the tool that runs ldapadd and ldapmodify uses -H with an ldaps:// URL and
   not the old -h (plain LDAP);
@@ -18,10 +19,15 @@ runs:
 """
 
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIRECTORIES = ("tasks", "templates", "files", "defaults", "vars", "handlers")
+
+# A plain LDAP URL: ldap:// followed by a host. An ACI names a user with
+# ldap:/// (an empty host), and ldaps:// has an s before the colon.
+PLAIN_URL = re.compile(r"ldap://(?!/)")
 
 # (file, text): a plain URL that stays, and why. None now.
 ALLOWED = set()
@@ -40,12 +46,32 @@ def active_lines():
                 yield path.relative_to(ROOT).as_posix(), number, line
 
 
+class PlainUrlPatternTest(unittest.TestCase):
+    def test_plain_urls_match(self):
+        for line in (
+            "URI ldap://localhost",
+            "server_uri: ldap://127.0.0.1/",
+            "-H ldap://{{ mailserver_domain }}:389",
+        ):
+            with self.subTest(line=line):
+                self.assertTrue(PLAIN_URL.search(line))
+
+    def test_aci_and_secure_urls_do_not_match(self):
+        for line in (
+            'userdn = "ldap:///uid=bob,ou=people,dc=example,dc=org"',
+            "URI ldaps://example.org",
+            "uri = ldapi://%2Frun%2Fslapd.socket",
+        ):
+            with self.subTest(line=line):
+                self.assertIsNone(PLAIN_URL.search(line))
+
+
 class LdapsOnlyTest(unittest.TestCase):
     def test_no_plain_ldap_url_outside_the_allowed_ones(self):
         found = [
             "{}:{}: {}".format(name, number, line.strip())
             for name, number, line in active_lines()
-            if "ldap://" in line
+            if PLAIN_URL.search(line)
             and not any(
                 name == allowed_name and allowed_text in line
                 for allowed_name, allowed_text in ALLOWED
