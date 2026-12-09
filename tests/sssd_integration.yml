@@ -1,0 +1,18 @@
+---
+# Runs one task file of the role against the directory server that
+# tests/sssd_integration.sh created (role_tasks_file is set by the script, for
+# example ldap/schema.yml). The real task files run; only the variables are
+# test data.
+- name: Run a task file of the role
+  hosts: localhost
+  gather_facts: false
+  vars:
+    mailserver_hostname: test
+    mailserver_domain: example.test
+    mailserver_admin_user: admin
+    ldap_admin_password: "{{ lookup('ansible.builtin.env', 'DM_PASSWORD') }}"
+  tasks:
+    - name: "Run {{ role_tasks_file }}" # noqa name[template]
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: "{{ role_tasks_file }}"

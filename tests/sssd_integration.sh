@@ -1,0 +1,246 @@
+#!/bin/bash
+# Integration test of SSSD against a real 389 Directory Server, started by
+# .github/workflows/tests-sssd.yml in an AlmaLinux 8 container with systemd.
+# It creates an instance, runs the real task files tasks/ldap/schema.yml and
+# tasks/ldap/sudo_ssh.yml (through tests/sssd_integration.yml), adds three
+# users and checks what SSSD, sudo and sshd make of them. The sssd.conf of the
+# test repeats the sudo and ssh options of tasks/ldap/main.yml (that task also
+# needs TLS and Kolab); the last checks compare the option names. All
+# passwords here are test data.
+set -u
+export ANSIBLE_ROLES_PATH=/roles
+export ANSIBLE_NOCOLOR=1
+export PATH="${PATH}:/usr/local/bin"
+repo=/roles/ansible_mailserver
+domain=example.test
+base='dc=example,dc=test'
+export DM_PASSWORD='Dm-test-password-1'
+admin_password='Admin-test-password-1'
+alice_password='Alice-test-password-1'
+bob_password='Bob-test-password-1'
+failures=0
+
+step() { printf '\n##### %s\n' "$*"; }
+must() {
+	"$@" || {
+		echo "FATAL: $*"
+		exit 2
+	}
+}
+check() {
+	local name="$1"
+	shift
+	if "$@" >/tmp/check.out 2>&1; then
+		echo "ok: ${name}"
+	else
+		echo "FAIL: ${name}"
+		sed 's/^/    /' /tmp/check.out
+		failures=$((failures + 1))
+	fi
+}
+must_fail() { ! "$@"; }
+wait_for() {
+	local tries="$1"
+	shift
+	for _ in $(seq 1 "${tries}"); do
+		if "$@" >/dev/null 2>&1; then
+			return 0
+		fi
+		sleep 2
+	done
+	"$@"
+}
+run_play() {
+	ansible-playbook -i localhost, -c local \
+		-e ansible_python_interpreter=/usr/bin/python3.12 \
+		-e "role_tasks_file=$1" "${repo}/tests/sssd_integration.yml" \
+		>"/tmp/play-$2.log" 2>&1
+	local rc=$?
+	tail -n 40 "/tmp/play-$2.log"
+	return "${rc}"
+}
+recap_unchanged() { grep -Eq 'changed=0 +unreachable=0 +failed=0' "/tmp/play-$1.log"; }
+dm() {
+	ldapadd -x -H ldap://127.0.0.1 -D 'cn=Directory Manager' \
+		-w "${DM_PASSWORD}" "$@"
+}
+ldap_as() {
+	local user="$1" password="$2"
+	shift 2
+	LDAPTLS_REQCERT=never ldapmodify -x -H ldap://127.0.0.1 \
+		-D "uid=${user},ou=people,${base}" -w "${password}" "$@"
+}
+user_ldif() {
+	cat <<EOF
+dn: uid=$1,ou=people,${base}
+objectClass: top
+objectClass: person
+objectClass: organizationalPerson
+objectClass: inetOrgPerson
+objectClass: posixAccount
+objectClass: ldapPublicKey
+uid: $1
+cn: $1
+sn: $1
+uidNumber: $2
+gidNumber: $2
+homeDirectory: /home/$1
+loginShell: /bin/bash
+userPassword: $3
+
+EOF
+}
+modify_ldif() {
+	cat <<EOF
+dn: uid=$1,ou=people,${base}
+changetype: modify
+replace: $2
+$2: $3
+EOF
+}
+sudo_admin() { sudo -l -U admin 2>&1 | grep -Eq '[(]ALL : ALL[)] ALL'; }
+sudo_alice() { sudo -l -U alice 2>&1 | grep -q 'not allowed to run sudo'; }
+key_visible() {
+	sss_ssh_authorizedkeys alice 2>/dev/null |
+		grep -q "$(awk '{print $2}' /tmp/alice_key.pub)"
+}
+ssh_as() {
+	ssh -i /tmp/alice_key -o StrictHostKeyChecking=no \
+		-o UserKnownHostsFile=/dev/null -o BatchMode=yes \
+		-o IdentitiesOnly=yes "$1@127.0.0.1" true
+}
+
+step 'Install the packages'
+must dnf -y -q module enable 389-ds
+must dnf -y -q install 389-ds-base openldap-clients sssd sssd-ldap sssd-tools \
+	sudo openssh-server openssh-clients authselect git python3.12 \
+	python3.12-pip
+must python3.12 -m pip install --quiet --upgrade pip ansible-core
+must ansible-galaxy collection install -r "${repo}/collections/requirements.yml"
+
+step 'Create the directory server instance'
+echo "127.0.0.1 ${domain}" >>/etc/hosts
+cat >/tmp/instance.inf <<EOF
+[general]
+config_version = 2
+
+[slapd]
+instance_name = test
+root_password = ${DM_PASSWORD}
+self_sign_cert = True
+
+[backend-userroot]
+suffix = ${base}
+create_suffix_entry = True
+sample_entries = no
+EOF
+must dscreate from-file /tmp/instance.inf
+must wait_for 30 ldapsearch -x -H ldap://127.0.0.1 \
+	-D 'cn=Directory Manager' -w "${DM_PASSWORD}" -b "${base}" -s base
+
+step 'Run tasks/ldap/schema.yml of the role'
+must run_play ldap/schema.yml schema-1
+must wait_for 30 ldapsearch -x -H ldap://127.0.0.1 \
+	-D 'cn=Directory Manager' -w "${DM_PASSWORD}" -b "${base}" -s base
+
+step 'Add the users'
+must ssh-keygen -A
+must systemctl enable --now sshd
+dm <<EOF
+dn: ou=people,${base}
+objectClass: top
+objectClass: organizationalUnit
+ou: people
+
+EOF
+user_ldif admin 1001 "${admin_password}" | must dm
+user_ldif alice 1002 "${alice_password}" | must dm
+user_ldif bob 1003 "${bob_password}" | must dm
+for entry in admin:1001 alice:1002 bob:1003; do
+	mkdir -p "/home/${entry%%:*}"
+	chown "${entry##*:}:${entry##*:}" "/home/${entry%%:*}"
+done
+
+step 'Run tasks/ldap/sudo_ssh.yml of the role'
+must run_play ldap/sudo_ssh.yml rules-1
+
+step 'Configure SSSD with the options of the role'
+cat >/etc/sssd/sssd.conf <<EOF
+[sssd]
+services = nss, pam, sudo, ssh
+domains = LDAP
+
+[domain/LDAP]
+id_provider = ldap
+auth_provider = ldap
+sudo_provider = ldap
+ldap_uri = ldap://127.0.0.1
+ldap_search_base = ${base}
+ldap_sudo_search_base = ou=SUDOers,${base}
+ldap_user_ssh_public_key = sshPublicKey
+ldap_schema = rfc2307bis
+ldap_group_member = uniqueMember
+ldap_default_bind_dn = cn=Directory Manager
+ldap_default_authtok_type = password
+ldap_default_authtok = ${DM_PASSWORD}
+ldap_tls_reqcert = never
+ldap_auth_disable_tls_never_use_in_production = true
+enumerate = True
+entry_cache_timeout = 5
+EOF
+chmod 600 /etc/sssd/sssd.conf
+must authselect select sssd with-sudo --force
+must systemctl enable --now sssd
+
+step 'Check the sudo rules'
+check 'SSSD resolves the user alice' wait_for 30 getent passwd alice
+check 'The admin may run every command as every user and group' \
+	wait_for 15 sudo_admin
+check 'A user without a rule is not allowed to run sudo' sudo_alice
+
+step 'Check the ACIs'
+must ssh-keygen -q -t ed25519 -N '' -f /tmp/alice_key
+must ssh-keygen -q -t ed25519 -N '' -f /tmp/bob_key
+modify_ldif alice sshPublicKey "$(cat /tmp/alice_key.pub)" >/tmp/alice_key.ldif
+modify_ldif bob sshPublicKey "$(cat /tmp/alice_key.pub)" >/tmp/bob_key.ldif
+modify_ldif alice uidNumber 4242 >/tmp/alice_uid.ldif
+modify_ldif bob description 'set by the admin' >/tmp/bob_description.ldif
+check 'Alice cannot write her key without TLS' \
+	must_fail ldap_as alice "${alice_password}" -f /tmp/alice_key.ldif
+check 'Alice cannot write the key of bob' \
+	must_fail ldap_as alice "${alice_password}" -ZZ -f /tmp/bob_key.ldif
+check 'Alice cannot write another attribute of her entry' \
+	must_fail ldap_as alice "${alice_password}" -ZZ -f /tmp/alice_uid.ldif
+check 'Alice writes her own key over StartTLS' \
+	ldap_as alice "${alice_password}" -ZZ -f /tmp/alice_key.ldif
+check 'The admin writes an entry of another user from the host' \
+	ldap_as admin "${admin_password}" -f /tmp/bob_description.ldif
+
+step 'Check the SSH keys'
+check 'sss_ssh_authorizedkeys returns the key of alice' wait_for 15 key_visible
+check 'Alice logs in over ssh with the key from LDAP' wait_for 10 ssh_as alice
+check 'Bob cannot log in with the key of alice' must_fail ssh_as bob
+
+step 'Check that a second run changes nothing'
+run_play ldap/schema.yml schema-2
+check 'The second run of schema.yml reports no change' recap_unchanged schema-2
+run_play ldap/sudo_ssh.yml rules-2
+check 'The second run of sudo_ssh.yml reports no change' recap_unchanged rules-2
+
+step 'Check that the test repeats the options of the role'
+for option in ldap_sudo_search_base ldap_user_ssh_public_key \
+	'nss, pam, autofs, sudo, ssh' 'ou=SUDOers,dc='; do
+	check "tasks/ldap/main.yml sets ${option}" \
+		grep -qF "${option}" "${repo}/tasks/ldap/main.yml"
+done
+
+if [ "${failures}" -ne 0 ]; then
+	step 'Diagnostics'
+	journalctl -u sssd -u 'dirsrv@test' -u sshd --no-pager -n 80 || true
+	tail -n 40 /var/log/sssd/*.log 2>/dev/null || true
+	ldapsearch -x -H ldap://127.0.0.1 -D 'cn=Directory Manager' \
+		-w "${DM_PASSWORD}" -b "ou=SUDOers,${base}" || true
+fi
+echo
+echo "Failed checks: ${failures}"
+[ "${failures}" -eq 0 ]
