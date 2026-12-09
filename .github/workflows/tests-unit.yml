@@ -173,6 +173,14 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/os_packages.yml
+          - name: wireguard-qr
+            title: Idempotent QR codes of the VPN clients
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/wireguard_qr.yml
     steps:
       - name: Check out the repository
         uses: actions/checkout@main

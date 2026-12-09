@@ -1,0 +1,187 @@
+---
+# Regression test of the QR codes of the VPN clients: it runs the real task
+# file tasks/wireguard/qr_code.yml with a stub qrencode that counts its calls,
+# so the test needs no qrencode package. The QR task used to report a change
+# on every run (changed_when: rc == 0), and the cases below pin the behavior:
+# generate once, do nothing on a second run, regenerate when the config is
+# newer or the PNG is gone, and never create a PNG without a config.
+#   ansible-playbook -i localhost, -c local tests/wireguard_qr.yml
+- name: Check the QR code task of the VPN clients
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    qr_root: /tmp/wireguard-qr-test
+    qr_dir: "{{ qr_root }}/client1"
+    qr_owner: root
+    qr_counter: "{{ qr_root }}/calls"
+    qr_task_file: "{{ playbook_dir }}/../tasks/wireguard/qr_code.yml"
+    main_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/wireguard/main.yml') }}"
+  environment:
+    PATH: "{{ qr_root }}/bin:{{ lookup('ansible.builtin.env', 'PATH') }}"
+  tasks:
+    - name: The main task file uses the QR code task file and no longer the always changed task
+      ansible.builtin.assert:
+        that:
+          - main_text is search('include_tasks: wireguard/qr_code[.]yml')
+          - main_text is not search('generate_vpn_qr_codes')
+          - main_text is not search('rc == 0')
+        quiet: true
+    - name: Start from an empty test directory
+      ansible.builtin.file:
+        path: "{{ qr_root }}"
+        state: absent
+    - name: Create the directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: u=rwx,go=rx
+      loop:
+        - "{{ qr_root }}/bin"
+        - "{{ qr_dir }}"
+    - name: Create the stub qrencode that counts its calls
+      ansible.builtin.copy:
+        dest: "{{ qr_root }}/bin/qrencode"
+        mode: u=rwx,go=rx
+        content: |
+          #!/bin/sh
+          in=
+          out=
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              -r) in="$2"; shift 2 ;;
+              -o) out="$2"; shift 2 ;;
+              *) shift ;;
+            esac
+          done
+          echo run >> {{ qr_counter }}
+          cat "$in" > "$out"
+    - name: Create the call counter
+      ansible.builtin.copy:
+        dest: "{{ qr_counter }}"
+        content: ""
+        mode: u=rw,go=r
+    - name: Create an old client config
+      ansible.builtin.copy:
+        dest: "{{ qr_dir }}/wg0.conf"
+        content: "[Interface]\nPrivateKey = test\n"
+        mode: u=rw,go=r
+        modification_time: "202001010000.00"
+        modification_time_format: "%Y%m%d%H%M.%S"
+
+    - name: Case 1, the PNG is created
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+    - name: Read the state of case 1
+      ansible.builtin.stat:
+        path: "{{ qr_dir }}/wg0.png"
+      register: case1_png
+    - name: Check case 1
+      vars:
+        calls: "{{ lookup('ansible.builtin.file', qr_counter) | split('\n') | reject('equalto', '') | list | length }}"
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is changed
+          - case1_png.stat.exists
+          - case1_png.stat.mode == '0640'
+          - calls | int == 1
+        quiet: true
+
+    - name: Case 2, a second run does nothing
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+    - name: Read the state of case 2
+      ansible.builtin.stat:
+        path: "{{ qr_dir }}/wg0.png"
+      register: case2_png
+    - name: Check case 2
+      vars:
+        calls: "{{ lookup('ansible.builtin.file', qr_counter) | split('\n') | reject('equalto', '') | list | length }}"
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is skipped
+          - wg_qr_generate is not changed
+          - case2_png.stat.checksum == case1_png.stat.checksum
+          - calls | int == 1
+        quiet: true
+
+    - name: Case 3, a config that is newer than the PNG regenerates it
+      ansible.builtin.copy:
+        dest: "{{ qr_dir }}/wg0.conf"
+        content: "[Interface]\nPrivateKey = changed\n"
+        mode: u=rw,go=r
+        modification_time: "203001010000.00"
+        modification_time_format: "%Y%m%d%H%M.%S"
+    - name: Run case 3
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+    - name: Read the PNG of case 3
+      ansible.builtin.slurp:
+        src: "{{ qr_dir }}/wg0.png"
+      register: case3_png
+    - name: Check case 3
+      vars:
+        calls: "{{ lookup('ansible.builtin.file', qr_counter) | split('\n') | reject('equalto', '') | list | length }}"
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is changed
+          - "'changed' in (case3_png.content | b64decode)"
+          - calls | int == 2
+        quiet: true
+
+    - name: Case 4, an old config does nothing (the test sets the config back)
+      ansible.builtin.file:
+        path: "{{ qr_dir }}/wg0.conf"
+        state: touch
+        modification_time: "202001010000.00"
+        modification_time_format: "%Y%m%d%H%M.%S"
+    - name: Run case 4
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+    - name: Check case 4
+      vars:
+        calls: "{{ lookup('ansible.builtin.file', qr_counter) | split('\n') | reject('equalto', '') | list | length }}"
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is skipped
+          - calls | int == 2
+        quiet: true
+
+    - name: Case 5, a deleted PNG is created again
+      ansible.builtin.file:
+        path: "{{ qr_dir }}/wg0.png"
+        state: absent
+    - name: Run case 5
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+    - name: Read the state of case 5
+      ansible.builtin.stat:
+        path: "{{ qr_dir }}/wg0.png"
+      register: case5_png
+    - name: Check case 5
+      vars:
+        calls: "{{ lookup('ansible.builtin.file', qr_counter) | split('\n') | reject('equalto', '') | list | length }}"
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is changed
+          - case5_png.stat.exists
+          - calls | int == 3
+        quiet: true
+
+    - name: Case 6, a client without a config gets no PNG
+      ansible.builtin.file:
+        path: "{{ qr_root }}/client2"
+        state: directory
+        mode: u=rwx,go=rx
+    - name: Run case 6
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+      vars:
+        qr_dir: "{{ qr_root }}/client2"
+    - name: Read the state of case 6
+      ansible.builtin.stat:
+        path: "{{ qr_root }}/client2/wg0.png"
+      register: case6_png
+    - name: Check case 6
+      vars:
+        calls: "{{ lookup('ansible.builtin.file', qr_counter) | split('\n') | reject('equalto', '') | list | length }}"
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is skipped
+          - not case6_png.stat.exists
+          - calls | int == 3
+        quiet: true
