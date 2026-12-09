@@ -88,6 +88,18 @@ jobs:
           set -o pipefail
           mkdir -p result
           bash tests/container_deploy.sh 2>&1 | tee result/full.log
+      - name: Generate failed logins and sample the logs for fail2ban
+        if: ${{ always() }}
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+        # Failed logins against the services that face the Internet, and the
+        # log lines and fail2ban-regex results they give; the jails of
+        # tasks/security/fail2ban.yml are written from them. The lines start
+        # with "##### fail2ban-sample: ".
+        run: |
+          mkdir -p result
+          bash tests/fail2ban_samples.sh 2>&1 | tee -a result/full.log
       - name: Note the disk space after the deployment
         if: ${{ always() }}
         shell: bash
