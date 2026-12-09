@@ -16,6 +16,8 @@
       stdout: "{{ wg_privatekey }}"
   when: wg_privatekey is defined and wg_privatekey != ""
   no_log: true
+# wg pubkey only computes the public key from the private key and changes
+# nothing on the host, so it never reports a change
 # yamllint disable-line rule:line-length
 - name: "Generate public key for {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.command: wg pubkey
@@ -23,7 +25,7 @@
     stdin: "{{ wg_privatekey_output.stdout }}"
   when: wg_publickey is not defined or wg_publickey == ""
   register: wg_publickey_output
-  changed_when: wg_publickey_output.rc == 0
+  changed_when: false
   no_log: true
 # yamllint disable-line rule:line-length
 - name: "Fetch public key from config for {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
