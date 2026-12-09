@@ -24,7 +24,11 @@
 # firewall tells ports from services by their form and does not restart
 # firewalld, freshclam runs only without a database, the MariaDB tasks start
 # the safe mode without a shell, keep the SQL files private and remove them.
-# Run it from the root of the repository:
+# A fourth play checks the LDAP login to MariaDB (tasks/mariadb/ldap_login.yml
+# and files/pam/mariadb): the PAM service has only pam_sss, the accounts are
+# for localhost and use the pam plugin, the tasks run in the right order and
+# after the web logins, and the README names the SELinux risk. Run it from the
+# root of the repository:
 #   ansible-playbook -i localhost, -c local tests/native_modules.yml
 - name: Check that the tasks use their modules
   hosts: localhost
@@ -239,4 +243,81 @@
           - "'mode: u=rw,go=' in data_text"
           - "'backup: yes' not in data_text"
           - "'state: absent' in data_text"
+        quiet: true
+
+- name: Check the LDAP login to MariaDB
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    ldap_login_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/ldap_login.yml') }}
+    pam_mariadb_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/pam/mariadb') }}
+    main_tasks_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/main.yml') }}
+    readme_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/README.md') }}
+  tasks:
+    - name: Check that the PAM service of MariaDB asks only SSSD
+      ansible.builtin.assert:
+        that:
+          - "'auth       required     pam_sss.so' in pam_mariadb_text"
+          - "'account    required     pam_sss.so' in pam_mariadb_text"
+          - "'pam_unix' not in pam_mariadb_text"
+          - "'system-auth' not in pam_mariadb_text"
+          - "'src: pam/mariadb' in ldap_login_text"
+          - "'dest: /etc/pam.d/mariadb' in ldap_login_text"
+        quiet: true
+    - name: Check the plugin and the accounts of the LDAP login
+      ansible.builtin.assert:
+        that:
+          - "'ansible.mysql.mysql_query' in ldap_login_text"
+          - "'INSTALL SONAME' in ldap_login_text"
+          - "'information_schema.PLUGINS' in ldap_login_text"
+          - "'plugin: pam' in ldap_login_text"
+          - "'plugin_auth_string: mariadb' in ldap_login_text"
+          - "'host: localhost' in ldap_login_text"
+          - "'host: \"%\"' not in ldap_login_text"
+          - "'ansible.builtin.shell' not in ldap_login_text"
+          - "'fail_key: false' in ldap_login_text"
+          - "'is not none' in ldap_login_text"
+          - "'mariadb_ldap_users | default' in ldap_login_text"
+          - "'mariadb_ldap_login_users | length > 0' in ldap_login_text"
+          - "ldap_login_text.count('no_log: yes') >= 3"
+        quiet: true
+    - name: Check the order of the tasks of the LDAP login
+      ansible.builtin.assert:
+        that:
+          - >-
+            ldap_login_text.index('Check that the PAM plugin of MariaDB is installed')
+            < ldap_login_text.index('Load the PAM plugin')
+          - >-
+            ldap_login_text.index('Load the PAM plugin')
+            < ldap_login_text.index('Create the MariaDB accounts of the LDAP users')
+          - "'getenforce.stdout | default' in ldap_login_text"
+          - "'Warn about SELinux' in ldap_login_text"
+        quiet: true
+    - name: Check that the LDAP login runs after the web logins
+      ansible.builtin.assert:
+        that:
+          - "'mariadb/ldap_login.yml' in main_tasks_text"
+          - >-
+            main_tasks_text.index('httpd/webdav.yml')
+            < main_tasks_text.index('mariadb/ldap_login.yml')
+        quiet: true
+    - name: Check that the README names the variable and the SELinux risk
+      ansible.builtin.assert:
+        that:
+          - "'## MariaDB login with LDAP' in readme_text"
+          - "'mariadb_ldap_users' in readme_text"
+          - "'**SELinux risk.**' in readme_text"
+          - "'mysqld_t' in readme_text"
+          - "'The deployment does not fail because of it' in readme_text"
+          - "'httpd_pam_deny_users' not in readme_text"
         quiet: true
