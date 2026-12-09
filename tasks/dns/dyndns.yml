@@ -158,6 +158,7 @@
     loop_var: user
   register: set_primary_zone
   changed_when: set_primary_zone.rc == 0
+# Read only, so it runs in check mode too and never reports a change
 - name: Count user DNS records
   when: public_dns == "yes"
   ansible.builtin.command: >-
@@ -166,7 +167,8 @@
   loop: "{{ users | map(attribute='name') }}"
   loop_control:
     loop_var: user
-  changed_when: zone_records.rc == 0
+  changed_when: false
+  check_mode: false
   tags:
     - users
 - name: Correct SOA record for user DynDNS domains
@@ -185,10 +187,12 @@
   changed_when: zone_record.rc == 0
   tags:
     - users
+# rectify-all-zones only repairs the ordering data of the zones; it has no
+# output that tells whether it changed something, so it reports no change
 - name: Rectify all zones
   ansible.builtin.command: pdnsutil rectify-all-zones
   register: rectify_zones
-  changed_when: rectify_zones.rc == 0
+  changed_when: false
 - name: Add DynDNS root A record
   tags:
     - dyndns
@@ -205,6 +209,7 @@
   tags:
     - dyndns
     - poweradmin
+  when: ansible_default_ipv6.address is defined
   ansible.builtin.import_tasks: dns/add_dns_record.yml
   vars:
     record:
