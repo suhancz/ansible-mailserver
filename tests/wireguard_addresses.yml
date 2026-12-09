@@ -132,6 +132,94 @@
             that:
               - "'used twice' in ansible_failed_result.msg"
             quiet: true
+    - name: A client with the name of another client is rejected
+      block:
+        - name: Replace the clients by two that share a name
+          ansible.builtin.set_fact:
+            wg_clients:
+              - name: phone
+                owner: alice
+                cidr: "10.99.0.2, fd00:99::2"
+              - name: phone
+                owner: bob
+                cidr: "10.99.0.3, fd00:99::3"
+        - name: Check the clients
+          ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
+        - name: Fail because the repeated name was accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'used more than once' in ansible_failed_result.msg"
+              - "'phone' in ansible_failed_result.msg"
+            quiet: true
+
+- name: The names of the VPN clients in the certificates
+  hosts: localhost
+  gather_facts: false
+  vars:
+    sec_tasks: "{{ playbook_dir }}/../tasks/security"
+    mailserver_domain: example.test
+    custom_domains: []
+  tasks:
+    - name: Names that are used once give two certificates for each client
+      ansible.builtin.include_tasks: "{{ sec_tasks }}/lego_names.yml"
+      vars:
+        users:
+          - name: alice
+          - name: bob
+            vpn:
+              - name: phone
+              - name: laptop
+    - name: Check the certificates of the clients
+      ansible.builtin.assert:
+        that:
+          - (lego_certificates | map(attribute='id') | sort) == ['dyndns-alice', 'dyndns-laptop', 'dyndns-phone', 'main', 'vpn-alice', 'vpn-laptop', 'vpn-phone']
+        quiet: true
+    - name: Two users with a client of the same name are rejected
+      block:
+        - name: Define the names
+          ansible.builtin.include_tasks: "{{ sec_tasks }}/lego_names.yml"
+          vars:
+            users:
+              - name: alice
+                vpn:
+                  - name: phone
+              - name: bob
+                vpn:
+                  - name: phone
+        - name: Fail because the repeated name was accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'used more than once' in ansible_failed_result.msg"
+              - "'phone' in ansible_failed_result.msg"
+            quiet: true
+    - name: A client with the name of another user is rejected
+      block:
+        - name: Define the names
+          ansible.builtin.include_tasks: "{{ sec_tasks }}/lego_names.yml"
+          vars:
+            users:
+              - name: alice
+              - name: bob
+                vpn:
+                  - name: alice
+        - name: Fail because the repeated name was accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'used more than once' in ansible_failed_result.msg"
+              - "'alice' in ansible_failed_result.msg"
+            quiet: true
 
 - name: The task files use the shared numbering
   hosts: localhost
