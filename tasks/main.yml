@@ -185,6 +185,12 @@
 - name: Restore the backups made before the deploy
   ansible.builtin.import_tasks: backups/restore.yml
   tags: always
+# The baseline of AIDE is refreshed after everything above has changed the
+# files that it watches (the check of the database is in os/main.yml)
+- name: Update the AIDE database
+  ansible.builtin.import_tasks: security/aide_update.yml
+  when: not (mailserver_container | default(false) | bool)
+  tags: aide
 # Keep this the last import: the first IMAP sync starts only after everything
 # above succeeded, and it does not block the play
 - name: Start the first IMAP sync of the old accounts

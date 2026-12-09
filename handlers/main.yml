@@ -197,6 +197,18 @@
 - name: Initialize aide database
   ansible.builtin.command: /usr/sbin/aide -i
   when: not aide_db_check.stat.exists
+# The database is copied and the new file is removed by the second handler,
+# which listens to the name of the first one (a move is not a module)
 - name: Move new aide database into place
-  ansible.builtin.command: >-
-    mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
+  ansible.builtin.copy:
+    src: /var/lib/aide/aide.db.new.gz
+    dest: /var/lib/aide/aide.db.gz
+    remote_src: true
+    owner: root
+    group: root
+    mode: u=rw,go=
+- name: Remove the new aide database after the move
+  ansible.builtin.file:
+    path: /var/lib/aide/aide.db.new.gz
+    state: absent
+  listen: Move new aide database into place
