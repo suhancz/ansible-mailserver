@@ -263,12 +263,21 @@
       ttl: "3600"
       type: AAAA
       content: "{{ ansible_default_ipv6.address }}"
+# The tags of a dynamic include (include_tasks) reach only the include itself,
+# so the tasks of the included file get them through apply (the same tags as
+# on the include; tests/test_dynamic_include_tags.py checks this)
 - name: Add generic DynDNS A records
   tags:
     - dyndns
     - poweradmin
     - users
-  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  ansible.builtin.include_tasks:
+    file: dns/add_dns_record.yml
+    apply:
+      tags:
+        - dyndns
+        - poweradmin
+        - users
   when: dyndns_item != "server"
   vars:
     record:
@@ -286,7 +295,13 @@
     - dyndns
     - poweradmin
     - users
-  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  ansible.builtin.include_tasks:
+    file: dns/add_dns_record.yml
+    apply:
+      tags:
+        - dyndns
+        - poweradmin
+        - users
   vars:
     record:
       zone: "dyndns.{{ mailserver_domain }}"
@@ -298,7 +313,11 @@
   loop_control:
     loop_var: dyndns_item
 - name: Configure DynDNS subdomains
-  ansible.builtin.include_tasks: dns/configure_dyndns_subdomain.yml
+  ansible.builtin.include_tasks:
+    file: dns/configure_dyndns_subdomain.yml
+    apply:
+      tags:
+        - users
   when: dyndns_item != "server"
   loop: "{{ [''] + (wg_configs.keys() | list) }}"
   loop_control:
