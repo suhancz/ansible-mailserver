@@ -1,0 +1,252 @@
+---
+# Static tests of the schema files, the sudo rules, the ACIs and the SSH key
+# setup in LDAP (tasks/ldap/schema.yml, tasks/ldap/sudo_ssh.yml and the files
+# they use). They read the files and render the templates with test data. No
+# directory server, SSSD or sshd runs, so the tests show the text of the files,
+# not that 389 DS, SSSD or sshd accept them.
+- name: Schema files of the directory server
+  hosts: localhost
+  gather_facts: false
+  vars:
+    files_dir: "{{ playbook_dir }}/../files/ldap"
+    sudo_schema: "{{ lookup('ansible.builtin.file', files_dir ~ '/60sudo.ldif') }}"
+    ssh_schema: >-
+      {{ lookup('ansible.builtin.file', files_dir ~ '/61sshpublickey.ldif') }}
+    schema_lines: >-
+      {{ (sudo_schema.splitlines() + ssh_schema.splitlines()) |
+      select('match', '^(attributeTypes|objectClasses): ') | list }}
+    sudorole_may: "{{ sudo_schema.split('MAY ( ')[1].split(' )')[0] }}"
+    schema_oids: >-
+      {{ (sudo_schema ~ ssh_schema) | regex_findall('[(] ([0-9.]+) NAME') }}
+    sudo_attributes:
+      - sudoUser
+      - sudoHost
+      - sudoCommand
+      - sudoRunAs
+      - sudoOption
+      - sudoRunAsUser
+      - sudoRunAsGroup
+  tasks:
+    - name: The files start with the schema entry
+      ansible.builtin.assert:
+        that:
+          - "sudo_schema.startswith('dn: cn=schema')"
+          - "ssh_schema.startswith('dn: cn=schema')"
+        quiet: true
+    - name: The names of the files fit the pattern of the directory server
+      ansible.builtin.assert:
+        that:
+          - "item is match('^[1-9][0-9][a-z-]*[.]ldif$')"
+        quiet: true
+      loop:
+        - 60sudo.ldif
+        - 61sshpublickey.ldif
+    - name: Every definition has balanced parentheses
+      ansible.builtin.assert:
+        that:
+          - "item.count('(') == item.count(')')"
+        quiet: true
+      loop: "{{ schema_lines }}"
+    - name: The definitions use distinct OIDs
+      ansible.builtin.assert:
+        that:
+          - "schema_oids | length == 10"
+          - "schema_oids | length == (schema_oids | unique | length)"
+        quiet: true
+    - name: Every sudo attribute is defined and allowed in sudoRole
+      ansible.builtin.assert:
+        that:
+          - "('NAME ' ~ chr_quote ~ item ~ chr_quote) in sudo_schema"
+          - "item in sudorole_may.split(' $ ')"
+        quiet: true
+      vars:
+        chr_quote: "'"
+      loop: "{{ sudo_attributes }}"
+    - name: The sudo role needs only the name
+      ansible.builtin.assert:
+        that:
+          - "'NAME ' ~ chr_quote ~ 'sudoRole' ~ chr_quote in sudo_schema"
+          - "'STRUCTURAL' in sudo_schema"
+          - "'MUST ( cn )' in sudo_schema"
+        quiet: true
+      vars:
+        chr_quote: "'"
+    - name: The SSH key is optional in the auxiliary object class
+      ansible.builtin.assert:
+        that:
+          - "'AUXILIARY' in ssh_schema"
+          - "'MAY ( sshPublicKey )' in ssh_schema"
+          - "'MUST ( uid )' in ssh_schema"
+          - "'MUST ( sshPublicKey' not in ssh_schema"
+        quiet: true
+
+- name: Sudo rules, ACIs and the access to the SSH keys in LDAP
+  hosts: localhost
+  gather_facts: false
+  vars:
+    mailserver_domain: mail.example.org
+    mailserver_admin_user: admin
+    base_dn: dc=mail,dc=example,dc=org
+    template_dir: "{{ playbook_dir }}/../templates/ldap"
+    sudo_ldif: >-
+      {{ lookup('ansible.builtin.template', template_dir ~
+      '/sudo_rules.ldif.j2') }}
+    admin_ldif: >-
+      {{ lookup('ansible.builtin.template', template_dir ~
+      '/admin_full_access.ldif.j2') }}
+    ssh_ldif: >-
+      {{ lookup('ansible.builtin.template', template_dir ~
+      '/ssh_key_access.ldif.j2') }}
+    sudo_lines: "{{ sudo_ldif.splitlines() }}"
+    admin_acis: >-
+      {{ admin_ldif.splitlines() | select('match', '^aci: ') | list }}
+    ssh_acis: >-
+      {{ ssh_ldif.splitlines() | select('match', '^aci: ') | list }}
+  tasks:
+    - name: The sudo rule of the admin
+      ansible.builtin.assert:
+        that:
+          - "('dn: ou=SUDOers,' ~ base_dn) in sudo_lines"
+          - "('dn: cn=admin,ou=SUDOers,' ~ base_dn) in sudo_lines"
+          - "sudo_lines | select('match', '^dn: ') | list | length == 2"
+          - "sudo_lines | select('equalto', 'changetype: add') | list | length == 2"
+          - "'objectClass: sudoRole' in sudo_lines"
+          - "'sudoUser: admin' in sudo_lines"
+          - "'sudoHost: ALL' in sudo_lines"
+          - "'sudoCommand: ALL' in sudo_lines"
+          - "'sudoRunAsUser: ALL' in sudo_lines"
+          - "'sudoRunAsGroup: ALL' in sudo_lines"
+        quiet: true
+    - name: Every ACI is one balanced line of the form of the directory server
+      ansible.builtin.assert:
+        that:
+          - "item.count('(') == item.count(')')"
+          - "item.endswith(';)')"
+          - "'version 3.0' in item"
+          - "item is search('allow [(](all|write)[)]')"
+        quiet: true
+      loop: "{{ admin_acis + ssh_acis }}"
+    - name: The admin gets full access over TLS and from the host
+      ansible.builtin.assert:
+        that:
+          - "admin_acis | length == 2"
+          - "admin_ldif.count('changetype: modify') == 2"
+          - "admin_acis | select('search', 'targetattr = .[*].') | list | length == 2"
+          - "admin_acis | select('search', 'allow [(]all[)]') | list | length == 2"
+          - >-
+            admin_acis | select('search',
+            'userdn = .ldap:///uid=admin,ou=people,dc=mail,dc=example,dc=org.')
+            | list | length == 2
+          - "admin_acis | select('search', 'authmethod = .ssl.') | list | length == 1"
+          - "admin_acis | select('search', 'ip = .127[.]0[.]0[.]1.') | list | length == 1"
+        quiet: true
+    - name: The users may write only their own SSH key over TLS
+      ansible.builtin.assert:
+        that:
+          - "ssh_acis | length == 1"
+          - "ssh_acis[0] is search('targetattr = .sshPublicKey.')"
+          - "not (ssh_acis[0] is search('targetattr = .[*].'))"
+          - "ssh_acis[0] is search('allow [(]write[)]')"
+          - "'userdn = ' ~ chr_quote ~ 'ldap:///self' ~ chr_quote in ssh_acis[0] | replace('\"', chr_quote)"
+          - "ssh_acis[0] is search('authmethod = .ssl.')"
+          - "'userPassword' not in ssh_ldif"
+        quiet: true
+      vars:
+        chr_quote: "'"
+
+- name: The task files of the LDAP setup
+  hosts: localhost
+  gather_facts: false
+  vars:
+    tasks_dir: "{{ playbook_dir }}/../tasks"
+    template_dir: "{{ playbook_dir }}/../templates/ldap"
+    ldap_main: "{{ lookup('ansible.builtin.file', tasks_dir ~ '/ldap/main.yml') }}"
+    schema_tasks: >-
+      {{ lookup('ansible.builtin.file', tasks_dir ~ '/ldap/schema.yml') }}
+    sudo_ssh: >-
+      {{ lookup('ansible.builtin.file', tasks_dir ~ '/ldap/sudo_ssh.yml') }}
+    kolab_user: >-
+      {{ lookup('ansible.builtin.file', tasks_dir ~ '/kolab/add_kolab_user.yml') }}
+    handlers_text: >-
+      {{ lookup('ansible.builtin.file', playbook_dir ~ '/../handlers/main.yml') }}
+    ldif_names:
+      - sudo_rules.ldif
+      - admin_full_access.ldif
+      - ssh_key_access.ldif
+  tasks:
+    - name: The new and changed task files are valid YAML lists
+      ansible.builtin.assert:
+        that:
+          - "(ldap_main | from_yaml) | length > 10"
+          - "(schema_tasks | from_yaml) | length == 2"
+          - "(sudo_ssh | from_yaml) | length > 4"
+          - "(kolab_user | from_yaml) | length > 5"
+          - "(handlers_text | from_yaml) | length > 20"
+        quiet: true
+    - name: SSSD reads the sudo rules and the SSH keys of LDAP
+      ansible.builtin.assert:
+        that:
+          - "'ldap_sudo_search_base' in ldap_main"
+          - "'ldap_user_ssh_public_key' in ldap_main"
+          - "'nss, pam, autofs, sudo, ssh' in ldap_main"
+          - "'sshPublicKey' in ldap_main"
+        quiet: true
+    - name: The option of sudo-ldap is not written to sssd.conf any more
+      ansible.builtin.assert:
+        that:
+          - "'option: ' ~ chr_quote ~ 'sudoers_base' ~ chr_quote not in ldap_main.replace('\"', chr_quote)"
+          - "'state: absent' in ldap_main"
+        quiet: true
+      vars:
+        chr_quote: "'"
+    - name: The schema comes first and the rules and ACIs come last
+      ansible.builtin.assert:
+        that:
+          - "ldap_main.index('ldap/schema.yml') < ldap_main.index('name: Configure sssd')"
+          - "ldap_main.index('ldap/schema.yml') < ldap_main.index('Add Kolab users')"
+          - "ldap_main.index('name: LDAP admin access') < ldap_main.index('ldap/sudo_ssh.yml')"
+        quiet: true
+    - name: The schema files are installed and the directory server restarts on change
+      ansible.builtin.assert:
+        that:
+          - "(schema_tasks | from_yaml)[0].notify == 'Restart the directory server'"
+          - "(schema_tasks | from_yaml)[1]['ansible.builtin.meta'] == 'flush_handlers'"
+          - >-
+            (schema_tasks | from_yaml)[0].loop |
+            selectattr('name', 'equalto', '60sudo.ldif') |
+            map(attribute='force') | first == false
+          - >-
+            (schema_tasks | from_yaml)[0].loop |
+            selectattr('name', 'equalto', '61sshpublickey.ldif') |
+            map(attribute='force') | first == true
+          - "'- name: Restart the directory server' in handlers_text"
+        quiet: true
+    - name: The sudo and SSH task file names existing templates
+      ansible.builtin.assert:
+        that:
+          - >-
+            (sudo_ssh | from_yaml | selectattr('loop', 'defined') |
+            map(attribute='loop') | list) == [ldif_names, ldif_names]
+        quiet: true
+    - name: Every LDIF template of the task file exists
+      ansible.builtin.assert:
+        that:
+          - >-
+            lookup('ansible.builtin.file', template_dir ~ '/' ~ item ~ '.j2')
+            | length > 0
+        quiet: true
+      loop: "{{ ldif_names }}"
+    - name: sshd asks SSSD for the keys and is checked before the reload
+      ansible.builtin.assert:
+        that:
+          - "'AuthorizedKeysCommand /usr/bin/sss_ssh_authorizedkeys' in sudo_ssh"
+          - "'AuthorizedKeysCommandUser nobody' in sudo_ssh"
+          - "'command: sshd -t' in sudo_ssh"
+          - "sudo_ssh.count('sshd_include.changed or sshd_sssd_keys.changed') == 2"
+          - "sudo_ssh.index('sshd -t') < sudo_ssh.index('state: reloaded')"
+        quiet: true
+    - name: The users have the object class that holds the SSH key
+      ansible.builtin.assert:
+        that:
+          - "'- ldapPublicKey' in kolab_user"
+        quiet: true
