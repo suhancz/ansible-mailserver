@@ -3,10 +3,13 @@
  * Dynamic DNS update endpoint of the mailserver role (dyndns2 style).
  *
  * Apache has already checked the login: mod_authnz_pam with the PAM service
- * httpd-sssd asks SSSD and so LDAP (templates/httpd/dyndns-le-ssl.conf.j2), and
- * the user name is in REMOTE_USER. This script trusts only that variable. A user
- * may change the names in the zone <user>.dyndns.<domain> and nothing else.
- * The records are changed through the API of PowerDNS.
+ * httpd-dyndns asks SSSD and so LDAP (templates/httpd/dyndns-le-ssl.conf.j2).
+ * The user name is in REMOTE_USER, and this script trusts only that variable.
+ * A user may change the names in the zone <user>.dyndns.<domain> and nothing
+ * else. The generic account dyndns, kept for the generic client scripts (an
+ * LDAP account that SSSD refuses in every other PAM service), may change the
+ * names with one label in the zone dyndns.<domain>. The records are changed
+ * through the API of PowerDNS.
  *
  * Request: ?hostname=<name>&myip=<address>[&verbose=1], a missing myip or the
  * value auto means the address of the client. Answers (one line per address):
@@ -22,6 +25,7 @@ declare(strict_types=1);
 
 const DYNDNS_TTL = 60;
 const DYNDNS_SETTINGS_FILE = '/etc/dyndns/settings.json';
+const DYNDNS_GENERIC_USER = 'dyndns';
 
 function respond(int $status, string $text): void
 {
@@ -76,7 +80,8 @@ $user = strtolower((string) ($_SERVER['REMOTE_USER'] ?? ''));
 if (!preg_match('/^[a-z_][a-z0-9_.-]{0,63}$/', $user)) {
     respond(401, 'badauth');
 }
-$zone = $user . '.dyndns.' . strtolower((string) $settings['domain']);
+$generic = $user === DYNDNS_GENERIC_USER;
+$zone = ($generic ? '' : $user . '.') . 'dyndns.' . strtolower((string) $settings['domain']);
 
 $hostname = strtolower(rtrim(trim((string) ($_GET['hostname'] ?? '')), '.'));
 $label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
@@ -84,6 +89,12 @@ if (strlen($hostname) > 253 || !preg_match('/^(?:' . $label . '\.)+' . $label . 
     respond(200, 'notfqdn');
 }
 if ($hostname !== $zone && substr($hostname, -(strlen($zone) + 1)) !== '.' . $zone) {
+    respond(200, 'notfqdn');
+}
+// The zones of the users are below the generic zone: the generic account
+// changes single labels only, never a name in the zone of a user
+if ($generic && $hostname !== $zone
+    && strpos(substr($hostname, 0, -(strlen($zone) + 1)), '.') !== false) {
     respond(200, 'notfqdn');
 }
 

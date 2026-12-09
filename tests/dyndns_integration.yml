@@ -1,9 +1,13 @@
 ---
 # Sets up the DynDNS endpoint in the test container of
-# tests/dyndns_integration.sh: the real task file of the role (through
-# tasks/ci_dyndns_endpoint.yml), the real virtual host template, the real PAM
-# service of the web logins and the real module file and SSL options of the
-# role. Only the variables and the certificate (self-signed) are test data.
+# tests/dyndns_integration.sh: the real task files of the role (through
+# tasks/ci_dyndns_endpoint.yml and tasks/ci_ldap_dyndns_account.yml), the real
+# virtual host template, the real PAM services of the web logins and the real
+# module file and SSL options of the role. Only the variables, the access
+# options of SSSD (the same two as in tasks/ldap/main.yml, which also needs
+# Kolab), the certificate (self-signed) and a test virtual host that uses the
+# PAM service of WebDAV (httpd-sssd) are test data. The password of the generic
+# account is the one of the admin user in the users list.
 - name: Set up the DynDNS endpoint
   hosts: localhost
   gather_facts: false
@@ -11,6 +15,11 @@
     repo: /roles/ansible_mailserver
     mailserver_hostname: test
     mailserver_domain: example.test
+    mailserver_admin_user: admin
+    ldap_admin_password: "{{ lookup('ansible.builtin.env', 'DM_PASSWORD') }}"
+    users:
+      - name: admin
+        password: "{{ lookup('ansible.builtin.env', 'DYNDNS_GENERIC_PASSWORD') }}"
     public_dns: true
     powerdns_api_key: "{{ lookup('ansible.builtin.env', 'PDNS_API_KEY') }}"
   tasks:
@@ -18,6 +27,26 @@
       ansible.builtin.include_role:
         name: ansible_mailserver
         tasks_from: ci_dyndns_endpoint
+    - name: Run the task file of the generic DynDNS account
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: ci_ldap_dyndns_account
+    - name: Set the access options of SSSD like tasks/ldap/main.yml
+      community.general.ini_file:
+        path: /etc/sssd/sssd.conf
+        section: domain/LDAP
+        option: "{{ sssd_item.option }}"
+        value: "{{ sssd_item.value }}"
+        mode: u=rw,og=
+        owner: root
+        group: root
+      loop:
+        - option: access_provider
+          value: ldap
+        - option: ldap_access_filter
+          value: "(!(uid=dyndns))"
+      loop_control:
+        loop_var: sssd_item
     - name: Create the directory of the certificate
       ansible.builtin.file:
         path: /etc/letsencrypt/certificates
@@ -59,6 +88,37 @@
       ansible.builtin.template:
         src: "{{ repo }}/templates/httpd/dyndns-le-ssl.conf.j2"
         dest: "/etc/httpd/conf.d/005-dyndns.{{ mailserver_domain }}-le-ssl.conf"
+        owner: root
+        group: root
+        mode: u=rw,go=r
+    - name: Create the directory of the test virtual host for httpd-sssd
+      ansible.builtin.file:
+        path: /var/www/pamcheck
+        state: directory
+        mode: u=rwx,go=rx
+    - name: Create the page of the test virtual host
+      ansible.builtin.copy:
+        content: "pamcheck\n"
+        dest: /var/www/pamcheck/index.html
+        mode: u=rw,go=r
+    - name: Create the test virtual host that logs in like WebDAV
+      ansible.builtin.copy:
+        content: |
+          <VirtualHost *:443>
+            ServerName pamcheck.{{ mailserver_domain }}
+            DocumentRoot /var/www/pamcheck
+            SSLEngine on
+            SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
+            SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
+            <Directory /var/www/pamcheck>
+              AuthType Basic
+              AuthName "PAM check"
+              AuthBasicProvider PAM
+              AuthPAMService httpd-sssd
+              Require valid-user
+            </Directory>
+          </VirtualHost>
+        dest: /etc/httpd/conf.d/006-pamcheck.conf
         owner: root
         group: root
         mode: u=rw,go=r

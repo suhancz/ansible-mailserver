@@ -3,11 +3,13 @@
 # .github/workflows/tests-sssd.yml after the SSSD tests, in the same container:
 # the directory server, SSSD and the users alice and bob of
 # tests/sssd_integration.sh are there, and a real PowerDNS runs in the network
-# of the container (API on 127.0.0.1:8081). The real task file
-# tasks/dns/dyndns_endpoint.yml, the real virtual host template
-# templates/httpd/dyndns-le-ssl.conf.j2 and the real PAM service
-# files/pam/httpd-sssd are used (through tests/dyndns_integration.yml). Apache
-# checks the login through mod_authnz_pam, SSSD and LDAP, and
+# of the container (API on 127.0.0.1:8081). The real task files
+# tasks/dns/dyndns_endpoint.yml and tasks/ldap/dyndns_account.yml, the real
+# virtual host template templates/httpd/dyndns-le-ssl.conf.j2 and the real PAM
+# services files/pam/httpd-dyndns and files/pam/httpd-sssd are used (through
+# tests/dyndns_integration.yml). Apache checks the login through
+# mod_authnz_pam, SSSD and LDAP, also for the generic account dyndns, which is
+# an LDAP account that SSSD refuses in every PAM service but httpd-dyndns, and
 # files/dyndns/dynamic_update.php changes the records through the API. A failed
 # check shows what changed under the endpoint: PowerDNS (the image is built
 # from its master branch), Apache and its PAM module, SSSD or PHP. All
@@ -16,15 +18,20 @@ set -u
 export ANSIBLE_ROLES_PATH=/roles
 export ANSIBLE_NOCOLOR=1
 export PATH="${PATH}:/usr/local/bin"
+export LDAPTLS_REQCERT=never
+export DM_PASSWORD='Dm-test-password-1'
 export PDNS_API_KEY=ci-dyndns-key
+export DYNDNS_GENERIC_PASSWORD='Generic-dyndns-Pw-1'
 repo=/roles/ansible_mailserver
 domain=example.test
 base='dc=example,dc=test'
-dm_password='Dm-test-password-1'
+dm_password="${DM_PASSWORD}"
 api=http://127.0.0.1:8081/api/v1/servers/localhost
 site="dyndns.${domain}"
 alice_password='Alice-dyndns-Pw-1'
 bob_password='Bob-dyndns-Pw-1'
+generic_password="${DYNDNS_GENERIC_PASSWORD}"
+generic_zone="dyndns.${domain}"
 alice_zone="alice.dyndns.${domain}"
 bob_zone="bob.dyndns.${domain}"
 alice_host="laptop.${alice_zone}"
@@ -126,8 +133,17 @@ expect_anonymous() {
 		-w '%{http_code}' \
 		"https://${site}/${update}hostname=${alice_host}&myip=192.0.2.10")" = "$1" ]
 }
+# The test virtual host that logs in with httpd-sssd, the PAM service of
+# WebDAV: the user, the password and the wanted HTTP status
+pamcheck_code() {
+	[ "$(curl -sk --resolve "pamcheck.${domain}:443:127.0.0.1" -o /dev/null \
+		-w '%{http_code}' -u "$1:$2" "https://pamcheck.${domain}/")" = "$3" ]
+}
 settings_owner() {
 	[ "$(stat -c '%U:%G %a' /etc/dyndns/settings.json)" = 'root:apache 640' ]
+}
+dyndns_shell() {
+	[ "$(getent passwd dyndns | cut -d: -f7)" = /sbin/nologin ]
 }
 
 step 'Install the packages'
@@ -135,15 +151,17 @@ must dnf -y -q install httpd mod_ssl mod_authnz_pam php php-json curl openssl
 must python3.12 -m pip install --quiet cryptography
 must mkdir -p /var/run/apache2
 
-step 'Wait for PowerDNS and create the zones of the users'
+step 'Wait for PowerDNS and create the zones'
 must wait_for 30 pdns_up
+check 'The generic zone is created' create_zone "${generic_zone}"
 check 'The zone of alice is created' create_zone "${alice_zone}"
 check 'The zone of bob is created' create_zone "${bob_zone}"
 
-step 'Set up the endpoint with the files of the role'
+step 'Set up the endpoint and the generic account with the files of the role'
 must run_play 1
 must systemctl enable --now php-fpm
 must systemctl restart httpd
+must systemctl restart sssd
 check 'Apache accepts the configuration' apachectl configtest
 check 'The settings file belongs to root and the group apache, mode 640' \
 	settings_owner
@@ -158,6 +176,8 @@ must set_password bob "${bob_password}"
 must sss_cache -E
 check 'SSSD resolves alice' wait_for 30 getent passwd alice
 check 'SSSD resolves bob' wait_for 30 getent passwd bob
+check 'SSSD resolves the generic account dyndns' wait_for 30 getent passwd dyndns
+check 'The generic account has no shell' dyndns_shell
 
 step 'Check the login'
 query="${update}hostname=${alice_host}&myip=192.0.2.10"
@@ -166,8 +186,10 @@ check 'A wrong password: 401' \
 	expect_code 401 alice 'Wrong-password-1' "${query}"
 check 'An unknown user: 401' \
 	expect_code 401 nosuchuser "${alice_password}" "${query}"
-check 'The generic client user dyndns is no LDAP user: 401' \
+check 'The generic account dyndns refuses the password of alice: 401' \
 	expect_code 401 dyndns "${alice_password}" "${query}"
+check 'The password of the generic account does not log in as alice: 401' \
+	expect_code 401 alice "${generic_password}" "${query}"
 check 'The password of bob does not log in as alice: 401' \
 	expect_code 401 alice "${bob_password}" "${query}"
 check 'The refused logins wrote no record' \
@@ -241,6 +263,36 @@ check 'Bob gets nohost without a zone' \
 	expect_answer nohost bob "${bob_password}" \
 	"${update}hostname=pc.${bob_zone}&myip=192.0.2.31"
 
+step 'Check the generic account dyndns at the endpoint'
+check 'The generic account changes a name in the generic zone' \
+	expect_answer 'good 192.0.2.40' dyndns "${generic_password}" \
+	"${update}hostname=pc1.${generic_zone}&myip=192.0.2.40"
+check 'PowerDNS has the address in the generic zone' \
+	record_is "${generic_zone}" "pc1.${generic_zone}" A 192.0.2.40
+check 'The generic account cannot change a name in the zone of alice' \
+	expect_answer notfqdn dyndns "${generic_password}" \
+	"${update}hostname=${alice_host}&myip=192.0.2.41"
+check 'The generic account cannot change a name two labels deep' \
+	expect_answer notfqdn dyndns "${generic_password}" \
+	"${update}hostname=a.b.${generic_zone}&myip=192.0.2.42"
+check 'Alice cannot change a name in the generic zone' \
+	expect_answer notfqdn alice "${alice_password}" \
+	"${update}hostname=pc2.${generic_zone}&myip=192.0.2.43"
+check 'The record of alice was not changed by the generic account' \
+	record_is "${alice_zone}" "${alice_host}" A 192.0.2.11
+
+step 'Check that the generic account has no other access'
+check 'Alice logs in through the PAM service of WebDAV (httpd-sssd)' \
+	pamcheck_code alice "${alice_password}" 200
+check 'The generic account is refused by the PAM service of WebDAV' \
+	pamcheck_code dyndns "${generic_password}" 401
+check 'tasks/ldap/main.yml sets access_provider' \
+	grep -qF 'option: "access_provider"' "${repo}/tasks/ldap/main.yml"
+check 'tasks/ldap/main.yml sets the access filter of the test' \
+	grep -qF '(!(uid=dyndns))' "${repo}/tasks/ldap/main.yml"
+check 'tasks/ldap/main.yml imports the task file of the account' \
+	grep -qF 'ldap/dyndns_account.yml' "${repo}/tasks/ldap/main.yml"
+
 step 'Check that a second run of the setup changes nothing'
 run_play 2
 check 'The second run reports no change' recap_unchanged 2
@@ -250,6 +302,7 @@ if [ "${failures}" -ne 0 ]; then
 	tail -n 40 /var/log/httpd/dyndns_error.log || true
 	tail -n 20 /var/log/httpd/dyndns_access.log || true
 	journalctl -u httpd -u php-fpm -u sssd --no-pager -n 60 || true
+	tail -n 40 /var/log/sssd/sssd_LDAP.log 2>/dev/null || true
 fi
 echo
 echo "Failed checks: ${failures}"

@@ -13,7 +13,10 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AllowOverride None
   </Directory>
 
-  # The login goes through PAM and SSSD to LDAP, like WebDAV; the update script
+  # The login goes through PAM and SSSD to LDAP. The PAM service httpd-dyndns
+  # (files/pam/httpd-dyndns) is the only one that lets the generic account
+  # dyndns pass; SSSD refuses that account in every other PAM service
+  # (ldap_access_filter in tasks/ldap/main.yml). The update script
   # (files/dyndns/dynamic_update.php) reads the user from REMOTE_USER
   <Directory /var/www/dyndns/>
     Options None
@@ -21,7 +24,7 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AuthType Basic
     AuthName "Dynamic DNS"
     AuthBasicProvider PAM
-    AuthPAMService httpd-sssd
+    AuthPAMService httpd-dyndns
     Require valid-user
   </Directory>
 
