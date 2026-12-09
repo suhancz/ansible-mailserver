@@ -174,7 +174,31 @@
       | combine({'LEGO_CA_SERVER_NAME': lego_ca_server_name}
       if lego_ca_server_name is defined else {}))
       if lego_ca_certificates is defined else {}) }}
+# The deploy run requests the main certificate only when it is missing,
+# expired, has other names than lego_names, or is a staging certificate while
+# production is set. The renewal of a valid certificate is the job of
+# certificate-renewal.timer; a new run of lego for the same names would count
+# against the limit of duplicate certificates.
+- name: Look for the main certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ lego_certificates[0].names[0] }}.crt"
+  register: main_certificate_file
+- name: Read the names of the main certificate
+  when: main_certificate_file.stat.exists
+  community.crypto.x509_certificate_info:
+    path: "{{ main_certificate_file.stat.path }}"
+  register: main_certificate_info
+- name: Decide whether the main certificate must be requested
+  ansible.builtin.set_fact:
+    main_certificate_needed: >-
+      {{ not main_certificate_file.stat.exists
+      or (main_certificate_info.expired | default(true))
+      or (lego_names | sort) != (main_certificate_info.subject_alt_name
+      | default([]) | map('regex_replace', '^DNS:', '') | sort)
+      or ((production | default(false) | bool)
+      and ('STAGING' in (main_certificate_info.issuer.commonName | default('')))) }}
 - name: Generate LetsEncrypt certificates
+  when: main_certificate_needed | bool
   ansible.builtin.command:
     argv: >-
       {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
