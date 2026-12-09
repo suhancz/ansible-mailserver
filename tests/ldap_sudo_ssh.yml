@@ -1,9 +1,11 @@
 ---
 # Static tests of the schema files, the sudo rules, the ACIs and the SSH key
 # setup in LDAP (tasks/ldap/schema.yml, tasks/ldap/sudo_ssh.yml and the files
-# they use). They read the files and render the templates with test data. No
-# directory server, SSSD or sshd runs, so the tests show the text of the files,
-# not that 389 DS, SSSD or sshd accept them.
+# they use) and of the CA and the certificate check of the LDAP clients
+# (tasks/ldap/tls_clients.yml). They read the files, render the templates with
+# test data and run tasks/ldap/tls_clients.yml. No directory server, SSSD or
+# sshd runs, so the tests show the text of the files, not that 389 DS, SSSD or
+# sshd accept them.
 - name: Schema files of the directory server
   hosts: localhost
   gather_facts: false
@@ -225,6 +227,41 @@
           - "ldap_main.index('ldap/schema.yml') < ldap_main.index('Add Kolab users')"
           - "ldap_main.index('name: LDAP admin access') < ldap_main.index('ldap/sudo_ssh.yml')"
         quiet: true
+    - name: The clients read their CA file and certificate check from the facts
+      ansible.builtin.assert:
+        that:
+          - "ldap_main.index('ldap/tls_clients.yml') < ldap_main.index('name: Configure sssd')"
+          - >-
+            (ldap_main | from_yaml | selectattr('name', 'equalto', 'Configure sssd')
+            | first).loop | selectattr('option', 'equalto', 'ldap_tls_cacert')
+            | map(attribute='value') | first is search('ldap_tls_ca_file')
+          - >-
+            (ldap_main | from_yaml | selectattr('name', 'equalto', 'Configure sssd')
+            | first).loop | selectattr('option', 'equalto', 'ldap_tls_reqcert')
+            | map(attribute='value') | first is search('ldap_tls_reqcert')
+          - >-
+            (ldap_main | from_yaml | selectattr('name', 'equalto', 'Configure sssd')
+            | first).loop | map(attribute='value')
+            | select('search', 'dirsrv|allow|demand') | list | length == 0
+          - >-
+            (ldap_main | from_yaml | selectattr('name', 'equalto',
+            'Configure the native LDAP client') | first).loop
+            | select('search', '^TLS_CACERT +[{][{] ldap_tls_ca_file') | list
+            | length == 1
+          - >-
+            (ldap_main | from_yaml | selectattr('name', 'equalto',
+            'Configure the native LDAP client') | first).loop
+            | select('search', '^TLS_REQCERT +[{][{] ldap_tls_reqcert') | list
+            | length == 1
+          - >-
+            (ldap_main | from_yaml | selectattr('name', 'equalto',
+            'Configure the native LDAP client') | first).loop
+            | select('search', 'dirsrv') | list | length == 0
+          - >-
+            (ldap_main | from_yaml | selectattr('name', 'equalto',
+            'Set the CA directory of the native LDAP client') | first)
+            ['ansible.builtin.lineinfile'].state is search('production')
+        quiet: true
     - name: The schema files are installed and the directory server restarts on change
       ansible.builtin.assert:
         that:
@@ -269,3 +306,42 @@
         that:
           - "'- ldapPublicKey' in kolab_user"
         quiet: true
+
+# The real task file runs with every value of production; the facts are the
+# CA file and the certificate check that SSSD and the native client get
+- name: CA file and certificate check of the LDAP clients
+  hosts: localhost
+  gather_facts: false
+  vars:
+    mailserver_hostname: test
+    tls_file: "{{ playbook_dir }}/../tasks/ldap/tls_clients.yml"
+    self_signed_ca: /etc/dirsrv/slapd-test/ca.crt
+    system_ca: /etc/pki/tls/certs/ca-bundle.crt
+  tasks:
+    - name: Without production the clients keep the self-signed CA
+      ansible.builtin.include_tasks: ldap_tls_clients_case.yml
+      vars:
+        expected_ca_file: "{{ self_signed_ca }}"
+        expected_reqcert: allow
+    - name: The CA file and the check follow production
+      ansible.builtin.include_tasks: ldap_tls_clients_case.yml
+      vars:
+        production: "{{ case.production }}"
+        expected_ca_file: "{{ system_ca if case.demand else self_signed_ca }}"
+        expected_reqcert: "{{ 'demand' if case.demand else 'allow' }}"
+      loop:
+        - production: true
+          demand: true
+        - production: false
+          demand: false
+        - production: 'yes'
+          demand: true
+        - production: 'no'
+          demand: false
+        - production: 'true'
+          demand: true
+        - production: 'false'
+          demand: false
+      loop_control:
+        loop_var: case
+        label: "production={{ case.production }}"
