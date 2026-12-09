@@ -37,6 +37,10 @@
     - { key: "Selector", value: "{{ dkim_selector }}", comment: false }
     - { key: "RequireSafeKeys", value: "false", comment: false }
   notify: Restart opendkim
+# The files below belong to opendkim, like the rest of /etc/opendkim (the task
+# "Ensure OpenDKIM key directory permissions" sets that recursively). With the
+# owner root here, the two tasks changed the owner back and forth, so both
+# reported a change on every run and opendkim was restarted every time.
 - name: Configure OpenDKIM key table
   ansible.builtin.lineinfile:
     regexp: '^{{ dkim_selector | regex_escape }}\._domainkey\.{{ item | regex_escape }}\s'
@@ -45,8 +49,8 @@
       }}:/etc/opendkim/keys/{{ item }}/{{ dkim_selector }}.private
     path: /etc/opendkim/KeyTable
     mode: u=rw,og=r
-    owner: root
-    group: root
+    owner: opendkim
+    group: opendkim
     state: present
     backup: yes
   loop: "{{ [mailserver_domain] + custom_domains }}"
@@ -57,8 +61,8 @@
     line: "*.{{ item }}"
     path: /etc/opendkim/TrustedHosts
     mode: u=rw,og=r
-    owner: root
-    group: root
+    owner: opendkim
+    group: opendkim
     state: present
     backup: yes
   loop: "{{ [mailserver_domain] + custom_domains }}"
