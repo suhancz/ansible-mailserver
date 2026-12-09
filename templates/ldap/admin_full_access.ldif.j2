@@ -1,0 +1,9 @@
+dn: dc={{ mailserver_domain | split('.') | join(',dc=') }}
+changetype: modify
+add: aci
+aci: (targetattr = "*")(version 3.0; acl "Admin full access over TLS for {{ mailserver_admin_user }}"; allow (all) userdn = "ldap:///uid={{ mailserver_admin_user }},ou=people,dc={{ mailserver_domain | split('.') | join(',dc=') }}" and authmethod = "ssl";)
+
+dn: dc={{ mailserver_domain | split('.') | join(',dc=') }}
+changetype: modify
+add: aci
+aci: (targetattr = "*")(version 3.0; acl "Admin full access from the host for {{ mailserver_admin_user }}"; allow (all) userdn = "ldap:///uid={{ mailserver_admin_user }},ou=people,dc={{ mailserver_domain | split('.') | join(',dc=') }}" and ip = "127.0.0.1";)

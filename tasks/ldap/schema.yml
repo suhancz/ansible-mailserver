@@ -1,0 +1,26 @@
+---
+# The schema for the sudo rules (sudoRole) and for the SSH keys of the users
+# (ldapPublicKey with sshPublicKey). The files are copied into the schema
+# directory of the directory server instance, which reads them when it starts.
+# The sudo file is not replaced when the instance already has one; the SSH key
+# file belongs to this role. The directory server restarts only when a file
+# changed; the handler runs before the entries that need the schema.
+- name: Install the schema files of the directory server
+  ansible.builtin.copy:
+    src: "ldap/{{ schema_item.name }}"
+    dest: "/etc/dirsrv/slapd-{{ mailserver_hostname }}/schema/{{ schema_item.name }}"
+    owner: dirsrv
+    group: dirsrv
+    mode: u=rw,go=r
+    force: "{{ schema_item.force }}"
+  loop:
+    - name: 60sudo.ldif
+      force: false
+    - name: 61sshpublickey.ldif
+      force: true
+  loop_control:
+    loop_var: schema_item
+    label: "{{ schema_item.name }}"
+  notify: Restart the directory server
+- name: Run the pending handlers so that the directory server knows the schema
+  ansible.builtin.meta: flush_handlers

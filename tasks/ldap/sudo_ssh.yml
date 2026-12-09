@@ -1,0 +1,66 @@
+---
+# Sudo rules and SSH keys in LDAP (see tasks/ldap/schema.yml for the schema).
+# - ou=SUDOers holds the sudo rules; SSSD reads them (ldap_sudo_search_base in
+#   tasks/ldap/main.yml). The admin may run every command as every user and
+#   group. Local rules in /etc/sudoers and /etc/sudoers.d still work first
+#   (sudoers: files sss), so sudo works when LDAP or SSSD fail.
+# - The admin gets the access of the Directory Manager through ACIs on the
+#   suffix: over TLS, and from the host itself (the Kolab tasks use
+#   ldap://127.0.0.1). The Directory Manager account itself stays as it is.
+# - Users may write their own sshPublicKey over TLS. The users have the
+#   ldapPublicKey object class (tasks/kolab/add_kolab_user.yml).
+- name: Prepare the LDIF files of the sudo rules, the ACIs and the SSH keys
+  ansible.builtin.template:
+    src: "ldap/{{ ldif_item }}.j2"
+    dest: "/var/tmp/{{ ldif_item }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+  loop:
+    - sudo_rules.ldif
+    - admin_full_access.ldif
+    - ssh_key_access.ldif
+  loop_control:
+    loop_var: ldif_item
+- name: Add the sudo rules and the ACIs to LDAP
+  ansible.builtin.include_tasks: ldap/run_ldap_tool.yml
+  vars:
+    ldap_tool: ldapmodify
+    ldap_ldif: "/var/tmp/{{ ldif_item }}"
+  loop:
+    - sudo_rules.ldif
+    - admin_full_access.ldif
+    - ssh_key_access.ldif
+  loop_control:
+    loop_var: ldif_item
+# sshd asks SSSD for the keys of the user; the keys in ~/.ssh/authorized_keys
+# still work
+- name: Make sure that sshd reads the drop-in directory
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^Include[ \t]+/etc/ssh/sshd_config.d/"
+    line: "Include /etc/ssh/sshd_config.d/*.conf"
+    insertbefore: BOF
+    backup: yes
+  register: sshd_include
+- name: Let sshd read the SSH keys of the users from SSSD
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/50-sssd-keys.conf
+    content: |
+      # Managed by Ansible. The SSH keys of the users are in LDAP (sshPublicKey).
+      AuthorizedKeysCommand /usr/bin/sss_ssh_authorizedkeys
+      AuthorizedKeysCommandUser nobody
+    owner: root
+    group: root
+    mode: u=rw,og=r
+  register: sshd_sssd_keys
+- name: Check the configuration of sshd
+  when: sshd_include.changed or sshd_sssd_keys.changed
+  ansible.builtin.command: sshd -t
+  changed_when: false
+- name: Reload sshd
+  when: sshd_include.changed or sshd_sssd_keys.changed
+  ansible.builtin.systemd_service:
+    name: sshd
+    state: reloaded

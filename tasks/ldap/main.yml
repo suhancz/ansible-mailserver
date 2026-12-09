@@ -1,4 +1,6 @@
 ---
+- name: Add the schema of the sudo rules and of the SSH keys
+  ansible.builtin.import_tasks: ldap/schema.yml
 - name: Configure sssd
   community.general.ini_file:
     path: /etc/sssd/sssd.conf
@@ -33,8 +35,11 @@
       option: "ldap_search_base"
       value: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
     - section: "domain/LDAP"
-      option: "sudoers_base"
-      value: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+      option: "ldap_sudo_search_base"
+      value: "ou=SUDOers,dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    - section: "domain/LDAP"
+      option: "ldap_user_ssh_public_key"
+      value: "sshPublicKey"
     - section: "domain/LDAP"
       option: "sudo_provider"
       value: "ldap"
@@ -76,7 +81,7 @@
       value: "{{ ldap_admin_password }}"
     - section: "sssd"
       option: "services"
-      value: "nss, pam, autofs, sudo"
+      value: "nss, pam, autofs, sudo, ssh"
     - section: "sssd"
       option: "domains"
       value: "LDAP"
@@ -89,6 +94,19 @@
   loop_control:
     loop_var: sssd_item
   no_log: true
+# sudoers_base is an option of sudo-ldap, not of SSSD (ldap_sudo_search_base
+# above is the one of SSSD); earlier runs wrote it into sssd.conf
+- name: Remove the sudoers_base option that SSSD does not know
+  community.general.ini_file:
+    path: /etc/sssd/sssd.conf
+    section: "domain/LDAP"
+    option: sudoers_base
+    state: absent
+    backup: true
+    mode: u=rw,og=
+    owner: root
+    group: root
+  notify: Restart sssd
 - name: Configure the native LDAP client
   ansible.builtin.lineinfile:
     path: /etc/openldap/ldap.conf
@@ -316,3 +334,5 @@
   vars:
     ldap_tool: ldapmodify
     ldap_ldif: /var/tmp/fix_domain_aci.ldif
+- name: Set up the sudo rules, the access of the admin and the SSH keys
+  ansible.builtin.import_tasks: ldap/sudo_ssh.yml

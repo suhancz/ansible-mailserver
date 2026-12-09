@@ -40,6 +40,7 @@
       mail: "{{ user.name }}@{{ mailserver_domain }}"
       alias: "{{ kolab_user_email_aliases }}"
       uid: "{{ user.name }}"
+      # ldapPublicKey lets the user hold sshPublicKey (tasks/ldap/schema.yml)
       objectClass:
         - top
         - kolabinetorgperson
@@ -48,6 +49,7 @@
         - organizationalperson
         - person
         - posixaccount
+        - ldapPublicKey
       givenName: "{{ user.firstname | default(user.name) }}"
       homeDirectory: "/home/{{ user.name }}"
 - name: Set alternate email address
