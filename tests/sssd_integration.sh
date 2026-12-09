@@ -3,10 +3,10 @@
 # .github/workflows/tests-sssd.yml in an AlmaLinux 8 container with systemd.
 # It creates an instance, runs the real task files tasks/ldap/schema.yml and
 # tasks/ldap/sudo_ssh.yml (through tests/sssd_integration.yml), adds three
-# users and checks what SSSD, sudo and sshd make of them. The sssd.conf of the
-# test repeats the sudo and ssh options of tasks/ldap/main.yml (that task also
-# needs TLS and Kolab); the last checks compare the option names. All
-# passwords here are test data.
+# users and checks what SSSD, sudo and sshd make of them, and how the users
+# and the admin change passwords. The sssd.conf of the test repeats the sudo
+# and ssh options of tasks/ldap/main.yml (that task also needs TLS and Kolab);
+# the last checks compare the option names. All passwords here are test data.
 set -u
 export ANSIBLE_ROLES_PATH=/roles
 export ANSIBLE_NOCOLOR=1
@@ -17,7 +17,9 @@ base='dc=example,dc=test'
 export DM_PASSWORD='Dm-test-password-1'
 admin_password='Admin-test-password-1'
 alice_password='Alice-test-password-1'
+alice_new_password='Alice-test-password-2'
 bob_password='Bob-test-password-1'
+bob_reset_password='Bob-test-password-2'
 failures=0
 
 step() { printf '\n##### %s\n' "$*"; }
@@ -69,6 +71,27 @@ ldap_as() {
 	shift 2
 	LDAPTLS_REQCERT=never ldapmodify -x -H ldap://127.0.0.1 \
 		-D "uid=${user},ou=people,${base}" -w "${password}" "$@"
+}
+# ldappasswd as a user: the user, the password, the user whose password
+# changes, the new password and the options for the connection (-ZZ)
+passwd_as() {
+	local user="$1" password="$2" target="$3" new="$4"
+	shift 4
+	LDAPTLS_REQCERT=never ldappasswd -x -H ldap://127.0.0.1 "$@" \
+		-D "uid=${user},ou=people,${base}" -w "${password}" \
+		-s "${new}" "uid=${target},ou=people,${base}"
+}
+bind_as() {
+	LDAPTLS_REQCERT=never ldapwhoami -x -H ldap://127.0.0.1 -ZZ \
+		-D "uid=$1,ou=people,${base}" -w "$2"
+}
+stored_hashed() {
+	local stored
+	stored="$(ldapsearch -x -LLL -H ldap://127.0.0.1 \
+		-D 'cn=Directory Manager' -w "${DM_PASSWORD}" -b "${base}" \
+		"(uid=$1)" userPassword | grep -i '^userPassword' | head -n 1)"
+	echo "${stored%%\}*}}"
+	[[ "${stored}" == *'{'*'}'* ]] && [[ "${stored}" != *"$2"* ]]
 }
 user_ldif() {
 	cat <<EOF
@@ -220,6 +243,33 @@ step 'Check the SSH keys'
 check 'sss_ssh_authorizedkeys returns the key of alice' wait_for 15 key_visible
 check 'Alice logs in over ssh with the key from LDAP' wait_for 10 ssh_as alice
 check 'Bob cannot log in with the key of alice' must_fail ssh_as bob
+
+# The role has no ACI for the passwords: the default ACIs of the directory
+# server decide. A failure of the first check says that the users cannot
+# change their own password.
+step 'Check the password updates'
+check 'The passwords are stored as hashes, not in clear text' \
+	stored_hashed alice "${alice_password}"
+check 'Alice binds with her password' bind_as alice "${alice_password}"
+check 'Alice changes her own password over StartTLS' \
+	passwd_as alice "${alice_password}" alice "${alice_new_password}" -ZZ
+check 'Alice binds with the new password' \
+	bind_as alice "${alice_new_password}"
+check 'Alice cannot bind with the old password' \
+	must_fail bind_as alice "${alice_password}"
+check 'The new password is stored as a hash' \
+	stored_hashed alice "${alice_new_password}"
+check 'Alice cannot change the password of bob' \
+	must_fail passwd_as alice "${alice_new_password}" bob 'Not-allowed-1' -ZZ
+check 'Bob still binds with his password' bind_as bob "${bob_password}"
+check 'The admin resets the password of bob' \
+	passwd_as admin "${admin_password}" bob "${bob_reset_password}"
+check 'Bob binds with the password set by the admin' \
+	bind_as bob "${bob_reset_password}"
+check 'Bob cannot bind with his old password' \
+	must_fail bind_as bob "${bob_password}"
+check 'The key of alice still works after her password change' \
+	wait_for 10 ssh_as alice
 
 step 'Check that a second run changes nothing'
 run_play ldap/schema.yml schema-2
