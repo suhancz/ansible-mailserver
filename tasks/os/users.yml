@@ -2,16 +2,20 @@
 - name: Create OS users
   ansible.builtin.user:
     name: "{{ item.name }}"
+    # Omit the password if none was supplied: preserve existing credentials
+    # and let useradd create new accounts without a usable password.
     password: >-
-      {{ item.password | password_hash('sha512') | default(lookup('password',
-      '/tmp/ansible-mailserver-install.' + item.name + '_password
-      chars=ascii_letters,digits,punctuation')) }}
-    groups: "{{ 'wheel' if item.name == mailserver_admin_user }}"
-    append: yes
+      {{ (item.password | password_hash('sha512', os_user_password_salt))
+      if item.password | default('', true) else omit }}
+    groups: "{{ ['wheel'] if item.name == mailserver_admin_user else omit }}"
+    append: "{{ true if item.name == mailserver_admin_user else omit }}"
     state: present
+  vars:
+    os_user_password_salt: >-
+      {{ ((inventory_hostname ~ ':' ~ item.name) | hash('sha256'))[:16] }}
   loop: "{{ users }}"
   register: user_info
-  no_log: yes
+  no_log: true
   notify: Warn on passwords
   tags:
     - all
@@ -21,5 +25,4 @@
     - wireguard
     - dns
     - ldap
-    # - postfixadmin
     - users
