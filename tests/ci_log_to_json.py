@@ -21,7 +21,10 @@ big file still sees the useful part first:
   keys rc, msg, stderr and stdout of the failed task (when the line has
   them): up to 3000 characters each, the first ones of msg and the last ones
   of stdout and stderr, because the text of an event is cut at 500 characters
-  and a command prints its error at the end of its output
+  and a command prints its error at the end of its output. When the log has an
+  Ansible recap, "failed" follows it: fatal lines that the recap does not count
+  (rescued or ignored tasks, for example a test that expects a refusal) are no
+  failures; they stay in the events and are counted in "rescued_failures"
 - events: the tasks, failures, recaps, stages and errors with their line number
 - sections: the text of every "=== title ===" section as a list of lines; the
   excerpt sections are not repeated, because the events replace them
@@ -199,6 +202,13 @@ def collect_failures(events):
     return chosen[:MAX_FAILURES], tasks
 
 
+def is_rescued_kind(event):
+    """Tell whether an event is what Ansible prints for a task that failed."""
+    if event["kind"] == "fatal":
+        return True
+    return event["kind"] == "error" and "Task failed" in event.get("text", "")
+
+
 def convert(text, source=""):
     """Return the JSON document of one masked text log."""
     lines = text.splitlines()
@@ -209,13 +219,22 @@ def convert(text, source=""):
     counts = {}
     for event in events:
         counts[event["kind"]] = counts.get(event["kind"], 0) + 1
-    failed = bool(
-        counts.get("fatal")
-        or counts.get("failed_check")
-        or counts.get("failed_stage")
-        or any(e["kind"] == "recap" and e.get("failed", 0) for e in events)
-    )
+    recaps = [e for e in events if e["kind"] == "recap"]
+    checks_failed = bool(counts.get("failed_check") or counts.get("failed_stage"))
+    if recaps:
+        # The recap counts the tasks that failed for good; a fatal line of a
+        # task that was rescued or ignored is not a failure
+        failed = checks_failed or any(
+            e.get("failed", 0) or e.get("unreachable", 0) for e in recaps
+        )
+    else:
+        failed = checks_failed or bool(counts.get("fatal"))
     failures, failed_tasks = collect_failures(events)
+    rescued_failures = 0
+    if recaps and not failed:
+        rescued_failures = counts.get("fatal", 0)
+        failures = [e for e in failures if not is_rescued_kind(e)]
+        failed_tasks = []
     return {
         "source": source,
         "meta": meta,
@@ -226,6 +245,7 @@ def convert(text, source=""):
             "events": counts,
             "lines": len(lines),
             "dropped_sections": dropped,
+            "rescued_failures": rescued_failures,
         },
         "events": events,
         "sections": kept,

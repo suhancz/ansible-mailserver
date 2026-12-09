@@ -73,6 +73,51 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(summary["failures"][1]["task"], "a : first")
         self.assertEqual(summary["failed_tasks"], ["a : second"])
 
+    def test_rescued_failure_is_no_failure(self):
+        """A fatal line that the recap does not count is not a failure."""
+        text = (
+            "result: success\n\n=== Full log ===\n"
+            "TASK [a : check] ***\n"
+            "[ERROR]: Task failed: Action failed: refused\n"
+            'fatal: [localhost]: FAILED! => {"msg": "refused"}\n'
+            "TASK [a : after] ***\n"
+            "localhost                  : ok=5    changed=0    unreachable=0"
+            "    failed=0    skipped=1    rescued=1    ignored=0\n"
+        )
+        summary = ci_log_to_json.convert(text, "r.log")["summary"]
+        self.assertFalse(summary["failed"])
+        self.assertEqual(summary["failures"], [])
+        self.assertEqual(summary["failed_tasks"], [])
+        self.assertEqual(summary["rescued_failures"], 1)
+        self.assertEqual(summary["events"]["fatal"], 1)
+
+    def test_failure_with_recap_still_fails(self):
+        """A rescued failure does not hide a failure that the recap counts."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : check] ***\n"
+            'fatal: [localhost]: FAILED! => {"msg": "refused"}\n'
+            "TASK [a : real] ***\n"
+            'fatal: [localhost]: FAILED! => {"msg": "broken"}\n'
+            "localhost                  : ok=5    changed=0    unreachable=0"
+            "    failed=1    skipped=0    rescued=1    ignored=0\n"
+        )
+        summary = ci_log_to_json.convert(text, "f.log")["summary"]
+        self.assertTrue(summary["failed"])
+        self.assertEqual(summary["rescued_failures"], 0)
+        self.assertEqual(summary["failed_tasks"], ["a : check", "a : real"])
+
+    def test_unreachable_host_fails(self):
+        """An unreachable host in the recap is a failure."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : b] ***\n"
+            "localhost                  : ok=1    changed=0    unreachable=1"
+            "    failed=0\n"
+        )
+        summary = ci_log_to_json.convert(text, "u.log")["summary"]
+        self.assertTrue(summary["failed"])
+
     def test_failed_stage(self):
         """A failed check of a test script is a failure of the summary."""
         text = (
