@@ -62,11 +62,18 @@ attack_web() {
 	done
 	for round in 1 2; do
 		for path in /iRony/ /Microsoft-Server-ActiveSync /chwala/ /freebusy/ \
-			/webdav/ /poweradmin/ /kolab-webadmin/ /dyndns/; do
+			/webdav/ /poweradmin/ /kolab-webadmin/; do
 			c --resolve "${web}:443:127.0.0.1" -u "${bad}:${wrong}" -o /dev/null \
 				-w "basic auth round ${round} http=%{http_code} ${path}\n" \
 				"https://${web}${path}"
 		done
+	done
+	# The DynDNS endpoint (its own virtual host, login through PAM and SSSD)
+	for round in 1 2; do
+		c -L --resolve "dyndns.${domain}:443:127.0.0.1" \
+			-u "${bad}:${wrong}" -o /dev/null \
+			-w "dyndns round ${round} http=%{http_code}\n" \
+			"https://dyndns.${domain}/dynamic_update.php?hostname=ci.${bad}.dyndns.${domain}&myip=192.0.2.1"
 	done
 }
 
@@ -90,9 +97,9 @@ collect() {
 			/var/log/guam/* /var/log/iRony/* /var/log/kolab-syncroton/* \
 			/var/log/kolab-webadmin/* 2>/dev/null | tr "\n" " ")"
 		for f in /var/log/maillog /var/log/secure /var/log/messages \
-			/var/log/vsftpd.log /var/log/httpd/*_log /var/log/roundcubemail/* \
-			/var/log/guam/* /var/log/iRony/* /var/log/kolab-syncroton/* \
-			/var/log/kolab-webadmin/*; do
+			/var/log/vsftpd.log /var/log/httpd/*_log /var/log/httpd/*.log \
+			/var/log/roundcubemail/* /var/log/guam/* /var/log/iRony/* \
+			/var/log/kolab-syncroton/* /var/log/kolab-webadmin/*; do
 			[ -f "$f" ] || continue
 			echo "== $f"
 			grep -h -F -e "$src" -e "$bad" "$f" | tail -n 12
@@ -110,7 +117,8 @@ check_filters() {
 	for pair in /var/log/secure:sshd /var/log/maillog:postfix \
 		/var/log/maillog:postfix-sasl /var/log/maillog:cyrus-imap \
 		/var/log/maillog:sieve /var/log/roundcubemail/errors.log:roundcube-auth \
-		/var/log/httpd/error_log:apache-auth /var/log/vsftpd.log:vsftpd; do
+		/var/log/httpd/error_log:apache-auth \
+		/var/log/httpd/dyndns_error.log:apache-auth /var/log/vsftpd.log:vsftpd; do
 		log="${pair%%:*}"
 		filter="${pair##*:}"
 		echo "fail2ban-regex ${filter} on ${log}:"

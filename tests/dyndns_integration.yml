@@ -1,0 +1,64 @@
+---
+# Sets up the DynDNS endpoint in the test container of
+# tests/dyndns_integration.sh: the real task file of the role (through
+# tasks/ci_dyndns_endpoint.yml), the real virtual host template, the real PAM
+# service of the web logins and the real module file and SSL options of the
+# role. Only the variables and the certificate (self-signed) are test data.
+- name: Set up the DynDNS endpoint
+  hosts: localhost
+  gather_facts: false
+  vars:
+    repo: /roles/ansible_mailserver
+    mailserver_hostname: test
+    mailserver_domain: example.test
+    public_dns: true
+    powerdns_api_key: "{{ lookup('ansible.builtin.env', 'PDNS_API_KEY') }}"
+  tasks:
+    - name: Run the task file of the DynDNS endpoint
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: ci_dyndns_endpoint
+    - name: Create the directory of the certificate
+      ansible.builtin.file:
+        path: /etc/letsencrypt/certificates
+        state: directory
+        mode: u=rwx,go=rx
+    - name: Create the private key of the test certificate
+      community.crypto.openssl_privatekey:
+        path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+        size: 2048
+    - name: Create the request of the test certificate
+      community.crypto.openssl_csr_pipe:
+        privatekey_path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+        common_name: "dyndns.{{ mailserver_domain }}"
+        subject_alt_name:
+          - "DNS:dyndns.{{ mailserver_domain }}"
+      register: test_csr
+    - name: Create the self-signed test certificate
+      community.crypto.x509_certificate:
+        path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+        csr_content: "{{ test_csr.csr }}"
+        privatekey_path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+        provider: selfsigned
+    - name: Install the files of the role that the virtual host needs
+      ansible.builtin.copy:
+        src: "{{ repo }}/{{ item.src }}"
+        dest: "{{ item.dest }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: u=rw,go=r
+      loop:
+        - src: files/httpd/options-ssl-apache.conf
+          dest: /etc/letsencrypt/options-ssl-apache.conf
+        - src: files/pam/httpd-sssd
+          dest: /etc/pam.d/httpd-sssd
+        - src: files/httpd/55-authnz_pam.conf
+          dest: /etc/httpd/conf.modules.d/55-authnz_pam.conf
+    - name: Render the virtual host of the role
+      ansible.builtin.template:
+        src: "{{ repo }}/templates/httpd/dyndns-le-ssl.conf.j2"
+        dest: "/etc/httpd/conf.d/005-dyndns.{{ mailserver_domain }}-le-ssl.conf"
+        owner: root
+        group: root
+        mode: u=rw,go=r
