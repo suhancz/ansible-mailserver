@@ -6,6 +6,21 @@
   loop:
     - 989-990/tcp
     - 40000-50000/tcp
+# FTP logins go through PAM and SSSD to LDAP, like the web logins of WebDAV
+# (tasks/httpd/webdav.yml): the PAM service has only pam_sss, SSSD answers from
+# its credential cache when LDAP is down, and an account that is only local
+# cannot log in over FTP. The role writes its SSSD entries into system-auth
+# (tasks/ldap/main.yml); the service vsftpd that the package ships includes
+# password-auth instead, so FTP has a service of its own.
+- name: Install the PAM service of the FTP logins
+  ansible.builtin.copy:
+    src: pam/vsftpd-sssd
+    dest: /etc/pam.d/vsftpd-sssd
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: yes
+  notify: Restart vsftpd
 - name: Configure VSFTPD
   ansible.builtin.lineinfile:
     line: "{{ item.key }}={{ item.value }}"
@@ -27,7 +42,7 @@
     - { key: "xferlog_std_format", value: "YES" }
     - { key: "listen", value: "NO" }
     - { key: "listen_ipv6", value: "YES" }
-    - { key: "pam_service_name", value: "vsftpd" }
+    - { key: "pam_service_name", value: "vsftpd-sssd" }
     - { key: "userlist_enable", value: "YES" }
     - { key: "tcp_wrappers", value: "YES" }
     - { key: "userlist_file", value: "/etc/vsftpd/vsftpd.userlist" }
