@@ -40,11 +40,18 @@
     backup: yes
     create: yes
 # yamllint enable rule:line-length
+# The key of Remi is imported first, so that the signature of the release
+# package is checked (the key URL has the major version of the OS, the old
+# URL without it gives a weak DSA key)
+- name: Accept Remi GPG key
+  ansible.builtin.rpm_key:
+    state: present
+    # yamllint disable-line rule:line-length
+    key: "https://rpms.remirepo.net/enterprise/{{ ansible_distribution_major_version }}/RPM-GPG-KEY-remi"
 - name: Set up Remi repository
   ansible.builtin.dnf:
     # yamllint disable-line rule:line-length
     name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
-    disable_gpg_check: yes
 - name: Accept Kolab GPG key
   tags:
     - kolab
@@ -90,7 +97,7 @@
     block: |
       [powerdns-auth-master]
       name=PowerDNS repository for PowerDNS Authoritative Server – master branch
-      baseurl=http://repo.powerdns.com/el/$basearch/$releasever/auth-master
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/auth-master
       gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
       gpgcheck=1
       enabled=1
@@ -99,7 +106,7 @@
 
       [powerdns-auth-master-debuginfo]
       name=PowerDNS repository for PowerDNS Authoritative Server – master branch debug symbols
-      baseurl=http://repo.powerdns.com/el/$basearch/$releasever/auth-master/debug
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/auth-master/debug
       gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
       gpgcheck=1
       enabled=0
@@ -108,7 +115,7 @@
 
       [powerdns-recursor-master]
       name=PowerDNS repository for PowerDNS recursor – master branch
-      baseurl=http://repo.powerdns.com/el/$basearch/$releasever/rec-master
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/rec-master
       gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
       gpgcheck=1
       enabled=1
@@ -117,7 +124,7 @@
 
       [powerdns-recursor-master-debuginfo]
       name=PowerDNS repository for PowerDNS recursor – master branch debug symbols
-      baseurl=http://repo.powerdns.com/el/$basearch/$releasever/rec-master/debug
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/rec-master/debug
       gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
       gpgcheck=1
       enabled=0
@@ -126,7 +133,7 @@
 
       [dnsdist-auth-master]
       name=PowerDNS repository for DNSDist – master branch
-      baseurl=http://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master
       gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
       gpgcheck=1
       enabled=1
@@ -135,7 +142,7 @@
 
       [dnsdist-auth-master-debuginfo]
       name=PowerDNS repository for DNSDist – master branch debug symbols
-      baseurl=http://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master/debug
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master/debug
       gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
       gpgcheck=1
       enabled=0
@@ -179,8 +186,8 @@
   ansible.builtin.command: dnf module enable go-toolset -y
   register: enable_go_toolset
   changed_when: "'Enabling module streams' in enable_go_toolset.stdout"
-# Read only, so it runs in check mode too. No task of this file reads the
-# result any more; it stays because other files were not searched for it.
+# Read only, so it runs in check mode too. The task that enables the COPR
+# repositories reads the result to see which repositories are missing.
 - name: Query DNF repo list
   tags:
     - ldap
@@ -195,7 +202,7 @@
 # that is missing, so a run of the command is a change.
 - name: Enable the COPR repositories
   # yamllint disable-line rule:line-length
-  when: "{{ ('copr:copr.fedorainfracloud.org:' ~ (item | split(' ') | first | replace('@', 'group_') | replace('/', ':'))) not in dnf_repolist.stdout }}" # noqa no-jinja-when this logic starts with a variable concatenation, no other way I found to do such
+  when: "('copr:copr.fedorainfracloud.org:' ~ (item | split(' ') | first | replace('@', 'group_') | replace('/', ':'))) not in dnf_repolist.stdout"
   ansible.builtin.command: "dnf copr enable -y {{ item }}"
   tags:
     - ldap
@@ -631,9 +638,4 @@
 #     dest: /usr/local/bin/
 #     remote_src: yes
 #     backup: yes
-- name: Reset the PHP DNF module
-  ansible.builtin.command: dnf module reset php -y
-  tags:
-    - always
-  register: reset_php_module
-  changed_when: "'Resetting modules' in reset_php_module.stdout"
+#   tags: ssl
