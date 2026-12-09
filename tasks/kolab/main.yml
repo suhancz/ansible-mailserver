@@ -93,14 +93,16 @@
   tags:
     - users
 
-# Kolab Patch for Multidomains
+# Kolab Patch for Multidomains. The scripts run as root, so the checkout is
+# pinned to a commit: the head of the Kolab16 branch of the mirror (the commit
+# of 2020-04-25). Move the pin on purpose, after reading the changes.
 - name: Kolab patch download
   ansible.builtin.git:
     # noqa yaml[line-length]
     # yamllint disable-line rule:line-length
     repo: https://github.com/suhancz/KolabScripts.git # I use my own mirror here so we're sure the upstream doesn't get lost
     dest: /usr/src/KolabScripts
-    version: Kolab16
+    version: 6915bccb49ec94a98a8f5b98fb7753a15db47167
     update: yes
 
 - name: Change kolab patch premissons
@@ -536,7 +538,16 @@
         group: kolab
         mode: u=rw,g=r,o=
         backup: true
-- name: Restart kolab
+# The Kolab services restart only when a task above notified the handler
+# (flush_handlers runs the pending handlers now, so the services run with the
+# new configuration before LDAP is configured). They used to restart on every
+# run. The services are still enabled and started.
+- name: Run the pending handlers
+  tags:
+    - kolab
+    - ldap
+  ansible.builtin.meta: flush_handlers
+- name: Enable and start the Kolab services
   tags:
     - kolab
     - ldap
@@ -544,7 +555,7 @@
     name: "{{ kolab_service }}"
     daemon_reload: yes
     enabled: yes
-    state: restarted
+    state: started
   loop:
     - kolabd
     - kolab-saslauthd
@@ -561,7 +572,28 @@
 - name: Enable SSSD with mkhomedir
   tags: ldap
   block:
+    # authselect prints the profile and the features of the current setup. The
+    # features are compared as a set, because their order in the output is the
+    # order of authselect. When the output has another form, or authselect has
+    # no profile yet, the select simply runs, as it did on every run before.
+    - name: Read the current authselect profile
+      ansible.builtin.command: authselect current --raw
+      register: authselect_current
+      changed_when: false
+      failed_when: false
+      check_mode: false
     - name: Run authselect
+      vars:
+        authselect_wanted_features:
+          - with-mkhomedir
+          - with-pamaccess
+          - with-sudo
+        authselect_current_words: "{{ authselect_current.stdout.split() }}"
+      when: >-
+        authselect_current.rc != 0 or
+        authselect_current_words | length == 0 or
+        authselect_current_words[0] != 'sssd' or
+        (authselect_current_words[1:] | sort) != authselect_wanted_features
       ansible.builtin.command: >-
         authselect select sssd with-mkhomedir with-sudo with-pamaccess --force
       register: authselect_result
@@ -569,12 +601,14 @@
       notify:
         - Restart sssd
         - Restart oddjobd
-    - name: Restart auth services
+    # The restart of the two services is the job of the handlers above; they
+    # restarted on every run before
+    - name: Enable and start the auth services
       ansible.builtin.systemd_service:
         name: "{{ auth_service_item }}"
         daemon_reload: yes
         enabled: yes
-        state: restarted
+        state: started
       loop:
         - sssd
         - oddjobd
