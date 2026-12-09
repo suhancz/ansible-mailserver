@@ -4,10 +4,11 @@
 # It creates an instance, runs the real task files tasks/ldap/schema.yml and
 # tasks/ldap/sudo_ssh.yml (through tests/sssd_integration.yml), adds three
 # users and checks what SSSD, sudo and sshd make of them, how the users and the
-# admin change passwords and that nobody changes a password without
-# authenticating. The sssd.conf of the test repeats the sudo and ssh options of
-# tasks/ldap/main.yml (that task also needs TLS and Kolab); the last checks
-# compare the option names. All passwords here are test data.
+# admin change passwords (directly in LDAP and through SSSD and PAM) and that
+# nobody changes a password without authenticating. The sssd.conf of the test
+# repeats the sudo and ssh options of tasks/ldap/main.yml (that task also needs
+# Kolab); the last checks compare the option names. All passwords here are test
+# data.
 set -u
 export ANSIBLE_ROLES_PATH=/roles
 export ANSIBLE_NOCOLOR=1
@@ -19,6 +20,7 @@ export DM_PASSWORD='Dm-test-password-1'
 admin_password='Admin-test-password-1'
 alice_password='Alice-test-password-1'
 alice_new_password='Alice-test-password-2'
+alice_pam_password='Alice-pam-Pw-3-9xZ!'
 bob_password='Bob-test-password-1'
 bob_reset_password='Bob-test-password-2'
 failures=0
@@ -104,6 +106,9 @@ bind_as() {
 	LDAPTLS_REQCERT=never ldapwhoami -x -H ldap://127.0.0.1 -ZZ \
 		-D "uid=$1,ou=people,${base}" -w "$2"
 }
+# su (login) or passwd (with a new password) through PAM: the user, the
+# current password and, to change it, the new password
+pam_passwd() { python3.12 "${repo}/tests/sssd_passwd.py" "$@"; }
 stored_hashed() {
 	local stored
 	stored="$(ldapsearch -x -LLL -H ldap://127.0.0.1 \
@@ -154,9 +159,9 @@ ssh_as() {
 step 'Install the packages'
 must dnf -y -q module enable 389-ds
 must dnf -y -q install 389-ds-base openldap-clients sssd sssd-ldap sssd-tools \
-	sudo openssh-server openssh-clients authselect git python3.12 \
-	python3.12-pip
-must python3.12 -m pip install --quiet --upgrade pip ansible-core
+	sudo openssh-server openssh-clients authselect git passwd util-linux \
+	python3.12 python3.12-pip
+must python3.12 -m pip install --quiet --upgrade pip ansible-core pexpect
 must ansible-galaxy collection install -r "${repo}/collections/requirements.yml"
 
 step 'Create the directory server instance'
@@ -205,6 +210,9 @@ done
 step 'Run tasks/ldap/sudo_ssh.yml of the role'
 must run_play ldap/sudo_ssh.yml rules-1
 
+# SSSD talks to the directory server over StartTLS (the self-signed
+# certificate is not checked), as the role does: the ACI for the passwords
+# needs a TLS connection, so SSSD cannot change a password without it
 step 'Configure SSSD with the options of the role'
 cat >/etc/sssd/sssd.conf <<EOF
 [sssd]
@@ -214,6 +222,7 @@ domains = LDAP
 [domain/LDAP]
 id_provider = ldap
 auth_provider = ldap
+chpass_provider = ldap
 sudo_provider = ldap
 ldap_uri = ldap://127.0.0.1
 ldap_search_base = ${base}
@@ -224,8 +233,8 @@ ldap_group_member = uniqueMember
 ldap_default_bind_dn = cn=Directory Manager
 ldap_default_authtok_type = password
 ldap_default_authtok = ${DM_PASSWORD}
+ldap_id_use_start_tls = True
 ldap_tls_reqcert = never
-ldap_auth_disable_tls_never_use_in_production = true
 enumerate = True
 entry_cache_timeout = 5
 EOF
@@ -291,7 +300,6 @@ check 'The key of alice still works after her password change' \
 
 step 'Check the password changes without authentication'
 modify_ldif alice userPassword 'Anonymous-3' >/tmp/anonymous_password.ldif
-sed -i '1a changetype: modify' /dev/null
 check 'An anonymous password change over StartTLS fails' \
 	must_fail anonymous_passwd alice 'Anonymous-1' -ZZ
 check 'An anonymous password change without TLS fails' \
@@ -317,6 +325,41 @@ for attempt in Anonymous-1 Anonymous-2 Anonymous-3 Anonymous-4 Anonymous-5 \
 	check "No user binds with the password ${attempt}" \
 		must_fail bind_as alice "${attempt}"
 done
+
+# su and passwd run as the user nobody (tests/sssd_passwd.py), so that PAM
+# asks for the password and pam_sss checks it with the directory server;
+# passwd changes the password through SSSD (chpass_provider = ldap)
+step 'Check the password changes through SSSD and PAM'
+must sss_cache -E
+check 'su accepts the password of alice through pam_sss' \
+	wait_for 10 pam_passwd alice "${alice_new_password}"
+check 'su refuses a wrong password' \
+	must_fail pam_passwd alice 'Wrong-password-1'
+check 'passwd refuses a wrong current password' \
+	must_fail pam_passwd alice 'Wrong-password-1' "${alice_pam_password}"
+check 'The password did not change after the wrong current password' \
+	bind_as alice "${alice_new_password}"
+check 'passwd refuses a weak new password' \
+	must_fail pam_passwd alice "${alice_new_password}" 123
+check 'The password did not change after the weak password' \
+	bind_as alice "${alice_new_password}"
+check 'Alice changes her password with passwd through SSSD' \
+	pam_passwd alice "${alice_new_password}" "${alice_pam_password}"
+check 'The directory server accepts the new password' \
+	bind_as alice "${alice_pam_password}"
+check 'The directory server refuses the old password' \
+	must_fail bind_as alice "${alice_new_password}"
+check 'The new password is stored as a hash' \
+	stored_hashed alice "${alice_pam_password}"
+check 'su accepts the new password' pam_passwd alice "${alice_pam_password}"
+check 'su refuses the old password' \
+	must_fail pam_passwd alice "${alice_new_password}"
+check 'The new password of alice does not log in as bob' \
+	must_fail pam_passwd bob "${alice_pam_password}"
+check 'Bob logs in with the password the admin set' \
+	pam_passwd bob "${bob_reset_password}"
+check 'The key of alice still works after the change through PAM' \
+	wait_for 10 ssh_as alice
 
 step 'Check that a second run changes nothing'
 run_play ldap/schema.yml schema-2
