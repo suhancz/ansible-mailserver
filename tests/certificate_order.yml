@@ -1,0 +1,134 @@
+---
+# Static tests of the order of the certificate tasks and scripts:
+# - tasks/security/ssl.yml installs the scripts and the configuration before it
+#   requests the main certificate, and applies the certificate to the services
+#   after it;
+# - tasks/ldap/main.yml puts the certificate into the directory server as its
+#   last task, after the sudo rules and the CA choice of the clients;
+# - tasks/ldap/certificate.yml looks, reads and compares before it runs the
+#   script;
+# - files/systemd/certificate-reload.sh backs up, stops, imports, restores on
+#   failure and starts the directory server in this order, and handles the
+#   other services after it;
+# - no lego command asks for OCSP Must-Staple (Let's Encrypt rejects it).
+# The tests read the files; nothing runs, so they show the text and the order,
+# not that lego, dsctl or systemd do what the files say.
+- name: Order of the certificate tasks and scripts
+  hosts: localhost
+  gather_facts: false
+  vars:
+    root_dir: "{{ playbook_dir }}/.."
+    ssl: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/security/ssl.yml') }}"
+    ldap_main: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/ldap/main.yml') }}"
+    certificate_tasks: >-
+      {{ lookup('ansible.builtin.file', root_dir ~ '/tasks/ldap/certificate.yml') }}
+    reload_script: >-
+      {{ lookup('ansible.builtin.file', root_dir ~ '/files/systemd/certificate-reload.sh') }}
+    renewal_script: >-
+      {{ lookup('ansible.builtin.file', root_dir ~ '/files/systemd/certificate-renewal.sh') }}
+    issue_script: >-
+      {{ lookup('ansible.builtin.file', root_dir ~ '/files/systemd/certificate-issue.sh') }}
+    renewal_conf: >-
+      {{ lookup('ansible.builtin.file', root_dir ~ '/templates/systemd/certificate-renewal.conf.j2') }}
+  tasks:
+    - name: The files that the checks read are valid
+      ansible.builtin.assert:
+        that:
+          - "(ssl | from_yaml) | length > 20"
+          - "(ldap_main | from_yaml) | length > 10"
+          - "(certificate_tasks | from_yaml) | length == 4"
+        quiet: true
+    - name: No lego command asks for OCSP Must-Staple
+      ansible.builtin.assert:
+        that:
+          - "chr_quote ~ '--must-staple' ~ chr_quote not in ssl"
+          - "'--must-staple' not in renewal_script"
+          - "'--must-staple' not in issue_script"
+          - "'--must-staple' not in certificate_tasks"
+          - "'--pem' in renewal_script"
+          - "'--pem' in issue_script"
+        quiet: true
+      vars:
+        chr_quote: "'"
+    - name: ssl.yml installs scripts and configuration before it requests the certificate
+      ansible.builtin.assert:
+        that:
+          - "ssl.index('src: certificate-reload.sh') < ssl.index('name: Install the configuration of the certificate renewal')"
+          - "ssl.index('dest: certificate-reload') < ssl.index('name: Generate LetsEncrypt certificates')"
+          - "ssl.index('name: Install the configuration of the certificate renewal') < ssl.index('name: Generate LetsEncrypt certificates')"
+          - "ssl.index('name: Define the environment of lego') < ssl.index('name: Generate LetsEncrypt certificates')"
+          - "ssl.index('name: Decide whether the main certificate must be requested') < ssl.index('name: Generate LetsEncrypt certificates')"
+        quiet: true
+    - name: ssl.yml applies the certificate to the services right after it is requested
+      ansible.builtin.assert:
+        that:
+          - "ssl.index('name: Generate LetsEncrypt certificates') < ssl.index('name: Apply the new main certificate to the services')"
+          - "ssl.index('name: Apply the new main certificate to the services') < ssl.index('name: Count the certificates that were issued')"
+          - >-
+            (ssl | from_yaml | selectattr('name', 'equalto',
+            'Apply the new main certificate to the services') | first)
+            ['ansible.builtin.command'] == '/usr/local/sbin/certificate-reload'
+          - >-
+            (ssl | from_yaml | selectattr('name', 'equalto',
+            'Apply the new main certificate to the services') | first)
+            .when is search('main_certificate_needed')
+        quiet: true
+    - name: The directory server gets the certificate last in the LDAP tasks
+      ansible.builtin.assert:
+        that:
+          - "(ldap_main | from_yaml)[-1]['ansible.builtin.import_tasks'] == 'ldap/certificate.yml'"
+          - "ldap_main.index('ldap/tls_clients.yml') < ldap_main.index('ldap/certificate.yml')"
+          - "ldap_main.index('ldap/sudo_ssh.yml') < ldap_main.index('ldap/certificate.yml')"
+          - "ldap_main.index('name: Configure sssd') < ldap_main.index('ldap/certificate.yml')"
+          - "ldap_main.count('ldap/certificate.yml') == 1"
+        quiet: true
+    - name: certificate.yml looks, reads and compares before it runs the script
+      ansible.builtin.assert:
+        that:
+          - >-
+            (certificate_tasks | from_yaml) | map(attribute='name') | list
+            == ['Look for the main certificate', 'Read the main certificate',
+            'Read the certificate that the directory server serves',
+            'Put the main certificate into the directory server']
+          - "(certificate_tasks | from_yaml)[2].failed_when == false"
+          - "(certificate_tasks | from_yaml)[3]['ansible.builtin.command'] == '/usr/local/sbin/certificate-reload'"
+          - "(certificate_tasks | from_yaml)[3].when | length == 2"
+          - "'serial_number' in (certificate_tasks | from_yaml)[3].when[1]"
+          - "'stat.exists' in (certificate_tasks | from_yaml)[3].when[0]"
+          - "(certificate_tasks | from_yaml)[1].when is search('stat.exists')"
+          - "(certificate_tasks | from_yaml)[2].when is search('stat.exists')"
+        quiet: true
+    - name: The reload script handles the directory server in a safe order
+      ansible.builtin.assert:
+        that:
+          - "reload_script.index('if ! backup_nss') < reload_script.index('systemctl stop')"
+          - "reload_script.index('systemctl stop') < reload_script.index('if ! import_directory_certificate')"
+          - "reload_script.index('if ! import_directory_certificate') < reload_script.index('${backup}/.')"
+          - "reload_script.index('${backup}/.') < reload_script.index('systemctl start')"
+          - "reload_script.index('remove-cert Server-Cert') < reload_script.index('import-ca')"
+          - "reload_script.index('import-ca') < reload_script.index('import-server-key-cert')"
+          - "reload_script.index('openssl x509') < reload_script.index('systemctl stop')"
+          - "reload_script.count('systemctl stop') == 1"
+          - "reload_script.count('systemctl start') == 1"
+        quiet: true
+    - name: The reload script handles the other services after the directory server
+      ansible.builtin.assert:
+        that:
+          - "reload_script.index('update_directory_server || failed=1') < reload_script.index('for unit in')"
+          - "'httpd postfix cyrus-imapd kolabd' in reload_script"
+          - "'cyrus-imap ' not in reload_script"
+          - "'try-reload-or-restart' in reload_script"
+          - "reload_script.rstrip().endswith('exit \"${failed}\"')"
+        quiet: true
+    - name: The configuration gives the script what it reads and the hook is the script
+      ansible.builtin.assert:
+        that:
+          - "'directory_instance=' in renewal_conf"
+          - "'renewal_main_name=' in renewal_conf"
+          - "'directory_instance' in reload_script"
+          - "'renewal_main_name' in reload_script"
+          - "'/usr/local/sbin/certificate-reload' in renewal_conf"
+          - "'systemctl reload' not in renewal_conf"
+          - "renewal_conf.index('directory_instance=') < renewal_conf.index('renewal_certificates=(')"
+          - "renewal_conf.index('renewal_main_name=') < renewal_conf.index('renewal_certificates=(')"
+        quiet: true

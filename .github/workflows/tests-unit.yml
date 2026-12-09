@@ -189,6 +189,14 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/ldap_sudo_ssh.yml
+          - name: certificate-order
+            title: Order of the certificate tasks and scripts
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/certificate_order.yml
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
