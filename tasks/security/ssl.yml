@@ -108,27 +108,24 @@
 #   with_dict: "{{ letsencrypt_challenge.challenge_data }}"
 #   when: letsencrypt_challenge.challenge_data is defined and public_dns == "yes"
 # yamllint enable rule:line-length
-- name: Ensure LEGO environment variables for root
+# lego gets its settings from lego_environment (deploy run) and from
+# /etc/letsencrypt/lego.env (systemd services), never from a login profile.
+# Earlier versions wrote them to the profile of root, and the API key was
+# visible in the task output; this removes those lines.
+- name: Remove the LEGO environment variables from the profile of root
+  no_log: true
   ansible.builtin.lineinfile:
     # ansible_env has no HOME in a container
     path: >-
       {{ '/root' if (mailserver_container | default(false) | bool)
       else ansible_env.HOME }}/.profile
-    regexp: "{{ item.key }}"
-    line: "{{ item.key }}={{ item.value }}"
-    insertafter: EOF
-    create: true
-    backup: yes
-    owner: root
-    group: root
-    mode: u=rw,go=
+    regexp: "^{{ item }}="
+    state: absent
+    backup: no
   loop:
-    - key: "EXEC_PROPAGATION_TIMEOUT"
-      value: "4242"
-    - key: "PDNS_API_URL"
-      value: http://127.0.0.1:8081/
-    - key: "PDNS_API_KEY"
-      value: "{{ powerdns_api_key }}"
+    - EXEC_PROPAGATION_TIMEOUT
+    - PDNS_API_URL
+    - PDNS_API_KEY
 # lego asks the DNS services of this server (the PowerDNS API and DNSDist), so
 # they must be up and configured before it runs
 - name: Wait until the DNS services are up and configured
