@@ -7,8 +7,9 @@
 # - The admin gets the access of the Directory Manager through ACIs on the
 #   suffix: over TLS, and from the host itself (the Kolab tasks use
 #   ldap://127.0.0.1). The Directory Manager account itself stays as it is.
-# - Users may write their own sshPublicKey over TLS. The users have the
-#   ldapPublicKey object class (tasks/kolab/add_kolab_user.yml).
+# - Users may write their own sshPublicKey and their own userPassword over
+#   TLS. The users have the ldapPublicKey object class
+#   (tasks/kolab/add_kolab_user.yml).
 - name: Prepare the LDIF files of the sudo rules, the ACIs and the SSH keys
   ansible.builtin.template:
     src: "ldap/{{ ldif_item }}.j2"
@@ -21,6 +22,7 @@
     - sudo_rules.ldif
     - admin_full_access.ldif
     - ssh_key_access.ldif
+    - user_password_access.ldif
   loop_control:
     loop_var: ldif_item
 - name: Add the sudo rules and the ACIs to LDAP
@@ -32,6 +34,7 @@
     - sudo_rules.ldif
     - admin_full_access.ldif
     - ssh_key_access.ldif
+    - user_password_access.ldif
   loop_control:
     loop_var: ldif_item
 # sshd asks SSSD for the keys of the user; the keys in ~/.ssh/authorized_keys

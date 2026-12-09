@@ -97,11 +97,16 @@
     ssh_ldif: >-
       {{ lookup('ansible.builtin.template', template_dir ~
       '/ssh_key_access.ldif.j2') }}
+    password_ldif: >-
+      {{ lookup('ansible.builtin.template', template_dir ~
+      '/user_password_access.ldif.j2') }}
     sudo_lines: "{{ sudo_ldif.splitlines() }}"
     admin_acis: >-
       {{ admin_ldif.splitlines() | select('match', '^aci: ') | list }}
     ssh_acis: >-
       {{ ssh_ldif.splitlines() | select('match', '^aci: ') | list }}
+    password_acis: >-
+      {{ password_ldif.splitlines() | select('match', '^aci: ') | list }}
   tasks:
     - name: The sudo rule of the admin
       ansible.builtin.assert:
@@ -125,7 +130,7 @@
           - "'version 3.0' in item"
           - "item is search('allow [(](all|write)[)]')"
         quiet: true
-      loop: "{{ admin_acis + ssh_acis }}"
+      loop: "{{ admin_acis + ssh_acis + password_acis }}"
     - name: The admin gets full access over TLS and from the host
       ansible.builtin.assert:
         that:
@@ -153,6 +158,19 @@
         quiet: true
       vars:
         chr_quote: "'"
+    - name: The users may write only their own password over TLS
+      ansible.builtin.assert:
+        that:
+          - "password_acis | length == 1"
+          - "password_ldif.count('changetype: modify') == 1"
+          - "password_acis[0] is search('targetattr = .userPassword.')"
+          - "not (password_acis[0] is search('targetattr = .[*].'))"
+          - "'sshPublicKey' not in password_ldif"
+          - "password_acis[0] is search('allow [(]write[)]')"
+          - "password_acis[0] is search('userdn = .ldap:///self.')"
+          - "password_acis[0] is search('authmethod = .ssl.')"
+          - "('dn: ' ~ base_dn) in password_ldif.splitlines()"
+        quiet: true
 
 - name: The task files of the LDAP setup
   hosts: localhost
@@ -173,6 +191,7 @@
       - sudo_rules.ldif
       - admin_full_access.ldif
       - ssh_key_access.ldif
+      - user_password_access.ldif
   tasks:
     - name: The new and changed task files are valid YAML lists
       ansible.builtin.assert:
