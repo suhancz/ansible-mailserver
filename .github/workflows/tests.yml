@@ -10,8 +10,8 @@ name: Tests
 #   the rest of the role (not blocking yet)
 # - tests-pdns-recursor.yml: the DNS service of the role in a container, with
 #   the recursor checked alone (not blocking yet)
-# - tests-sssd.yml: SSSD, sudo rules and SSH keys against a real directory
-#   server (not blocking yet)
+# - tests-sssd.yml: SSSD, sudo rules, SSH keys and password changes against a
+#   real directory server (blocking)
 # - tests-vpn.yml: the VPN routing in network namespaces on the runner (not
 #   blocking yet)
 # - tests-container.yml: the deployment in a container with Pebble as the ACME
@@ -80,10 +80,10 @@ jobs:
     uses: ./.github/workflows/tests-pdns-recursor.yml
 
   sssd:
-    name: SSSD integration test (not blocking yet)
+    name: SSSD integration test
     # Starts at once, in parallel with the other jobs. The report job waits
-    # for it, so its masked log is published with the others; its result does
-    # not count in the result of all tests (not blocking yet).
+    # for it, so its masked log is published with the others; its result counts
+    # in the result of all tests (blocking).
     uses: ./.github/workflows/tests-sssd.yml
 
   vpn-routing:
@@ -104,8 +104,9 @@ jobs:
     name: Publish the logs on the ci-results branch
     # Does not wait for the container job. It waits for the ssh job, the ACME
     # job, the recursor job, the SSSD job and the VPN job, which are short, so
-    # that their logs are published too; their results do not count in the
-    # result of all tests (not blocking yet, their logs say what happened).
+    # that their logs are published too; the results of the ssh, ACME, recursor
+    # and VPN jobs do not count in the result of all tests (not blocking yet,
+    # their logs say what happened). The result of the SSSD job counts.
     needs:
       - tests
       - systemd
@@ -126,7 +127,8 @@ jobs:
     with:
       test_result: >-
         ${{ (needs.tests.result == 'success' &&
-        needs.systemd.result == 'success') && 'success' || 'failure' }}
+        needs.systemd.result == 'success' &&
+        needs.sssd.result == 'success') && 'success' || 'failure' }}
 
   report-container:
     name: Publish the container log on the ci-results branch
