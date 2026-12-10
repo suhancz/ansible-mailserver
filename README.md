@@ -136,6 +136,12 @@ With `mariadb_ldap_users: []` nothing of this is set up.
 
 **SELinux risk.** With SELinux enforcing, the PAM plugin runs inside `mysqld`, whose SELinux domain (`mysqld_t`) is not allowed everything that PAM and SSSD need, for example opening the audit socket (the error is `PAM audit_open() failed: Permission denied`). The role does not ship a policy for this and it was not tested on a real server yet. The deployment does not fail because of it, only the LDAP login to MariaDB can fail, while `root` and the applications keep working. After the first deployment on bare metal, check the login and, if it fails, add a local SELinux policy module for `mysqld_t` from the audit log of that server: the steps are in the GitHub issue "MariaDB LDAP login: add the SELinux policy after a bare metal deployment". Do not switch SELinux off for this.
 
+## PowerAdmin
+
+With `public_dns: yes` the role installs the latest PowerAdmin 4 (or `poweradmin_version`) on PHP 8.3 from Remi, beside the system PHP that Kolab uses. PowerAdmin 4 has its own database (`poweradmin`) and changes the zones through the PowerDNS API. The web interface is behind the LDAP login of Apache.
+
+**Upgrade from PowerAdmin 3: the users are lost.** When the role finds a PowerAdmin 3 installation (`inc/config.inc.php` and no `config/settings.php`), it removes the PowerAdmin 3 files and installs PowerAdmin 4 from scratch. The users of PowerAdmin 3 are not carried over, because the old password hashes cannot be used in the new setup. Only the `admin` user is created, with the password of the administrator from `users`. Users that were made by hand, and the DynDNS accounts that older versions of the role added to PowerAdmin (the DynDNS endpoint does not use PowerAdmin any more), have to be created again if they are still needed. The DNS zones and records are not touched: they stay in the PowerDNS database (`powerdnsdb`), and so do the old PowerAdmin 3 tables. The role does not make a backup of the PowerAdmin 3 files, so copy `/var/www/poweradmin` before the first deployment if you want to keep them.
+
 ## Container
 
 The whole deployment also runs in a container: the [Dockerfile](Dockerfile) builds an image with systemd and this role, and the role configures the container when it starts. How to deploy it and which directories to keep on persistent storage is explained in [Running the mail server in a container](docs/container.md). A [compose example](docker-compose.yml) is included.
