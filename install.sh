@@ -209,35 +209,55 @@ resolve_script_dir() {
 }
 script_dir="$(resolve_script_dir "${BASH_SOURCE[0]:-$0}")"
 
+# The packages of the machine that runs Ansible are in the role, in the lists
+# that tasks/os installs on the target as well: DNF packages in
+# files/dnf/controller.txt and Python packages in
+# files/python/requirements-controller.txt. The entries of a list are the
+# lines that start with a letter or a digit (the others are comments).
+list_entries() {
+	[ -f "$1" ] || die "$1 does not exist"
+	grep -E '^[A-Za-z0-9]' "$1"
+}
+
+# The directory of the role is the argument; it has the lists
 install_tooling() {
-	dnf -y install python3.12 python3.12-pip git tar bzip2 findutils
-	python3.12 -m pip install --no-cache-dir --upgrade ansible-core Unidecode
+	list_entries "$1/files/dnf/controller.txt" | xargs dnf -y install
+	python3.12 -m pip install --no-cache-dir --upgrade \
+		-r "$1/files/python/requirements-controller.txt"
 }
 
 install_collections() {
 	ansible-galaxy collection install -r "$1" -p "$2"
 }
 
-# Remote mode: the target needs the Python that runs the modules, and the
-# Python package that the role uses to convert the user names
+# Remote mode: the target gets the same packages as the machine that runs
+# Ansible. The names of the DNF packages are checked before they become part
+# of the text that runs on the target; the Python requirements go over the
+# connection as input of pip.
 bootstrap_target() {
 	local sudo_cmd=""
 	local ssh_args=(-p "${port}" -o BatchMode=yes)
+	local packages
+	local valid='^[A-Za-z0-9._+ -]+$'
 	if [ -n "${key}" ]; then
 		ssh_args+=(-i "${key}")
 	fi
 	if [ "${become}" = true ]; then
 		sudo_cmd='sudo -n '
 	fi
-	# The command is put together on this machine on purpose: sudo_cmd is
-	# known here and is part of the text that runs on the target
+	packages="$(list_entries "$1/files/dnf/controller.txt" | tr '\n' ' ')"
+	[[ "${packages}" =~ ${valid} ]] || die 'bad entry in files/dnf/controller.txt'
+	# The command is put together on this machine on purpose: sudo_cmd and
+	# packages are known here and are part of the text that runs on the target
 	# shellcheck disable=SC2029
-	ssh "${ssh_args[@]}" "${user}@${host}" \
-		"${sudo_cmd}dnf -y install python3.12 python3.12-pip tar bzip2 findutils && ${sudo_cmd}python3.12 -m pip install --no-cache-dir --upgrade Unidecode"
+	ssh "${ssh_args[@]}" "${user}@${host}" "${sudo_cmd}dnf -y install ${packages}"
+	list_entries "$1/files/python/requirements-controller.txt" |
+		ssh "${ssh_args[@]}" "${user}@${host}" \
+			"${sudo_cmd}python3.12 -m pip install --no-cache-dir --upgrade -r /dev/stdin"
 }
 
 if [ "${tooling_only}" = true ]; then
-	install_tooling
+	install_tooling "${script_dir}"
 	install_collections "${script_dir}/collections/requirements.yml" \
 		/usr/share/ansible/collections
 	dnf clean all
@@ -252,18 +272,15 @@ fi
 work="$(mktemp -d "${work_base}/mailserver-install.XXXXXX")"
 trap 'rm -rf "${work}"' EXIT
 
-if [ "${skip_tooling}" != true ]; then
-	if [ "${remote}" = true ]; then
-		bootstrap_target
-	else
-		install_tooling
-	fi
-fi
-
-# The role: the checkout this script is in, or a clone of the repository
+# The role: the checkout this script is in, or a clone of the repository. It
+# comes first, because the lists of the packages are in it; on the server
+# itself git is installed here when the clone needs it.
 if [ -f "${script_dir}/install.sh" ] && [ -f "${script_dir}/tasks/main.yml" ]; then
 	role_src="${script_dir}"
 else
+	if [ "${remote}" != true ]; then
+		command -v git >/dev/null || dnf -y install git
+	fi
 	command -v git >/dev/null || die 'git not found: needed to clone the role'
 	git clone --depth 1 ${ref:+--branch "${ref}"} "${repo}" "${work}/role"
 	role_src="${work}/role"
@@ -273,11 +290,13 @@ ln -s "${role_src}" "${work}/roles/ansible_mailserver"
 
 if [ "${skip_tooling}" != true ]; then
 	if [ "${remote}" = true ]; then
+		bootstrap_target "${role_src}"
 		# Private to this run: the collections of this machine stay as they are
 		install_collections "${role_src}/collections/requirements.yml" \
 			"${work}/collections"
 		export ANSIBLE_COLLECTIONS_PATH="${work}/collections"
 	else
+		install_tooling "${role_src}"
 		install_collections "${role_src}/collections/requirements.yml" \
 			/usr/share/ansible/collections
 	fi
