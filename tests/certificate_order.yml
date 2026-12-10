@@ -81,7 +81,7 @@
           - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/schema.yml')"
           - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/tls_clients.yml')"
           - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('name: Configure sssd')"
-          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/run_ldap_tool.yml')"
+          - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('name: Add Kolab users')"
           - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/sudo_ssh.yml')"
           - "ldap_main.index('ldap/certificate.yml') < ldap_main.index('ldap/postfix.yml')"
           - "ldap_main.index('ldap/tls_clients.yml') < ldap_main.index('ldap/postfix.yml')"
@@ -123,7 +123,7 @@
           - "'httpd postfix cyrus-imapd kolabd' in reload_script"
           - "'cyrus-imap ' not in reload_script"
           - "'try-reload-or-restart' in reload_script"
-          - "reload_script.rstrip().endswith('exit \"${failed}\"')"
+          - 'reload_script.rstrip().endswith(''exit "${failed}"'')'
         quiet: true
     - name: The configuration gives the script what it reads and the hook is the script
       ansible.builtin.assert:
