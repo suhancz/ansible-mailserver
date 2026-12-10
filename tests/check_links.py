@@ -6,7 +6,7 @@ import re
 import sys
 from urllib.parse import unquote
 
-SKIP_DIRS = {".git", "node_modules"}
+SKIP_DIRS = {".git", ".ansible", "node_modules"}
 LINK = re.compile(r"\[[^\]]*\]\(<?([^)\s>]+)>?(?:\s+\"[^\"]*\")?\)")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 HEADING = re.compile(r"^ {0,3}#{1,6}\s+(.*?)\s*$")

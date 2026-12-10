@@ -126,7 +126,13 @@
     - wireguard
     - kolab
     - dyndns
-  ansible.builtin.include_tasks: wireguard/generate_wireguard_keys.yml
+  ansible.builtin.include_tasks:
+    file: wireguard/generate_wireguard_keys.yml
+    apply:
+      tags:
+        - wireguard
+        - kolab
+        - dyndns
   vars:
     wg_name: "server"
     wg_privatekey: "{{ wg_server.privatekey | default('') }}"
@@ -134,7 +140,11 @@
     wg_owner: root
     wg_cidr: "{{ wg_server_ipv4 ~ ', ' ~ wg_server_ipv6 }}"
 - name: Define read client values
-  ansible.builtin.include_tasks: wireguard/define_vpn_clients.yml
+  ansible.builtin.include_tasks:
+    file: wireguard/define_vpn_clients.yml
+    apply:
+      tags:
+        - users
   vars:
     current_ipv4: "{{ wg_v4_prefix ~ '.' ~ next_ip_segment }}"
     current_ipv6: "{{ wg_v6_prefix ~ next_ip_segment }}"
@@ -153,7 +163,13 @@
     - wireguard
     - kolab
     - dyndns
-  ansible.builtin.include_tasks: wireguard/generate_wireguard_keys.yml
+  ansible.builtin.include_tasks:
+    file: wireguard/generate_wireguard_keys.yml
+    apply:
+      tags:
+        - wireguard
+        - kolab
+        - dyndns
   vars:
     wg_name: "{{ item.name }}"
     wg_privatekey: "{{ item.privatekey | default('') }}"

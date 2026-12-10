@@ -6,7 +6,7 @@ The tags decide what ansible-playbook --tags runs, so the tests pin them:
 - every tag is a lower case word;
 - tasks/main.yml gives every import the tags that the role documents, and only
   the first task (Gather facts) has no tags; the tags of all its tasks are the
-  26 that the role knows;
+  29 that the role knows;
 - a dynamic include of tasks/main.yml with tags has the same tags in apply:,
   because the tags of an include_tasks reach only the include itself, not the
   tasks of the included file;
@@ -62,7 +62,12 @@ EXPECTED_MAIN_TAGS = {
     "misc/mongodb.yml": {"mongodb"},
     "httpd/webdav.yml": {"webdav"},
     "mariadb/ldap_login.yml": {"mariadb", "ldap", "users"},
-    "wireguard/main.yml": {"wireguard", "dyndns", "poweradmin"},
+    "wireguard/main.yml": {
+        "wireguard",
+        "dyndns",
+        "poweradmin",
+        "postfixadmin",
+    },
     "httpd/force_https.yml": {
         "httpd",
         "ssl",
@@ -72,9 +77,11 @@ EXPECTED_MAIN_TAGS = {
         "wireguard",
         "webdav",
     },
+    "dns/poweradmin_check.yml": {"httpd", "dyndns", "poweradmin"},
     "backups/main.yml": {"backup"},
     "security/fail2ban.yml": {"fail2ban", "security"},
-    "backups/restore.yml": {"always"},
+    "backups/restore.yml": {"always", "restore"},
+    "security/aide_update.yml": {"aide"},
     "mail/imapsync_first_run.yml": {"imapsync", "users", "mail"},
 }
 MAIN_TAGS = {
@@ -104,6 +111,9 @@ MAIN_TAGS = {
     "backup",
     "fail2ban",
     "ldap",
+    "aide",
+    "postfixadmin",
+    "restore",
 }
 
 

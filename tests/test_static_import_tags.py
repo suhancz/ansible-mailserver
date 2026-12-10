@@ -185,7 +185,7 @@ class AnsibleTagInheritanceTest(unittest.TestCase):
         pattern = re.compile(r"^\s+(.+?)\s+TAGS: \[(.*)\]\s*$")
         for line in self.ansible("--list-tasks", "--tags", tag).splitlines():
             match = pattern.match(line)
-            if match:
+            if match and not match.group(1).startswith("play #"):
                 tasks[match.group(1)] = {
                     item.strip() for item in match.group(2).split(",")
                 }

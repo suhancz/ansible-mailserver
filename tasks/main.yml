@@ -163,6 +163,7 @@
     - wireguard
     - dyndns
     - poweradmin
+    - postfixadmin
 # All web configs exist now; force HTTP to HTTPS only if HTTPS works
 - name: Force the redirects to HTTPS once HTTPS is confirmed
   ansible.builtin.import_tasks: httpd/force_https.yml
@@ -191,7 +192,9 @@
     - security
 - name: Restore the backups made before the deploy
   ansible.builtin.import_tasks: backups/restore.yml
-  tags: always
+  tags:
+    - always
+    - restore
 # The baseline of AIDE is refreshed after everything above has changed the
 # files that it watches (the check of the database is in os/main.yml)
 - name: Update the AIDE database
