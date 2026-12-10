@@ -99,6 +99,11 @@ if ($generic && $hostname !== $zone
 }
 
 $myip = trim((string) ($_GET['myip'] ?? ''));
+// The client script of PowerAdmin sends the IPv6 address as myip6 and no myip
+$myip6 = trim((string) ($_GET['myip6'] ?? ''));
+if ($myip6 !== '') {
+    $myip = $myip === '' ? $myip6 : $myip . ',' . $myip6;
+}
 if ($myip === '' || strtolower($myip) === 'auto') {
     $myip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
 }

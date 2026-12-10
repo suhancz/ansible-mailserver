@@ -306,19 +306,57 @@
     backup: true
   vars:
     dyndns_item: dyndns
+# The Python client is the one of PowerAdmin (addons/dynamic_dns_client.py), at
+# the commit dyndns_client_ref: the script of the release v4.4.3 sets its
+# values from the command line even when none is given, so it cannot run
+# without arguments. Change the commit to a release tag once a release has the
+# DEFAULTS of the script. The copy is kept per commit and downloaded once;
+# the dyndns_client filter (filter_plugins/dyndns_client.py) puts in the
+# values of this server and fails if the layout of the script changed.
+- name: Download the DynDNS client of PowerAdmin
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  ansible.builtin.get_url:
+    url: >-
+      https://raw.githubusercontent.com/poweradmin/poweradmin/{{
+      dyndns_client_ref }}/addons/dynamic_dns_client.py
+    dest: >-
+      {{ wireguard.config_dir }}/dynamic_dns_client-{{
+      dyndns_client_ref[:12] }}.py
+    owner: root
+    group: root
+    mode: u=rw,go=r
+- name: Read the DynDNS client of PowerAdmin
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  ansible.builtin.slurp:
+    src: >-
+      {{ wireguard.config_dir }}/dynamic_dns_client-{{
+      dyndns_client_ref[:12] }}.py
+  register: dyndns_client_upstream
 - name: Generate generic Python DynDNS clients
   tags:
     - dyndns
     - poweradmin
-  ansible.builtin.template:
-    src: dyndns/dynamic_dns_client.py.j2
+  ansible.builtin.copy:
+    content: >-
+      {{ dyndns_client_upstream.content | b64decode | dyndns_client(
+      login='dyndns',
+      password=(users | selectattr('name', 'equalto', mailserver_admin_user)
+      | map(attribute='password') | first),
+      url='https://dyndns.' ~ mailserver_domain,
+      lookup_url='https://clientip.' ~ mailserver_domain,
+      generic_suffix='.dyndns.' ~ mailserver_domain) }}
     dest: "{{ wireguard.config_dir }}/clients/generic/dynamic_dns_client.py"
     owner: "{{ mailserver_admin_user }}"
     group: "{{ mailserver_admin_user }}"
     mode: u=rwX
     backup: true
-  vars:
-    dyndns_item: dyndns
+  no_log: true
 - name: Generate user-specific BASH DynDNS clients
   tags:
     - dyndns
@@ -344,8 +382,20 @@
     - poweradmin
     - users
   when: dyndns_item != "server"
-  ansible.builtin.template:
-    src: dyndns/dynamic_dns_client.py.j2
+  vars:
+    dyndns_owner: "{{ wg_configs[dyndns_item]['owner'] | default('') }}"
+  ansible.builtin.copy:
+    content: >-
+      {{ dyndns_client_upstream.content | b64decode | dyndns_client(
+      login=(dyndns_owner or 'dyndns'),
+      password=(users | selectattr('name', 'equalto', (dyndns_owner or
+      mailserver_admin_user)) | map(attribute='password') | first),
+      url='https://dyndns.' ~ mailserver_domain,
+      lookup_url='https://clientip.' ~ mailserver_domain,
+      hostname=((dyndns_item ~ '.' ~ dyndns_owner ~ '.dyndns.' ~
+      mailserver_domain) if dyndns_owner else none),
+      generic_suffix=(none if dyndns_owner else '.dyndns.' ~
+      mailserver_domain)) }}
     dest: >-
       {{ wireguard.config_dir }}/clients/{{ dyndns_item }}/dynamic_dns_client.py
     owner: >-
@@ -354,6 +404,7 @@
       {{ wg_configs[dyndns_item]['owner'] | default(mailserver_admin_user) }}
     mode: u=rwX
     backup: true
+  no_log: true
   loop: "{{ ['dyndns'] + (wg_configs.keys() | list) }}"
   loop_control:
     loop_var: dyndns_item

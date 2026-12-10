@@ -219,9 +219,9 @@
         shell_client: >-
           {{ lookup('ansible.builtin.template', role_dir ~
           '/templates/dyndns/dynamic_dns_client.sh.j2') }}
-        python_client: >-
-          {{ lookup('ansible.builtin.template', role_dir ~
-          '/templates/dyndns/dynamic_dns_client.py.j2') }}
+        dyndns_tasks: >-
+          {{ lookup('ansible.builtin.file', role_dir ~
+          '/tasks/dns/dyndns.yml') }}
       ansible.builtin.assert:
         that:
           - >-
@@ -232,10 +232,10 @@
           - >-
             dyndns_names[0] == dyndns_item ~ '.bob.dyndns.' ~ mailserver_domain
           - >-
-            ('dyndns = ' ~ (dyndns_names[0] | to_json)) in
-            python_client.splitlines()
+            dyndns_tasks is search("hostname=\\(\\(dyndns_item ~ '[.]' ~
+            dyndns_owner ~ '[.]dyndns[.]' ~\\s+mailserver_domain\\)")
+          - "'dynamic_dns_client.py.j2' not in dyndns_tasks"
           - "'/bin/hostname' not in shell_client"
-          - "'socket.gethostname()' not in python_client"
         quiet: true
     - name: Check the configuration of the renewal
       vars:
