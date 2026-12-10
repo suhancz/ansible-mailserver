@@ -4,6 +4,7 @@
   vars:
     mailserver_firewall_port: "{{ item }}"
   loop:
+    - ftp
     - 989-990/tcp
     - 40000-50000/tcp
 # FTP logins go through PAM and SSSD to LDAP, like the web logins of WebDAV
@@ -60,7 +61,7 @@
     - { key: "ssl_sslv2", value: "NO" }
     - { key: "ssl_sslv3", value: "NO" }
     - key: "rsa_cert_file"
-      value: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem"
+      value: "/etc/letsencrypt/live/{{ mailserver_domain }}/fullchain.pem"
     - key: "rsa_private_key_file"
       value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
     - { key: "allow_anon_ssl", value: "NO" }
@@ -70,7 +71,7 @@
     - { key: "ssl_ciphers", value: "HIGH" }
     - { key: "pasv_min_port", value: "40000" }
     - { key: "pasv_max_port", value: "50000" }
-    - { key: "debug_ssl", value: "YES" }
+    - { key: "debug_ssl", value: "NO" }
     - { key: "syslog_enable", value: "YES" }
     - { key: "dual_log_enable", value: "YES" }
   notify: Restart vsftpd
