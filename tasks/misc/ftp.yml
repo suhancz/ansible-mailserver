@@ -21,7 +21,7 @@
 - name: Install the nftables rules of the FTP passive ports
   when: not (mailserver_container | default(false) | bool)
   ansible.builtin.template:
-    src: systemd/ftp-passive-firewall.nft.j2
+    src: nftables/ftp_passive.nft.j2
     dest: /etc/nftables/ftp_passive.nft
     owner: root
     group: root

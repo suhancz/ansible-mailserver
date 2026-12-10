@@ -1,0 +1,11 @@
+# Only vsftpd.service may receive on the passive ports of the FTP server
+# (tasks/misc/ftp.yml). firewalld opens the range; this table can only narrow
+# it: a packet for the range that does not belong to a socket of the unit is
+# dropped. Level 2 is the path system.slice/vsftpd.service in the cgroup tree.
+table inet ftp_passive {
+    chain input {
+        type filter hook input priority filter - 1; policy accept;
+        tcp dport {{ ftp_passive_min_port }}-{{ ftp_passive_max_port }} socket cgroupv2 level 2 "system.slice/vsftpd.service" counter accept
+        tcp dport {{ ftp_passive_min_port }}-{{ ftp_passive_max_port }} counter drop
+    }
+}

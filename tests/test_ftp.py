@@ -14,7 +14,7 @@ GROUP = ROOT / "tasks" / "ldap" / "ftp_group.yml"
 LDAP_MAIN = ROOT / "tasks" / "ldap" / "main.yml"
 DEFAULTS = ROOT / "defaults" / "main.yml"
 HANDLERS = ROOT / "handlers" / "main.yml"
-NFT = ROOT / "templates" / "systemd" / "ftp-passive-firewall.nft.j2"
+NFT = ROOT / "templates" / "nftables" / "ftp_passive.nft.j2"
 UNIT = ROOT / "templates" / "systemd" / "ftp-passive-firewall.service.j2"
 
 
@@ -65,7 +65,7 @@ class FtpTest(unittest.TestCase):
 
     def test_the_nftables_tasks_skip_containers_and_validate(self):
         tasks = text()
-        self.assertIn("systemd/ftp-passive-firewall.nft.j2", tasks)
+        self.assertIn("nftables/ftp_passive.nft.j2", tasks)
         self.assertIn("validate: /usr/sbin/nft -c -f %s", tasks)
         self.assertEqual(3, tasks.count("when: not (mailserver_container"))
         handlers = HANDLERS.read_text(encoding="utf-8")
