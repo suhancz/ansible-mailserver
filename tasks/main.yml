@@ -150,6 +150,12 @@
 - name: Set up WebDav
   ansible.builtin.import_tasks: httpd/webdav.yml
   tags: webdav
+# The LDAP account of the helper exists by now (tasks/ldap/userhost_account.yml)
+- name: Set up the helper of the user web sites
+  ansible.builtin.import_tasks: httpd/userhosts.yml
+  tags:
+    - httpd
+    - users
 # After the web logins: SSSD and the LDAP users exist by now
 - name: Set up the LDAP login to MariaDB
   ansible.builtin.import_tasks: mariadb/ldap_login.yml

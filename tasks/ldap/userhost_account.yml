@@ -1,0 +1,94 @@
+---
+# The read-only LDAP account of the user web sites. The helper of Apache
+# (files/httpd/userhost_map.py) binds as this account to read uid, givenName,
+# sn, homeDirectory and uidNumber of the POSIX accounts, so that every user
+# gets a site, however the user was added. It is no POSIX account (SSSD lists
+# only posixAccount entries), has no mail and no Kolab attributes, and lives in
+# its own organizational unit, outside ou=people. The ACI lets it read those
+# five attributes of POSIX accounts over TLS, and nothing else. The password is
+# generated once (userhost_ldap_password in defaults/main.yml) and written to
+# /etc/httpd/userhost-ldap.pw by tasks/httpd/userhosts.yml. It is stored as a
+# crypt hash with a fixed salt, and set again only when the account does not
+# accept the password. All of it is done with the LDAP modules over LDAPS.
+- name: Set up the read-only LDAP account of the user web sites
+  tags:
+    - httpd
+    - users
+  vars:
+    userhost_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    userhost_dn: "uid=userhost,ou=Services,{{ userhost_suffix }}"
+    userhost_hash: >-
+      {CRYPT}{{ userhost_ldap_password | password_hash('sha512',
+      (mailserver_domain | hash('sha256'))[:16]) }}
+    userhost_aci: >-
+      (targetattr = "uid || givenName || sn || homeDirectory || uidNumber ||
+      objectClass")(targetfilter = "(objectClass=posixAccount)")(version 3.0;
+      acl "Read the names of the user web sites"; allow (read, search,
+      compare) userdn = "ldap:///{{ userhost_dn }}" and authmethod = "ssl";)
+  module_defaults:
+    community.general.ldap_entry: &ldap_connection
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
+    community.general.ldap_search: *ldap_connection
+  block:
+    - name: Add the organizational unit of the service accounts
+      community.general.ldap_entry:
+        dn: "ou=Services,{{ userhost_suffix }}"
+        objectClass:
+          - top
+          - organizationalUnit
+        attributes:
+          ou: Services
+    - name: Add the read-only account of the user web sites
+      community.general.ldap_entry:
+        dn: "{{ userhost_dn }}"
+        objectClass:
+          - top
+          - person
+          - organizationalPerson
+          - inetOrgPerson
+        attributes:
+          uid: userhost
+          cn: User web sites
+          sn: userhost
+          description: >-
+            Read-only account of the user web sites (names of the users)
+          userPassword: "{{ userhost_hash }}"
+      no_log: true
+    # A bind of the account itself: it fails when the password is wrong
+    - name: Check that the account accepts the password
+      community.general.ldap_search:
+        dn: "{{ userhost_dn }}"
+        scope: base
+        attrs:
+          - uid
+        bind_dn: "{{ userhost_dn }}"
+        bind_pw: "{{ userhost_ldap_password }}"
+      register: userhost_bind
+      ignore_errors: true
+      changed_when: false
+      no_log: true
+    - name: Set the password of the account
+      when: userhost_bind is failed
+      community.general.ldap_attrs:
+        dn: "{{ userhost_dn }}"
+        attributes:
+          userPassword: "{{ userhost_hash }}"
+        state: exact
+      no_log: true
+    # An ACI that the directory server already holds answers "Type or value
+    # exists"; that is no error
+    - name: Add the ACI that lets the account read the names
+      community.general.ldap_attrs:
+        dn: "{{ userhost_suffix }}"
+        attributes:
+          aci: "{{ userhost_aci }}"
+        state: present
+      register: userhost_aci_result
+      failed_when:
+        - userhost_aci_result.failed | default(false)
+        - >-
+          'Type or value exists' not in
+          (userhost_aci_result.details | default('') | string)

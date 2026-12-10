@@ -61,6 +61,7 @@ EXPECTED_MAIN_TAGS = {
     "mail/dmarc.yml": {"dmarc", "mail"},
     "misc/mongodb.yml": {"mongodb"},
     "httpd/webdav.yml": {"webdav"},
+    "httpd/userhosts.yml": {"httpd", "users"},
     "mariadb/ldap_login.yml": {"mariadb", "ldap", "users"},
     "wireguard/main.yml": {
         "wireguard",

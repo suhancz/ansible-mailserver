@@ -10,6 +10,40 @@ dkim_selector: 20220222
 # there
 ftp_passive_min_port: 40000
 ftp_passive_max_port: 50000
+# The user web sites (<user>.<domain>, tasks/httpd/userhosts.yml). The password
+# of the read-only LDAP account that the helper of Apache binds with is made
+# once and kept in /tmp, like the other generated passwords. The helper reads
+# the names of the users again every userhost_refresh_seconds (and at once,
+# at most every 5 seconds, when a name is unknown: a new user). A label in
+# userhost_reserved_labels is never a user site; the hostnames of the role's
+# own sites are added to this list by the task.
+userhost_ldap_password: >-
+  {{ lookup('ansible.builtin.password',
+  '/tmp/ansible-mailserver-install.userhost_ldap_password
+  chars=ascii_letters,digits length=32') }}
+userhost_refresh_seconds: 60
+userhost_reserved_labels:
+  - www
+  - mail
+  - smtp
+  - imap
+  - pop
+  - ftp
+  - ns
+  - ns1
+  - ns2
+  - kolab
+  - autodiscover
+  - autoconfig
+  - mta-sts
+  - webdav
+  - poweradmin
+  - postfixadmin
+  - vpn
+  - dyndns
+  - admin
+  - root
+  - localhost
 public_dns: no
 # The commit of PowerAdmin whose addons/dynamic_dns_client.py is the Python
 # DynDNS client (tasks/dns/dyndns.yml); its DEFAULTS are not in a release yet

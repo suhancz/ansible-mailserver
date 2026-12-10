@@ -1,0 +1,85 @@
+---
+# The user web sites (<label>.<domain>). Apache asks the helper
+# files/httpd/userhost_map.py (RewriteMap prg:) which public_html directory
+# belongs to a name. The helper reads the users from the directory server with
+# the read-only account of tasks/ldap/userhost_account.yml, so this file only
+# installs three things: the helper, the password of that account and the
+# configuration (family mode, refresh time, reserved labels, the domains, and
+# for a family domain its surname). The configuration holds no user data and no
+# password. The helper reads it again when its modification time changes, so
+# only a new script needs a restart of Apache. The virtual host that uses the
+# helper is not part of this file.
+- name: Set up the helper of the user web sites
+  tags:
+    - httpd
+    - users
+  vars:
+    userhost_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    # mail_domains is the list of domains of the role; a domain with a surname
+    # is a family domain. Without mail_domains only the main domain is served.
+    userhost_domains_json: |-
+      {% set out = {mailserver_domain | lower: {}} %}
+      {% for d in mail_domains | default([]) %}
+      {% set _ = out.update({d.name | lower: ({'surname': d.surname} if d.surname is defined else {})}) %}
+      {% endfor %}
+      {{ out | to_json }}
+  block:
+    - name: Install the LDAP client for the helper of the user web sites
+      ansible.builtin.dnf:
+        name: openldap-clients
+        state: present
+    - name: Install the helper of the user web sites
+      ansible.builtin.copy:
+        src: httpd/userhost_map.py
+        dest: /usr/local/libexec/userhost_map.py
+        owner: root
+        group: root
+        mode: u=rwx,go=rx
+      notify: Restart httpd
+    # ldapsearch -y takes the whole file as the password, so no newline
+    - name: Store the password of the read-only LDAP account
+      ansible.builtin.copy:
+        content: "{{ userhost_ldap_password }}"
+        dest: /etc/httpd/userhost-ldap.pw
+        owner: root
+        group: apache
+        mode: u=rw,g=r,o=
+      no_log: true
+    - name: Write the configuration of the user web sites
+      ansible.builtin.copy:
+        content: >-
+          {{ {'family_mode': family_mode | bool,
+          'refresh_seconds': userhost_refresh_seconds | int,
+          'reserved': (userhost_reserved_labels +
+          [mailserver_hostname | default('mail')]) | unique | list,
+          'domains': userhost_domains_json | from_json,
+          'ldap': {'uri': 'ldaps://' ~ mailserver_domain,
+          'base': 'ou=people,' ~ userhost_suffix,
+          'bind_dn': 'uid=userhost,ou=Services,' ~ userhost_suffix,
+          'password_file': '/etc/httpd/userhost-ldap.pw'}} | to_nice_json }}
+        dest: /etc/httpd/userhost.json
+        owner: root
+        group: apache
+        mode: u=rw,g=r,o=
+    # The number loads the file after every other vhost: its wildcard aliases
+    # would shadow the exact names that load later (999- is the main domain)
+    - name: Render the HTTPS web config of the user web sites
+      ansible.builtin.template:
+        src: httpd/userhosts-le-ssl.conf.j2
+        dest: "/etc/httpd/conf.d/9999-userhosts.{{ mailserver_domain }}-le-ssl.conf"
+        mode: u=rw,og=r
+        owner: root
+        group: root
+        backup: yes
+      notify: Restart httpd
+    # The helper runs inside Apache: it connects to LDAPS and looks into the
+    # home directories
+    - name: Let Apache connect to LDAP and read the home directories
+      ansible.posix.seboolean:
+        name: "{{ item }}"
+        state: yes
+        persistent: yes
+      loop:
+        - httpd_can_connect_ldap
+        - httpd_enable_homedirs
+      when: ansible_facts.selinux.status | default('disabled') == 'enabled'
