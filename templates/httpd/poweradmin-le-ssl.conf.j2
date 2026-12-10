@@ -55,6 +55,10 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 {% endif %}
 {% endfor %}
     </RequireAny>
+    # PowerAdmin 4 runs on PHP 8.3 (php83-php-fpm), beside the system PHP
+    <FilesMatch \.php$>
+      SetHandler "proxy:unix:/var/opt/remi/php83/run/php-fpm/www.sock|fcgi://localhost"
+    </FilesMatch>
   </Directory>
 
 
