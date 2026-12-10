@@ -5,11 +5,11 @@ Branch: `feature/kolab`. Last reviewed commit: `6d36ad6`. Keep fixes in separate
 ## Completed implementation (not runtime sign-off)
 
 - Shared controller lists: `install.sh` local and remote bootstrap (`a2cf62e`), early Dockerfile copies (`06f7690`), target installs tagged `always` (`61922b6`), removal of `python3-ldap` from the base list (`b34cc62`), Python 3.12 list consolidation and deletion (`0ceaf2e`, `ba4ea25`), and SSSD CI container bootstrap (`bc9432e`).
-- Role fixes: Kolab alias map rebuild guard, restart and config edits (`81b37a1`); DNF builddep change reporting (`65addd7`); Postfix HELO/RBL missing map recovery (`9f7fe6f`); nscd per-database matching (`6d36ad6`). The Roundcube username-label regex edit is implemented; the Roundcube login itself is not verified.
+- Role fixes: Kolab alias map rebuild guard, restart and config edits (`81b37a1`); DNF builddep change reporting (`65addd7`); Postfix HELO/RBL missing map recovery (`9f7fe6f`); nscd per-database matching (`6d36ad6`). The Roundcube username-label regular expression edit is implemented; the Roundcube login itself is not verified.
 
 ## High urgency: finish Ansible-native task review
 
-- [ ] `tasks/kolab/main.yml`: inspect the pinned Roundcube, forwarding and catchall scripts; replace equivalent operations with modules. Verify safe first-run detection and credential handling for `setup-kolab`. Keep guarded commands where no equivalent exists. Check Apache directive placement and the Python regex used in `81b37a1`.
+- [ ] `tasks/kolab/main.yml`: inspect the pinned Roundcube, forwarding and catchall scripts; replace equivalent operations with modules. Verify safe first-run detection and credential handling for `setup-kolab`. Keep guarded commands where no equivalent exists. Check Apache directive placement and the Python regular expression used in `81b37a1`.
 - [ ] `tasks/kolab/options.yml`, `php_kolabformat.yml`, `rebuild_kolab_package.yml`: review Manticore setup, PHP probes and RPM building; keep required commands guarded and test their change reporting. Review build privileges and local RPM signature handling separately.
 - [ ] `tasks/kolab/add_kolab_user.yml`: preserve `no_log` and keep shadow hashes out of cached facts. Test LDAP filter rendering before changing escaping; earlier proposed escape fixes were withdrawn.
 - [ ] `tasks/ldap/main.yml`, `certificate.yml`, `sudo_ssh.yml`, `run_ldap_tool.yml`: finish review of PAM/NSS ownership, certificate reload and LDAP tools. Validate authselect migration on AlmaLinux 8 before removing edits; verify fresh and upgraded hosts, local and LDAP logins, and sudo. Keep `sshd -t` validation before reload. Still unread: `schema.yml`, `wheel.yml`, `run_ldap_tool.yml`, `add_admin_user_to_ldap_groups.yml`.
