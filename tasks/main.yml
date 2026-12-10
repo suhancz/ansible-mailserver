@@ -174,6 +174,13 @@
     - poweradmin
     - wireguard
     - webdav
+# The vhost of PowerAdmin exists and Apache serves it now
+- name: Check PowerAdmin on PHP 8.3 and the access of Apache to it
+  ansible.builtin.import_tasks: dns/poweradmin_check.yml
+  tags:
+    - httpd
+    - dyndns
+    - poweradmin
 - name: Set up backups
   ansible.builtin.import_tasks: backups/main.yml
   tags: backup

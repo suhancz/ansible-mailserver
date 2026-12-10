@@ -1,0 +1,89 @@
+---
+# Checks after the deploy that PowerAdmin 4 runs on PHP 8.3 behind Apache and
+# that SELinux lets Apache reach it. It runs after all web configs exist (see
+# tasks/main.yml), because the vhost of PowerAdmin is written by the Apache
+# tasks.
+# - the socket of php83-php-fpm exists and, where SELinux is enabled, has the
+#   label httpd_var_run_t (the label that Apache may connect to). No module
+#   reads the label of a socket, so a read-only stat command does;
+# - the login page of PowerAdmin answers through the vhost, with the LDAP login
+#   of the admin (the vhost accepts a member of Directory Administrators from
+#   any address). A 503 here means that Apache cannot reach the socket;
+# - SELinux denied nothing to php-fpm or to the socket in the last minutes
+#   (ausearch answers 1 when there is nothing to show).
+- name: Check PowerAdmin on PHP 8.3 and the access of Apache to it
+  when: public_dns | bool
+  tags:
+    - httpd
+    - dyndns
+    - poweradmin
+  vars:
+    poweradmin_socket: /var/opt/remi/php83/run/php-fpm/www.sock
+    poweradmin_selinux_enabled: >-
+      {{ (ansible_facts.selinux.status | default('disabled')) == 'enabled' }}
+  block:
+    - name: Wait for the socket of PHP-FPM 8.3
+      ansible.builtin.stat:
+        path: "{{ poweradmin_socket }}"
+      register: poweradmin_php_socket
+      until: poweradmin_php_socket.stat.exists
+      retries: 10
+      delay: 1
+    - name: Read the SELinux label of the socket
+      when: poweradmin_selinux_enabled | bool
+      ansible.builtin.command: "stat -c %C {{ poweradmin_socket }}"
+      register: poweradmin_socket_label
+      changed_when: false
+      check_mode: false
+    - name: Check the socket and its label
+      ansible.builtin.assert:
+        that:
+          - poweradmin_php_socket.stat.issock
+          - >-
+            poweradmin_socket_label is skipped or
+            'httpd_var_run_t' in poweradmin_socket_label.stdout
+        fail_msg: >-
+          {{ poweradmin_socket }} is not a socket, or its SELinux label is not
+          httpd_var_run_t ({{ poweradmin_socket_label.stdout | default('') }}).
+          Check semanage fcontext -l | grep php83 and run restorecon -RF
+          /var/opt/remi/php83.
+        quiet: true
+    - name: Open the login page of PowerAdmin through Apache
+      ansible.builtin.uri:
+        url: "https://poweradmin.{{ mailserver_domain }}/login"
+        url_username: "{{ mailserver_admin_user }}"
+        url_password: "{{ ldap_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ production | default(false) | bool }}"
+        return_content: true
+        status_code: 200
+      register: poweradmin_login_page
+      until: poweradmin_login_page.status | default(0) == 200
+      retries: 5
+      delay: 3
+    - name: Check that the page is the one of PowerAdmin
+      ansible.builtin.assert:
+        that:
+          - "'Poweradmin' in poweradmin_login_page.content"
+        fail_msg: >-
+          The answer of the PowerAdmin vhost does not look like the login page
+          of PowerAdmin 4.
+        quiet: true
+    - name: Read the SELinux denials of the last minutes
+      when: poweradmin_selinux_enabled | bool
+      ansible.builtin.command: ausearch -m avc,user_avc -ts recent
+      register: poweradmin_avc
+      changed_when: false
+      failed_when: poweradmin_avc.rc not in [0, 1]
+      check_mode: false
+    - name: Check that SELinux denied nothing to PHP-FPM 8.3 or its socket
+      when: poweradmin_selinux_enabled | bool
+      ansible.builtin.assert:
+        that:
+          - >-
+            poweradmin_avc.stdout_lines |
+            select('search', 'php83|php-fpm|www[.]sock') | list | length == 0
+        fail_msg: >-
+          SELinux denied something to php-fpm or to its socket. Show it with
+          ausearch -m avc -ts recent and audit2allow.
+        quiet: true
