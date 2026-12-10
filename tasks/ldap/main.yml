@@ -147,19 +147,26 @@
     line: "TLS_CACERTDIR /etc/dirsrv/slapd-{{ mailserver_hostname }}"
     state: "{{ 'absent' if (production | default(false) | bool) else 'present' }}"
     backup: yes
+# The regexp names the database as well as enable-cache: the first word alone
+# is the same on every line, so every item matched every line and only the
+# last line of the file was set (four times, on every run).
 - name: Configure nscd
   # noqa no-tabs nscd.conf does contain tabs, so we use them here
   ansible.builtin.lineinfile:
     path: /etc/nscd.conf
-    line: "{{ nscd_item }}"
-    regex: "^{{ nscd_item | split('\t') | first }}\t"
+    line: "enable-cache\t\t{{ nscd_item.database }}\t\t{{ nscd_item.value }}"
+    regex: "^enable-cache\\s+{{ nscd_item.database }}\\s"
     state: present
     backup: yes
   loop:
-    - "enable-cache\t\tpasswd\t\tno"
-    - "enable-cache\t\tgroup\t\tno"
-    - "enable-cache\t\thosts\t\tyes"
-    - "enable-cache\t\tnetgroup\t\tno"
+    - database: passwd
+      value: "no"
+    - database: group
+      value: "no"
+    - database: hosts
+      value: "yes"
+    - database: netgroup
+      value: "no"
   loop_control:
     loop_var: nscd_item
   notify:
