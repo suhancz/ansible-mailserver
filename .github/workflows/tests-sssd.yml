@@ -54,6 +54,20 @@ jobs:
           done
           echo 'systemd did not start' >&2
           exit 1
+      - name: Install the packages of the Ansible controller
+        shell: bash
+        timeout-minutes: 10
+        # The same two lists that install.sh installs on a server (the entries
+        # are the lines that start with a letter or a digit)
+        run: |
+          docker exec testhost bash -c '
+            set -euo pipefail
+            cd /roles/ansible_mailserver
+            grep -E "^[A-Za-z0-9]" files/dnf/controller.txt |
+              xargs dnf -y install
+            python3.12 -m pip install --no-cache-dir --upgrade \
+              -r files/python/requirements-controller.txt
+          '
       - name: Run the test
         id: sssd
         shell: bash
