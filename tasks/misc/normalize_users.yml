@@ -29,27 +29,18 @@
     loop_var: user_item
     label: "{{ user_item.name | default(user_item.firstname | default('?')) }}"
   tags: always
-- name: Make sure Unidecode is available on the target
+# The script runs with the Python of Ansible, so Unidecode has to be there. The
+# pip module without an executable runs "python -m pip" with that Python. The
+# package of the distribution (python3-unidecode) is for the system Python 3.6
+# of AlmaLinux 8, which does not run the modules. install.sh, the Dockerfile and
+# tasks/os/python.yml install the same package; this task makes sure of it
+# before the first use, because this file runs before os/python.yml.
+- name: Make sure Unidecode is available for the Python of Ansible
   when: users | length > 0
   tags: always
-  block:
-    - name: Install the EPEL repository
-      ansible.builtin.package:
-        name: epel-release
-        state: present
-    - name: Install the Unidecode package
-      ansible.builtin.package:
-        name: python3-unidecode
-        state: present
-  rescue:
-    - name: Install pip
-      ansible.builtin.package:
-        name: python3-pip
-        state: present
-    - name: Install Unidecode with pip
-      ansible.builtin.pip:
-        name: Unidecode
-        executable: pip3
+  ansible.builtin.pip:
+    name: Unidecode
+    state: present
 - name: Convert the usernames to plain Latin ASCII
   check_mode: false
   changed_when: false

@@ -97,7 +97,7 @@ All names are converted to lowercase Latin ASCII on the target host, and spaces 
 - Cyrillic (Russian, Ukrainian, Belarusian, Bulgarian, Serbian, Macedonian) and Greek are transliterated with built-in tables (`Щербаков` becomes `shcherbakov`, `Παπαδόπουλος` becomes `papadopoulos`);
 - every other script (for example Chinese, Arabic, Hebrew, Hindi) is transliterated by the [Unidecode](https://pypi.org/project/Unidecode/) Python package.
 
-The role installs Unidecode on the target (`python3-unidecode` from EPEL, falling back to `pip`), but only when at least one name has to be converted.
+The role installs Unidecode on the target for the Python that runs the Ansible modules (with `pip`, like the other Python packages of the role), but only when `users` is not empty.
 The conversion itself is done by the script [files/misc/ascii_name.py](files/misc/ascii_name.py), which runs on the target and not on the Ansible controller.
 The result has to be a valid POSIX username (`[a-z_][a-z0-9_-]*`), otherwise the run stops with a message and you can set `name` explicitly.
 
