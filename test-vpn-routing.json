@@ -2,17 +2,17 @@
  "source": "test-vpn-routing.log",
  "meta": {
   "result of all tests": "failure",
-  "tested commit": "de05bf5d473c5fe311feacf0ae24a64cc6c3c378",
+  "tested commit": "069cbeb8ebdbd9ea970c59bae6eae0c4fc233398",
   "branch": "feature/kolab",
   "event": "pull_request",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/48566938783"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/48571777533"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
   "failures": [
    {
-    "line": 66,
+    "line": 65,
     "section": "Full log (masked)",
     "kind": "error",
     "text": "OSError: [Errno 99] Cannot assign requested address"
@@ -116,17 +116,17 @@
    "text": "##### vpn-routing: client a starts its tunnel: FAILED"
   },
   {
-   "line": 58,
+   "line": 65,
    "section": "Full log (masked)",
-   "kind": "stage",
-   "name": "vpn-routing: client b starts its tunnel: FAILED",
-   "text": "##### vpn-routing: client b starts its tunnel: FAILED"
+   "kind": "error",
+   "text": "OSError: [Errno 99] Cannot assign requested address"
   },
   {
    "line": 66,
    "section": "Full log (masked)",
-   "kind": "error",
-   "text": "OSError: [Errno 99] Cannot assign requested address"
+   "kind": "stage",
+   "name": "vpn-routing: client b starts its tunnel: FAILED",
+   "text": "##### vpn-routing: client b starts its tunnel: FAILED"
   },
   {
    "line": 75,
@@ -331,10 +331,9 @@
     "##### vpn-routing: client b: the routes of the config: ok",
     "##### vpn-routing: client a: the DNS server of the config is the server: ok",
     "##### vpn-routing: the server starts its tunnel and the routing script: FAILED",
-    "    /usr/bin/wg-quick: line 40: /tmp/tmp.isCzot3b2g/srv-run/wg0.conf: Permission denied",
+    "    /usr/bin/wg-quick: line 40: /tmp/tmp.pVni66jofT/srv-run/wg0.conf: Permission denied",
     "##### vpn-routing: client a starts its tunnel: FAILED",
-    "    /usr/bin/wg-quick: line 40: /tmp/tmp.isCzot3b2g/ca-run/wg0.conf: Permission denied",
-    "##### vpn-routing: client b starts its tunnel: FAILED",
+    "    /usr/bin/wg-quick: line 40: /tmp/tmp.pVni66jofT/ca-run/wg0.conf: Permission denied",
     "Traceback (most recent call last):",
     "  File \"/home/runner/work/ansible-mailserver/ansible-mailserver/tests/vpn_udp_echo.py\", line 47, in <module>",
     "    serve(sys.argv[2], int(sys.argv[3]))",
@@ -343,7 +342,8 @@
     "    sock.bind((address, port))",
     "    ~~~~~~~~~^^^^^^^^^^^^^^^^^",
     "OSError: [Errno 99] Cannot assign requested address",
-    "    /usr/bin/wg-quick: line 40: /tmp/tmp.isCzot3b2g/cb-run/wg0.conf: Permission denied",
+    "##### vpn-routing: client b starts its tunnel: FAILED",
+    "    /usr/bin/wg-quick: line 40: /tmp/tmp.pVni66jofT/cb-run/wg0.conf: Permission denied",
     "Traceback (most recent call last):",
     "  File \"/home/runner/work/ansible-mailserver/ansible-mailserver/tests/vpn_udp_echo.py\", line 47, in <module>",
     "    serve(sys.argv[2], int(sys.argv[3]))",
@@ -419,19 +419,19 @@
     "##### vpn-routing: control: with the rule back client a reaches client b: FAILED",
     "    ping: connect: Network is unreachable",
     "##### vpn-routing: the server stops its tunnel and the remove script: FAILED",
-    "    /usr/bin/wg-quick: line 40: /tmp/tmp.isCzot3b2g/srv-run/wg0.conf: Permission denied",
+    "    /usr/bin/wg-quick: line 40: /tmp/tmp.pVni66jofT/srv-run/wg0.conf: Permission denied",
     "##### vpn-routing: the remove script leaves no rule of the VPN: ok",
     "===== vpnt-srv: addresses, routes, rules, wg =====",
     "lo               UNKNOWN        127.0.0.1/8 ::1/128 ",
-    "eth0@if6         UP             203.0.113.1/24 fe80::3414:79ff:fed0:143/64 ",
+    "eth0@if5         UP             203.0.113.1/24 fe80::18a5:efff:fe84:b692/64 ",
     "203.0.113.0/24 dev eth0 proto kernel scope link src 203.0.113.1 ",
     "0:\tfrom all lookup local",
     "32766:\tfrom all lookup main",
     "32767:\tfrom all lookup default",
     "===== vpnt-ca: addresses, routes, rules, wg =====",
     "lo               UNKNOWN        127.0.0.1/8 ::1/128 ",
-    "eth0@if7         UP             203.0.113.11/24 fe80::480b:49ff:fead:7591/64 ",
-    "lan0@if2         UP             192.168.77.2/24 fe80::f050:72ff:fedd:a655/64 ",
+    "eth0@if6         UP             203.0.113.11/24 fe80::c5b:69ff:fec8:a2e1/64 ",
+    "lan0@if2         UP             192.168.77.2/24 fe80::50b7:48ff:fe99:917b/64 ",
     "192.168.77.0/24 dev lan0 proto kernel scope link src 192.168.77.2 ",
     "203.0.113.0/24 dev eth0 proto kernel scope link src 203.0.113.11 ",
     "0:\tfrom all lookup local",
@@ -439,7 +439,7 @@
     "32767:\tfrom all lookup default",
     "===== vpnt-cb: addresses, routes, rules, wg =====",
     "lo               UNKNOWN        127.0.0.1/8 ::1/128 ",
-    "eth0@if8         UP             203.0.113.12/24 fe80::48a8:ccff:fec3:d414/64 ",
+    "eth0@if7         UP             203.0.113.12/24 fe80::80a8:78ff:fe52:952d/64 ",
     "203.0.113.0/24 dev eth0 proto kernel scope link src 203.0.113.12 ",
     "0:\tfrom all lookup local",
     "32766:\tfrom all lookup main",
