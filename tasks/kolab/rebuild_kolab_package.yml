@@ -19,7 +19,7 @@
     paths: "{{ kolab_build_dir }}"
     patterns: "{{ kolab_package.name }}-[0-9]*.src.rpm"
   register: kolab_srpm
-- name: Check that the source package of {{ kolab_package.name }} was found
+- name: Check that the source package was found for {{ kolab_package.name }}
   ansible.builtin.assert:
     that:
       - kolab_srpm.files | length > 0
@@ -58,7 +58,7 @@
       {{ kolab_package.install | map('regex_replace', '$', '-[0-9]*.rpm') |
       list }}
   register: kolab_rebuilt
-- name: Check that every package of {{ kolab_package.name }} was built
+- name: Check that every package was built for {{ kolab_package.name }}
   vars:
     kolab_built_names: >-
       {{ kolab_rebuilt.files | map(attribute='path') | map('basename') |
