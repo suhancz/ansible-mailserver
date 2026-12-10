@@ -27,3 +27,4 @@ What the shared instructions define is not repeated here. Do not add copies, and
 - Fixes are allowed on the branch they fix: what only `main` has goes to a separate branch and PR against `main`; what is in neither branch goes to the owner as instructions (a Bash one-liner for the server).
 - Name files after what they do.
 - Read `README.md` for the role variables and keep it current when behaviour changes.
+- MCP server (mrak): when a task needs something that the MCP tools cannot do (run a linter or formatter, search the code, read another branch, change a file in a small step), do not hand the owner a command to copy and paste. Suggest the extension of the MCP server that does it, with the patch, and use the new tool afterwards. Reason: the owner does not want to be a copy-and-paste proxy for the agent.
