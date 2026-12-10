@@ -501,8 +501,9 @@
   changed_when: "'Resetting modules' in reset_php_module.stdout"
 # Tools that need a newer Python than the 3.6 of the system run from a virtual
 # environment in /opt/mailserver (getmail 6 needs Python 3.7 or newer, imapdedup
-# 3.10 or newer). The interpreter is the python3.12 package of AlmaLinux 8;
-# another version is another package (python3.9, python3.11) and another venv.
+# 3.10 or newer). The interpreter is the python3.12 package of AlmaLinux 8,
+# which is in files/dnf/controller.txt; another version is another package
+# (python3.9, python3.11) and another venv.
 # This replaces the EL7 packages getmail, wiredtiger and migrationtools from
 # the archived CentOS 7 and EPEL 7 repositories, and the imapdedup.py download
 # (upstream moved the script into a package that is only on PyPI now).
@@ -513,15 +514,6 @@
 # one file for each tag, and installed by os/python.yml. The tasks here that
 # both tools need carry both tags (ldap and imapsync); the links carry the tag
 # of their own tool.
-- name: Install Python 3.12 for the virtual environment
-  tags:
-    - ldap
-    - imapsync
-  ansible.builtin.dnf:
-    name: >-
-      {{ lookup('ansible.builtin.file', 'dnf/python312.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
-    state: present
 - name: Create the directories of the mailserver tools
   tags:
     - ldap

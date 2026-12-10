@@ -3,7 +3,9 @@
 # build tools and headers that pip needs to build python-ldap. install.sh and
 # the Dockerfile install this list before Ansible runs (grep -v '^#'), and
 # tasks/os/packages.yml installs it on the target too, so that a server that
-# was not set up by install.sh has the same packages. Python packages of the
+# was not set up by install.sh has the same packages. python3.12 is also the
+# interpreter of the virtual environment in /opt/mailserver (migration tools
+# and IMAP de-duplication, tags ldap and imapsync). Python packages of the
 # controller are in files/python/requirements-controller.txt. Add a package
 # that only the tasks of one tag need to the list of that tag instead.
 python3.12
