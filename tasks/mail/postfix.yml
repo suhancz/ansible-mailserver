@@ -246,6 +246,9 @@
         -o smtpd_data_restrictions=$submission_data_restrictions
     backup: yes
   notify: Restart postfix
+# postmap runs when a line of the text file changed or when the .db file is
+# missing: Postfix refuses to run when a hash table of the restrictions is
+# not there, also when the text file is right (a restored /etc/postfix).
 - name: Set up HELO access whitelist
   when: helo_access is defined
   block:
@@ -265,9 +268,13 @@
       loop: "{{ helo_access }}"
       register: helo_access_lines
       notify: Restart postfix
+    - name: Look for the HELO access database
+      ansible.builtin.stat:
+        path: /etc/postfix/helo_access.db
+      register: helo_access_database
     - name: Generate HELO access database
       ansible.builtin.command: postmap /etc/postfix/helo_access
-      when: helo_access_lines is changed
+      when: helo_access_lines is changed or not helo_access_database.stat.exists
       register: generate_helo_access
       changed_when: generate_helo_access.rc == 0
 # Postfix refuses to run when a hash table of the restrictions is missing.
@@ -303,9 +310,13 @@
       loop: "{{ rbl_override }}"
       register: rbl_override_lines
       notify: Restart postfix
+    - name: Look for the RBL database
+      ansible.builtin.stat:
+        path: /etc/postfix/rbl_override.db
+      register: rbl_override_database
     - name: Generate RBL database
       ansible.builtin.command: postmap /etc/postfix/rbl_override
-      when: rbl_override_lines is changed
+      when: rbl_override_lines is changed or not rbl_override_database.stat.exists
       register: generate_rbl_override
       changed_when: generate_rbl_override.rc == 0
 - name: Set up an empty RBL whitelist
