@@ -12,7 +12,10 @@
 # its credential cache when LDAP is down, and an account that is only local
 # cannot log in over FTP. The role writes its SSSD entries into system-auth
 # (tasks/ldap/main.yml); the service vsftpd that the package ships includes
-# password-auth instead, so FTP has a service of its own.
+# password-auth instead, so FTP has a service of its own. Who may log in is
+# decided in LDAP: only the members of the group ftp (tasks/ldap/ftp_group.yml)
+# pass the PAM service, so the role keeps no list of FTP users (vsftpd's own
+# user list is off).
 - name: Install the PAM service of the FTP logins
   ansible.builtin.copy:
     src: pam/vsftpd-sssd
@@ -44,10 +47,8 @@
     - { key: "listen", value: "NO" }
     - { key: "listen_ipv6", value: "YES" }
     - { key: "pam_service_name", value: "vsftpd-sssd" }
-    - { key: "userlist_enable", value: "YES" }
+    - { key: "userlist_enable", value: "NO" }
     - { key: "tcp_wrappers", value: "YES" }
-    - { key: "userlist_file", value: "/etc/vsftpd/vsftpd.userlist" }
-    - { key: "userlist_deny", value: "NO" }
     - { key: "chroot_local_user", value: "YES" }
     - { key: "allow_writeable_chroot", value: "NO" }
     - { key: "user_sub_token", value: "$USER" }
@@ -75,21 +76,6 @@
     - { key: "syslog_enable", value: "YES" }
     - { key: "dual_log_enable", value: "YES" }
   notify: Restart vsftpd
-- name: Set up VSFTPD user list
-  ansible.builtin.lineinfile:
-    line: "{{ item.name }}"
-    path: /etc/vsftpd/vsftpd.userlist
-    mode: u=rw
-    owner: root
-    group: root
-    state: present
-    backup: yes
-    create: yes
-  loop: "{{ users }}"
-  no_log: yes
-  notify: Restart vsftpd
-  tags:
-    - users
 # A container has no getenforce: no stdout counts as SELinux off
 - name: Set SELinux booleans
   when: getenforce.stdout | default('Disabled') != 'Disabled'

@@ -1,0 +1,37 @@
+---
+# The POSIX group ftp (gid 60054). Its members may log in over FTP: the PAM
+# service of vsftpd (files/pam/vsftpd-sssd) lets only them pass. The decision
+# is kept in LDAP, so the role never changes the members of an existing group.
+# The entry is added when it is missing, with the users of `users` as its first
+# members: every one of them could log in over FTP before the group existed.
+# Add or remove members later in LDAP. A groupOfUniqueNames needs one member,
+# so nothing is added without users.
+- name: Set up the ftp POSIX group in LDAP
+  when: users | length > 0
+  vars:
+    ftp_base_dn: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    ftp_group_dn: "cn=ftp,ou=Groups,{{ ftp_base_dn }}"
+    ftp_members: "{{ ftp_members_json | from_json }}"
+    ftp_members_json: |-
+      {% set out = [] %}
+      {% for u in users %}
+      {% set _ = out.append('uid=' ~ u.name ~ ',ou=people,' ~ ftp_base_dn) %}
+      {% endfor %}
+      {{ out | to_json }}
+  module_defaults:
+    community.general.ldap_entry:
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+  block:
+    - name: Add the ftp POSIX group to LDAP
+      community.general.ldap_entry:
+        dn: "{{ ftp_group_dn }}"
+        objectClass:
+          - top
+          - posixGroup
+          - groupOfUniqueNames
+        attributes:
+          cn: ftp
+          gidNumber: "60054"
+          uniqueMember: "{{ ftp_members }}"

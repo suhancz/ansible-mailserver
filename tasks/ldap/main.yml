@@ -356,6 +356,9 @@
 # Once, not once for each group above
 - name: Add the wheel POSIX group to LDAP
   ansible.builtin.import_tasks: ldap/wheel.yml
+# The members of this group may log in over FTP (files/pam/vsftpd-sssd)
+- name: Add the ftp POSIX group to LDAP
+  ansible.builtin.import_tasks: ldap/ftp_group.yml
 # An ACI that the directory server already holds answers "Type or value
 # exists"; that is no error
 - name: LDAP admin access
