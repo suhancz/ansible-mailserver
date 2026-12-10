@@ -28,6 +28,7 @@
       kolab_package.name }}; the source repositories that dnf lists were
       enabled before this step.
     quiet: true
+# dnf prints "Nothing to do" when the build dependencies are installed already
 - name: Install the build dependencies of {{ kolab_package.name }}
   ansible.builtin.command:
     argv:
@@ -36,7 +37,9 @@
       - -y
       - "{{ (kolab_srpm.files | sort(attribute='mtime') | last).path }}"
   register: kolab_builddep
-  changed_when: kolab_builddep.rc == 0
+  changed_when: >-
+    kolab_builddep.rc == 0 and
+    'Nothing to do' not in kolab_builddep.stdout
 - name: Rebuild {{ kolab_package.name }}
   ansible.builtin.command:
     argv:
