@@ -1,16 +1,28 @@
 # The DNF packages are in files/dnf/, one list for each group of tasks that
 # needs them (see the comment of the lists). A task here installs one list and
 # carries the tags of the tasks that use it, so that a run with those tags
-# installs its own packages; base.txt and the lists tagged always are installed
-# on every run. Add a package to the list of the tasks that use it. The same
-# files can be read outside of Ansible (grep -v '^#' files/dnf/base.txt), so a
-# container or a CI job installs the same packages.
+# installs its own packages; base.txt, controller.txt and the lists tagged
+# always are installed on every run. Add a package to the list of the tasks
+# that use it. The same files can be read outside of Ansible (grep -v '^#'
+# files/dnf/base.txt), so a container or a CI job installs the same packages.
 - name: Install EL repositories
   tags:
     - always
   ansible.builtin.package:
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/repositories.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+# The packages of the machine that runs Ansible: install.sh and the Dockerfile
+# install this list before Ansible starts, and it is installed here too, so
+# that a server that they did not set up has the same packages. The Python
+# packages of the controller are installed by os/python.yml.
+- name: Install the DNF packages of the Ansible controller
+  tags:
+    - always
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/controller.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     state: latest # noqa package-latest I do prefer fresh stuff ;)
 # yamllint disable rule:line-length
