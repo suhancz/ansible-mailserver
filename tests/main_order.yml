@@ -7,7 +7,8 @@
 # configuration of Cyrus reads the certificate files); the LDAP setup runs in
 # the Kolab tasks, after setup-kolab created the directory server and after the
 # pending handlers ran; the web logins come before the LDAP login to MariaDB;
-# HTTPS is forced after every web configuration exists; the backups are
+# HTTPS is forced after every web configuration exists and the check of
+# PowerAdmin runs after that; the backups are
 # restored at the end and the first IMAP sync is the last task. The list of the
 # imports is exact, so that a new import is a decision about its place.
 # The test reads the files; nothing runs.
@@ -43,6 +44,7 @@
       - mariadb/ldap_login.yml
       - wireguard/main.yml
       - httpd/force_https.yml
+      - dns/poweradmin_check.yml
       - backups/main.yml
       - security/fail2ban.yml
       - backups/restore.yml
@@ -88,6 +90,13 @@
           - "main_imports.index('mariadb/ldap_login.yml') < main_imports.index('wireguard/main.yml')"
           - "main_imports.index('wireguard/main.yml') < main_imports.index('httpd/force_https.yml')"
           - "main_imports.index('httpd/force_https.yml') < main_imports.index('backups/main.yml')"
+        quiet: true
+    - name: The check of PowerAdmin runs after the web configs and the HTTPS step
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('httpd/main.yml') < main_imports.index('dns/poweradmin_check.yml')"
+          - "main_imports.index('httpd/force_https.yml') < main_imports.index('dns/poweradmin_check.yml')"
+          - "main_imports.index('dns/poweradmin_check.yml') < main_imports.index('backups/main.yml')"
         quiet: true
     - name: The mail tasks keep their order and the IMAP sync of the users sits between Postfix and DKIM
       ansible.builtin.assert:
