@@ -1,0 +1,17 @@
+# Python packages of the machine that runs Ansible, for the Python 3.12 that
+# runs the modules. install.sh and the Dockerfile install them with pip before
+# Ansible runs, and tasks/os/python.yml installs them on the target too. The
+# build tools they need are in files/dnf/controller.txt. Add every package
+# with a comment on where it is used.
+
+# Ansible itself (the playbook run by install.sh, and the modules).
+ansible-core
+
+# Converts the user names to plain Latin ASCII in files/misc/ascii_name.py,
+# which the role runs with the Python of Ansible.
+Unidecode
+
+# Driver of the LDAP modules of community.general (tasks/ldap, tasks/kolab).
+# PyPI has no Linux wheel, so pip builds it: gcc, python3.12-devel,
+# openldap-devel and cyrus-sasl-devel are in files/dnf/controller.txt.
+python-ldap
