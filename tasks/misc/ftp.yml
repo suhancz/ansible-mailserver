@@ -89,8 +89,9 @@
   notify: Restart vsftpd
   tags:
     - users
+# A container has no getenforce: no stdout counts as SELinux off
 - name: Set SELinux booleans
-  when: getenforce.stdout != 'Disabled'
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
   ansible.posix.seboolean:
     name: ftpd_full_access
     state: yes
