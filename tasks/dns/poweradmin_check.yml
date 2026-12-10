@@ -49,6 +49,7 @@
           /var/opt/remi/php83.
         quiet: true
     - name: Open the login page of PowerAdmin through Apache
+      # checkov:skip=CKV_ANSIBLE_1: test hosts use self-signed certificates; production validates them
       ansible.builtin.uri:
         url: "https://poweradmin.{{ mailserver_domain }}/login"
         url_username: "{{ mailserver_admin_user }}"
