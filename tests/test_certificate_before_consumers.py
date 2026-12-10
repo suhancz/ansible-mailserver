@@ -64,9 +64,7 @@ def text_of(name):
             for directory in ("templates", "files"):
                 candidate = role_tags.ROOT / directory / source
                 if candidate.is_file():
-                    parts.append(
-                        candidate.read_text(encoding="utf-8", errors="ignore")
-                    )
+                    parts.append(candidate.read_text(encoding="utf-8", errors="ignore"))
     return "\n".join(parts)
 
 
@@ -89,9 +87,7 @@ class CertificateBeforeConsumersTest(unittest.TestCase):
         self.assertEqual(1, main_imports().count(SSL))
 
     def test_known_consumers_are_found(self):
-        consumers = {
-            name for name in main_imports() if uses_certificate(name)
-        }
+        consumers = {name for name in main_imports() if uses_certificate(name)}
         for name in (
             "kolab/main.yml",
             "misc/ftp.yml",

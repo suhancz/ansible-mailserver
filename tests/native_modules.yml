@@ -117,7 +117,7 @@
         that:
           - "'mode: ug=r' not in httpd_webdav_text"
           - "'path: /etc/shadow' in httpd_webdav_text"
-          - "'mode: \"0000\"' in httpd_webdav_text"
+          - '''mode: "0000"'' in httpd_webdav_text'
           - "'group: root' in httpd_webdav_text"
           - "'ldap_search' in httpd_webdav_text"
           - >-
@@ -185,7 +185,7 @@
     data_text: >-
       {{ lookup('ansible.builtin.file',
       role_dir ~ '/tasks/mariadb/fill_mariadb_data.yml') }}
-    port_pattern: '^[0-9]+(-[0-9]+)?/(tcp|udp)$'
+    port_pattern: "^[0-9]+(-[0-9]+)?/(tcp|udp)$"
     ports:
       - { value: "51820/udp", port: true }
       - { value: "6000-6010/tcp", port: true }
@@ -283,7 +283,7 @@
           - "'plugin: pam' in ldap_login_text"
           - "'plugin_auth_string: mariadb' in ldap_login_text"
           - "'host: localhost' in ldap_login_text"
-          - "'host: \"%\"' not in ldap_login_text"
+          - '''host: "%"'' not in ldap_login_text'
           - "'ansible.builtin.shell' not in ldap_login_text"
           - "'fail_key: false' in ldap_login_text"
           - "'is not none' in ldap_login_text"

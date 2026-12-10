@@ -28,10 +28,30 @@ import sys
 import yaml
 
 KEYWORDS = {
-    "name", "when", "loop", "loop_control", "with_items", "register", "notify",
-    "vars", "tags", "become", "become_user", "changed_when", "failed_when",
-    "check_mode", "no_log", "args", "environment", "ignore_errors",
-    "delegate_to", "until", "retries", "delay", "diff", "run_once",
+    "name",
+    "when",
+    "loop",
+    "loop_control",
+    "with_items",
+    "register",
+    "notify",
+    "vars",
+    "tags",
+    "become",
+    "become_user",
+    "changed_when",
+    "failed_when",
+    "check_mode",
+    "no_log",
+    "args",
+    "environment",
+    "ignore_errors",
+    "delegate_to",
+    "until",
+    "retries",
+    "delay",
+    "diff",
+    "run_once",
 }
 DROPPED = {"owner", "group", "no_log", "become", "become_user"}
 
@@ -72,9 +92,7 @@ def clean(task):
     task = {k: v for k, v in task.items() if k not in DROPPED}
     module = module_key(task)
     if isinstance(task[module], dict):
-        task[module] = {
-            k: v for k, v in task[module].items() if k not in DROPPED
-        }
+        task[module] = {k: v for k, v in task[module].items() if k not in DROPPED}
     return task
 
 
@@ -92,17 +110,21 @@ def operate(task, operation):
         task = json.loads(json.dumps(task).replace(old, new))
     elif kind == "debug":
         message = task[module][value]
-        skipped = (module, "args", "notify", "changed_when", "failed_when",
-                   "check_mode")
+        skipped = (
+            module,
+            "args",
+            "notify",
+            "changed_when",
+            "failed_when",
+            "check_mode",
+        )
         task = {k: v for k, v in task.items() if k not in skipped}
         task["ansible.builtin.debug"] = {"msg": message}
     elif kind == "fact":
         keyword, _, variable = value.partition(":")
         task = {
             "name": task.get("name", variable),
-            "ansible.builtin.set_fact": {
-                variable: "{{ " + str(task[keyword]) + " }}"
-            },
+            "ansible.builtin.set_fact": {variable: "{{ " + str(task[keyword]) + " }}"},
         }
     else:
         raise SystemExit("unknown operation " + repr(operation))
@@ -124,8 +146,9 @@ def main(argv):
             task = operate(task, operation)
         result.append(task)
     with open(target, "w", encoding="utf-8") as stream:
-        yaml.safe_dump(result, stream, sort_keys=False, width=100000,
-                       allow_unicode=True)
+        yaml.safe_dump(
+            result, stream, sort_keys=False, width=100000, allow_unicode=True
+        )
     return 0
 
 

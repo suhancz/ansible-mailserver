@@ -13,7 +13,7 @@ def parse_wireguard_config(text):
     result = {"interface": {}, "peers": []}
     for index, section in enumerate(sections):
         end = sections[index + 1].start() if index + 1 < len(sections) else len(text)
-        body = text[section.end():end]
+        body = text[section.end() : end]
         fields = {key: value.strip() for key, value in _FIELD.findall(body)}
         name = section.group(1).strip().lower()
         if name == "interface":

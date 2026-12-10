@@ -55,9 +55,7 @@ TESTS_PLAIN = {
         "fills the instance over the loopback address; StartTLS (-ZZ) for "
         "the writes of a user"
     ),
-    "tests/sssd_groups.sh": (
-        "fills the instance over the loopback address"
-    ),
+    "tests/sssd_groups.sh": ("fills the instance over the loopback address"),
     "tests/dyndns_integration.sh": (
         "sets a password in the throwaway instance over the loopback "
         "address (ldappasswd as Directory Manager)"
@@ -141,16 +139,12 @@ class LdapsOnlyTest(unittest.TestCase):
         lines = list(active_lines())
         for name, text in ALLOWED:
             with self.subTest(file=name):
-                self.assertTrue(
-                    any(n == name and text in line for n, _, line in lines)
-                )
+                self.assertTrue(any(n == name and text in line for n, _, line in lines))
 
     def test_the_tests_use_plain_ldap_only_where_listed(self):
         found = test_files_with_plain_url()
         unlisted = {
-            name: numbers
-            for name, numbers in found.items()
-            if name not in TESTS_PLAIN
+            name: numbers for name, numbers in found.items() if name not in TESTS_PLAIN
         }
         self.assertEqual({}, unlisted)
 
@@ -161,26 +155,20 @@ class LdapsOnlyTest(unittest.TestCase):
                 self.assertIn(name, found)
 
     def test_sssd_of_the_integration_test_uses_ldaps(self):
-        text = (ROOT / "tests/sssd_integration.sh").read_text(
-            encoding="utf-8"
-        )
+        text = (ROOT / "tests/sssd_integration.sh").read_text(encoding="utf-8")
         self.assertIn("ldap_uri = ldaps://${domain}", text)
         self.assertIn("ldap_chpass_uri = ldaps://${domain}", text)
         self.assertNotIn("ldap_uri = ldap://", text)
 
     def test_the_kolab_user_tasks_use_ldaps(self):
-        text = (ROOT / "tasks/kolab/add_kolab_user.yml").read_text(
-            encoding="utf-8"
-        )
+        text = (ROOT / "tasks/kolab/add_kolab_user.yml").read_text(encoding="utf-8")
         self.assertEqual(
             4, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
         )
         self.assertEqual(4, text.count("server_uri:"))
 
     def test_the_ldap_tool_uses_ldaps(self):
-        text = (ROOT / "tasks/ldap/run_ldap_tool.yml").read_text(
-            encoding="utf-8"
-        )
+        text = (ROOT / "tasks/ldap/run_ldap_tool.yml").read_text(encoding="utf-8")
         self.assertIn("      - -H\n", text)
         self.assertIn('"ldaps://{{ mailserver_domain }}"', text)
         self.assertNotIn("      - -h\n", text)
@@ -205,8 +193,8 @@ class LdapsOnlyTest(unittest.TestCase):
         self.assertLess(text.index("ldap/tls_clients.yml"), task)
         after = text[task:]
         self.assertIn('server_uri: "ldaps://{{ mailserver_domain }}/"', after)
-        self.assertIn("LDAPTLS_CACERT: \"{{ ldap_tls_ca_file }}\"", after)
-        self.assertIn("LDAPTLS_REQCERT: \"{{ ldap_tls_reqcert }}\"", after)
+        self.assertIn('LDAPTLS_CACERT: "{{ ldap_tls_ca_file }}"', after)
+        self.assertIn('LDAPTLS_REQCERT: "{{ ldap_tls_reqcert }}"', after)
 
 
 if __name__ == "__main__":

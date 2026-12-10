@@ -110,13 +110,10 @@ class RoleIncludesTest(unittest.TestCase):
                 if not isinstance(name, str) or "{{" in name:
                     continue
                 if not (
-                    (role_tags.TASKS / name).is_file()
-                    or (path.parent / name).is_file()
+                    (role_tags.TASKS / name).is_file() or (path.parent / name).is_file()
                 ):
                     missing.append(
-                        "{}: {}".format(
-                            path.relative_to(role_tags.ROOT), name
-                        )
+                        "{}: {}".format(path.relative_to(role_tags.ROOT), name)
                     )
         self.assertEqual([], missing)
 

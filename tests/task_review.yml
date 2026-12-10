@@ -253,7 +253,7 @@
           {{ entries | select('search', '^  .vpn-|^  .dyndns-') | list }}
       ansible.builtin.assert:
         that:
-          - "\"renewal_resolver='192.0.2.10'\" in conf"
+          - '"renewal_resolver=''192.0.2.10''" in conf'
           - "'issue_limit=40' in conf"
           - entries | length == 13
           - renewals | length == 7

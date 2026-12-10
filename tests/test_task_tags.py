@@ -189,9 +189,7 @@ class TaskTagsTest(unittest.TestCase):
         for path in task_files():
             for task in walk(load(path)):
                 for tag in as_list(task.get("tags")):
-                    with self.subTest(
-                        file=str(path.relative_to(ROOT)), tag=tag
-                    ):
+                    with self.subTest(file=str(path.relative_to(ROOT)), tag=tag):
                         self.assertIsInstance(tag, str)
                         self.assertRegex(tag, pattern)
 
@@ -207,9 +205,7 @@ class TaskTagsTest(unittest.TestCase):
                 self.assertEqual(tags, found[name])
 
     def test_only_gather_facts_has_no_tags_in_main(self):
-        untagged = [
-            task.get("name") for task in load(MAIN) if not task.get("tags")
-        ]
+        untagged = [task.get("name") for task in load(MAIN) if not task.get("tags")]
         self.assertEqual(["Gather facts"], untagged)
 
     def test_main_uses_exactly_the_known_tags(self):
@@ -219,11 +215,7 @@ class TaskTagsTest(unittest.TestCase):
         self.assertEqual(MAIN_TAGS, used)
 
     def test_dynamic_includes_of_main_apply_their_tags(self):
-        includes = [
-            task
-            for task in load(MAIN)
-            if include_arguments(task) is not None
-        ]
+        includes = [task for task in load(MAIN) if include_arguments(task) is not None]
         self.assertEqual(
             ["mail/imapsync.yml"], [included_file(task) for task in includes]
         )

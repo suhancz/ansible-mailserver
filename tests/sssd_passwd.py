@@ -10,6 +10,7 @@ With a new password the program runs passwd as the user, without it su -c true.
 The exit status is the one of the command; 1 if it hangs or asks for
 something unknown.
 """
+
 import sys
 
 import pexpect

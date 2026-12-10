@@ -83,9 +83,7 @@ def read_role():
             if dynamic_arguments(task) is not None:
                 passed = block_tags | applied_tags(task)
             else:
-                passed = block_tags | set(
-                    role_tags.as_list(task.get("tags"))
-                )
+                passed = block_tags | set(role_tags.as_list(task.get("tags")))
             edges.append((name, destination, passed))
     inherited = {name: set() for name in files}
     changed = True
@@ -112,10 +110,7 @@ def dynamic_includes():
 
 class AllDynamicIncludesTest(unittest.TestCase):
     def test_the_role_has_dynamic_includes(self):
-        names = {
-            (name, task.get("name"))
-            for name, task, _, _ in dynamic_includes()
-        }
+        names = {(name, task.get("name")) for name, task, _, _ in dynamic_includes()}
         self.assertIn(("main.yml", "Set up the IMAP sync of the users"), names)
         self.assertIn(("dns/dyndns.yml", "Configure DynDNS subdomains"), names)
         self.assertGreaterEqual(len(names), 8)
