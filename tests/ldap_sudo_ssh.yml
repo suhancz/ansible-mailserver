@@ -154,7 +154,7 @@
           - "ssh_acis[0] is search('targetattr = .sshPublicKey.')"
           - "not (ssh_acis[0] is search('targetattr = .[*].'))"
           - "ssh_acis[0] is search('allow [(]write[)]')"
-          - "'userdn = ' ~ chr_quote ~ 'ldap:///self' ~ chr_quote in ssh_acis[0] | replace('\"', chr_quote)"
+          - '''userdn = '' ~ chr_quote ~ ''ldap:///self'' ~ chr_quote in ssh_acis[0] | replace(''"'', chr_quote)'
           - "ssh_acis[0] is search('authmethod = .ssl.')"
           - "'userPassword' not in ssh_ldif"
         quiet: true
@@ -215,7 +215,7 @@
     - name: The option of sudo-ldap is not written to sssd.conf any more
       ansible.builtin.assert:
         that:
-          - "'option: ' ~ chr_quote ~ 'sudoers_base' ~ chr_quote not in ldap_main.replace('\"', chr_quote)"
+          - '''option: '' ~ chr_quote ~ ''sudoers_base'' ~ chr_quote not in ldap_main.replace(''"'', chr_quote)'
           - "'state: absent' in ldap_main"
         quiet: true
       vars:
@@ -277,21 +277,15 @@
             map(attribute='force') | first == true
           - "'- name: Restart the directory server' in handlers_text"
         quiet: true
-    - name: The sudo and SSH task file names existing templates
+    - name: The sudo and SSH tasks use the LDAP modules, not the LDAP tools
       ansible.builtin.assert:
         that:
-          - >-
-            (sudo_ssh | from_yaml | selectattr('loop', 'defined') |
-            map(attribute='loop') | list) == [ldif_names, ldif_names]
+          - "'community.general.ldap_entry' in sudo_ssh"
+          - "'community.general.ldap_attrs' in sudo_ssh"
+          - "'ldapadd' not in sudo_ssh"
+          - "'ldapmodify' not in sudo_ssh"
+          - "'run_ldap_tool' not in sudo_ssh"
         quiet: true
-    - name: Every LDIF template of the task file exists
-      ansible.builtin.assert:
-        that:
-          - >-
-            lookup('ansible.builtin.file', template_dir ~ '/' ~ item ~ '.j2')
-            | length > 0
-        quiet: true
-      loop: "{{ ldif_names }}"
     - name: The sshd service asks SSSD for the keys and is checked before the reload
       ansible.builtin.assert:
         that:
@@ -334,13 +328,13 @@
           demand: true
         - production: false
           demand: false
-        - production: 'yes'
+        - production: "yes"
           demand: true
-        - production: 'no'
+        - production: "no"
           demand: false
-        - production: 'true'
+        - production: "true"
           demand: true
-        - production: 'false'
+        - production: "false"
           demand: false
       loop_control:
         loop_var: case
