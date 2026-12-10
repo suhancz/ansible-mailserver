@@ -12,6 +12,7 @@
     - ../defaults/main.yml
   vars:
     mailserver_domain: example.test
+    wg_template_dir: "{{ playbook_dir | dirname }}/templates/wireguard"
     ansible_default_ipv4:
       address: 203.0.113.1
       alias: eth0
@@ -29,7 +30,7 @@
         - helper
     - name: Render the server config and the routing scripts
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../templates/wireguard/{{ item.src }}"
+        src: "{{ wg_template_dir }}/{{ item.src }}"
         dest: "{{ vpn_test_dir }}/{{ item.dest }}"
         mode: "{{ item.mode }}"
       loop:
@@ -44,7 +45,7 @@
           mode: u=rwx,go=
     - name: Render the client configs
       ansible.builtin.template:
-        src: "{{ playbook_dir }}/../templates/wireguard/client.conf.j2"
+        src: "{{ wg_template_dir }}/client.conf.j2"
         dest: "{{ vpn_test_dir }}/{{ wg_client }}/wg0.conf"
         mode: u=rw,go=
       loop:
