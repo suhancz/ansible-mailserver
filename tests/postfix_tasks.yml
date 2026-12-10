@@ -107,7 +107,7 @@
               - cfg_run is not changed
             quiet: true
 
-    - name: mydestination has one line and is idempotent
+    - name: The mydestination setting has one line and is idempotent
       block:
         - name: Run the destination task the first time
           ansible.builtin.include_tasks: fixes_extract.yml
@@ -139,7 +139,7 @@
               - dest_run is not changed
             quiet: true
 
-    - name: newaliases runs only when the database is missing or older
+    - name: The newaliases tool runs only when the database is missing or older
       vars:
         alias_specs:
           - Look for the aliases file
@@ -169,6 +169,7 @@
           ansible.builtin.file:
             path: /etc/aliases
             state: touch
+            mode: u=rw,og=r
             modification_time: "202001010000.00"
             access_time: preserve
         - name: Run the tasks with a missing database
@@ -184,6 +185,7 @@
           ansible.builtin.file:
             path: /etc/aliases
             state: touch
+            mode: u=rw,og=r
             modification_time: "203001010000.00"
             access_time: preserve
         - name: Run the tasks with an old database
