@@ -6,7 +6,37 @@
   loop:
     - ftp
     - 989-990/tcp
-    - 40000-50000/tcp
+    - "{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"
+# Only vsftpd.service may receive on the passive ports, whatever else listens
+# there (the socket of the packet is matched by its cgroup). firewalld opens the
+# range; this table can only narrow it. A container has no firewall.
+- name: Create the directory of the nftables rules
+  when: not (mailserver_container | default(false) | bool)
+  ansible.builtin.file:
+    path: /etc/nftables
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the nftables rules of the FTP passive ports
+  when: not (mailserver_container | default(false) | bool)
+  ansible.builtin.template:
+    src: systemd/ftp-passive-firewall.nft.j2
+    dest: /etc/nftables/ftp_passive.nft
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    validate: /usr/sbin/nft -c -f %s
+  notify: Restart ftp-passive-firewall
+- name: Install the unit that loads the nftables rules of the FTP passive ports
+  when: not (mailserver_container | default(false) | bool)
+  ansible.builtin.template:
+    src: systemd/ftp-passive-firewall.service.j2
+    dest: /etc/systemd/system/ftp-passive-firewall.service
+    owner: root
+    group: root
+    mode: u=rw,og=r
+  notify: Restart ftp-passive-firewall
 # FTP logins go through PAM and SSSD to LDAP, like the web logins of WebDAV
 # (tasks/httpd/webdav.yml): the PAM service has only pam_sss, SSSD answers from
 # its credential cache when LDAP is down, and an account that is only local
@@ -70,8 +100,8 @@
     - { key: "force_local_logins_ssl", value: "YES" }
     - { key: "require_ssl_reuse", value: "NO" }
     - { key: "ssl_ciphers", value: "HIGH" }
-    - { key: "pasv_min_port", value: "40000" }
-    - { key: "pasv_max_port", value: "50000" }
+    - { key: "pasv_min_port", value: "{{ ftp_passive_min_port }}" }
+    - { key: "pasv_max_port", value: "{{ ftp_passive_max_port }}" }
     - { key: "debug_ssl", value: "NO" }
     - { key: "syslog_enable", value: "YES" }
     - { key: "dual_log_enable", value: "YES" }

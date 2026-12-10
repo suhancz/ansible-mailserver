@@ -12,6 +12,10 @@ FTP = ROOT / "tasks" / "misc" / "ftp.yml"
 PAM = ROOT / "files" / "pam" / "vsftpd-sssd"
 GROUP = ROOT / "tasks" / "ldap" / "ftp_group.yml"
 LDAP_MAIN = ROOT / "tasks" / "ldap" / "main.yml"
+DEFAULTS = ROOT / "defaults" / "main.yml"
+HANDLERS = ROOT / "handlers" / "main.yml"
+NFT = ROOT / "templates" / "systemd" / "ftp-passive-firewall.nft.j2"
+UNIT = ROOT / "templates" / "systemd" / "ftp-passive-firewall.service.j2"
 
 
 def text():
@@ -36,10 +40,36 @@ class FtpTest(unittest.TestCase):
         """Explicit FTPS logs in on port 21, the passive ports come after."""
         self.assertTrue({"ftp", "21/tcp"} & set(firewall_loop()))
 
-    def test_the_passive_ports_are_opened(self):
-        self.assertIn("40000-50000/tcp", firewall_loop())
-        self.assertEqual('"40000"', setting("pasv_min_port"))
-        self.assertEqual('"50000"', setting("pasv_max_port"))
+    def test_the_passive_ports_come_from_one_place(self):
+        """vsftpd, firewalld and nftables use the same range of defaults."""
+        self.assertIn(
+            '"{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"',
+            firewall_loop(),
+        )
+        self.assertEqual('"{{ ftp_passive_min_port }}"', setting("pasv_min_port"))
+        self.assertEqual('"{{ ftp_passive_max_port }}"', setting("pasv_max_port"))
+        defaults = DEFAULTS.read_text(encoding="utf-8")
+        self.assertIn("\nftp_passive_min_port: 40000\n", defaults)
+        self.assertIn("\nftp_passive_max_port: 50000\n", defaults)
+
+    def test_only_vsftpd_receives_on_the_passive_ports(self):
+        rules = NFT.read_text(encoding="utf-8")
+        accept = 'socket cgroupv2 level 2 "system.slice/vsftpd.service"'
+        self.assertIn(accept, rules)
+        self.assertLess(rules.index(accept), rules.index("counter drop"))
+        self.assertEqual(2, rules.count("{{ ftp_passive_min_port }}-"))
+        unit = UNIT.read_text(encoding="utf-8")
+        self.assertIn("nft -f /etc/nftables/ftp_passive.nft", unit)
+        self.assertIn("nft delete table inet ftp_passive", unit)
+        self.assertNotIn("flush ruleset", rules + unit)
+
+    def test_the_nftables_tasks_skip_containers_and_validate(self):
+        tasks = text()
+        self.assertIn("systemd/ftp-passive-firewall.nft.j2", tasks)
+        self.assertIn("validate: /usr/sbin/nft -c -f %s", tasks)
+        self.assertEqual(3, tasks.count("when: not (mailserver_container"))
+        handlers = HANDLERS.read_text(encoding="utf-8")
+        self.assertIn("- name: Restart ftp-passive-firewall", handlers)
 
     def test_the_certificate_comes_with_its_chain(self):
         value = setting("rsa_cert_file")

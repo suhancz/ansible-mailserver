@@ -5,6 +5,11 @@ authorized_submit_users:
   - apache
 undeliverable_exceptions: "{{ [mailserver_domain] + custom_domains }}"
 dkim_selector: 20220222
+# The passive ports of the FTP server (tasks/misc/ftp.yml): vsftpd, the
+# firewalld rule and the nftables rule that only vsftpd.service may receive
+# there
+ftp_passive_min_port: 40000
+ftp_passive_max_port: 50000
 public_dns: no
 # The commit of PowerAdmin whose addons/dynamic_dns_client.py is the Python
 # DynDNS client (tasks/dns/dyndns.yml); its DEFAULTS are not in a release yet
