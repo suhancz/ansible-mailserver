@@ -51,7 +51,7 @@
         quiet: true
       vars:
         chr_quote: "'"
-    - name: ssl.yml installs scripts and configuration before it requests the certificate
+    - name: The ssl.yml file installs scripts and configuration before it requests the certificate
       ansible.builtin.assert:
         that:
           - "ssl.index('src: certificate-reload.sh') < ssl.index('name: Install the configuration of the certificate renewal')"
@@ -60,7 +60,7 @@
           - "ssl.index('name: Define the environment of lego') < ssl.index('name: Generate LetsEncrypt certificates')"
           - "ssl.index('name: Decide whether the main certificate must be requested') < ssl.index('name: Generate LetsEncrypt certificates')"
         quiet: true
-    - name: ssl.yml applies the certificate to the services right after it is requested
+    - name: The ssl.yml file applies the certificate to the services right after it is requested
       ansible.builtin.assert:
         that:
           - "ssl.index('name: Generate LetsEncrypt certificates') < ssl.index('name: Apply the new main certificate to the services')"
@@ -87,7 +87,7 @@
           - "ldap_main.index('ldap/tls_clients.yml') < ldap_main.index('ldap/postfix.yml')"
           - "ldap_main.count('ldap/certificate.yml') == 1"
         quiet: true
-    - name: certificate.yml looks, reads and compares before it runs the script
+    - name: The certificate.yml file looks, reads and compares before it runs the script
       ansible.builtin.assert:
         that:
           - >-
