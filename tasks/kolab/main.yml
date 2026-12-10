@@ -14,11 +14,12 @@
   changed_when: kolab_setup.rc == 0
   no_log: true
 
-# Disable version info
+# Disable version info. The regexp matches the directive at the start of a
+# line, with or without the comment mark, not any line that has the word in it.
 - name: Add config httpd.conf
   ansible.builtin.lineinfile:
     dest: "/etc/httpd/conf/httpd.conf"
-    regexp: "^(.*){{ item.regexp }}(.*)$"
+    regexp: "^[#[:space:]]*{{ item.regexp }}\\b"
     line: "{{ item.line }}"
     owner: root
     group: root
@@ -51,7 +52,7 @@
     path: "{{ item }}"
     section: PHP
     option: expose_php
-    value: off
+    value: "Off"
     owner: root
     group: root
     mode: u=rw,og=r
@@ -63,7 +64,7 @@
     - Restart httpd
     - Restart php-fpm
 
-- name: Configure kolab.conf
+- name: Configure the kolab section of kolab.conf
   community.general.ini_file:
     path: /etc/kolab/kolab.conf
     section: kolab
@@ -150,13 +151,6 @@
       value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
   register: kolab_imapd_config_patch
   notify: Restart cyrus-imapd
-- name: Restart cyrus-imapd
-  when: kolab_imapd_config_patch.changed
-  ansible.builtin.systemd_service:
-    name: cyrus-imapd
-    daemon_reload: yes
-    enabled: yes
-    state: restarted
 - name: Configure unique UID across domains
   community.general.ini_file:
     path: /etc/kolab/kolab.conf
@@ -310,11 +304,28 @@
     - users
 # virtual_alias_maps uses this file as a hash table, which Postfix reads from
 # the .db file. Without it every lookup of the alias maps fails, and with it
-# the mail of the scheduled jobs (hostmaster+cron@) and of root.
+# the mail of the scheduled jobs (hostmaster+cron@) and of root. The database
+# is built only when it is missing or older than the text file (there is no
+# module for postmap, so the files are compared with stat).
+- name: Read the manual virtual aliases file
+  ansible.builtin.stat:
+    path: /etc/postfix/virtual_alias_maps_manual.cf
+  register: virtual_aliases_text
+  tags:
+    - users
+- name: Read the database of the manual virtual aliases
+  ansible.builtin.stat:
+    path: /etc/postfix/virtual_alias_maps_manual.cf.db
+  register: virtual_aliases_db
+  tags:
+    - users
 - name: Build the database of the manual virtual aliases
+  when: >-
+    virtual_aliases_text.stat.exists and (
+    not virtual_aliases_db.stat.exists or
+    virtual_aliases_text.stat.mtime > virtual_aliases_db.stat.mtime)
   ansible.builtin.command: postmap hash:/etc/postfix/virtual_alias_maps_manual.cf
-  register: postmap_virtual_aliases
-  changed_when: postmap_virtual_aliases.rc == 0
+  changed_when: true
   tags:
     - users
 # Every role address has to resolve to the admin account, or the deploy fails
@@ -400,7 +411,7 @@
     - People
     - Groups
   notify: Restart kolab
-- name: Configure kolab.conf
+- name: Configure the memcache of kolab_wap in kolab.conf
   community.general.ini_file:
     path: /etc/kolab/kolab.conf
     section: kolab_wap
@@ -428,33 +439,23 @@
     - initMailForward.sh
     - initMailCatchall.sh
 
+# The username label of Roundcube is the e-mail address here (multidomain
+# logins). Only that label is replaced, not every line that has the word.
 - name: Configure kolab for multidomains
   ansible.builtin.lineinfile:
-    # noqa yaml[line-length]
-    dest: >-
-      /usr/share/roundcubemail/program/localization/{{ item.lang }}/labels.inc
-    regexp: "{{ item.regexp }}"
-    line: "{{ item.line }}"
+    dest: "/usr/share/roundcubemail/program/localization/{{ item }}/labels.inc"
+    regexp: "^\\$labels\\['username'\\]"
+    line: "$labels['username']  = 'Email';"
     mode: u=rw,og=r
     owner: root
     group: root
     backup: yes
-  with_items:
-    - regexp: "username"
-      line: "$labels['username']  = 'Email';"
-      lang: "en_US"
-    - regexp: "username"
-      line: "$labels['username']  = 'Email';"
-      lang: "de_DE"
-    - regexp: "username"
-      line: "$labels['username']  = 'Email';"
-      lang: "de_CH"
-    - regexp: "username"
-      line: "$labels['username']  = 'Email';"
-      lang: "fr_FR"
-    - regexp: "username"
-      line: "$labels['username']  = 'Email';"
-      lang: "it_IT"
+  loop:
+    - en_US
+    - de_DE
+    - de_CH
+    - fr_FR
+    - it_IT
   notify:
     - Restart kolab
 
@@ -476,13 +477,6 @@
       dest: "/etc/httpd/conf.d/993-kolab.{{ mailserver_domain }}-le-ssl.conf"
   register: kolab_apache_config
   notify: Restart httpd
-- name: Restart httpd
-  when: kolab_apache_config.changed
-  ansible.builtin.systemd_service:
-    name: httpd
-    daemon_reload: yes
-    enabled: yes
-    state: restarted
 
 # The first LDAP task of the role connects over LDAPS like all the others, so
 # the certificate of Let's Encrypt is put into the directory server first, and
@@ -558,7 +552,8 @@
 # The Kolab services restart only when a task above notified the handler
 # (flush_handlers runs the pending handlers now, so the services run with the
 # new configuration before LDAP is configured). They used to restart on every
-# run. The services are still enabled and started.
+# run. The services are still enabled and started. The handlers of cyrus-imapd
+# and httpd run here too; they used to be restarted by a task as well.
 - name: Run the pending handlers
   tags:
     - kolab
@@ -578,9 +573,12 @@
     - kolab-saslauthd
   loop_control:
     loop_var: kolab_service
+# openssl rehash only re-creates the hash links of the certificates; it is safe
+# to repeat and there is no module for it, so it reports no change
 - name: Refresh the certificates
   ansible.builtin.command: >-
     openssl rehash /etc/dirsrv/slapd-{{ mailserver_hostname }}
+  changed_when: false
 - name: Configure LDAP
   ansible.builtin.import_tasks: ldap/main.yml
   tags:
