@@ -26,13 +26,25 @@
       - name: error status
         auth: { status: 200, json: { status: ERROR } }
         failed: true
-      - { name: http error, auth: { status: 500, json: { status: OK } }, failed: true }
+      - {
+          name: http error,
+          auth: { status: 500, json: { status: OK } },
+          failed: true,
+        }
       - { name: no answer, auth: { status: -1 }, failed: true }
     series_cases:
       - { name: loaded, probe: { stdout: "7.4", rc: 0 }, expect: "7.4" }
-      - { name: missing extension, probe: { stdout: "7.4", rc: 1 }, expect: "7.4" }
+      - {
+          name: missing extension,
+          probe: { stdout: "7.4", rc: 1 },
+          expect: "7.4",
+        }
       - { name: no php, probe: { stdout: "", rc: 127 }, expect: unknown }
-      - { name: garbage, probe: { stdout: "PHP Fatal error", rc: 255 }, expect: unknown }
+      - {
+          name: garbage,
+          probe: { stdout: "PHP Fatal error", rc: 255 },
+          expect: unknown,
+        }
   environment:
     PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
     FAKE_DIR: "{{ fake_dir }}"
@@ -475,9 +487,10 @@
             that:
               - imapsync_modes.results[0].stat.mode == '0600'
               - imapsync_modes.results[1].stat.mode == '0700'
-              - "'IMAPSYNC_PASSWORD1=\"old-pw\"' in env_lines"
-              - "('IMAPSYNC_PASSWORD2=\"' ~ escaped ~ '\"') in env_lines"
-              - "('IMAP_PASSWORD=\"' ~ escaped ~ '\"') in env_lines"
+              # checkov:skip=CKV_SECRET_6: placeholder password of the test
+              - '''IMAPSYNC_PASSWORD1="old-pw"'' in env_lines'
+              - '(''IMAPSYNC_PASSWORD2="'' ~ escaped ~ ''"'') in env_lines'
+              - '(''IMAP_PASSWORD="'' ~ escaped ~ ''"'') in env_lines'
               - "'OnFailure=mailserver-notify-failure@%n.service' in sync_service"
               - "'EnvironmentFile=/etc/imapsync/alice.env' in sync_service"
               - "'User=alice' in sync_service"
@@ -489,7 +502,7 @@
               - "'OnCalendar=daily' in sync_timer"
               - "'OnFailure=mailserver-notify-failure@%n.service' in dedup_service"
               - "'-u alice@example.org' in dedup_service"
-              - "'-w \"$$IMAP_PASSWORD\"' in dedup_service"
+              - '''-w "$$IMAP_PASSWORD"'' in dedup_service'
               - "'a=b' not in dedup_service"
               - "'Persistent=true' in dedup_timer"
             quiet: true
@@ -529,7 +542,11 @@
             - name: Sync old IMAP account old@example.net at imap.example.net for alice
               job: imapsync --host1 imap.example.net
               special_time: daily
-            - { name: De-duplicate IMAP mail, job: echo dedup, special_time: daily }
+            - {
+                name: De-duplicate IMAP mail,
+                job: echo dedup,
+                special_time: daily,
+              }
             - { name: Other job, job: echo keep, special_time: daily }
         - name: Write the old password file of alice
           ansible.builtin.copy:
@@ -585,8 +602,16 @@
             mode: "{{ item.mode }}"
           loop:
             - { path: /var/lib/imapsync, state: directory, mode: "u=rwx,go=rx" }
-            - { path: /var/lib/imapsync/bob.done, state: touch, mode: "u=rw,go=r" }
-            - { path: /var/lib/imapsync/alice.done, state: absent, mode: "u=rw,go=r" }
+            - {
+                path: /var/lib/imapsync/bob.done,
+                state: touch,
+                mode: "u=rw,go=r",
+              }
+            - {
+                path: /var/lib/imapsync/alice.done,
+                state: absent,
+                mode: "u=rw,go=r",
+              }
         - name: Select the first syncs
           ansible.builtin.include_tasks: fixes_extract.yml
           vars:
