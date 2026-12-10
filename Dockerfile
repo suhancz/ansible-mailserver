@@ -11,11 +11,16 @@ FROM quay.io/almalinuxorg/8-init:latest
 ENV container=docker
 
 # The tooling comes from the install script of the role, the same as on a
-# server: Python 3.12, the latest ansible-core (the role runs its helper
-# scripts with the Python of Ansible, so Unidecode is installed for it too) and
-# the collections. Only the script and the collection list are copied first, so
-# the layer stays cached when other files change.
+# server: the packages of the lists files/dnf/controller.txt and
+# files/python/requirements-controller.txt (Python 3.12, the build tools, the
+# latest ansible-core, Unidecode for the helper scripts of the role, and
+# python-ldap for the LDAP modules) and the collections. Only the script, the
+# two lists and the collection list are copied first, so the layer stays
+# cached when other files change. The role installs the same lists on the
+# target again (tasks/os), which changes nothing in the image.
 COPY install.sh /tmp/install/install.sh
+COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
+COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml
 RUN bash /tmp/install/install.sh --tooling-only \
     && rm -rf /tmp/install
