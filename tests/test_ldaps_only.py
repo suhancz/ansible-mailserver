@@ -58,6 +58,10 @@ TESTS_PLAIN = {
     "tests/sssd_groups.sh": (
         "fills the instance over the loopback address"
     ),
+    "tests/dyndns_integration.sh": (
+        "sets a password in the throwaway instance over the loopback "
+        "address (ldappasswd as Directory Manager)"
+    ),
 }
 
 
@@ -169,9 +173,9 @@ class LdapsOnlyTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertEqual(
-            3, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
+            4, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
         )
-        self.assertEqual(3, text.count("server_uri:"))
+        self.assertEqual(4, text.count("server_uri:"))
 
     def test_the_ldap_tool_uses_ldaps(self):
         text = (ROOT / "tasks/ldap/run_ldap_tool.yml").read_text(
