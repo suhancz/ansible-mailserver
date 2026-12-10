@@ -48,6 +48,7 @@
       - backups/main.yml
       - security/fail2ban.yml
       - backups/restore.yml
+      - security/aide_update.yml
       - mail/imapsync_first_run.yml
   tasks:
     - name: The files are valid and the imports are found
@@ -111,7 +112,8 @@
           - "main_imports.index('backups/main.yml') < main_imports.index('security/fail2ban.yml')"
           - "main_imports.index('security/fail2ban.yml') < main_imports.index('backups/restore.yml')"
           - "main_imports[-1] == 'mail/imapsync_first_run.yml'"
-          - "main_imports[-2] == 'backups/restore.yml'"
+          - "main_imports.index('backups/restore.yml') < main_imports.index('security/aide_update.yml')"
+          - "main_imports[-2] == 'security/aide_update.yml'"
           - "(main_text | from_yaml)[-1].name == 'Start the first IMAP sync of the old accounts'"
         quiet: true
     - name: Only the first task has no tags and the always tags are on the right tasks
@@ -129,8 +131,11 @@
             "Generate passwords if they don't exist yet",
             'Read whether HTTPS was confirmed on an earlier run',
             'Force the redirects to HTTPS only where HTTPS was confirmed',
-            'Back up the existing services and take them offline',
-            'Restore the backups made before the deploy']
+            'Back up the existing services and take them offline']
+          - >-
+            (main_text | from_yaml | selectattr('name', 'equalto',
+            'Restore the backups made before the deploy') | first).tags
+            == ['always', 'restore']
         quiet: true
     - name: The LDAP setup runs in the Kolab tasks after setup-kolab and the handlers
       ansible.builtin.assert:

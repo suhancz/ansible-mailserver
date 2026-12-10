@@ -97,8 +97,7 @@
           - "tasks_text.count(dns_loop) == 0"
           - "'import_tasks: wireguard/dns_records.yml' in tasks_text"
           - >-
-            tasks_text is search('(?s)dns_records[.]yml.{1,4}when: .public_dns
-            == .yes')
+            tasks_text is search('(?s)dns_records[.]yml.{1,4}when: public_dns [|] bool')
           - >-
             (tasks_text ~ '\n' ~ dns_text).splitlines() |
             select('equalto', '    - postfixadmin') | list | length == 4
