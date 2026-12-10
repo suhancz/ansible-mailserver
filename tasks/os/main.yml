@@ -80,9 +80,9 @@
     group: root
     state: present
     backup: yes
-- name: Enable ip_conntrack
+- name: Enable nf_conntrack
   community.general.modprobe:
-    name: ip_conntrack
+    name: nf_conntrack
     state: present
   when: not (mailserver_container | default(false) | bool)
   tags: wireguard
