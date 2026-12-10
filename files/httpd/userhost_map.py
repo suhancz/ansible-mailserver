@@ -11,8 +11,12 @@ and not from the users list of the role, so a user that is added in any other
 way (the Kolab web admin, a script) gets a site too. The program reads
 uid, givenName, sn, homeDirectory and uidNumber of all POSIX accounts with
 ldapsearch (the LDAP client that the role configured: LDAPS, the CA file) and
-a read-only account, and rebuilds its index every refresh_seconds, and at most
-every MIN_REFRESH seconds when a label is not known (a new user).
+a read-only account. A background thread rebuilds the index every
+refresh_seconds, and at most every MIN_REFRESH seconds when a request names a
+label that is not known (a new user). A request never waits for LDAP: it reads
+the index that exists, so a slow or absent directory server stops no site. The
+site of a new user answers NULL until the next rebuild (a few seconds), and
+nothing is served before the first rebuild has finished.
 
 Names of one user, as labels (hyphens, no dots):
 - the uid (the login name; wins over every other claim on the same label)
@@ -38,6 +42,7 @@ import os
 import re
 import subprocess
 import sys
+import threading
 import time
 import unicodedata
 
@@ -55,6 +60,10 @@ DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 ATTRIBUTES = ["uid", "givenName", "sn", "homeDirectory", "uidNumber"]
 
 STATE = {"mtime": None, "config": None, "index": {}, "built": 0.0}
+# WAKE: a request named a label that is not in the index. LOCK: the
+# configuration is read by the requests and by the thread that rebuilds.
+WAKE = threading.Event()
+LOCK = threading.Lock()
 
 
 def log(message):
@@ -216,26 +225,30 @@ def fetch_users(config):
 
 
 def load_config():
-    try:
-        mtime = os.stat(CONFIG_FILE).st_mtime
-    except OSError:
-        return None
-    if mtime != STATE["mtime"]:
+    with LOCK:
         try:
-            with open(CONFIG_FILE, encoding="utf-8") as handle:
-                STATE.update(config=json.load(handle), mtime=mtime, built=0.0)
-        except (OSError, ValueError) as error:
-            log(f"configuration: {error}")
+            mtime = os.stat(CONFIG_FILE).st_mtime
+        except OSError:
             return None
-    return STATE["config"]
+        if mtime != STATE["mtime"]:
+            try:
+                with open(CONFIG_FILE, encoding="utf-8") as handle:
+                    STATE.update(config=json.load(handle), mtime=mtime, built=0.0)
+            except (OSError, ValueError) as error:
+                log(f"configuration: {error}")
+                return None
+        return STATE["config"]
 
 
 def refresh(config, force):
-    """Rebuild the index when it is old, or (force) not younger than MIN_REFRESH."""
+    """Rebuild the index when it is old, or (force) not younger than MIN_REFRESH.
+
+    True: rebuilt. False: LDAP failed, the old index stays. None: too young.
+    """
     age = time.time() - STATE["built"]
     limit = MIN_REFRESH if force else int(config.get("refresh_seconds", 60))
     if age < limit:
-        return False
+        return None
     # A failure keeps the old index and is tried again after the same time
     STATE["built"] = time.time()
     try:
@@ -249,6 +262,23 @@ def refresh(config, force):
     return True
 
 
+def refresher():
+    """The thread that keeps the index: the requests never wait for LDAP."""
+    pending = False
+    while True:
+        try:
+            config = load_config()
+            if config is not None and refresh(config, force=pending) is not None:
+                pending = False
+        except Exception as error:  # pylint: disable=broad-except
+            log(str(error))
+        # A request that names an unknown label asks for an early rebuild; it
+        # stays pending until a rebuild was tried (MIN_REFRESH holds it back)
+        if WAKE.wait(timeout=1.0):
+            pending = True
+            WAKE.clear()
+
+
 def answer(key):
     label, _, domain = key.strip().lower().partition("@")
     if not LABEL.match(label) or not DOMAIN.match(domain):
@@ -256,14 +286,14 @@ def answer(key):
     config = load_config()
     if config is None:
         return None
-    refresh(config, force=False)
-    path = resolve(label, domain, STATE["index"], config)
-    if path is None and refresh(config, force=True):
-        path = resolve(label, domain, STATE["index"], config)
-    return path
+    index = STATE["index"]
+    if label not in index:
+        WAKE.set()
+    return resolve(label, domain, index, config)
 
 
 def main():
+    threading.Thread(target=refresher, daemon=True).start()
     # Apache does not restart this program if it ends, so no error may end it
     for line in sys.stdin:
         try:
