@@ -83,3 +83,27 @@
         - httpd_can_connect_ldap
         - httpd_enable_homedirs
       when: ansible_facts.selinux.status | default('disabled') == 'enabled'
+    # A user whose home directory is made at the first login (oddjob
+    # mkhomedir, umask 0077; tasks/kolab/main.yml) gets a public_html
+    # directory from /etc/skel. Both have the mode 0700, so Apache could not
+    # enter them: the login script gives Apache an ACL on both, once, when
+    # the user logs in. The users of the role keep the modes that
+    # tasks/httpd/main.yml sets.
+    - name: Install the ACL tools for the home directories
+      ansible.builtin.dnf:
+        name: acl
+        state: present
+    - name: Add a public_html directory to the skeleton of new home directories
+      ansible.builtin.file:
+        path: /etc/skel/public_html
+        state: directory
+        owner: root
+        group: root
+        mode: u=rwx,go=rx
+    - name: Let Apache into the home directories at login
+      ansible.builtin.copy:
+        src: httpd/userhome_acl.sh
+        dest: /etc/profile.d/userhome_acl.sh
+        owner: root
+        group: root
+        mode: u=rw,og=r
