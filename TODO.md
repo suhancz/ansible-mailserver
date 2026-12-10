@@ -40,6 +40,7 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
   - 41ba4e2f: users log in to MariaDB with the LDAP password (`auth_pam`, `pam_sss`, `mariadb_ldap_users`, default the admin user with all privileges, `[]` turns it off); the README names the SELinux risk.
   - 5aab3298: the fourth play of `tests/native_modules.yml` for that login.
   - SELinux for the MariaDB PAM plugin (`mysqld_t`) is not tested on a server: GitHub issue #72 has the steps for after the bare metal deployment (check, per-domain permissive, `audit2allow`, install the module, then put it in the role).
+- User web sites `<label>.<domain>` (2026-12-10): pushed, not run (589051344, 68fcd2548, 8d270e215, d368bbd5b, e77d4ed76). The Apache helper reads the users from LDAP over LDAPS with a read-only account; since e77d4ed76 a background thread keeps the index, so a request never waits for LDAP, and the site of a new user answers `NULL` until the next rebuild. `tests/test_userhost_map.py` has 7 unit tests; the whole suite passed (99 tests). Open: the first index build does not block yet, the ACL script helps only interactive logins, and the ACI, the first login with the skeleton and the Apache and SELinux access were not seen on a host. The category counts were not recounted. See [role](todo/role.md).
 
 ## Categories
 
