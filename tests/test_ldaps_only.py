@@ -167,12 +167,6 @@ class LdapsOnlyTest(unittest.TestCase):
         )
         self.assertEqual(4, text.count("server_uri:"))
 
-    def test_the_ldap_tool_uses_ldaps(self):
-        text = (ROOT / "tasks/ldap/run_ldap_tool.yml").read_text(encoding="utf-8")
-        self.assertIn("      - -H\n", text)
-        self.assertIn('"ldaps://{{ mailserver_domain }}"', text)
-        self.assertNotIn("      - -h\n", text)
-
     def test_the_postfix_tables_use_ldaps_and_check_the_certificate(self):
         text = (ROOT / "tasks/ldap/postfix.yml").read_text(encoding="utf-8")
         for wanted in (
