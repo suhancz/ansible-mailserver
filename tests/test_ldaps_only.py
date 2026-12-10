@@ -163,9 +163,9 @@ class LdapsOnlyTest(unittest.TestCase):
     def test_the_kolab_user_tasks_use_ldaps(self):
         text = (ROOT / "tasks/kolab/add_kolab_user.yml").read_text(encoding="utf-8")
         self.assertEqual(
-            4, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
+            5, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
         )
-        self.assertEqual(4, text.count("server_uri:"))
+        self.assertEqual(5, text.count("server_uri:"))
 
     def test_the_postfix_tables_use_ldaps_and_check_the_certificate(self):
         text = (ROOT / "tasks/ldap/postfix.yml").read_text(encoding="utf-8")
