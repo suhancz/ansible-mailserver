@@ -13,15 +13,15 @@ ftp_passive_max_port: 50000
 # The user web sites (<user>.<domain>, tasks/httpd/userhosts.yml). The password
 # of the read-only LDAP account that the helper of Apache binds with is made
 # once and kept in /tmp, like the other generated passwords. The helper reads
-# the names of the users again every userhost_refresh_seconds (and at once,
-# at most every 5 seconds, when a name is unknown: a new user). A label in
+# the users from the directory server by content synchronization: the server
+# sends every change, nothing runs on a timer (without the plugins it reads
+# them again when a name is unknown, a new user). A label in
 # userhost_reserved_labels is never a user site; the task adds
 # mailserver_hostname to this list.
 userhost_ldap_password: >-
   {{ lookup('ansible.builtin.password',
   '/tmp/ansible-mailserver-install.userhost_ldap_password
   chars=ascii_letters,digits length=32') }}
-userhost_refresh_seconds: 60
 userhost_reserved_labels:
   - www
   - mail

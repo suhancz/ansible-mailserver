@@ -92,3 +92,30 @@
         - >-
           'Type or value exists' not in
           (userhost_aci_result.details | default('') | string)
+    # The helper follows the directory with the content synchronization search
+    # (RFC 4533, refreshAndPersist), so that it computes only when a user
+    # changes. The plugin finds the changes in the retro changelog, which has
+    # to log nsuniqueid as targetUniqueId. The directory server reads these
+    # settings when it starts, so a change restarts it at once: the helper has
+    # to find the plugins on, or it falls back to ldapsearch.
+    - name: Log nsuniqueid in the retro changelog
+      community.general.ldap_attrs:
+        dn: cn=Retro Changelog Plugin,cn=plugins,cn=config
+        attributes:
+          nsslapd-attribute: "nsuniqueid:targetUniqueId"
+        state: present
+      notify: Restart the directory server
+    - name: Enable the retro changelog and the content synchronization plugins
+      community.general.ldap_attrs:
+        dn: "cn={{ userhost_plugin }},cn=plugins,cn=config"
+        attributes:
+          nsslapd-pluginEnabled: "on"
+        state: exact
+      loop:
+        - Retro Changelog Plugin
+        - Content Synchronization
+      loop_control:
+        loop_var: userhost_plugin
+      notify: Restart the directory server
+    - name: Restart the directory server for the plugins
+      ansible.builtin.meta: flush_handlers

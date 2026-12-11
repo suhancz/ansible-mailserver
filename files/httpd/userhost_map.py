@@ -8,15 +8,29 @@ that owns the site, or NULL.
 
 The names come from the directory server, not from the Apache configuration
 and not from the users list of the role, so a user that is added in any other
-way (the Kolab web admin, a script) gets a site too. The program reads
-uid, givenName, sn, homeDirectory and uidNumber of all POSIX accounts with
-ldapsearch (the LDAP client that the role configured: LDAPS, the CA file) and
-a read-only account. A background thread rebuilds the index every
-refresh_seconds, and at most every MIN_REFRESH seconds when a request names a
-label that is not known (a new user). A request never waits for LDAP: it reads
-the index that exists, so a slow or absent directory server stops no site. The
-site of a new user answers NULL until the next rebuild (a few seconds), and
-nothing is served before the first rebuild has finished.
+way (the Kolab web admin, a script) gets a site too. The helper reads uid,
+givenName, sn, homeDirectory and uidNumber of all POSIX accounts with a
+read-only account over LDAPS (the LDAP client that the role configured: the
+CA file).
+
+Nothing is computed on a schedule. The helper keeps one connection to the
+directory server with the content synchronization search (RFC 4533,
+refreshAndPersist; python-ldap): the server sends the entries once, and then
+one message for every change. The label index is built again, in memory and
+without asking LDAP, only when such a message arrives or when the
+configuration file changes. A request never waits for LDAP: it reads the index
+that exists. The helper answers its first request after the first refresh has
+finished (at most STARTUP_WAIT seconds). When the connection breaks, the old
+index stays and the helper connects again with growing pauses; the new
+connection starts with a full refresh, no cookie is kept.
+
+Without python-ldap, or when the directory server does not know the
+synchronization control (the Content Synchronization and Retro Changelog
+plugins are off), the helper falls back to ldapsearch: it reads all accounts
+once, and again only when a request names a label that is not known (a new
+user), at most every MIN_REFRESH seconds. A user that is removed or renamed
+stays until such a request. The helper then tries the synchronization again.
+A change of the LDAP settings of the configuration needs a restart of Apache.
 
 Names of one user, as labels (hyphens, no dots):
 - the uid (the login name; wins over every other claim on the same label)
@@ -29,7 +43,7 @@ A domain that belongs to one family ("surname" in the configuration) serves
 only the users with that surname.
 
 The configuration file (written by the role, no user data) looks like:
-{"family_mode": true, "refresh_seconds": 60,
+{"family_mode": true,
  "reserved": ["www", "kolab"],
  "domains": {"suhan.cz": {}, "balla.global": {"surname": "balla"}},
  "ldap": {"uri": "ldaps://suhan.cz", "base": "ou=people,dc=suhan,dc=cz",
@@ -51,19 +65,28 @@ try:
 except ImportError:  # the folding below handles the Latin accents
     unidecode = None
 
+try:
+    import ldap
+    from ldap.ldapobject import SimpleLDAPObject
+    from ldap.syncrepl import SyncreplConsumer
+except ImportError:  # the helper falls back to ldapsearch
+    ldap = None
+
 CONFIG_FILE = "/etc/httpd/userhost.json"
 HOME_PREFIX = "/home/"
 MIN_UID = 1000
 MIN_REFRESH = 5
+STARTUP_WAIT = 20
+RETRY_MIN = 5
+RETRY_MAX = 300
 LABEL = re.compile(r"^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$")
 DOMAIN = re.compile(r"^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$")
 ATTRIBUTES = ["uid", "givenName", "sn", "homeDirectory", "uidNumber"]
+ACCOUNTS = "(&(objectClass=posixAccount)(uid=*))"
 
-STATE = {"mtime": None, "config": None, "index": {}, "built": 0.0}
-# WAKE: a request named a label that is not in the index. LOCK: the
-# configuration is read by the requests and by the thread that rebuilds.
-WAKE = threading.Event()
-LOCK = threading.Lock()
+
+class Unsupported(Exception):
+    """No content synchronization: no python-ldap, or the server refuses it."""
 
 
 def log(message):
@@ -182,6 +205,106 @@ def resolve(label, domain, index, config):
     return path if os.path.isdir(path) else None
 
 
+class Store:
+    """The users of the directory server and the label index made from them."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.users = {}
+        self.pending = None  # the users of a refresh that is not finished
+        self.index = {}
+        self.ambiguous = []
+        self.config = None
+        self.ready = threading.Event()  # the first refresh has finished
+        self.polling = False  # no synchronization: ldapsearch on demand
+        self.built = 0.0
+
+    def rebuild(self):
+        """Make the index from the users in memory; the caller holds the lock."""
+        if self.config is None:
+            return
+        index, ambiguous = build_index(list(self.users.values()), self.config)
+        self.index = index
+        if ambiguous != self.ambiguous:
+            self.ambiguous = ambiguous
+            if ambiguous:
+                log(
+                    "labels of more than one user, served for nobody: "
+                    + ", ".join(ambiguous)
+                )
+
+    def set_config(self, config):
+        with self.lock:
+            self.config = config
+            self.rebuild()
+
+    def start_refresh(self):
+        with self.lock:
+            self.pending = {}
+
+    def entry(self, key, user):
+        """An entry was added or changed (or is part of a refresh)."""
+        if not user.get("uid"):
+            return
+        with self.lock:
+            if self.pending is not None:
+                self.pending[key] = user
+            else:
+                self.users[key] = user
+                self.rebuild()
+
+    def delete(self, keys):
+        with self.lock:
+            target = self.users if self.pending is None else self.pending
+            changed = [key for key in keys if target.pop(key, None) is not None]
+            if changed and self.pending is None:
+                self.rebuild()
+
+    def refresh_done(self):
+        """The refresh is complete: its users replace the old ones."""
+        with self.lock:
+            if self.pending is not None:
+                self.users = self.pending
+                self.pending = None
+            self.rebuild()
+            self.built = time.time()
+        self.ready.set()
+
+    def replace(self, users):
+        """All users at once (ldapsearch)."""
+        with self.lock:
+            self.users = {user["uid"]: user for user in users if user.get("uid")}
+            self.rebuild()
+            self.built = time.time()
+        self.ready.set()
+
+
+STORE = Store()
+CONFIG = {"mtime": None, "data": None}
+CONFIG_LOCK = threading.Lock()
+# Set by a request that names a label that is not known; only the ldapsearch
+# fallback listens
+WAKE = threading.Event()
+
+
+def user_from_attrs(attrs):
+    """A user dict from the attributes of an entry (names of any case, bytes)."""
+    wanted = {name.lower(): name for name in ATTRIBUTES}
+    user = {}
+    for key, values in attrs.items():
+        name = wanted.get(key.lower())
+        if not name or not values or name in user:
+            continue
+        value = values[0]
+        if isinstance(value, bytes):
+            try:
+                value = value.decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+        user[name] = value
+    return user
+
+
 def parse_ldif(text):
     """The entries of ldapsearch -LLL output as dicts (first value of each)."""
     entries, current = [], {}
@@ -210,11 +333,11 @@ def parse_ldif(text):
 
 
 def fetch_users(config):
-    ldap = config["ldap"]
+    ldap_config = config["ldap"]
     command = [
-        "ldapsearch", "-LLL", "-x", "-H", ldap["uri"], "-D", ldap["bind_dn"],
-        "-y", ldap["password_file"], "-b", ldap["base"], "-s", "sub",
-        "(&(objectClass=posixAccount)(uid=*))",
+        "ldapsearch", "-LLL", "-x", "-H", ldap_config["uri"],
+        "-D", ldap_config["bind_dn"], "-y", ldap_config["password_file"],
+        "-b", ldap_config["base"], "-s", "sub", ACCOUNTS,
     ] + ATTRIBUTES
     result = subprocess.run(
         command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
@@ -224,59 +347,130 @@ def fetch_users(config):
     return parse_ldif(result.stdout)
 
 
+if ldap is not None:
+
+    class Follower(SimpleLDAPObject, SyncreplConsumer):
+        """The connection of the synchronization search: it feeds the store."""
+
+        def __init__(self, uri, store):
+            SimpleLDAPObject.__init__(self, uri)
+            self.store = store
+            self.cookie = None
+
+        def syncrepl_get_cookie(self):
+            return self.cookie
+
+        def syncrepl_set_cookie(self, cookie):
+            self.cookie = cookie
+
+        def syncrepl_entry(self, dn, attrs, uuid):
+            self.store.entry(uuid, user_from_attrs(attrs))
+
+        def syncrepl_delete(self, uuids):
+            self.store.delete(uuids)
+
+        def syncrepl_present(self, uuids, refreshDeletes=False):
+            """Not needed: every connection starts with a full refresh."""
+
+        def syncrepl_refreshdone(self):
+            self.store.refresh_done()
+
+
+def follow(config):
+    """Keep the store current with a refreshAndPersist search; ends by an error."""
+    if ldap is None:
+        raise Unsupported("python-ldap is not installed")
+    settings = config["ldap"]
+    refused = (
+        ldap.UNAVAILABLE_CRITICAL_EXTENSION,
+        ldap.PROTOCOL_ERROR,
+        ldap.UNWILLING_TO_PERFORM,
+    )
+    try:
+        connection = Follower(settings["uri"], STORE)
+        connection.set_option(ldap.OPT_NETWORK_TIMEOUT, 10)
+        with open(settings["password_file"], encoding="utf-8") as handle:
+            password = handle.read()
+        connection.simple_bind_s(settings["bind_dn"], password)
+        STORE.start_refresh()
+        msgid = connection.syncrepl_search(
+            settings["base"],
+            ldap.SCOPE_SUBTREE,
+            mode="refreshAndPersist",
+            filterstr=ACCOUNTS,
+            attrlist=ATTRIBUTES,
+        )
+        STORE.polling = False
+        while connection.syncrepl_poll(msgid=msgid, all=1):
+            pass
+    except refused as error:
+        raise Unsupported(str(error)) from error
+    raise RuntimeError("the directory server ended the synchronization")
+
+
+def poll_once(config):
+    """Without synchronization: read the accounts, then wait for a new label."""
+    WAKE.clear()
+    remaining = MIN_REFRESH - (time.time() - STORE.built)
+    if remaining > 0:
+        time.sleep(remaining)
+    try:
+        STORE.replace(fetch_users(config))
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        log(f"LDAP: {error}")
+    WAKE.wait()
+
+
+def step(config):
+    """One round of the supervisor; True when it failed and the pause grows."""
+    try:
+        follow(config)
+    except Unsupported as error:
+        if not STORE.polling:
+            log(
+                f"no content synchronization ({error}); the accounts are read "
+                "again when a label is not known"
+            )
+        STORE.polling = True
+        poll_once(config)
+        return False
+    except Exception as error:  # pylint: disable=broad-except
+        log(f"LDAP: {error}")
+        return True
+    return True
+
+
+def supervisor():
+    """The thread that keeps the store; the requests never wait for LDAP."""
+    delay = RETRY_MIN
+    while True:
+        config = load_config()
+        if config is None:
+            time.sleep(RETRY_MIN)
+            continue
+        started = time.time()
+        if step(config):
+            # a connection that lived for a while was a good one
+            delay = RETRY_MIN if time.time() - started > 60 else min(delay * 2, RETRY_MAX)
+            time.sleep(delay)
+
+
 def load_config():
-    with LOCK:
+    with CONFIG_LOCK:
         try:
             mtime = os.stat(CONFIG_FILE).st_mtime
         except OSError:
             return None
-        if mtime != STATE["mtime"]:
+        if mtime != CONFIG["mtime"]:
             try:
                 with open(CONFIG_FILE, encoding="utf-8") as handle:
-                    STATE.update(config=json.load(handle), mtime=mtime, built=0.0)
+                    data = json.load(handle)
             except (OSError, ValueError) as error:
                 log(f"configuration: {error}")
                 return None
-        return STATE["config"]
-
-
-def refresh(config, force):
-    """Rebuild the index when it is old, or (force) not younger than MIN_REFRESH.
-
-    True: rebuilt. False: LDAP failed, the old index stays. None: too young.
-    """
-    age = time.time() - STATE["built"]
-    limit = MIN_REFRESH if force else int(config.get("refresh_seconds", 60))
-    if age < limit:
-        return None
-    # A failure keeps the old index and is tried again after the same time
-    STATE["built"] = time.time()
-    try:
-        index, ambiguous = build_index(fetch_users(config), config)
-    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
-        log(f"LDAP: {error}")
-        return False
-    STATE["index"] = index
-    if ambiguous:
-        log("labels of more than one user, served for nobody: " + ", ".join(ambiguous))
-    return True
-
-
-def refresher():
-    """The thread that keeps the index: the requests never wait for LDAP."""
-    pending = False
-    while True:
-        try:
-            config = load_config()
-            if config is not None and refresh(config, force=pending) is not None:
-                pending = False
-        except Exception as error:  # pylint: disable=broad-except
-            log(str(error))
-        # A request that names an unknown label asks for an early rebuild; it
-        # stays pending until a rebuild was tried (MIN_REFRESH holds it back)
-        if WAKE.wait(timeout=1.0):
-            pending = True
-            WAKE.clear()
+            CONFIG.update(mtime=mtime, data=data)
+            STORE.set_config(data)
+        return CONFIG["data"]
 
 
 def answer(key):
@@ -286,14 +480,17 @@ def answer(key):
     config = load_config()
     if config is None:
         return None
-    index = STATE["index"]
-    if label not in index:
+    index = STORE.index
+    if STORE.polling and label not in index:
         WAKE.set()
     return resolve(label, domain, index, config)
 
 
 def main():
-    threading.Thread(target=refresher, daemon=True).start()
+    threading.Thread(target=supervisor, daemon=True).start()
+    # No miss because of a cold start; a directory server that does not answer
+    # holds the first request for STARTUP_WAIT seconds, no longer
+    STORE.ready.wait(STARTUP_WAIT)
     # Apache does not restart this program if it ends, so no error may end it
     for line in sys.stdin:
         try:

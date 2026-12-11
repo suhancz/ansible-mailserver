@@ -375,6 +375,16 @@
       {{ lookup('ansible.builtin.file', 'dnf/webdav.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the user web sites
+  tags:
+    - httpd
+    - users
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/userhosts.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+  notify: Restart httpd
 - name: Install the DNF packages of the IMAP synchronisation
   tags:
     - imapsync
