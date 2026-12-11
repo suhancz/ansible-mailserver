@@ -20,7 +20,7 @@
   vars:
     poweradmin_socket: /var/opt/remi/php83/run/php-fpm/www.sock
     poweradmin_selinux_enabled: >-
-      {{ (ansible_facts.selinux.status | default('disabled')) == 'enabled' }}
+      {{ getenforce.stdout | default('Disabled') != 'Disabled' }}
   block:
     - name: Wait for the socket of PHP-FPM 8.3
       ansible.builtin.stat:

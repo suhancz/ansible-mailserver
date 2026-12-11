@@ -80,7 +80,7 @@
       loop:
         - httpd_can_connect_ldap
         - httpd_enable_homedirs
-      when: ansible_facts.selinux.status | default('disabled') == 'enabled'
+      when: getenforce.stdout | default('Disabled') != 'Disabled'
     # A user whose home directory is made at the first login (oddjob
     # mkhomedir, umask 0077; tasks/kolab/main.yml) gets a public_html
     # directory from /etc/skel. Both have the mode 0700, so Apache could not
