@@ -69,12 +69,8 @@
 # with the service httpd-sssd). SSSD asks LDAP and answers from its credential
 # cache (cache_credentials in tasks/ldap/main.yml) when LDAP is down. The PAM
 # service has only pam_sss, so Apache needs no access to /etc/shadow. The
-# SELinux boolean httpd_mod_auth_pam is set in tasks/httpd/main.yml.
-- name: Install the Apache PAM module
-  tags: webdav
-  ansible.builtin.dnf:
-    name: mod_authnz_pam
-    state: present
+# SELinux boolean httpd_mod_auth_pam is set in tasks/httpd/main.yml. The module
+# mod_authnz_pam is in files/dnf/webdav.txt (tasks/os/packages.yml).
 - name: Install the PAM service of the Apache logins
   tags: webdav
   ansible.builtin.copy:

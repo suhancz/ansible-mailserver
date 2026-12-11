@@ -133,7 +133,10 @@
           - "'src: pam/httpd-sssd' in httpd_webdav_text"
           - "'dest: /etc/pam.d/httpd-sssd' in httpd_webdav_text"
           - "'src: httpd/55-authnz_pam.conf' in httpd_webdav_text"
-          - "'name: mod_authnz_pam' in httpd_webdav_text"
+          - "'ansible.builtin.dnf' not in httpd_webdav_text"
+          - >-
+            'mod_authnz_pam' in
+            lookup('ansible.builtin.file', role_dir ~ '/files/dnf/webdav.txt')
           - "'src: pam/httpd-auth' not in httpd_webdav_text"
           - "'path: /etc/pam.d/httpd-auth' in httpd_webdav_text"
         quiet: true
