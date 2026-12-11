@@ -1,0 +1,79 @@
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/files/httpd/userhost_map.py /github/workspace/tests/test_userhost_map.py
+exit: 1
+
+=== stdout ===
+--- /github/workspace/files/httpd/userhost_map.py	2026-12-11 13:18:15.021552+00:00
++++ /github/workspace/files/httpd/userhost_map.py	2026-12-11 13:18:29.096776+00:00
+@@ -48,10 +48,11 @@
+  "domains": {"suhan.cz": {}, "balla.global": {"surname": "balla"}},
+  "ldap": {"uri": "ldaps://suhan.cz", "base": "ou=people,dc=suhan,dc=cz",
+           "bind_dn": "uid=userhost,ou=Services,dc=suhan,dc=cz",
+           "password_file": "/etc/httpd/userhost-ldap.pw"}}
+ """
++
+ import base64
+ import json
+ import os
+ import re
+ import subprocess
+@@ -333,17 +334,33 @@
+ 
+ 
+ def fetch_users(config):
+     ldap_config = config["ldap"]
+     command = [
+-        "ldapsearch", "-LLL", "-x", "-H", ldap_config["uri"],
+-        "-D", ldap_config["bind_dn"], "-y", ldap_config["password_file"],
+-        "-b", ldap_config["base"], "-s", "sub", ACCOUNTS,
++        "ldapsearch",
++        "-LLL",
++        "-x",
++        "-H",
++        ldap_config["uri"],
++        "-D",
++        ldap_config["bind_dn"],
++        "-y",
++        ldap_config["password_file"],
++        "-b",
++        ldap_config["base"],
++        "-s",
++        "sub",
++        ACCOUNTS,
+     ] + ATTRIBUTES
+     result = subprocess.run(
+-        command, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+-        universal_newlines=True, timeout=15, check=False)
++        command,
++        stdout=subprocess.PIPE,
++        stderr=subprocess.PIPE,
++        universal_newlines=True,
++        timeout=15,
++        check=False,
++    )
+     if result.returncode != 0:
+         raise RuntimeError(result.stderr.strip() or "ldapsearch failed")
+     return parse_ldif(result.stdout)
+ 
+ 
+@@ -449,11 +466,13 @@
+             time.sleep(RETRY_MIN)
+             continue
+         started = time.time()
+         if step(config):
+             # a connection that lived for a while was a good one
+-            delay = RETRY_MIN if time.time() - started > 60 else min(delay * 2, RETRY_MAX)
++            delay = (
++                RETRY_MIN if time.time() - started > 60 else min(delay * 2, RETRY_MAX)
++            )
+             time.sleep(delay)
+ 
+ 
+ def load_config():
+     with CONFIG_LOCK:
+
+=== stderr ===
+would reformat /github/workspace/files/httpd/userhost_map.py
+
+Oh no! 💥 💔 💥
+1 file would be reformatted, 1 file would be left unchanged.
+
