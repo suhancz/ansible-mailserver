@@ -58,11 +58,10 @@
           - php-kolab
   block:
     - name: Install the tools to rebuild a package
-      ansible.builtin.dnf:
-        name:
-          - rpm-build
-          - dnf-plugins-core
-          - python3-dnf-plugin-versionlock
+      ansible.builtin.package:
+        name: >-
+          {{ lookup('ansible.builtin.file', 'dnf/kolab-rebuild.txt').splitlines() |
+          select('match', '[A-Za-z0-9]') | list }}
         state: present
     - name: Create the build directory
       ansible.builtin.file:

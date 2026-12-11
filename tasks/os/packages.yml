@@ -61,9 +61,10 @@
     # yamllint disable-line rule:line-length
     key: "https://rpms.remirepo.net/enterprise/{{ ansible_distribution_major_version }}/RPM-GPG-KEY-remi"
 - name: Set up Remi repository
-  ansible.builtin.dnf:
+  ansible.builtin.package:
     # yamllint disable-line rule:line-length
     name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
+    state: present
 - name: Accept Kolab GPG key
   tags:
     - kolab
@@ -75,9 +76,10 @@
   tags:
     - kolab
     - users
-  ansible.builtin.dnf:
+  ansible.builtin.package:
     # yamllint disable-line rule:line-length
     name: "https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el{{ ansible_distribution_major_version }}.rpm"
+    state: present
 # yamllint disable rule:line-length
 # - name: Set up Symas OpenLDAP for Linux RPM repository
 #   tags:
@@ -422,7 +424,7 @@
       select('match', '[A-Za-z0-9]') | list }}
   block:
     - name: Install the Kolab PHP extension packages
-      ansible.builtin.dnf:
+      ansible.builtin.package:
         name: "{{ kolab_php_names }}"
         state: latest # noqa package-latest I do prefer fresh stuff ;)
   rescue:
@@ -604,7 +606,7 @@
       {%- endif -%}
       {%- endfor -%}
       {{ found }}
-  ansible.builtin.dnf:
+  ansible.builtin.package:
     name: "{{ el7_leftover_packages }}"
     state: absent
 - name: Remove the repository files of the EL7 repositories
