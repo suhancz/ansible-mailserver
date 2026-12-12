@@ -1,16 +1,21 @@
 ---
-name: Kolab 16 patches dry run
+name: Kolab 16 patches
 
-# Dry run of the four patches of the old KolabScripts against the Kolab 16
-# packages of AlmaLinux 8 (tests/kolab_patches.sh). Nothing is installed or
-# changed; the log says which patch applies. A new run of the same event and
-# branch cancels the run in progress and a cancelled run publishes nothing.
+# Applies the four ported patches of the old KolabScripts (files/kolab/patches)
+# to the Kolab 16 packages of AlmaLinux 8 (tests/kolab_patches.sh): for real,
+# in a container where the RPMs are only unpacked, then a second time in
+# reverse (the check of the Ansible module for a patch that is already there)
+# and a syntax check of the changed files. The job fails when a patch does not
+# fit, and the log says which hunk failed and what the source looks like. A new
+# run of the same event and branch cancels the run in progress and a cancelled
+# run publishes nothing.
 
 on: # yamllint disable-line rule:truthy
   push:
     branches: [feature/kolab]
     paths:
       - .github/workflows/kolab-patches.yml
+      - files/kolab/patches/**
       - tests/kolab_patches.sh
   workflow_dispatch:
 
@@ -23,7 +28,7 @@ concurrency:
 
 jobs:
   patches:
-    name: Dry run the patches on the Kolab 16 packages
+    name: Apply the patches to the Kolab 16 packages
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,13 +36,14 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
-      - name: Run the dry run in a container
+      - name: Run the patches in a container
         shell: bash
         run: |
           set -o pipefail
           mkdir -p result
           docker run --rm \
             -v "$PWD/tests/kolab_patches.sh:/kolab_patches.sh:ro" \
+            -v "$PWD/files/kolab/patches:/patches:ro" \
             almalinux:8 bash /kolab_patches.sh 2>&1 | tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}
@@ -109,7 +115,5 @@ jobs:
             cat result/kolab-patches.log
           } > publish-files/kolab-patches.log
           bash tests/ci_log_layout.sh publish-files
-          # One-shot: remove the old flat log of the branch root
-          CI_LOG_CLEAN='kolab-patches.json kolab-patches.log' \
-            bash tests/publish_ci_log.sh publish-files \
-            "Kolab 16 patches dry run of ${COMMIT_SHA}"
+          bash tests/publish_ci_log.sh publish-files \
+            "Kolab 16 patches of ${COMMIT_SHA}"
