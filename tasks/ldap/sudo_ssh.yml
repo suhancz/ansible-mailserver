@@ -89,6 +89,7 @@
     line: "Include /etc/ssh/sshd_config.d/*.conf"
     insertbefore: BOF
     backup: yes
+    validate: sshd -t -f %s
   register: sshd_include
 - name: Let sshd read the SSH keys of the users from SSSD
   ansible.builtin.copy:
@@ -100,11 +101,8 @@
     owner: root
     group: root
     mode: u=rw,og=r
+    validate: sshd -t -f %s
   register: sshd_sssd_keys
-- name: Check the configuration of sshd
-  when: sshd_include.changed or sshd_sssd_keys.changed
-  ansible.builtin.command: sshd -t
-  changed_when: false
 - name: Reload sshd
   when: sshd_include.changed or sshd_sssd_keys.changed
   ansible.builtin.systemd_service:

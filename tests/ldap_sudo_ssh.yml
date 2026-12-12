@@ -291,9 +291,9 @@
         that:
           - "'AuthorizedKeysCommand /usr/bin/sss_ssh_authorizedkeys' in sudo_ssh"
           - "'AuthorizedKeysCommandUser nobody' in sudo_ssh"
-          - "'command: sshd -t' in sudo_ssh"
-          - "sudo_ssh.count('sshd_include.changed or sshd_sssd_keys.changed') == 2"
-          - "sudo_ssh.index('sshd -t') < sudo_ssh.index('state: reloaded')"
+          - "sudo_ssh.count('validate: sshd -t -f %s') == 2"
+          - "'command: sshd -t' not in sudo_ssh"
+          - "sudo_ssh.count('sshd_include.changed or sshd_sssd_keys.changed') == 1"
         quiet: true
     - name: The users have the object class that holds the SSH key
       ansible.builtin.assert:
