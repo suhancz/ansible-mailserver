@@ -187,6 +187,39 @@
     mode: u=rw,g=r,o=
     backup: true
   notify: Restart kolab
+# The four patches of initMultiDomain.sh of the old KolabScripts, ported to the
+# files of the Kolab 16 packages (files/kolab/patches; tests/kolab_patches.sh
+# applies them to the real packages in CI). They let a user log in with the uid
+# as well as with the e-mail address (web admin, Roundcube and the Kolab
+# services), keep a uid unique across all domains in the web admin, and check
+# that an alias in another domain has a line in the manual virtual alias file.
+# A patch that is already applied is skipped. A package update that brings a
+# file back is patched again on the next run, and a patch that no longer fits
+# fails the run. The Python files are in the site-packages directory of the
+# Python 3 of AlmaLinux 8.
+- name: Patch the Kolab packages for logins by uid across domains
+  ansible.posix.patch:
+    src: "kolab/patches/{{ item.name }}"
+    basedir: "{{ item.basedir }}"
+    strip: 1
+  loop:
+    - name: validateAliasDomainPostfixVirtualFileBug2658.patch
+      basedir: /usr/share/kolab-webadmin
+      handlers: [Restart httpd, Restart php-fpm]
+    - name: canonification_via_uid_wap.patch
+      basedir: /usr/share/kolab-webadmin
+      handlers: [Restart httpd, Restart php-fpm]
+    - name: canonification_via_uid_roundcube.patch
+      basedir: /usr/share/roundcubemail
+      handlers: [Restart httpd, Restart php-fpm]
+    - name: canonification_via_uid_pykolab.patch
+      basedir: /usr/lib/python3.6/site-packages
+      handlers: [Restart kolab]
+  loop_control:
+    label: "{{ item.name }}"
+  notify: "{{ item.handlers }}"
+  tags:
+    - kolab
 - name: Collect LDAP Postfix .cf files
   ansible.builtin.find:
     paths: /etc/postfix/ldap
