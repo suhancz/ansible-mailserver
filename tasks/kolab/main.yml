@@ -94,30 +94,55 @@
   tags:
     - users
 
-# Kolab Patch for Multidomains. The scripts run as root, so the checkout is
-# pinned to a commit: the head of the Kolab16 branch of the mirror (the commit
-# of 2020-04-25). Move the pin on purpose, after reading the changes.
-- name: Kolab patch download
-  ansible.builtin.git:
-    # noqa yaml[line-length]
-    # yamllint disable-line rule:line-length
-    repo: https://github.com/suhancz/KolabScripts.git # I use my own mirror here so we're sure the upstream doesn't get lost
-    dest: /usr/src/KolabScripts
-    version: 6915bccb49ec94a98a8f5b98fb7753a15db47167
-    update: yes
-
-- name: Change kolab patch premissons
-  ansible.builtin.file:
-    path: /usr/src/KolabScripts
-    owner: root
-    group: root
-    mode: u=rwx,og=
-
-- name: Initiate Roundcube plugins
-  ansible.builtin.command: >-
-    bash /usr/src/KolabScripts/kolab/initRoundcubePlugins.sh
-  args:
-    chdir: /usr/src/KolabScripts/kolab
+# The advanced_search plugin of Roundcube replaces initRoundcubePlugins.sh of
+# KolabScripts, which downloaded the stable branch on every run, moved it into
+# the plugin directory again (into the old copy from the second run on) and
+# added the plugin to the plugin list each time. The plugin is now a Git
+# checkout of the branch stable, the newest commit of the repository (the
+# branch has stood still since 2014), so a new commit is picked up on the next
+# run. A directory that the old script made has no .git and is removed once,
+# the checkout needs an empty place. The configuration is copied once, and the
+# plugin is added to the plugin list only when it is not there. The
+# message_label part of the script was switched off in the script.
+- name: Install the advanced_search plugin of Roundcube
+  vars:
+    kolab_as_dir: /usr/share/roundcubemail/plugins/advanced_search
+  block:
+    - name: Look for the Git checkout of the advanced_search plugin
+      ansible.builtin.stat:
+        path: "{{ kolab_as_dir }}/.git"
+      register: kolab_as_git
+    - name: Remove the copy of the old script before the checkout
+      when: not kolab_as_git.stat.exists
+      ansible.builtin.file:
+        path: "{{ kolab_as_dir }}"
+        state: absent
+    - name: Check out the advanced_search plugin
+      ansible.builtin.git:
+        repo: https://github.com/GMS-SA/roundcube-advanced-search.git
+        dest: "{{ kolab_as_dir }}"
+        version: stable
+        update: true
+    - name: Create the configuration of the advanced_search plugin
+      ansible.builtin.copy:
+        src: "{{ kolab_as_dir }}/config-default.inc.php"
+        dest: "{{ kolab_as_dir }}/config.inc.php"
+        remote_src: true
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        force: false
+    - name: Show the advanced_search button in the toolbar
+      ansible.builtin.replace:
+        path: "{{ kolab_as_dir }}/config.inc.php"
+        regexp: messagemenu
+        replace: toolbar
+    - name: Enable the advanced_search plugin in Roundcube
+      ansible.builtin.replace:
+        path: /etc/roundcubemail/config.inc.php
+        regexp: "('redundant_attachments',)(?!\\s*'advanced_search',)"
+        replace: "\\1\n            'advanced_search',"
+        backup: true
 
 - name: Configure IMAPD
   ansible.builtin.lineinfile:
