@@ -61,5 +61,8 @@ jobs:
               cat "$file"
             } > "publish-files/$name"
           done
-          bash tests/publish_ci_log.sh publish-files \
+          bash tests/ci_log_layout.sh publish-files
+          # One-shot: remove the old flat logs of the branch root
+          CI_LOG_CLEAN='test-*.json test-*.log' \
+            bash tests/publish_ci_log.sh publish-files \
             "CI results of ${COMMIT_SHA}"

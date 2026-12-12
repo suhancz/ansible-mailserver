@@ -167,5 +167,8 @@ jobs:
               cat "result/${kind}.log"
             } > "publish-files/${target}.log"
           done
-          bash tests/publish_ci_log.sh publish-files \
+          bash tests/ci_log_layout.sh publish-files
+          # One-shot: remove the old flat probe logs of the branch root
+          CI_LOG_CLEAN='probe-*.json probe-*.log' \
+            bash tests/publish_ci_log.sh publish-files \
             "Probe ${PROBE} of ${COMMIT_SHA}"

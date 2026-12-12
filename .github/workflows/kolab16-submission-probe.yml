@@ -138,5 +138,8 @@ jobs:
             echo
             cat result/probe-kolab16-submission.log
           } > publish-files/probe-kolab16-submission.log
-          bash tests/publish_ci_log.sh publish-files \
+          bash tests/ci_log_layout.sh publish-files
+          # One-shot: remove the old flat log of the branch root
+          CI_LOG_CLEAN='probe-kolab16-submission.json probe-kolab16-submission.log' \
+            bash tests/publish_ci_log.sh publish-files \
             "Kolab 16 submission probe of ${COMMIT_SHA}"
