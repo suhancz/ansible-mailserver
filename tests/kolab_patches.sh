@@ -4,8 +4,10 @@
 # almalinux:8 container (.github/workflows/kolab-patches.yml): the RPMs are
 # only unpacked, nothing of Kolab is installed or set up, and the patches are
 # applied with --dry-run, so nothing is changed. It prints RESULT <patch>:
-# APPLIES, REJECTED or DOWNLOAD FAILED for every patch and always exits 0: it
-# tells what the patches do, it does not gate anything yet.
+# APPLIES, REJECTED or DOWNLOAD FAILED for every patch, and for a rejected one
+# the patch and the source around every failed hunk, so that the hunk can be
+# ported by hand. It always exits 0: it tells what the patches do, it does not
+# gate anything yet.
 set -u
 
 dnf -y -q install dnf-plugins-core cpio curl patch >/dev/null
@@ -18,6 +20,8 @@ cd "${work}" || exit 1
 echo '##### packages'
 dnf -q repoquery 'kolab-webadmin*' 'roundcubemail-plugin-libkolab*' \
 	'pykolab*' --latest-limit 1
+echo '##### packages with pykolab/wap_client'
+dnf -q repoquery --whatprovides '*/wap_client/__init__.py' || true
 dnf -q download kolab-webadmin roundcubemail-plugin-libkolab pykolab 2>&1 |
 	tail -n 3
 rpm -qp --qf '%{NAME}-%{VERSION}-%{RELEASE}\n' ./*.rpm
@@ -29,6 +33,24 @@ done
 
 pykolab_dir=$(find root -type d -name pykolab -path '*-packages/*' | head -n 1)
 echo "pykolab directory: ${pykolab_dir:-not found}"
+
+show_failed() {
+	dir=$1
+	out=$2
+	file=''
+	while IFS= read -r line; do
+		if [[ ${line} == 'checking file '* ]]; then
+			file=${line#checking file }
+		elif [[ ${line} == 'Hunk #'*' FAILED at '* ]]; then
+			n=${line##* }
+			n=${n%.}
+			from=$((n > 30 ? n - 30 : 1))
+			echo "=== source ${file} lines ${from}-$((n + 60))"
+			awk -v s="${from}" -v e="$((n + 60))" \
+				'NR >= s && NR <= e {print NR ": " $0}' "${dir}/${file}"
+		fi
+	done <<<"${out}"
+}
 
 base=https://raw.githubusercontent.com/tpokorra/KolabScripts/Kolab16/kolab/patches
 check() {
@@ -43,9 +65,16 @@ check() {
 		echo "RESULT ${name}: DOWNLOAD FAILED"
 		return
 	fi
-	if patch -p1 --fuzz=0 --dry-run -d "${dir}" -i "${work}/${name}.patch"; then
+	echo "=== patch ${name}"
+	cat "${name}.patch"
+	echo "=== dry run ${name}"
+	if out=$(patch -p1 --fuzz=0 --batch --dry-run -d "${dir}" \
+		-i "${work}/${name}.patch" 2>&1); then
+		echo "${out}"
 		echo "RESULT ${name}: APPLIES"
 	else
+		echo "${out}"
+		show_failed "${dir}" "${out}"
 		echo "RESULT ${name}: REJECTED"
 	fi
 }
