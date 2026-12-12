@@ -184,7 +184,7 @@
   ansible.builtin.lineinfile:
     dest: /etc/postfix/ldap/mydestination_3.cf
     regexp: "^query_filter = .*$"
-    line: 'query_filter = (\&(associateddomain=%s)(associateddomain=*.*.*))'
+    line: 'query_filter = (&(associateddomain=%s)(associateddomain=*.*.*))'
     owner: root
     group: root
     mode: u=rw,go=r
@@ -223,6 +223,71 @@
     state: absent
     backup: yes
   notify: Restart postfix
+# Forwarding-only users and the catchall address need four more LDAP tables.
+# They are copies of the virtual alias tables with another filter. These tasks
+# replace initMailForward.sh and initMailCatchall.sh of KolabScripts, which
+# copied the files, edited them, appended the maps to main.cf with sed and
+# restarted Postfix on every run. A table is copied once (force: false); its
+# filter and result attribute are set on every run. The maps are listed in
+# virtual_alias_maps below, and the handler restarts Postfix.
+- name: Set up the LDAP tables for forwarding and the catchall address
+  vars:
+    kolab_extra_alias_tables:
+      - name: virtual_alias_maps_forward.cf
+        source: virtual_alias_maps.cf
+        filter: "(&(|(mail=%s)(alias=%s))(objectclass=inetorgperson))"
+        result: mailForwardingAddress
+      - name: virtual_alias_maps_forward_3.cf
+        source: virtual_alias_maps_3.cf
+        filter: "(&(|(mail=%s)(alias=%s))(objectclass=inetorgperson))"
+        result: mailForwardingAddress
+      - name: virtual_alias_maps_catchall.cf
+        source: virtual_alias_maps.cf
+        filter: "(&(alias=catchall@%d)(objectclass=inetorgperson))"
+      - name: virtual_alias_maps_catchall_3.cf
+        source: virtual_alias_maps_3.cf
+        filter: "(&(alias=catchall@%d)(objectclass=inetorgperson))"
+  block:
+    - name: Create the tables for forwarding and the catchall address
+      ansible.builtin.copy:
+        src: "/etc/postfix/ldap/{{ item.source }}"
+        dest: "/etc/postfix/ldap/{{ item.name }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        force: false
+      loop: "{{ kolab_extra_alias_tables }}"
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart postfix
+    - name: Set the query filter of the forwarding and catchall tables
+      ansible.builtin.lineinfile:
+        dest: "/etc/postfix/ldap/{{ item.name }}"
+        regexp: "^query_filter = .*$"
+        line: "query_filter = {{ item.filter }}"
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        backup: true
+      loop: "{{ kolab_extra_alias_tables }}"
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart postfix
+    - name: Set the result attribute of the forwarding tables
+      ansible.builtin.lineinfile:
+        dest: "/etc/postfix/ldap/{{ item.name }}"
+        regexp: "^result_attribute = .*$"
+        line: "result_attribute = {{ item.result }}"
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        backup: true
+      loop: >-
+        {{ kolab_extra_alias_tables | selectattr('result', 'defined') | list }}
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart postfix
 - name: Patch Postfix main.cf
   ansible.builtin.lineinfile:
     dest: /etc/postfix/main.cf
@@ -238,8 +303,10 @@
         ldap:/etc/postfix/ldap/transport_maps_3.cf, hash:/etc/postfix/transport"
     - key: "virtual_alias_maps"
       value: "$alias_maps, ldap:/etc/postfix/ldap/virtual_alias_maps.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_forward.cf, \
         hash:/etc/postfix/virtual_alias_maps_manual.cf, \
         ldap:/etc/postfix/ldap/virtual_alias_maps_3.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_forward_3.cf, \
         ldap:/etc/postfix/ldap/mailenabled_distgroups_3.cf, \
         ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups_3.cf, \
         ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders_3.cf, \
@@ -344,17 +411,24 @@
 - name: Configure Roundcube authentication
   ansible.builtin.lineinfile:
     dest: /etc/roundcubemail/kolab_auth.inc.php
+    regexp: "^\\s*'{{ item.key }}'\\s*=>"
     insertafter: "=> 389,"
-    line: "{{ item }}"
+    line: "{{ item.line }}"
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   loop:
-    - "'domain_base_dn'            => 'cn=kolab,cn=config',"
-    - "'domain_filter'             => \
-      '(\\&(objectclass=domainrelatedobject)(associateddomain=%s))',"
-    - "'domain_name_attr'          => 'associateddomain',"
+    - key: domain_base_dn
+      line: "'domain_base_dn'            => 'cn=kolab,cn=config',"
+    - key: domain_filter
+      line: >-
+        'domain_filter'             =>
+        '(&(objectclass=domainrelatedobject)(associateddomain=%s))',
+    - key: domain_name_attr
+      line: "'domain_name_attr'          => 'associateddomain',"
+  loop_control:
+    label: "{{ item.key }}"
   notify: Restart kolab
 - name: Configure Roundcube organizational units
   ansible.builtin.replace:
@@ -429,15 +503,6 @@
   notify:
     - Restart memcached
     - Restart kolab
-
-- name: Patch kolab
-  ansible.builtin.command: "bash /usr/src/KolabScripts/kolab/{{ item }}"
-  args:
-    chdir: /usr/src/KolabScripts/kolab
-  with_items:
-    # - initMultiDomain.sh
-    - initMailForward.sh
-    - initMailCatchall.sh
 
 # The username label of Roundcube is the e-mail address here (multidomain
 # logins). Only that label is replaced, not every line that has the word.
