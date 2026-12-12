@@ -112,3 +112,89 @@
         daemon_reload: yes
         enabled: yes
         state: started
+
+# Roundcube plugins of Kolab. The Kolab packages install the plugins, but the
+# plugin list of Roundcube may not name all of them, so every plugin of the
+# list below that is installed is added to $config['plugins']. The block is
+# built again on every run from the plugin directories, so a plugin that a
+# later package brings is added at the next run; array_unique() keeps a plugin
+# that the list has already from loading twice. threading_as_default is in the
+# list on purpose (owner, 2026-12-12): it shows every user the threaded view.
+# Left out: kolab_chat (no chat server, owner decision of 2026-12-12),
+# audit_trail and kolab_smtp (need their own configuration).
+- name: Find the installed Roundcube plugins
+  ansible.builtin.find:
+    paths: /usr/share/roundcubemail/plugins
+    file_type: directory
+    recurse: false
+  register: kolab_rc_installed
+- name: Check for Chwala (the file storage of kolab_files)
+  ansible.builtin.stat:
+    path: /usr/share/chwala
+  register: kolab_chwala
+- name: Work out the Kolab plugins to enable
+  vars:
+    kolab_rc_known:
+      - libkolab
+      - libcalendaring
+      - kolab_auth
+      - kolab_addressbook
+      - kolab_config
+      - kolab_folders
+      - calendar
+      - tasklist
+      - kolab_notes
+      - kolab_tags
+      - kolab_delegation
+      - kolab_files
+      - kolab_activesync
+      - kolab_2fa
+      - odfviewer
+      - pdfviewer
+      - threading_as_default
+    kolab_rc_names: >-
+      {{ kolab_rc_installed.files | map(attribute='path') |
+      map('basename') | list }}
+  ansible.builtin.set_fact:
+    kolab_rc_enable: >-
+      {{ kolab_rc_known | intersect(kolab_rc_names) |
+      difference([] if kolab_chwala.stat.exists else ['kolab_files']) }}
+- name: Find the example configuration of those plugins
+  ansible.builtin.find:
+    paths: "/usr/share/roundcubemail/plugins/{{ item }}"
+    patterns: config.inc.php.dist
+    recurse: false
+  loop: "{{ kolab_rc_enable }}"
+  register: kolab_rc_dist
+# A plugin without config.inc.php runs with its defaults only when the file
+# exists, so the example is copied once (force: false keeps an edited file)
+- name: Create the missing configuration of those plugins
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ item.path | regex_replace('\\.dist$', '') }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    force: false
+  loop: "{{ kolab_rc_dist.results | map(attribute='files') | flatten }}"
+  loop_control:
+    label: "{{ item.path }}"
+  notify:
+    - Restart httpd
+    - Restart php-fpm
+- name: Enable the Kolab plugins in Roundcube
+  when: kolab_rc_enable | length > 0
+  ansible.builtin.blockinfile:
+    path: /etc/roundcubemail/config.inc.php
+    marker: "// {mark} ANSIBLE MANAGED Kolab plugins"
+    insertbefore: '^\?>'
+    block: |
+      $config['plugins'] = array_values(array_unique(array_merge(
+          $config['plugins'],
+          [{{ kolab_rc_enable | map('regex_replace', '^(.*)$', "'\\1'") | join(', ') }}]
+      )));
+    backup: true
+  notify:
+    - Restart httpd
+    - Restart php-fpm
