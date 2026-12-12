@@ -2,23 +2,39 @@
  "source": "unit/unit.log",
  "meta": {
   "result of all tests": "failure",
-  "tested commit": "7aa5bdc9da62ea2b452c83caf9cc1c83c1030056",
+  "tested commit": "1c442bc82d2f35a6e95dcc0c177bbd750545e495",
   "branch": "feature/kolab",
   "event": "push",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/48984222529"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/48989384510"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
-  "failures": [],
-  "events": {},
-  "lines": 256,
+  "failures": [
+   {
+    "line": 266,
+    "section": "Full log (masked)",
+    "kind": "error",
+    "text": "AssertionError: Items in the first set but not the second:"
+   }
+  ],
+  "events": {
+   "error": 1
+  },
+  "lines": 275,
   "dropped_sections": [
    "Excerpt: failures and recap"
   ],
   "rescued_failures": 0
  },
- "events": [],
+ "events": [
+  {
+   "line": 266,
+   "section": "Full log (masked)",
+   "kind": "error",
+   "text": "AssertionError: Items in the first set but not the second:"
+  }
+ ],
  "sections": [
   {
    "title": "Full log (masked)",
@@ -83,11 +99,11 @@
     "  Obtaining dependency information for PyYAML from https://files.pythonhosted.org/packages/94/80/1d27f7084b983b7cfd1fb35e65a38276d9eddfdcdabc0922bb26cf9521bc/pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata",
     "  Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.3 kB)",
     "Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 125.5 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 39.5 MB/s eta 0:00:00",
     "Downloading Unidecode-1.4.0-py3-none-any.whl (235 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.8/235.8 kB 96.1 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.8/235.8 kB 112.4 MB/s eta 0:00:00",
     "Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (849 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 116.9 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 191.3 MB/s eta 0:00:00",
     "Installing collected packages: Unidecode, PyYAML, pip",
     "Successfully installed PyYAML-6.0.4 Unidecode-1.4.0 pip-26.3.1",
     "WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv",
@@ -192,6 +208,11 @@
     "test_the_role_keeps_no_list_of_ftp_users (test_ftp.FtpTest.test_the_role_keeps_no_list_of_ftp_users)",
     "Who may log in is decided in LDAP, not by a file of the role. ... ok",
     "test_the_ssl_debug_log_is_off (test_ftp.FtpTest.test_the_ssl_debug_log_is_off) ... ok",
+    "test_every_hunk_has_the_lines_of_its_header (test_kolab_patches.KolabPatchesTest.test_every_hunk_has_the_lines_of_its_header) ... ok",
+    "test_the_check_finds_a_short_hunk (test_kolab_patches.KolabPatchesTest.test_the_check_finds_a_short_hunk) ... ok",
+    "test_the_check_finds_a_stray_line (test_kolab_patches.KolabPatchesTest.test_the_check_finds_a_stray_line) ... ok",
+    "test_the_four_patches_are_there (test_kolab_patches.KolabPatchesTest.test_the_four_patches_are_there) ... ok",
+    "test_the_role_applies_every_patch_and_no_other (test_kolab_patches.KolabPatchesTest.test_the_role_applies_every_patch_and_no_other) ... FAIL",
     "test_every_allowed_exception_still_exists (test_ldaps_only.LdapsOnlyTest.test_every_allowed_exception_still_exists) ... ok",
     "test_every_listed_test_still_has_a_plain_url (test_ldaps_only.LdapsOnlyTest.test_every_listed_test_still_has_a_plain_url) ... ok",
     "test_no_comment_of_the_tasks_shows_a_plain_url (test_ldaps_only.LdapsOnlyTest.test_no_comment_of_the_tasks_shows_a_plain_url) ... ok",
@@ -264,10 +285,22 @@
     "test_without_python_ldap_the_synchronization_is_unsupported (test_userhost_map.SupervisorTest.test_without_python_ldap_the_synchronization_is_unsupported) ... ok",
     "test_without_synchronization_it_reads_once_and_waits (test_userhost_map.SupervisorTest.test_without_synchronization_it_reads_once_and_waits) ... ok",
     "",
+    "======================================================================",
+    "FAIL: test_the_role_applies_every_patch_and_no_other (test_kolab_patches.KolabPatchesTest.test_the_role_applies_every_patch_and_no_other)",
     "----------------------------------------------------------------------",
-    "Ran 118 tests in 5.822s",
+    "Traceback (most recent call last):",
+    "  File \"/roles/ansible_mailserver/tests/test_kolab_patches.py\", line 97, in test_the_role_applies_every_patch_and_no_other",
+    "    self.assertEqual({path.name for path in self.patches()}, used)",
+    "AssertionError: Items in the first set but not the second:",
+    "'canonification_via_uid_pykolab.patch'",
+    "'validateAliasDomainPostfixVirtualFileBug2658.patch'",
+    "'canonification_via_uid_wap.patch'",
+    "'canonification_via_uid_roundcube.patch'",
     "",
-    "OK (skipped=6)"
+    "----------------------------------------------------------------------",
+    "Ran 123 tests in 4.794s",
+    "",
+    "FAILED (failures=1, skipped=6)"
    ]
   }
  ]
