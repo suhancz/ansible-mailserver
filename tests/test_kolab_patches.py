@@ -14,13 +14,16 @@ TASKS = ROOT / "tasks" / "kolab" / "main.yml"
 FILE_LINES = ("diff ", "index ", "--- ", "+++ ", "@@ ")
 
 
+def line_count(part):
+    """Return the line count of one side of a hunk header, like -12,5."""
+    numbers = part[1:].split(",")
+    return int(numbers[1]) if len(numbers) > 1 else 1
+
+
 def hunk_counts(header):
     """Return the old and the new line count of a hunk header."""
-    counts = []
-    for part in header.split()[1:3]:
-        numbers = part[1:].split(",")
-        counts.append(int(numbers[1]) if len(numbers) > 1 else 1)
-    return counts
+    old, new = header.split()[1:3]
+    return line_count(old), line_count(new)
 
 
 def hunk_problems(text):
@@ -64,6 +67,7 @@ class KolabPatchesTest(unittest.TestCase):
         return sorted(PATCHES.glob("*.patch"))
 
     def test_the_four_patches_are_there(self):
+        """The directory holds the four ported patches and nothing else."""
         names = [path.name for path in self.patches()]
         self.assertEqual(
             [
@@ -76,15 +80,18 @@ class KolabPatchesTest(unittest.TestCase):
         )
 
     def test_every_hunk_has_the_lines_of_its_header(self):
+        """The line counts in the hunk headers match the hunks."""
         for path in self.patches():
             text = path.read_text(encoding="utf-8")
             self.assertEqual([], hunk_problems(text), path.name)
 
     def test_the_check_finds_a_stray_line(self):
+        """A line after the end of a hunk is reported."""
         text = "@@ -1,2 +1,2 @@\n a\n-b\n+c\n+d\n"
         self.assertEqual(["line 5: a line outside of a hunk"], hunk_problems(text))
 
     def test_the_check_finds_a_short_hunk(self):
+        """A hunk with fewer lines than its header says is reported."""
         text = "@@ -1,3 +1,3 @@\n a\n"
         self.assertEqual(
             ["the last hunk has fewer lines than its header says"],
@@ -92,6 +99,7 @@ class KolabPatchesTest(unittest.TestCase):
         )
 
     def test_the_role_applies_every_patch_and_no_other(self):
+        """The Kolab tasks name exactly the patch files of the directory."""
         tasks = TASKS.read_text(encoding="utf-8")
         used = {word for word in tasks.split() if word.endswith(".patch")}
         self.assertEqual({path.name for path in self.patches()}, used)
