@@ -2,7 +2,9 @@ Port of canonification_via_uid_pykolab.patch of the branch Kolab16 of
 tpokorra/KolabScripts to the files of the Kolab 16 packages of AlmaLinux 8.
 Apply it in the site-packages directory of Python 3 (/usr/lib/python3.6/
 site-packages) with patch -p1. Changes against the original: the import of
-the first hunk follows the relative imports of Python 3. The file
+the first hunk follows the relative imports of Python 3, and the new function
+of pykolab/wap_client/__init__.py goes before user_add, because the old
+context (the end of user_find) is not at that place any more. The file
 pykolab/wap_client/__init__.py comes with the package kolab-cli.
 
 diff --git a/pykolab/auth/ldap/__init__.py b/pykolab/auth/ldap/__init__.py
@@ -45,11 +47,10 @@ diff --git a/pykolab/auth/ldap/__init__.py b/pykolab/auth/ldap/__init__.py
 diff --git a/pykolab/wap_client/__init__.py b/pykolab/wap_client/__init__.py
 --- a/pykolab/wap_client/__init__.py
 +++ b/pykolab/wap_client/__init__.py
-@@ -624,6 +624,16 @@ def user_find(attribs=None):
+@@ -621,6 +621,15 @@ def system_select_domain(domain=None):
+     return request('GET', 'system.select_domain', get=get)
  
-     return user
  
-+
 +def user_get_domain(user=None):
 +    if user is None:
 +        user = utils.ask_question("User unique id")
@@ -59,6 +60,6 @@ diff --git a/pykolab/wap_client/__init__.py b/pykolab/wap_client/__init__.py
 +    return request('GET', 'user.get_domain', get=_params)
 +
 +
- def user_form_value_generate(params=None):
-     if params == None:
+ def user_add(params=None):
+     if params is None:
          params = get_user_input()
