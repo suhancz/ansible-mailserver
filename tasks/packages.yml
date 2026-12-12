@@ -50,26 +50,6 @@
 #   ansible.builtin.dnf:
 #     name: "http://www.nosuchhost.net/~cheese/fedora/packages/epel-{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/cheese-release-8-1.el8.noarch.rpm"
 #     disable_gpg_check: yes
-- name: Set up ElasticSearch repository
-  tags: elasticsearch
-  ansible.builtin.blockinfile:
-    path: /etc/yum.repos.d/elastic.repo
-    marker: "# {mark} ANSIBLE MANAGED BLOCK ElasticSearch 8.x repository"
-    block: |
-      [elasticsearch]
-      name=Elasticsearch repository for 8.x packages
-      baseurl=https://artifacts.elastic.co/packages/8.x/yum
-      gpgcheck=1
-      gpgkey=https://artifacts.elastic.co/GPG-KEY-elasticsearch
-      enabled=1
-      autorefresh=1
-      type=rpm-md
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    state: present
-    backup: yes
-    create: yes
 - name: Set up Extra Packages for Enterprise Linux 7 repository
   ansible.builtin.blockinfile:
     path: /etc/yum.repos.d/epel-el7.repo
@@ -255,7 +235,6 @@
       - libcurl-devel
       - vsftpd
       - java-1.8.0-openjdk
-      - elasticsearch
       - python3-dns
       - python3-py3dns
       - mariadb-backup
