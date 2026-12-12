@@ -1,0 +1,100 @@
+---
+# The certificates of the server, for the run of lego (tasks/security/ssl.yml)
+# and for their renewal (templates/systemd/certificate-renewal.conf.j2).
+# lego_certificates is a list of entries with an id, the names, a hook
+# (whether the services are reloaded after a renewal) and, for the clients,
+# the client. The first entry is the main certificate: every domain (the main
+# domain and the custom domains), its wildcard, the wildcard of its vpn.
+# names, and the wildcard of the dyndns names of the main domain. The names of
+# the clients are not in it, so that they cannot be read from the certificate
+# of the server. Every client has two certificates of its own, vpn-<client>
+# (<client>.vpn.<domain> and *.<client>.vpn.<domain> for every domain) and
+# dyndns-<client> (<client>.<owner>.dyndns.<main domain> and
+# *.<client>.<owner>.dyndns.<main domain>: the name that the DynDNS updater of
+# the client keeps on the public address of the client, in the zone of the
+# owner). A client is a user without a vpn list, named after the user, or an
+# entry of the vpn list of the user, the same rule as
+# tasks/wireguard/define_vpn_clients.yml; its owner is the user. A client name
+# must be used once: it is the name of the certificates and of the directory
+# of the client. Only DNS
+# names: Let's Encrypt gives IP addresses only public ones, in six-day
+# certificates, validated by http-01 or tls-alpn-01, never by dns-01. The
+# values are facts, built in steps: ansible-lint renders the variables of one
+# task as strings.
+- name: Define the domains of the certificates
+  ansible.builtin.set_fact:
+    lego_cert_domains: "{{ [mailserver_domain] + custom_domains }}"
+    lego_vpn_clients: []
+    lego_all_client_names: []
+    lego_client_owners: {}
+- name: Collect the VPN clients of every user
+  ansible.builtin.set_fact:
+    lego_vpn_clients: >-
+      {{ (lego_vpn_clients + (lego_user.vpn | default([{'name':
+      lego_user.name}]) | map(attribute='name') | list)) | unique | list }}
+    lego_all_client_names: >-
+      {{ lego_all_client_names + (lego_user.vpn | default([{'name':
+      lego_user.name}]) | map(attribute='name') | list) }}
+    lego_client_owners: >-
+      {{ lego_client_owners | combine(dict(lego_user.vpn | default([{'name':
+      lego_user.name}]) | map(attribute='name') | product([lego_user.name]))) }}
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: lego_user
+# The list above has no repeats, so the check needs lego_all_client_names. The
+# message names the clients only: the users carry their passwords.
+- name: Check that no VPN client name is used twice
+  vars:
+    lego_duplicate_client_names: >-
+      {% for name in lego_all_client_names | unique if
+      (lego_all_client_names | select('equalto', name) | list | length) > 1
+      %}{{ name }} {% endfor %}
+  ansible.builtin.assert:
+    that:
+      - lego_all_client_names | length == lego_all_client_names | unique | length
+    fail_msg: >-
+      A VPN client name is used more than once: {{ lego_duplicate_client_names }}
+    quiet: true
+- name: Define the names of the main certificate
+  ansible.builtin.set_fact:
+    lego_names: >-
+      {{ (lego_cert_domains
+      + (lego_cert_domains | map('regex_replace', '^', '*.') | list)
+      + (lego_cert_domains | map('regex_replace', '^', '*.vpn.') | list)
+      + ['*.dyndns.' ~ mailserver_domain]) | unique | list }}
+- name: Start the list of the certificates with the main certificate
+  ansible.builtin.set_fact:
+    lego_certificates:
+      - id: main
+        hook: true
+        names: "{{ lego_names }}"
+- name: Add the certificates of the VPN and dyndns clients
+  vars:
+    vpn_hosts: >-
+      {{ lego_cert_domains | map('regex_replace', '^', lego_client ~ '.vpn.') |
+      list }}
+    vpn_wildcards: "{{ vpn_hosts | map('regex_replace', '^', '*.') | list }}"
+    dyndns_host: >-
+      {{ lego_client ~ '.' ~ lego_client_owners[lego_client] ~ '.dyndns.' ~
+      mailserver_domain }}
+  ansible.builtin.set_fact:
+    lego_certificates: >-
+      {{ lego_certificates + [
+      {'id': 'vpn-' ~ lego_client, 'hook': false, 'client': lego_client,
+      'names': vpn_hosts + vpn_wildcards},
+      {'id': 'dyndns-' ~ lego_client, 'hook': false, 'client': lego_client,
+      'names': [dyndns_host, '*.' ~ dyndns_host]}] }}
+  loop: "{{ lego_vpn_clients }}"
+  loop_control:
+    loop_var: lego_client
+- name: Check that every certificate stays within the limit of Let's Encrypt
+  ansible.builtin.assert:
+    that:
+      - item.names | length <= 100
+    fail_msg: >-
+      The certificate {{ item.id }} would have {{ item.names | length }}
+      names, Let's Encrypt allows 100.
+    quiet: true
+  loop: "{{ lego_certificates }}"
+  loop_control:
+    label: "{{ item.id }}"

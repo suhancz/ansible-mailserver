@@ -1,28 +1,50 @@
-setLocal('127.0.0.1:53')
-addLocal('::1')
-addLocal('{{ ansible_default_ipv4.address }}')
-
-{# addLocal('{{ ansible_default_ipv6.address }}') #}
+-- Managed by Ansible.
+-- Internal sources (the LAN, this server itself and the VPN) are answered by
+-- the recursor. Every other source reaches only the authoritative server, and
+-- the VPN names are refused to it.
+{% set own_ipv6 = ansible_default_ipv6.address | default('') %}
+{% set internal_networks = ['127.0.0.0/8', '10.0.0.0/8', '172.16.0.0/12',
+'192.168.0.0/16', '169.254.0.0/16', '::1/128', 'fc00::/7', 'fe80::/10',
+ansible_default_ipv4.address ~ '/32'] %}
+{% if own_ipv6 | length > 0 %}
+{% set internal_networks = internal_networks + [own_ipv6 ~ '/128'] %}
+{% endif %}
 {% if wireguard is defined %}
-addLocal('{{ wireguard.ipv4_pool.split('/')|first|regex_replace('.0$','.1') }}')
+{% set wg4_server = wireguard.ipv4_pool.split('/') | first | regex_replace('.0$', '.1') %}
+{% set wg6_base = wireguard.ipv6_pool.split('/') | first %}
+{% set wg6_server = (wg6_base ~ '1') if wg6_base.endswith(':') else (wg6_base | regex_replace(':0$', ':1')) %}
+{% set internal_networks = internal_networks + [wireguard.ipv4_pool, wireguard.ipv6_pool] %}
+{% endif %}
 
-{# addLocal('{{ wireguard.ipv6_pool.split('/')|first|regex_replace(':0$',':1') }}') #}
+setLocal('127.0.0.1:53')
+addLocal('[::1]:53')
+addLocal('{{ ansible_default_ipv4.address }}:53')
+{% if own_ipv6 | length > 0 %}
+addLocal('[{{ own_ipv6 }}]:53')
+{% endif %}
+{% if wireguard is defined %}
+addLocal('{{ wg4_server }}:53')
+addLocal('[{{ wg6_server }}]:53')
 {% endif %}
 
 setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access
 
-newServer({address='127.0.0.1:5300', pool='auth'})
-newServer({address='127.0.0.1:5301', pool='recursor'})
+-- The health check asks for the SOA of the mail domain, which both backends
+-- answer from the authoritative server (the recursor forwards the zone to
+-- it). The default check, an A query for a.root-servers.net., is answered with
+-- SERVFAIL by a recursor that cannot reach the Internet; DNSDist then marks
+-- the backend down and answers SERVFAIL to every query for its pool.
+newServer({address='127.0.0.1:5300', pool='auth', checkName='{{ mailserver_domain }}.', checkType='SOA'})
+newServer({address='127.0.0.1:5301', pool='recursor', checkName='{{ mailserver_domain }}.', checkType='SOA'})
 
-recursive_ips = newNMG()
-recursive_ips:addMask('10.0.0.0/8') -- These network masks are the ones from allow-recursion in the Authoritative Server
-recursive_ips:addMask('172.16.0.0/12')
-recursive_ips:addMask('192.168.0.0/16')
-recursive_ips:addMask('127.0.0.0/8')
-{% if wireguard is defined %}
-recursive_ips:addMask('{{ wireguard.ipv4_pool }}')
-{# recursive_ips:addMask('{{ wireguard.ipv6_pool }}') #}
-{% endif %}
+internal_nets = newNMG()
+{% for network in internal_networks %}
+internal_nets:addMask('{{ network }}')
+{% endfor %}
 
-addAction(NetmaskGroupRule(recursive_ips), PoolAction('recursor'))
+vpn_names = newSuffixMatchNode()
+vpn_names:add('vpn.{{ mailserver_domain }}.')
+
+addAction(AndRule({NotRule(NetmaskGroupRule(internal_nets)), SuffixMatchNodeRule(vpn_names)}), RCodeAction(DNSRCode.REFUSED))
+addAction(NetmaskGroupRule(internal_nets), PoolAction('recursor'))
 addAction(AllRule(), PoolAction('auth'))

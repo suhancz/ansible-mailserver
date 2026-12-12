@@ -1,0 +1,151 @@
+---
+# Static test of the order in which tasks/main.yml includes the task files, and
+# of the place of the LDAP setup in tasks/kolab/main.yml. The order matters:
+# the users and the passwords come first; the OS, the databases and the DNS
+# come before the certificates (lego asks the DNS services); the certificates
+# and MariaDB come before Kolab (setup-kolab uses the existing MariaDB, the
+# configuration of Cyrus reads the certificate files); the LDAP setup runs in
+# the Kolab tasks, after setup-kolab created the directory server and after the
+# pending handlers ran; the web logins come before the LDAP login to MariaDB;
+# HTTPS is forced after every web configuration exists and the check of
+# PowerAdmin runs after that; the backups are
+# restored at the end and the first IMAP sync is the last task. The list of the
+# imports is exact, so that a new import is a decision about its place.
+# The test reads the files; nothing runs.
+- name: Inclusion order of the task files
+  hosts: localhost
+  gather_facts: false
+  vars:
+    root_dir: "{{ playbook_dir }}/.."
+    main_text: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/main.yml') }}"
+    kolab_text: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/kolab/main.yml') }}"
+    main_imports: >-
+      {{ main_text | regex_findall('^  ansible[.]builtin[.]import_tasks: (\\S+)', multiline=True) }}
+    expected_imports:
+      - misc/normalize_users.yml
+      - misc/generate_addresses.yml
+      - backups/backup_before_deploy.yml
+      - os/main.yml
+      - mariadb/main.yml
+      - dns/main.yml
+      - security/ssl.yml
+      - kolab/main.yml
+      - kolab/options.yml
+      - misc/ftp.yml
+      - httpd/main.yml
+      - mail/spamassassin.yml
+      - security/antivirus.yml
+      - misc/redis.yml
+      - mail/postfix.yml
+      - mail/dkim.yml
+      - mail/dmarc.yml
+      - misc/mongodb.yml
+      - httpd/webdav.yml
+      - mariadb/ldap_login.yml
+      - wireguard/main.yml
+      - httpd/force_https.yml
+      - dns/poweradmin_check.yml
+      - backups/main.yml
+      - security/fail2ban.yml
+      - backups/restore.yml
+      - security/aide_update.yml
+      - mail/imapsync_first_run.yml
+  tasks:
+    - name: The files are valid and the imports are found
+      ansible.builtin.assert:
+        that:
+          - "(main_text | from_yaml) | length > 30"
+          - "(kolab_text | from_yaml) | length > 30"
+          - "main_imports | length == expected_imports | length"
+        quiet: true
+    - name: The tasks/main.yml file includes the task files in the expected order
+      ansible.builtin.assert:
+        that:
+          - "main_imports == expected_imports"
+        fail_msg: "The imports of tasks/main.yml are {{ main_imports }}"
+        quiet: true
+    - name: The users, the addresses and the backup come before every service
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('misc/normalize_users.yml') < main_imports.index('misc/generate_addresses.yml')"
+          - "main_imports.index('misc/generate_addresses.yml') < main_imports.index('backups/backup_before_deploy.yml')"
+          - "main_imports.index('backups/backup_before_deploy.yml') < main_imports.index('os/main.yml')"
+          - "main_text.index('name: Gather facts') < main_text.index('misc/normalize_users.yml')"
+          - "main_text.index('ldap_admin_password:') < main_text.index('backups/backup_before_deploy.yml')"
+        quiet: true
+    - name: The DNS and MariaDB come before the certificates, the certificates before Kolab
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('os/main.yml') < main_imports.index('mariadb/main.yml')"
+          - "main_imports.index('mariadb/main.yml') < main_imports.index('dns/main.yml')"
+          - "main_imports.index('dns/main.yml') < main_imports.index('security/ssl.yml')"
+          - "main_imports.index('security/ssl.yml') < main_imports.index('kolab/main.yml')"
+          - "main_imports.index('mariadb/main.yml') < main_imports.index('kolab/main.yml')"
+          - "main_imports.index('kolab/main.yml') < main_imports.index('kolab/options.yml')"
+        quiet: true
+    - name: The web logins come before the LDAP login to MariaDB and the HTTPS redirects come last of the web tasks
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('httpd/main.yml') < main_imports.index('httpd/webdav.yml')"
+          - "main_imports.index('httpd/webdav.yml') < main_imports.index('mariadb/ldap_login.yml')"
+          - "main_imports.index('mariadb/ldap_login.yml') < main_imports.index('wireguard/main.yml')"
+          - "main_imports.index('wireguard/main.yml') < main_imports.index('httpd/force_https.yml')"
+          - "main_imports.index('httpd/force_https.yml') < main_imports.index('backups/main.yml')"
+        quiet: true
+    - name: The check of PowerAdmin runs after the web configs and the HTTPS step
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('httpd/main.yml') < main_imports.index('dns/poweradmin_check.yml')"
+          - "main_imports.index('httpd/force_https.yml') < main_imports.index('dns/poweradmin_check.yml')"
+          - "main_imports.index('dns/poweradmin_check.yml') < main_imports.index('backups/main.yml')"
+        quiet: true
+    - name: The mail tasks keep their order and the IMAP sync of the users sits between Postfix and DKIM
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('mail/postfix.yml') < main_imports.index('mail/dkim.yml')"
+          - "main_imports.index('mail/dkim.yml') < main_imports.index('mail/dmarc.yml')"
+          - "main_text.index('mail/postfix.yml') < main_text.index('mail/imapsync.yml') < main_text.index('mail/dkim.yml')"
+        quiet: true
+    - name: The backups are restored at the end and the first IMAP sync is the last task
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('backups/main.yml') < main_imports.index('security/fail2ban.yml')"
+          - "main_imports.index('security/fail2ban.yml') < main_imports.index('backups/restore.yml')"
+          - "main_imports[-1] == 'mail/imapsync_first_run.yml'"
+          - "main_imports.index('backups/restore.yml') < main_imports.index('security/aide_update.yml')"
+          - "main_imports[-2] == 'security/aide_update.yml'"
+          - "(main_text | from_yaml)[-1].name == 'Start the first IMAP sync of the old accounts'"
+        quiet: true
+    - name: Only the first task has no tags and the always tags are on the right tasks
+      ansible.builtin.assert:
+        that:
+          - >-
+            (main_text | from_yaml | selectattr('tags', 'undefined')
+            | map(attribute='name') | list) == ['Gather facts']
+          - >-
+            (main_text | from_yaml | selectattr('tags', 'defined')
+            | selectattr('tags', 'equalto', 'always')
+            | map(attribute='name') | list) == [
+            'Derive effective user names',
+            'Generate the email addresses of the users',
+            "Generate passwords if they don't exist yet",
+            'Read whether HTTPS was confirmed on an earlier run',
+            'Force the redirects to HTTPS only where HTTPS was confirmed',
+            'Back up the existing services and take them offline']
+          - >-
+            (main_text | from_yaml | selectattr('name', 'equalto',
+            'Restore the backups made before the deploy') | first).tags
+            == ['always', 'restore']
+        quiet: true
+    - name: The LDAP setup runs in the Kolab tasks after setup-kolab and the handlers
+      ansible.builtin.assert:
+        that:
+          - "kolab_text.count('ldap/main.yml') == 1"
+          - "kolab_text.index('setup-kolab') < kolab_text.index('ldap/main.yml')"
+          - "kolab_text.index('meta: flush_handlers') < kolab_text.index('ldap/main.yml')"
+          - "kolab_text.index('name: Enable and start the Kolab services') < kolab_text.index('ldap/main.yml')"
+          - "kolab_text.index('name: Configure LDAP') < kolab_text.index('name: Enable SSSD with mkhomedir')"
+          - >-
+            (kolab_text | from_yaml | selectattr('name', 'equalto',
+            'Configure LDAP') | first).tags == ['ldap', 'users']
+        quiet: true

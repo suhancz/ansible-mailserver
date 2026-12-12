@@ -4,7 +4,8 @@ MTU={{ wireguard.mtu }}
 {% endif %}
 PrivateKey = {{ wg_configs.server.privatekey }}
 ListenPort = {{ wireguard.listen_port }}
-Address = {{ wireguard.ipv4_pool.split('/')|first|regex_replace('.0$','.1') }}, {{ wireguard.ipv6_pool.split('/')|first|regex_replace(':0$',':1') }}
+{# wg-quick(8): Address may carry a CIDR mask; the server gets the prefix length of the pool #}
+Address = {{ wireguard.ipv4_pool.split('/')|first|regex_replace('[.]0$','.1') }}/{{ wireguard.ipv4_pool.split('/')|last }}, {{ wireguard.ipv6_pool.split('/')|first|regex_replace(':0$',':1') }}/{{ wireguard.ipv6_pool.split('/')|last }}
 PostUp = /etc/wireguard/helper/add-nat-routing.sh
 PostDown = /etc/wireguard/helper/remove-nat-routing.sh
 
@@ -13,7 +14,8 @@ PostDown = /etc/wireguard/helper/remove-nat-routing.sh
 [Peer]
 # {{ client }} owned by {{ wg_configs[client].owner }}
 PublicKey = {{ wg_configs[client]['publickey'] }}
-AllowedIPs = {{ wg_configs[client]['cidr'] }}
+{# wg(8): AllowedIPs are addresses with CIDR masks; a client is one host (/32, /128) #}
+AllowedIPs = {{ wg_configs[client]['cidr'].split(',') | map('trim') | map('regex_replace', '^([0-9.]+)$', '\\1/32') | map('regex_replace', '^([0-9a-fA-F]*:[0-9a-fA-F:.]*)$', '\\1/128') | join(', ') }}
 {% if wg_configs[client]['psk'] is defined %}
 PresharedKey = {{ wg_configs[client]['psk'] }}
 {% endif %}

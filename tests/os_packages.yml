@@ -1,0 +1,41 @@
+---
+# Static test of tasks/os/packages.yml and tasks/os/main.yml: it reads the two
+# files and checks the fixes of the task review of 2026-12-09. It runs no
+# task of them, so it shows the text of the fixes, not the behavior of dnf.
+#   ansible-playbook -i localhost, -c local tests/os_packages.yml
+- name: Check the OS task files
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    packages_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/os/packages.yml') }}"
+    os_main_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/os/main.yml') }}"
+    mongodb_block: >-
+      {{ packages_text.split('MongoDB 5.0 repository')[1].split('- name:')[0] }}
+  tasks:
+    - name: The DNF module commands report a change only when dnf changed a stream
+      ansible.builtin.assert:
+        that:
+          - >-
+            packages_text is not search('changed_when: (enable_go_toolset|enable_php74_module|reset_php_module|dnf_repolist)[.]rc == 0')
+          - "'Enabling module streams' in packages_text"
+          - "'Resetting modules' in packages_text"
+          - >-
+            packages_text is search('register: dnf_repolist\n  changed_when: false\n  check_mode: false')
+        quiet: true
+    - name: The MongoDB repository checks the signature of its packages
+      ansible.builtin.assert:
+        that:
+          - mongodb_block is search('gpgcheck=1')
+          - mongodb_block is not search('gpgcheck=0')
+          - mongodb_block is search('gpgkey=https://pgp[.]mongodb[.]com/server-5[.]0[.]asc')
+        quiet: true
+    - name: The SELinux check never reports a change
+      vars:
+        selinux_task: >-
+          {{ os_main_text.split('- name: Check SELinux status')[1].split('# yamllint')[0] }}
+      ansible.builtin.assert:
+        that:
+          - selinux_task is search('changed_when: false')
+          - os_main_text is not search('changed_when: getenforce[.]rc == 0')
+        quiet: true

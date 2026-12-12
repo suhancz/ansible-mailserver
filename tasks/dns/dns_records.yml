@@ -1,0 +1,146 @@
+---
+# Imported only when public_dns is true, see tasks/dns/main.yml
+# Read only: the zones that exist. The list is read once, before the zones are
+# created, because "Fill DNS zone" below fills only the zones that were not
+# there.
+- name: Fetch already existing DNS zones
+  ansible.builtin.command: "pdnsutil list-all-zones"
+  become: yes
+  become_user: pdns
+  register: all_dns_zones
+  changed_when: false
+  check_mode: false
+- name: Fetch the primary DNS zones
+  ansible.builtin.command: "pdnsutil list-all-zones primary"
+  become: yes
+  become_user: pdns
+  register: primary_dns_zones
+  changed_when: false
+  check_mode: false
+- name: Create DNS zones
+  ansible.builtin.command: >-
+    pdnsutil create-zone {{ item }} ns.{{ mailserver_domain }}
+  become: yes
+  become_user: pdns
+  loop: >-
+    {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
+    ['dyndns.' ~ mailserver_domain] }}
+  when: >-
+    (item not in all_dns_zones.stdout_lines) and
+    ((item ~ '.') not in all_dns_zones.stdout_lines)
+  register: create_dns_zones
+  changed_when: create_dns_zones.rc == 0
+  failed_when: >-
+    create_dns_zones.rc != 0 and 'already exists' not in
+    (create_dns_zones.stderr | default('') | lower)
+# With reset the zones that exist are created again
+- name: Recreate DNS zones
+  ansible.builtin.command: >-
+    pdnsutil --force create-zone {{ item }} ns.{{ mailserver_domain }}
+  become: yes
+  become_user: pdns
+  loop: >-
+    {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
+    ['dyndns.' ~ mailserver_domain] }}
+  when: >-
+    (reset | bool) and ((item in all_dns_zones.stdout_lines) or
+    ((item ~ '.') in all_dns_zones.stdout_lines))
+  register: recreate_dns_zones
+  changed_when: recreate_dns_zones.rc == 0
+- name: Make sure local zones are master zones
+  ansible.builtin.command: "pdnsutil set-kind {{ item }} primary"
+  become: yes
+  become_user: pdns
+  loop: >-
+    {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
+    ['dyndns.' ~ mailserver_domain] }}
+  when: >-
+    (reset | bool) or ((item not in primary_dns_zones.stdout_lines) and
+    ((item ~ '.') not in primary_dns_zones.stdout_lines))
+  register: set_primary_zone
+  changed_when: set_primary_zone.rc == 0
+- name: Fill DNS zone
+  ansible.builtin.include_tasks: dns/fill_default_dns_records.yml
+  vars:
+    dns_zone: "{{ item }}"
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  when: >-
+    (reset | bool) or (item not in all_dns_zones.stdout_lines)
+- name: Create default CNAME records
+  ansible.builtin.include_tasks: dns/create_default_cname_records.yml
+  vars:
+    dns_zone: "{{ item }}"
+  loop: >-
+    {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] }}
+  when: >-
+    (reset | bool) or (item not in all_dns_zones.stdout_lines)
+# vpn. and dyndns. are zones of their own on this server. The parent zone is
+# signed and the two sub zones are not: a validating resolver needs the
+# delegation (an NS record without a DS record, an insecure delegation) to
+# accept the unsigned answers, otherwise it answers SERVFAIL for every name
+# below them, the _acme-challenge names that lego asks for included. The NS
+# record of vpn is also added in tasks/wireguard/dns_records.yml, later; the
+# same record twice is no problem.
+- name: Delegate the VPN and DynDNS zones to this server
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "{{ mailserver_domain }}"
+      name: "{{ item }}"
+      ttl: "3600"
+      type: NS
+      content: "ns.{{ mailserver_domain }}"
+  loop:
+    - vpn
+    - dyndns
+- name: Set up DNSSEC
+  ansible.builtin.command: "pdnsutil secure-zone {{ item }}"
+  become: yes
+  become_user: pdns
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  register: enable_dnssec
+  ignore_errors: yes
+  changed_when: enable_dnssec.rc == 0
+- name: Fail if the issue is not about DNSSEC being already enabled
+  ansible.builtin.fail:
+    msg: "{{ item.stderr }}"
+  loop: "{{ enable_dnssec.results }}"
+  when: >-
+    (item.rc != 0) and ("already secure, remove keys with pdnsutil
+    remove-zone-key if needed" not in item.stderr)
+# Read only, so it runs in check mode too and never reports a change
+- name: Count DNS records
+  ansible.builtin.command: "pdnsutil list-zone {{ item }}"
+  register: zone_records
+  loop: >-
+    {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
+    ['dyndns.' ~ mailserver_domain] }}
+  changed_when: false
+  check_mode: false
+# The serial is the number of the records. A SOA record that already has the
+# wanted name server, serial and timers is left alone, so a quiet run reports
+# no change (the contact name is not compared).
+- name: Correct SOA record for all domains
+  # PowerDNS 5 needs an absolute name: the zone with a trailing dot, not @
+  vars:
+    soa_pattern: >-
+      \sSOA\s+ns\.{{ mailserver_domain | regex_escape }}\.?\s+\S+\s+{{
+      zone_record.stdout_lines | length }}\s+10800\s+3600\s+604800\s+3600\s*$
+  when: >-
+    zone_record.stdout_lines | select('search', soa_pattern) | list |
+    length == 0
+  ansible.builtin.command: >-
+    pdnsutil replace-rrset {{ zone_record.item }} {{ zone_record.item }}. SOA
+    3600 "ns.{{ mailserver_domain }} hostmaster\\.{{ zone_record.item }} {{
+    zone_record.stdout_lines | length }} 10800 3600 604800 3600"
+  loop: "{{ zone_records.results }}"
+  loop_control:
+    loop_var: zone_record
+  register: soa_record
+  changed_when: soa_record.rc == 0
+# rectify-all-zones has no output that tells whether it changed something, so
+# it reports no change
+- name: Rectify all zones
+  ansible.builtin.command: pdnsutil rectify-all-zones
+  register: rectify_zones
+  changed_when: false

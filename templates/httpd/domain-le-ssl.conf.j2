@@ -2,7 +2,7 @@
 SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
         ServerName {{ mailserver_hostname }}.{{ mailserver_domain }}
-        ServerAlias {{ ([mailserver_domain] + custom_domains) | join(' ') }}
+        ServerAlias {{ ([mailserver_domain] + custom_domains + [mailserver_hostname ~ '.vpn.' ~ mailserver_domain]) | join(' ') }}
         
         DocumentRoot /var/www/html/
 

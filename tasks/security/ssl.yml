@@ -1,0 +1,357 @@
+---
+- name: Determine ACME directory
+  ansible.builtin.set_fact:
+    acme_directory: "https://acme-{{ 'staging-' \
+      if production is not defined or not production \
+      else '' }}v02.api.letsencrypt.org/directory"
+- name: Create Certbot config directories
+  ansible.builtin.file:
+    state: directory
+    path: "/etc/letsencrypt/{{ item.path }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "archive/{{ mailserver_domain }}"
+      mode: "u=rwx,go=rx"
+    - path: "csr"
+      mode: "u=rwx,go=rx"
+    - path: "keys"
+      mode: "u=rw"
+    - path: "archive"
+      mode: "u=rwx,g=rx"
+    - path: "live"
+      mode: "u=rwx,g=rx"
+    - path: "live/{{ mailserver_domain }}"
+      mode: "u=rwx,go=rx"
+    - path: "renewal"
+      mode: "u=rwX,g=rX"
+# lego gets its settings from lego_environment (deploy run) and from
+# /etc/letsencrypt/lego.env (systemd services), never from a login profile.
+# Earlier versions wrote them to the profile of root, and the API key was
+# visible in the task output; this removes those lines.
+- name: Remove the LEGO environment variables from the profile of root
+  no_log: true
+  ansible.builtin.lineinfile:
+    # ansible_env has no HOME in a container
+    path: >-
+      {{ '/root' if (mailserver_container | default(false) | bool)
+      else ansible_env.HOME }}/.profile
+    regexp: "^{{ item }}="
+    state: absent
+    backup: no
+  loop:
+    - EXEC_PROPAGATION_TIMEOUT
+    - PDNS_API_URL
+    - PDNS_API_KEY
+# lego asks the DNS services of this server (the PowerDNS API and DNSDist), so
+# they must be up and configured before it runs. public_dns is a boolean in
+# defaults/main.yml and the string "yes" on the command line; | bool takes both
+- name: Wait until the DNS services are up and configured
+  ansible.builtin.import_tasks: dns/wait_for_dns.yml
+  when: public_dns | bool
+# The certificates and their names (the renewal files use the same list)
+- name: Define the names of the certificates
+  ansible.builtin.import_tasks: security/lego_names.yml
+# The scripts and the configuration of the renewal, of the issue of the missing
+# client certificates and of their delivery (see files/systemd). The timers
+# are enabled at the end of this file.
+- name: Install the scripts of the certificate renewal and issue
+  ansible.builtin.copy:
+    src: "systemd/{{ item.src }}"
+    dest: "/usr/local/sbin/{{ item.dest }}"
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop:
+    - src: certificate-renewal.sh
+      dest: certificate-renewal
+    - src: certificate-issue.sh
+      dest: certificate-issue
+    - src: certificate-deliver.sh
+      dest: certificate-deliver
+    - src: certificate-reload.sh
+      dest: certificate-reload
+- name: Install the configuration of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.conf.j2
+    dest: /etc/letsencrypt/certificate-renewal.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+# The optional variables lego_ca_certificates (path of a PEM file with the CA
+# of a private ACME server, LEGO_CA_CERTIFICATES) and lego_ca_server_name
+# (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
+# They are not set on a server. The renewal service gets them from lego.env.
+# The PowerDNS API key is in the environment, so the fact is not logged.
+- name: Define the environment of lego
+  no_log: true
+  ansible.builtin.set_fact:
+    lego_environment: >-
+      {{ {'EXEC_PROPAGATION_TIMEOUT': '4242',
+      'PDNS_API_URL': 'http://127.0.0.1:8081/',
+      'PDNS_API_KEY': powerdns_api_key}
+      | combine(({'LEGO_CA_CERTIFICATES': lego_ca_certificates}
+      | combine({'LEGO_CA_SERVER_NAME': lego_ca_server_name}
+      if lego_ca_server_name is defined else {}))
+      if lego_ca_certificates is defined else {}) }}
+# The deploy run requests the main certificate only when it is missing,
+# expired, has other names than lego_names, or is a staging certificate while
+# production is set. The renewal of a valid certificate is the job of
+# certificate-renewal.timer; a new run of lego for the same names would count
+# against the limit of duplicate certificates.
+- name: Look for the main certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ lego_certificates[0].names[0] }}.crt"
+  register: main_certificate_file
+- name: Read the names of the main certificate
+  when: main_certificate_file.stat.exists
+  community.crypto.x509_certificate_info:
+    path: "{{ main_certificate_file.stat.path }}"
+  register: main_certificate_info
+- name: Decide whether the main certificate must be requested
+  ansible.builtin.set_fact:
+    main_certificate_needed: >-
+      {{ not main_certificate_file.stat.exists
+      or (main_certificate_info.expired | default(true))
+      or (lego_names | sort) != (main_certificate_info.subject_alt_name
+      | default([]) | map('regex_replace', '^DNS:', '') | sort)
+      or ((production | default(false) | bool)
+      and ('STAGING' in (main_certificate_info.issuer.commonName | default('')))) }}
+# No OCSP Must-Staple extension (--must-staple): Let's Encrypt rejects requests
+# with it since May 2025 and has no OCSP responders any more.
+- name: Generate LetsEncrypt certificates
+  when: main_certificate_needed | bool
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
+      '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
+      'ssl@' ~ mailserver_domain, '--dns', 'pdns']
+      + (['-d'] | product(lego_names) | map('list') | flatten)
+      + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
+      'run'] }}
+  environment: "{{ lego_environment }}"
+  register: generate_certificates
+  changed_when: generate_certificates.rc == 0
+# The directory server and the other services use the files of the main
+# certificate; the script skips a directory server instance that does not exist
+# yet and a service that does not run
+- name: Apply the new main certificate to the services
+  when: main_certificate_needed | bool
+  ansible.builtin.command: /usr/local/sbin/certificate-reload
+  changed_when: true
+# Every client has two certificates of their own (see lego_names.yml). They
+# are requested when they are missing or when their names changed (a new
+# custom domain, a changed client list), and not more than Let's Encrypt
+# allows in a week (50 new certificates per registered domain;
+# lego_new_certificates_per_week, 40 by default, leaves room for the main
+# certificate and for retries). Changed certificates come first. The ones that
+# do not fit are issued by certificate-issue.timer, a day at a time, with the
+# same check. A new run of lego for the same names would count against the
+# limit of duplicate certificates, so the files and their names are looked up
+# first (the command module reports a skipped run with the return code 0).
+# The two imported files are run by tests/task_review.yml with test data.
+- name: Count the certificates that were issued in the last seven days
+  ansible.builtin.find:
+    paths: /etc/letsencrypt/certificates
+    patterns: "*.json"
+    age: "-7d"
+  register: recent_certificates
+- name: Look for the certificates of the clients
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ item.names[0] }}.crt"
+  loop: "{{ lego_certificates[1:] }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: client_certificate_files
+- name: Read the names of the existing certificates of the clients
+  community.crypto.x509_certificate_info:
+    path: "{{ item.stat.path }}"
+  loop: >-
+    {{ client_certificate_files.results | selectattr('stat.exists') | list }}
+  loop_control:
+    label: "{{ item.item.id }}"
+  register: client_certificate_info
+- name: Find the certificates whose names changed
+  ansible.builtin.import_tasks: security/changed_certificates.yml
+- name: Work out how many client certificates may be requested now
+  ansible.builtin.import_tasks: security/certificates_to_issue.yml
+- name: Report the client certificates that wait for the timer
+  when: certificates_waiting | int > 0
+  ansible.builtin.debug:
+    msg: >-
+      {{ certificates_waiting }} client certificates wait for the limit of
+      Let's Encrypt; certificate-issue.timer issues them in the next days.
+- name: Generate the certificates of the clients
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
+      '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
+      'ssl@' ~ mailserver_domain, '--dns', 'pdns']
+      + (['-d'] | product(item.item.names) | map('list') | flatten)
+      + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
+      'run'] }}
+  environment: "{{ lego_environment }}"
+  loop: "{{ certificates_to_issue }}"
+  loop_control:
+    label: "{{ item.item.id }}"
+  register: generate_client_certificates
+  changed_when: generate_client_certificates.rc == 0
+# The client gets the certificate and the key like the WireGuard configuration:
+# in /etc/wireguard/clients/<client>/, which the BindFS mounts show to the user
+# in public_html/.vpn/<client>/ and to WebDAV. The real directory is used, the
+# mounts are made later by tasks/wireguard/main.yml. The renewal hook
+# (certificate-deliver) copies the new files after a renewal.
+- name: Look for the issued certificates of the clients
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ item.names[0] }}.crt"
+  loop: "{{ lego_certificates[1:] }}"
+  loop_control:
+    label: "{{ item.id }}"
+  register: issued_certificate_files
+- name: Create the certificate directories of the clients
+  ansible.builtin.file:
+    path: "/etc/wireguard/clients/{{ item.item.client }}/certificates"
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop: >-
+    {{ issued_certificate_files.results | selectattr('stat.exists') | list }}
+  loop_control:
+    label: "{{ item.item.id }}"
+- name: Deliver the certificates of the clients
+  ansible.builtin.copy:
+    src: "/etc/letsencrypt/certificates/{{ item.0.item.names[0] }}.{{ item.1.ext }}"
+    dest: >-
+      /etc/wireguard/clients/{{ item.0.item.client }}/certificates/{{
+      item.0.item.id }}.{{ item.1.ext }}
+    remote_src: true
+    mode: "{{ item.1.mode }}"
+    owner: root
+    group: root
+  loop: >-
+    {{ issued_certificate_files.results | selectattr('stat.exists') |
+    product([{'ext': 'crt', 'mode': 'u=rw,go=r'},
+    {'ext': 'key', 'mode': 'u=rw,go='}]) | list }}
+  loop_control:
+    label: "{{ item.0.item.id }}.{{ item.1.ext }}"
+# The files of a client that is not in the list any more are removed from the
+# directories of the clients (the files in /etc/letsencrypt stay)
+- name: Find the delivered certificates of all clients
+  ansible.builtin.find:
+    paths: /etc/wireguard/clients
+    patterns:
+      - "vpn-*.crt"
+      - "vpn-*.key"
+      - "dyndns-*.crt"
+      - "dyndns-*.key"
+    recurse: true
+  register: delivered_certificates
+- name: Remove the delivered certificates of clients that are gone
+  vars:
+    delivered_id: >-
+      {{ item.path | basename | regex_replace('[.](crt|key)$', '') }}
+    current_ids: "{{ lego_certificates | map(attribute='id') | list }}"
+  when: >-
+    ('/certificates/' in item.path) and (delivered_id not in current_ids)
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: absent
+  loop: "{{ delivered_certificates.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+- name: Create symlink to the full certificate chain
+  ansible.builtin.file:
+    path: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem"
+    src: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.crt"
+    state: link
+- name: Create symlink to the main certificate
+  ansible.builtin.file:
+    path: "/etc/letsencrypt/live/{{ mailserver_domain }}/fullchain.pem"
+    src: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+    state: link
+- name: Create symlink to the private key
+  ansible.builtin.file:
+    path: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.key"
+    src: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+    state: link
+- name: Allow Apache to reach letsencrypt keys
+  ansible.posix.acl:
+    path: "{{ item.path }}"
+    entity: "{{ item.entity }}"
+    etype: "{{ item.etype }}"
+    permissions: "{{ item.permissions }}"
+    state: present
+    recursive: yes
+  loop:
+    - path: "/etc/letsencrypt/live"
+      entity: "apache"
+      etype: "user"
+      permissions: "rx"
+    - path: "/etc/letsencrypt/archive"
+      entity: "apache"
+      etype: "user"
+      permissions: "rx"
+- name: Generate OpenSSL DHParam
+  community.crypto.openssl_dhparam:
+    path: /etc/letsencrypt/dh.pem
+    size: 4096
+    mode: u=rw,og=r
+    backup: yes
+    owner: root
+    group: root
+# The renewal ran from the crontab of root before. The three environment
+# variables and the job must go, or lego would run twice a month (this needs
+# the crontab command of cronie).
+- name: Remove the certificate renewal variables from the crontab
+  ansible.builtin.cron:
+    name: "{{ item }}"
+    env: yes
+    state: absent
+    backup: yes
+  loop:
+    - EXEC_PROPAGATION_TIMEOUT
+    - PDNS_API_URL
+    - PDNS_API_KEY
+- name: Remove the certificate renewal from the crontab
+  ansible.builtin.cron:
+    name: certificate-auto-renewal
+    state: absent
+    backup: yes
+# The API key is in this file, so only root may read it
+- name: Install the environment file of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/lego.env.j2
+    dest: /etc/letsencrypt/lego.env
+    mode: u=rw,go=
+    owner: root
+    group: root
+  no_log: yes
+- name: Install the service of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.service.j2
+    dest: /etc/systemd/system/certificate-renewal.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the units of the certificate renewal and issue
+  ansible.builtin.copy:
+    src: "systemd/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - certificate-renewal.timer
+    - certificate-issue.service
+    - certificate-issue.timer
+- name: Enable the timers of the certificate renewal and issue
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    daemon_reload: yes
+    enabled: yes
+    state: started
+  loop:
+    - certificate-renewal.timer
+    - certificate-issue.timer

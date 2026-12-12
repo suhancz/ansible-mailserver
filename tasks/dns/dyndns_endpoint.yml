@@ -1,0 +1,58 @@
+---
+# The DynDNS update endpoint. Clients send HTTP basic auth to
+# https://dyndns.<domain>; Apache checks the login through PAM and SSSD, so
+# through LDAP, with the service httpd-dyndns (files/pam/httpd-dyndns,
+# installed below; templates/httpd/dyndns-le-ssl.conf.j2), and
+# files/dyndns/dynamic_update.php changes the records through the PowerDNS API.
+# It replaces dynamic_update.php of PowerAdmin, which checks the passwords
+# against its own table of users. The generic account dyndns of the generic
+# client scripts is an LDAP account too (tasks/ldap/dyndns_account.yml).
+- name: Set up the DynDNS update endpoint
+  when: public_dns | bool
+  tags:
+    - dyndns
+    - poweradmin
+  block:
+    - name: Create the directories of the DynDNS endpoint
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        owner: root
+        group: "{{ item.group }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - path: /var/www/dyndns
+          group: root
+          mode: u=rwx,go=rx
+        - path: /etc/dyndns
+          group: apache
+          mode: u=rwx,g=rx,o=
+    - name: Install the DynDNS update script
+      ansible.builtin.copy:
+        src: dyndns/dynamic_update.php
+        dest: /var/www/dyndns/dynamic_update.php
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        backup: yes
+    - name: Install the PAM service of the DynDNS endpoint
+      ansible.builtin.copy:
+        src: pam/httpd-dyndns
+        dest: /etc/pam.d/httpd-dyndns
+        owner: root
+        group: root
+        mode: u=rw,go=r
+    # The API key is in this file, so only root and Apache read it
+    - name: Install the settings of the DynDNS update script
+      ansible.builtin.copy:
+        content: "{{ dyndns_endpoint_settings | to_nice_json }}\n"
+        dest: /etc/dyndns/settings.json
+        owner: root
+        group: apache
+        mode: u=rw,g=r,o=
+      vars:
+        dyndns_endpoint_settings:
+          domain: "{{ mailserver_domain }}"
+          api: http://127.0.0.1:8081
+          key: "{{ powerdns_api_key }}"
+      no_log: yes

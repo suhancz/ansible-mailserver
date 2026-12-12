@@ -1,0 +1,27 @@
+---
+# The first sync of an old IMAP account. This file is the last import of
+# tasks/main.yml, so it runs only after everything else was set up
+# successfully. It does not wait for the sync: the unit is started with
+# no_block, so an old server that is down or slow never blocks the deploy.
+# Then the unit fails (and mails the failure, see the OnFailure of the unit),
+# and the next run of the role starts it again, because the unit writes
+# /var/lib/imapsync/<user>.done only after a successful sync. The timer of a
+# user with sync set tries again by itself.
+- name: Look for the marker of the first IMAP sync
+  ansible.builtin.stat:
+    path: "/var/lib/imapsync/{{ item.name }}.done"
+  loop: "{{ users | selectattr('old_imap_mail', 'defined') | list }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: imapsync_markers
+- name: Work out the first IMAP syncs
+  ansible.builtin.set_fact:
+    imapsync_first_syncs: >-
+      {{ imapsync_markers.results | rejectattr('stat.exists') |
+      map(attribute='item.name') | list }}
+- name: Start the first IMAP sync without waiting for it
+  ansible.builtin.systemd_service:
+    name: "imapsync-{{ item }}.service"
+    state: started
+    no_block: true
+  loop: "{{ imapsync_first_syncs }}"

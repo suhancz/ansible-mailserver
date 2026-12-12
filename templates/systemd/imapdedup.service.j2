@@ -1,0 +1,14 @@
+[Unit]
+Description=De-duplicate the IMAP mail of {{ current_user.name }}
+Wants=network-online.target
+After=network-online.target
+OnFailure=mailserver-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+User={{ current_user.name }}
+EnvironmentFile=/etc/imapsync/{{ current_user.name }}.env
+# systemd replaces $IMAP_PASSWORD itself; $$ gives the shell a literal $
+ExecStart=/usr/bin/bash -c 'exec /usr/local/bin/imapdedup -s mail.{{ mailserver_domain }} -u {{ current_user.name }}@{{ mailserver_domain }} -w "$$IMAP_PASSWORD" -c -r -m INBOX'
+Nice=19
+IOSchedulingClass=idle

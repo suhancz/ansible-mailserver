@@ -1,0 +1,418 @@
+---
+name: Postfix LDAP map regression
+
+# Three focused tests in AlmaLinux 8: the Kolab mydestination_3.cf cleanup task,
+# the main.cf settings of tasks/mail/postfix.yml read back with postconf, and the
+# sender and HELO restrictions exercised against a running Postfix over SMTP.
+# They do not test LDAP lookups, DNS based checks or mail delivery.
+# The output of all steps is masked and published as
+# test-postfix-config.log on the ci-results branch, like the logs of tests.yml.
+# A new run of the same event and branch cancels the run in progress and a
+# cancelled run publishes nothing.
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [feature/kolab]
+    paths:
+      - .github/workflows/postfix-config.yml
+      - tasks/kolab/main.yml
+      - tasks/mail/postfix.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postfix-config-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  postfix-config:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    container: almalinux:8
+    steps:
+      - name: Install test dependencies
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+          set -eux
+          dnf -y install git python3.11 python3.11-pip postfix
+          python3.11 -m pip install 'ansible-core>=2.19,<2.20'
+          } 2>&1 | tee -a result/full.log
+      - name: Check out the tested commit
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+      - name: Test the actual Kolab cleanup task
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+          set -euo pipefail
+          echo '=== Test: Kolab cleanup task ==='
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          python3.11 - "$tmp/cleanup.yml" <<'PY'
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          tasks = yaml.safe_load(Path('tasks/kolab/main.yml').read_text())
+          name = 'Remove the self-referencing domain line from mydestination_3.cf'
+          matches = [task for task in tasks if task.get('name') == name]
+          if len(matches) != 1:
+              raise SystemExit(f'Expected one cleanup task, found {len(matches)}')
+          Path(sys.argv[1]).write_text(yaml.safe_dump(matches))
+          PY
+          cat > "$tmp/test.yml" <<'YAML'
+          ---
+          - name: Exercise Postfix LDAP map cleanup
+            hosts: localhost
+            connection: local
+            gather_facts: false
+            vars:
+              ansible_python_interpreter: /usr/bin/python3.11
+            tasks:
+              - name: Apply the production cleanup task
+                ansible.builtin.import_tasks: cleanup.yml
+            handlers:
+              - name: Restart postfix
+                ansible.builtin.debug:
+                  msg: Restart intentionally skipped in this configuration test
+          YAML
+          map=/etc/postfix/ldap/mydestination_3.cf
+          install -d /etc/postfix/ldap
+          printf '%s\n' 'server_host = localhost' > "$tmp/expected"
+          cp "$tmp/expected" "$map"
+          printf '%s\n' "domain = ldap:$map" >> "$map"
+          postconf -h mail_version
+          ansible-playbook -i localhost, "$tmp/test.yml"
+          cmp "$tmp/expected" "$map"
+          ansible-playbook -i localhost, "$tmp/test.yml" | tee "$tmp/second-run.log"
+          grep -Eq '^localhost[[:space:]]*:.*changed=0[[:space:]]' "$tmp/second-run.log"
+          cmp "$tmp/expected" "$map"
+          } 2>&1 | tee -a result/full.log
+      - name: Test the main.cf settings with postconf
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+          set -euo pipefail
+          echo '=== Test: main.cf settings ==='
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          python3.11 - "$tmp/main-cf.yml" <<'PY'
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          tasks = yaml.safe_load(Path('tasks/mail/postfix.yml').read_text())
+          names = ['Configure postfix', 'Configure Postfix main.cf']
+          selected = []
+          for name in names:
+              matches = [task for task in tasks if task.get('name') == name]
+              if len(matches) != 1:
+                  raise SystemExit(f'Expected one task {name!r}, found {len(matches)}')
+              selected.append(matches[0])
+          Path(sys.argv[1]).write_text(yaml.safe_dump(selected))
+          PY
+          cat > "$tmp/test.yml" <<'YAML'
+          ---
+          - name: Exercise the Postfix main.cf tasks
+            hosts: localhost
+            connection: local
+            gather_facts: false
+            vars:
+              ansible_python_interpreter: /usr/bin/python3.11
+            tasks:
+              - name: Apply the production main.cf tasks
+                ansible.builtin.import_tasks: main-cf.yml
+            handlers:
+              - name: Restart postfix
+                ansible.builtin.debug:
+                  msg: Restart intentionally skipped in this configuration test
+          YAML
+          cat > "$tmp/vars.json" <<'JSON'
+          {
+            "mailserver_domain": "example.test",
+            "mailserver_hostname": "mail",
+            "authorized_submit_users": ["alice", "bob"]
+          }
+          JSON
+          run_playbook() {
+            ansible-playbook -i localhost, "$tmp/test.yml" -e "@$tmp/vars.json"
+          }
+          check() {
+            actual=$(postconf -h "$1")
+            if [[ "$actual" != "$2" ]]; then
+              echo "$1: expected [$2], got [$actual]" >&2
+              exit 1
+            fi
+          }
+          run_playbook
+          postconf -n > "$tmp/first.conf" 2> "$tmp/first.err"
+          cat "$tmp/first.err"
+          if grep -Eiq 'fatal|error' "$tmp/first.err"; then
+            echo 'postconf reported an error' >&2
+            exit 1
+          fi
+          check myhostname mail.example.test
+          check mydomain example.test
+          check myorigin example.test
+          check message_size_limit 52428800
+          check mailbox_size_limit 0
+          check smtpd_tls_cert_file /etc/letsencrypt/certificates/example.test.pem
+          check smtpd_tls_key_file /etc/letsencrypt/certificates/example.test.key
+          check smtpd_tls_loglevel 1
+          check recipient_delimiter +
+          check content_filter 'smtp-amavis:[127.0.0.1]:10024'
+          check authorized_submit_users alice,bob
+          check milter_default_action tempfail
+          check milter_protocol 6
+          check smtputf8_enable no
+          check smtpd_tls_mandatory_protocols '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'
+          check smtpd_tls_protocols '!SSLv2, !SSLv3, !TLSv1, !TLSv1.1'
+          recipient=$(postconf -h smtpd_recipient_restrictions)
+          grep -Fq 'reject_unauth_destination' <<< "$recipient"
+          grep -Fq 'check_policy_service unix:private/policyd-spf' <<< "$recipient"
+          echo "smtpd_helo_required is stored as: $(postconf -h smtpd_helo_required)"
+          run_playbook
+          postconf -n > "$tmp/second.conf" 2> "$tmp/second.err"
+          diff -u "$tmp/first.conf" "$tmp/second.conf"
+          } 2>&1 | tee -a result/full.log
+      - name: Test sender and HELO restrictions with a running Postfix
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+          set -euo pipefail
+          echo '=== Test: sender and HELO restrictions ==='
+          log=/var/log/postfix-test.log
+          tmp=$(mktemp -d)
+          cleanup() {
+            postfix stop > /dev/null 2>&1 || true
+            echo '--- Postfix log (last 40 lines) ---'
+            tail -n 40 "$log" 2> /dev/null || true
+            rm -rf "$tmp"
+          }
+          trap cleanup EXIT
+          python3.11 - "$tmp/restrictions.yml" <<'PY'
+          import sys
+          from pathlib import Path
+
+          import yaml
+
+          tasks = yaml.safe_load(Path('tasks/mail/postfix.yml').read_text())
+          names = [
+              'Configure postfix',
+              'Configure Postfix main.cf',
+              'Set up HELO access whitelist',
+              'Set up RBL whitelist',
+          ]
+          selected = []
+          for name in names:
+              matches = [task for task in tasks if task.get('name') == name]
+              if len(matches) != 1:
+                  raise SystemExit(f'Expected one task {name!r}, found {len(matches)}')
+              selected.append(matches[0])
+          Path(sys.argv[1]).write_text(yaml.safe_dump(selected))
+          PY
+          cat > "$tmp/test.yml" <<'YAML'
+          ---
+          - name: Exercise the sender and HELO restriction tasks
+            hosts: localhost
+            connection: local
+            gather_facts: false
+            vars:
+              ansible_python_interpreter: /usr/bin/python3.11
+            tasks:
+              - name: Apply the production restriction tasks
+                ansible.builtin.import_tasks: restrictions.yml
+            handlers:
+              - name: Restart postfix
+                ansible.builtin.debug:
+                  msg: Restart intentionally skipped in this configuration test
+          YAML
+          cat > "$tmp/vars.json" <<'JSON'
+          {
+            "mailserver_domain": "example.test",
+            "mailserver_hostname": "mail",
+            "authorized_submit_users": ["alice", "bob"],
+            "helo_access": [{"key": "foo", "value": "OK"}],
+            "rbl_override": [{"key": "verifier.port25.com", "value": "OK"}]
+          }
+          JSON
+          cat > "$tmp/probe.py" <<'PY'
+          import socket
+          import sys
+
+
+          def reply(stream):
+              lines = []
+              while True:
+                  line = stream.readline().decode().rstrip('\r\n')
+                  lines.append(line)
+                  if len(line) < 4 or line[3] != '-':
+                      return int(line[:3]), ' | '.join(lines)
+
+
+          def send(stream, command):
+              stream.write(command.encode() + b'\r\n')
+              stream.flush()
+              return reply(stream)
+
+
+          helo, sender = sys.argv[1], sys.argv[2]
+          sock = socket.create_connection(('127.0.0.1', 25), timeout=20)
+          stream = sock.makefile('rwb')
+          banner_code, _ = reply(stream)
+          if banner_code != 220:
+              raise SystemExit(f'Unexpected banner code {banner_code}')
+          helo_code, helo_text = send(stream, 'HELO ' + helo)
+          mail_code, mail_text = 0, ''
+          if sender and helo_code == 250:
+              mail_code, mail_text = send(stream, f'MAIL FROM:<{sender}>')
+          send(stream, 'QUIT')
+          print(helo_code, mail_code)
+          print(f'HELO {helo}: {helo_text} / MAIL {sender}: {mail_text}', file=sys.stderr)
+          PY
+          check() {
+            actual=$(postconf -h "$1")
+            if [[ "$actual" != "$2" ]]; then
+              echo "$1: expected [$2], got [$actual]" >&2
+              exit 1
+            fi
+          }
+          expect() {
+            if [[ ! "$2" =~ $3 ]]; then
+              echo "$1: got [$2], expected pattern $3" >&2
+              exit 1
+            fi
+          }
+          set_net() {
+            postconf -e "mynetworks = $1"
+            postfix reload
+            sleep 2
+          }
+          ansible-playbook -i localhost, "$tmp/test.yml" -e "@$tmp/vars.json"
+          check smtpd_sender_restrictions 'permit_mynetworks, reject_sender_login_mismatch, check_policy_service unix:private/sender_policy_incoming, permit_sasl_authenticated, reject_unknown_sender_domain, reject_unknown_reverse_client_hostname, reject_unknown_client_hostname'
+          check smtpd_helo_restrictions 'permit_mynetworks permit_sasl_authenticated check_helo_access hash:/etc/postfix/helo_access reject_invalid_helo_hostname reject_non_fqdn_helo_hostname reject_unknown_helo_hostname'
+          helo_required=$(postconf -h smtpd_helo_required)
+          if [[ "${helo_required,,}" != yes ]]; then
+            echo "smtpd_helo_required is stored as [$helo_required]; Postfix expects yes or no" >&2
+            exit 1
+          fi
+          [[ "$(postmap -q foo hash:/etc/postfix/helo_access)" == OK ]]
+          [[ "$(postmap -q verifier.port25.com hash:/etc/postfix/rbl_override)" == OK ]]
+          postconf -e 'smtpd_milters =' 'non_smtpd_milters =' 'content_filter =' \
+            'smtpd_delay_reject = no' 'inet_protocols = ipv4' \
+            "maillog_file = $log"
+          newaliases
+          postfix set-permissions
+          set_net 127.0.0.0/8 || true
+          postfix start
+          for _ in $(seq 20); do
+            (echo > /dev/tcp/127.0.0.1/25) 2> /dev/null && break
+            sleep 1
+          done
+          set_net 127.0.0.0/8
+          read -r helo_code mail_code < <(python3.11 "$tmp/probe.py" a..b a@example.invalid)
+          expect 'trusted client, invalid HELO' "$helo_code" '^250$'
+          expect 'trusted client, unknown sender domain' "$mail_code" '^250$'
+          set_net 192.0.2.0/24
+          read -r helo_code mail_code < <(python3.11 "$tmp/probe.py" a..b '')
+          expect 'untrusted client, invalid HELO' "$helo_code" '^5'
+          read -r helo_code mail_code < <(python3.11 "$tmp/probe.py" bar '')
+          expect 'untrusted client, non-FQDN HELO' "$helo_code" '^5'
+          read -r helo_code mail_code < <(python3.11 "$tmp/probe.py" foo a@example.invalid)
+          expect 'untrusted client, whitelisted HELO' "$helo_code" '^250$'
+          expect 'untrusted client, unknown sender domain' "$mail_code" '^[45]'
+          } 2>&1 | tee -a result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'expected' -e 'got \[' -e 'stored as' -e '=== Test' \
+              -e 'Postfix log' -e 'HELO ' -e 'postfix/' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > result/test-postfix-config.log
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main # zizmor: ignore[unpinned-uses]
+        with:
+          name: test-postfix-config-result
+          path: result/test-postfix-config.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the log on the ci-results branch
+    needs: postfix-config
+    # A cancelled (superseded) run publishes nothing
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main # zizmor: ignore[unpinned-uses]
+        with:
+          pattern: test-*-result
+          merge-multiple: true
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_RESULT: ${{ needs.postfix-config.result }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir publish-files
+          for file in result/test-*.log; do
+            [ -f "$file" ] || continue
+            name="$(basename "$file")"
+            {
+              echo "result of the test: ${TEST_RESULT}"
+              echo "tested commit: ${COMMIT_SHA}"
+              echo "branch: ${BRANCH_NAME}"
+              echo "event: ${EVENT_NAME}"
+              echo "run: ${RUN_URL}"
+              echo
+              cat "$file"
+            } > "publish-files/$name"
+          done
+          bash tests/publish_ci_log.sh publish-files \
+            "CI results of ${COMMIT_SHA}"

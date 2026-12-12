@@ -1,0 +1,55 @@
+---
+# Renders the WireGuard files of the role for tests/vpn_routing.sh: the server
+# config, the two client configs and the two routing scripts, from the real
+# templates and the real defaults. The addresses of the server are the ones of
+# the test network (203.0.113.1 on eth0, no IPv6 default route). Run by the
+# script with -e @keys.json (vpn_test_dir and wg_configs).
+- name: Render the WireGuard files for the VPN routing test
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+  vars:
+    mailserver_domain: example.test
+    wg_template_dir: "{{ playbook_dir | dirname }}/templates/wireguard"
+    ansible_default_ipv4:
+      address: 203.0.113.1
+      alias: eth0
+    ansible_default_ipv6: {}
+  tasks:
+    - name: Create the directories
+      ansible.builtin.file:
+        path: "{{ vpn_test_dir }}/{{ item }}"
+        state: directory
+        mode: u=rwx,go=
+      loop:
+        - srv
+        - ca
+        - cb
+        - helper
+    - name: Render the server config and the routing scripts
+      ansible.builtin.template:
+        src: "{{ wg_template_dir }}/{{ item.src }}"
+        dest: "{{ vpn_test_dir }}/{{ item.dest }}"
+        mode: "{{ item.mode }}"
+      loop:
+        - src: server.conf.j2
+          dest: srv/wg0.conf
+          mode: u=rw,go=
+        - src: add-nat-routing.sh.j2
+          dest: helper/add-nat-routing.sh
+          mode: u=rwx,go=
+        - src: remove-nat-routing.sh.j2
+          dest: helper/remove-nat-routing.sh
+          mode: u=rwx,go=
+    - name: Render the client configs
+      ansible.builtin.template:
+        src: "{{ wg_template_dir }}/client.conf.j2"
+        dest: "{{ vpn_test_dir }}/{{ wg_client }}/wg0.conf"
+        mode: u=rw,go=
+      loop:
+        - ca
+        - cb
+      loop_control:
+        loop_var: wg_client

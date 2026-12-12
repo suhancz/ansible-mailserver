@@ -1,0 +1,10 @@
+[Unit]
+Description=Renew the Let's Encrypt certificates with lego
+Wants=network-online.target
+After=network-online.target pdns.service
+OnFailure=mailserver-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/letsencrypt/lego.env
+ExecStart=/usr/local/sbin/certificate-renewal

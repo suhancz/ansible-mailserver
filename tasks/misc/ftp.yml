@@ -1,0 +1,141 @@
+---
+- name: Open firewall
+  ansible.builtin.include_tasks: security/firewall.yml
+  vars:
+    mailserver_firewall_port: "{{ item }}"
+  loop:
+    - ftp
+    - 989-990/tcp
+    - "{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"
+# Only vsftpd.service may receive on the passive ports, whatever else listens
+# there (the socket of the packet is matched by its cgroup). firewalld opens the
+# range; this table can only narrow it. A container has no firewall.
+- name: Create the directory of the nftables rules
+  when: not (mailserver_container | default(false) | bool)
+  ansible.builtin.file:
+    path: /etc/nftables
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the nftables rules of the FTP passive ports
+  when: not (mailserver_container | default(false) | bool)
+  ansible.builtin.template:
+    src: nftables/ftp_passive.nft.j2
+    dest: /etc/nftables/ftp_passive.nft
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    validate: /usr/sbin/nft -c -f %s
+  notify: Restart ftp-passive-firewall
+- name: Install the unit that loads the nftables rules of the FTP passive ports
+  when: not (mailserver_container | default(false) | bool)
+  ansible.builtin.template:
+    src: systemd/ftp-passive-firewall.service.j2
+    dest: /etc/systemd/system/ftp-passive-firewall.service
+    owner: root
+    group: root
+    mode: u=rw,og=r
+  notify: Restart ftp-passive-firewall
+# FTP logins go through PAM and SSSD to LDAP, like the web logins of WebDAV
+# (tasks/httpd/webdav.yml): the PAM service has only pam_sss, SSSD answers from
+# its credential cache when LDAP is down, and an account that is only local
+# cannot log in over FTP. The role writes its SSSD entries into system-auth
+# (tasks/ldap/main.yml); the service vsftpd that the package ships includes
+# password-auth instead, so FTP has a service of its own. Who may log in is
+# decided in LDAP: only the members of the group ftp (tasks/ldap/ftp_group.yml)
+# pass the PAM service, so the role keeps no list of FTP users (vsftpd's own
+# user list is off).
+- name: Install the PAM service of the FTP logins
+  ansible.builtin.copy:
+    src: pam/vsftpd-sssd
+    dest: /etc/pam.d/vsftpd-sssd
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: yes
+  notify: Restart vsftpd
+- name: Configure VSFTPD
+  ansible.builtin.lineinfile:
+    line: "{{ item.key }}={{ item.value }}"
+    regexp: "^{{ item.key }}="
+    path: /etc/vsftpd/vsftpd.conf
+    mode: u=rw
+    owner: root
+    group: root
+    state: present
+    backup: yes
+  loop:
+    - { key: "anonymous_enable", value: "NO" }
+    - { key: "local_enable", value: "YES" }
+    - { key: "write_enable", value: "YES" }
+    - { key: "local_umask", value: "022" }
+    - { key: "dirmessage_enable", value: "YES" }
+    - { key: "xferlog_enable", value: "YES" }
+    - { key: "connect_from_port_20", value: "YES" }
+    - { key: "xferlog_std_format", value: "YES" }
+    - { key: "listen", value: "NO" }
+    - { key: "listen_ipv6", value: "YES" }
+    - { key: "pam_service_name", value: "vsftpd-sssd" }
+    - { key: "userlist_enable", value: "NO" }
+    - { key: "tcp_wrappers", value: "YES" }
+    - { key: "chroot_local_user", value: "YES" }
+    - { key: "allow_writeable_chroot", value: "NO" }
+    - { key: "user_sub_token", value: "$USER" }
+    - { key: "local_root", value: "/home/$USER/ftp" }
+    - { key: "ssl_enable", value: "YES" }
+    # Only TLS 1.2: SSLv2, SSLv3, TLS 1.0 and TLS 1.1 are off (the SSLv2 and
+    # SSLv3 lines said YES before)
+    - { key: "ssl_tlsv1_2", value: "YES" }
+    - { key: "ssl_tlsv1_1", value: "NO" }
+    - { key: "ssl_tlsv1", value: "NO" }
+    - { key: "ssl_sslv2", value: "NO" }
+    - { key: "ssl_sslv3", value: "NO" }
+    - key: "rsa_cert_file"
+      value: "/etc/letsencrypt/live/{{ mailserver_domain }}/fullchain.pem"
+    - key: "rsa_private_key_file"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+    - { key: "allow_anon_ssl", value: "NO" }
+    - { key: "force_local_data_ssl", value: "YES" }
+    - { key: "force_local_logins_ssl", value: "YES" }
+    - { key: "require_ssl_reuse", value: "NO" }
+    - { key: "ssl_ciphers", value: "HIGH" }
+    - { key: "pasv_min_port", value: "{{ ftp_passive_min_port }}" }
+    - { key: "pasv_max_port", value: "{{ ftp_passive_max_port }}" }
+    - { key: "debug_ssl", value: "NO" }
+    - { key: "syslog_enable", value: "YES" }
+    - { key: "dual_log_enable", value: "YES" }
+  notify: Restart vsftpd
+# A container has no getenforce: no stdout counts as SELinux off
+- name: Set SELinux booleans
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
+  ansible.posix.seboolean:
+    name: ftpd_full_access
+    state: yes
+    persistent: yes
+# The root of the chroot is not writable and not owned by the user. It is not
+# recursive: a recursive change would set the owner and the mode of everything
+# below it on every run, and the next task would change it back.
+- name: Create user FTP roots
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/ftp"
+    state: directory
+    owner: nobody
+    group: nobody
+    mode: a-w
+  loop: "{{ users }}"
+  no_log: yes
+  tags:
+    - users
+- name: Create user FTP directories
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/ftp/files"
+    state: directory
+    recurse: yes
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: u=rwX
+  loop: "{{ users }}"
+  no_log: yes
+  tags:
+    - users

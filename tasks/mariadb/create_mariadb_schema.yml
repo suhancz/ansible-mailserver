@@ -1,0 +1,41 @@
+---
+# The names of the tasks are templates on purpose (noqa name[template]):
+# we need to be informative, even if we deviate from the standards.
+# The SQL files are in a directory that only root can enter, not in /tmp with a
+# name that anybody can guess
+- name: Create the private directory of the SQL files
+  ansible.builtin.file:
+    path: /opt/mailserver/sql
+    state: directory
+    mode: u=rwx,go=
+    owner: root
+    group: root
+- name: "Upload {{ mariadb_database }} DB schema" # noqa name[template]
+  ansible.builtin.copy:
+    src: "mariadb/{{ mariadb_database }}_schema.sql"
+    dest: "/opt/mailserver/sql/{{ mariadb_database }}_schema.sql"
+    mode: u=rw,go=
+    owner: root
+    group: root
+
+- name: "Check if {{ mariadb_database }} DB exists" # noqa name[template]
+  ansible.mysql.mysql_db:
+    name: "{{ mariadb_database }}"
+    state: present
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+  register: mariadb_database_exists
+
+- name: "Create {{ mariadb_database }} DB schema" # noqa name[template]
+  ansible.mysql.mysql_db:
+    name: "{{ mariadb_database }}"
+    state: import
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+    target: "/opt/mailserver/sql/{{ mariadb_database }}_schema.sql"
+  no_log: yes
+  when: >-
+    mariadb_database_exists.changed or (mariadb_state is defined and
+    mariadb_state == 'import')
+  register: mariadb_schema_created

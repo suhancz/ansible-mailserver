@@ -1,0 +1,114 @@
+---
+# Optional features of Kolab that need more than the kolab packages. The
+# packages of the Kolab meta package bring the ActiveSync, CalDAV, CardDAV,
+# file storage and free/busy components; what is switched on here are the
+# options that need an extra package and a line of configuration.
+- name: Install the optional packages of Kolab
+  ansible.builtin.dnf:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/kolab-optional.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    skip_broken: yes
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+  notify:
+    - Restart httpd
+    - Restart php-fpm
+# The packages are read here, because the task above and the packages task of
+# the OS may have installed or missed the packages that the next tasks look for
+- name: Read the installed packages
+  ansible.builtin.package_facts:
+    manager: rpm
+  tags:
+    - kolab
+    - users
+    - mail
+# Roundcube checks the spelling with the local aspell through the PHP pspell
+# extension and does not send the text to a hosted service. skip_broken may
+# have left the extension out, so the setting is made only when a pspell
+# package is installed.
+- name: Check for the PHP pspell extension
+  ansible.builtin.set_fact:
+    kolab_pspell_present: >-
+      {{ ansible_facts.packages.keys() | select('search', 'pspell') | list |
+      length > 0 }}
+- name: Warn if the spell checker cannot be enabled
+  when: not kolab_pspell_present
+  ansible.builtin.debug:
+    msg: >-
+      No PHP pspell package is installed, so the spell checker of Roundcube
+      is not enabled.
+- name: Enable the spell checker of Roundcube
+  when: kolab_pspell_present
+  ansible.builtin.lineinfile:
+    path: /etc/roundcubemail/config.inc.php
+    regexp: "^\\$config\\['{{ item.key }}'\\]"
+    insertbefore: '^\?>'
+    line: "$config['{{ item.key }}'] = {{ item.value }};"
+    backup: yes
+  loop:
+    - key: enable_spellcheck
+      value: "true"
+    - key: spellcheck_engine
+      value: "'pspell'"
+  notify:
+    - Restart httpd
+    - Restart php-fpm
+# php-kolabformat of EPEL does not install with the PHP of this role: rebuild it
+- name: Rebuild php-kolabformat if it is missing
+  ansible.builtin.import_tasks: kolab/php_kolabformat.yml
+  tags:
+    - kolab
+    - users
+    - mail
+# Manticore (collaborative editing of documents) keeps its data in MongoDB and
+# fails to start when mongod is not running. The package comes from the Kolab
+# repository; if the repository does not have it for this OS, the tasks below
+# only warn.
+- name: Warn if Manticore is missing
+  when: "'manticore' not in ansible_facts.packages"
+  ansible.builtin.debug:
+    msg: >-
+      The manticore package is not in the repositories of this OS, so the
+      collaborative editing of Kolab is not set up.
+- name: Set up Manticore
+  when: "'manticore' in ansible_facts.packages"
+  block:
+    - name: Start MongoDB before Manticore
+      ansible.builtin.systemd_service:
+        name: mongod
+        daemon_reload: yes
+        enabled: yes
+        state: started
+    # Without this, Manticore may start before MongoDB after a reboot
+    - name: Create the drop-in directory of Manticore
+      ansible.builtin.file:
+        path: /etc/systemd/system/manticore.service.d
+        state: directory
+        mode: u=rwX,og=rX
+        owner: root
+        group: root
+    - name: Make Manticore start after MongoDB
+      ansible.builtin.copy:
+        src: systemd/manticore-mongod.conf
+        dest: /etc/systemd/system/manticore.service.d/mongod.conf
+        mode: u=rw,og=r
+        backup: yes
+        owner: root
+        group: root
+    - name: Run the Manticore step of setup-kolab
+      ansible.builtin.command: setup-kolab manticore
+      register: setup_kolab_manticore
+      changed_when: setup_kolab_manticore.rc == 0
+      failed_when: false
+    - name: Warn if the Manticore step of setup-kolab failed
+      when: setup_kolab_manticore.rc != 0
+      ansible.builtin.debug:
+        msg: >-
+          setup-kolab manticore failed: {{ setup_kolab_manticore.stderr |
+          default('') }}
+    - name: Enable and start Manticore
+      ansible.builtin.systemd_service:
+        name: manticore
+        daemon_reload: yes
+        enabled: yes
+        state: started

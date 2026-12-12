@@ -1,0 +1,120 @@
+---
+# The IMAP sync and the de-duplication of a user run as systemd units, not as
+# cron jobs (templates/systemd/imapsync*.j2, imapdedup*.j2):
+# - imapsync-<user>.service syncs the old account. It writes
+#   /var/lib/imapsync/<user>.done after a successful run. The first run is
+#   started by tasks/mail/imapsync_first_run.yml at the very end of the role,
+#   so an old server that is down never blocks the deploy; the unit fails then,
+#   the failure is mailed (OnFailure) and the next run of the role starts it
+#   again. imapsync-<user>.timer repeats the sync daily when sync is set.
+# - imapdedup-<user>.service and its timer de-duplicate the mailbox daily.
+# The passwords are in /etc/imapsync/<user>.env (only root reads it), not in
+# the units, the crontab or the home directory of the user.
+- name: Set up the IMAP sync of a user
+  when: current_user.old_imap_mail is defined
+  tags: imapsync
+  block:
+    # A missing imapsync is an error of the deploy, not something to skip
+    - name: Check that imapsync is installed
+      ansible.builtin.command: /usr/bin/imapsync --version
+      changed_when: false
+    - name: Create the directories of the IMAP sync
+      ansible.builtin.file:
+        path: "{{ item.path }}"
+        state: directory
+        mode: "{{ item.mode }}"
+        owner: root
+        group: root
+      loop:
+        - path: /etc/imapsync
+          mode: u=rwx,go=
+        - path: /var/lib/imapsync
+          mode: u=rwx,go=rx
+    - name: Install the environment file of the IMAP sync
+      no_log: true
+      ansible.builtin.template:
+        src: systemd/imapsync.env.j2
+        dest: "/etc/imapsync/{{ current_user.name }}.env"
+        mode: u=rw,go=
+        owner: root
+        group: root
+    - name: Install the service of the IMAP sync
+      ansible.builtin.template:
+        src: systemd/imapsync.service.j2
+        dest: "/etc/systemd/system/imapsync-{{ current_user.name }}.service"
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Install the timer of the IMAP sync
+      when: >-
+        current_user.old_imap_mail.sync is defined and
+        current_user.old_imap_mail.sync
+      ansible.builtin.template:
+        src: systemd/imapsync.timer.j2
+        dest: "/etc/systemd/system/imapsync-{{ current_user.name }}.timer"
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Install the service of the IMAP de-duplication
+      when: current_user.imap_dedup is defined and current_user.imap_dedup
+      ansible.builtin.template:
+        src: systemd/imapdedup.service.j2
+        dest: "/etc/systemd/system/imapdedup-{{ current_user.name }}.service"
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Install the timer of the IMAP de-duplication
+      when: current_user.imap_dedup is defined and current_user.imap_dedup
+      ansible.builtin.template:
+        src: systemd/imapdedup.timer.j2
+        dest: "/etc/systemd/system/imapdedup-{{ current_user.name }}.timer"
+        mode: u=rw,og=r
+        owner: root
+        group: root
+    - name: Reload systemd for the IMAP units
+      ansible.builtin.systemd_service:
+        daemon_reload: yes
+    - name: Enable the timer of the IMAP sync
+      when: >-
+        current_user.old_imap_mail.sync is defined and
+        current_user.old_imap_mail.sync
+      ansible.builtin.systemd_service:
+        name: "imapsync-{{ current_user.name }}.timer"
+        enabled: yes
+        state: started
+    - name: Enable the timer of the IMAP de-duplication
+      when: current_user.imap_dedup is defined and current_user.imap_dedup
+      ansible.builtin.systemd_service:
+        name: "imapdedup-{{ current_user.name }}.timer"
+        enabled: yes
+        state: started
+    # The jobs ran from the crontab of the user before (with the passwords in
+    # the crontab and in ~/.cron_secrets). They must go, or the sync would run
+    # twice (this needs the crontab command of cronie).
+    - name: Remove the password variables of the IMAP sync from the crontab
+      ansible.builtin.cron:
+        name: "{{ item }}"
+        env: yes
+        state: absent
+        backup: yes
+        user: "{{ current_user.name }}"
+      loop:
+        - IMAPSYNC_PASSWORD1
+        - IMAPSYNC_PASSWORD2
+    - name: Remove the daily IMAP sync from the crontab
+      ansible.builtin.cron:
+        # yamllint disable-line rule:line-length
+        name: "Sync old IMAP account {{ current_user.old_imap_mail.user }} at {{ current_user.old_imap_mail.host }} for {{ current_user.name }}"
+        state: absent
+        backup: yes
+        user: "{{ current_user.name }}"
+    - name: Remove the IMAP de-duplication from the crontab
+      ansible.builtin.cron:
+        name: De-duplicate IMAP mail
+        state: absent
+        backup: yes
+        user: "{{ current_user.name }}"
+    - name: Remove the old password file of the IMAP de-duplication
+      ansible.builtin.file:
+        path: "~{{ current_user.name }}/.cron_secrets"
+        state: absent

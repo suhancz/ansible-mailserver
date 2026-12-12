@@ -1,0 +1,29 @@
+# VPN, DNS and network administration
+
+[Index](../TODO.md) · [Role status](role.md)
+
+## VPN routing status update
+
+2026-12-08, `b3045a8a`: the non-blocking `vpn-routing` CI job was pushed; no CI result has been checked and the existing VPN routing item remains in progress. This supersedes the fixed route lists described in the role status: generated internet routes now exclude both private ranges and `wireguard_endpoint_ips` so the tunnel endpoint stays reachable outside the tunnel. Set that variable to the actual public endpoint addresses if the server is behind NAT.
+
+The job renders the role templates and is designed to check two peers reaching each other and the server over IPv4 and IPv6, IPv4 egress through NAT to a simulated internet host, direct client LAN access, endpoint reachability outside the tunnel, and removal of the forwarding rules. UDP echo on port 53 checks transport only, not DNS resolution. IPv6 internet egress and firewalld are not covered. Review the first CI run before marking routing verified.
+
+## Owner follow-ups
+
+- [ ] Add `<owner>.dyndns.<domain>` for every user in addition to the existing `<device>.<owner>.dyndns.<domain>` names. Decide which address the owner name tracks when a user has several devices and how updates and removals are handled.
+- [ ] Evaluate LDAP authentication for PowerAdmin and integrate it if supported; verify that intended LDAP users can sign in and unauthorized users cannot.
+- [ ] Let the main admin update every DNS record through PowerAdmin, across all managed zones. Verify record-edit permissions separately from LDAP sign-in and without granting ordinary users the same access.
+- [ ] On changes to clients or domains, have Ansible reconcile all affected access restrictions, including Apache `Require forward-dns` rules and any other restrictions derived from those inventories. Check additions, renames and removals so obsolete grants do not linger; verify an unchanged rerun is idempotent.
+- [ ] Enable mutual LAN reachability between the VPN server and participating clients, and between client LANs, where feasible. Preserve direct access to each node's own LAN; define which subnets are advertised and how overlapping subnets and return routes are handled.
+- [ ] Evaluate an existing open-source GUI for WireGuard maintenance against the project's use cases, including owner/device mapping, DNS integration, LAN routing and Ansible-managed state. If one fits, deploy it using the same Apache virtual-host configuration and access policy as the other admin sites. Define which system owns peer configuration so GUI edits and Ansible runs do not overwrite each other.
+
+## LDAP-backed WireGuard peer configuration
+
+- [ ] Design and validate 389 Directory Server as the source of truth for server-side, user-related WireGuard configuration. Start with a dedicated `ou=wireguard` subtree and a custom schema with project-owned OIDs: one entry per device, linked to its Kolab LDAP owner, with a stable device ID, public key, private key, assigned VPN addresses, and any approved LAN prefixes. Do not require changes to Kolab user forms for the initial design.
+  - Private keys may live in LDAP (owner decision, 2026-12-08) only behind access control instructions (ACIs) on `ou=wireguard`: an allow rule for read and write by a dedicated service account or admin group, and an explicit deny rule for read, search and compare of the private-key attribute for everyone else. Add the same protection for any preshared-key attribute. Do not rely on Kolab's existing ACIs, and do not use `selfdn` rules for these attributes.
+  - Verify the ACIs with test binds: an unprivileged account must get no value and no match from a search filter on the key attribute, and the effective rights (`aclRights`) must show no read, search or compare access. Disable anonymous binds and keep 389-ds patched (an unrated report describes a 2026 `selfdn` bind-rule bypass through an empty bind DN; check the vendor advisory). Owner self-access to a device key is not part of the first version.
+  - Keep private keys out of the LDAP backup dumps that are published through BindFS and WebDAV, or restrict those dumps, and keep them out of Ansible output and logs (`no_log`). Consider 389 DS attribute encryption at rest (not researched). Limit directory access to the attributes and entries each service needs.
+  - Use Ansible LDAP modules to manage and read entries, then render the server config from validated directory data. Define migration from existing configs without rotating keys, bootstrap order, and failure handling: an LDAP read error must not be interpreted as an empty inventory.
+  - Verify that adding, updating, or removing a device reconciles the peer and its dependent DNS and access restrictions, and that unchanged runs are idempotent. A GUI must use the same source of truth or be read-only for peer management; LDAP sign-in or user sync alone is not enough.
+
+Design only; no schema, ACI or role changes have been implemented or tested.

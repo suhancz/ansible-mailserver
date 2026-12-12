@@ -1,0 +1,286 @@
+"""Convert masked CI log files to JSON.
+
+Usage: ci_log_to_json.py [--keep-text] DIRECTORY
+
+Every *.log file under DIRECTORY gets a *.json file next to it, and the text
+file is removed unless --keep-text is given. A log that already has a *.json
+file next to it (the per-linter logs of Super-Linter) is left alone. The files
+must be masked already (tests/mask_log.sh); the conversion only restructures
+the text.
+
+The document has these keys, in this order, so that a reader that truncates a
+big file still sees the useful part first:
+- source: the relative path of the text file
+- meta: the "key: value" lines at the top of the file (result, commit, run)
+- summary: whether anything failed, the names of the failed tasks, the failure
+  events (fatal errors, failed checks, failed stage lines of the test scripts
+  ("##### name: FAILED ..."), recaps with failures and errors, each with the
+  task that ran before it; at most 30, the most telling first), the number of
+  events per kind and the dropped sections; the cause of a failure is in the
+  first lines of the file, however long the log is. A fatal event also has the
+  keys rc, msg, stderr and stdout of the failed task (when the line has
+  them): up to 3000 characters each, the first ones of msg and the last ones
+  of stdout and stderr, because the text of an event is cut at 500 characters
+  and a command prints its error at the end of its output. When the log has an
+  Ansible recap, "failed" follows it: fatal lines that the recap does not count
+  (rescued or ignored tasks, for example a test that expects a refusal) are no
+  failures; they stay in the events and are counted in "rescued_failures"
+- events: the tasks, failures, recaps, stages and errors with their line number
+- sections: the text of every "=== title ===" section as a list of lines; the
+  excerpt sections are not repeated, because the events replace them
+"""
+
+import argparse
+import json
+import pathlib
+import re
+import sys
+
+SECTION = re.compile(r"^=== (.*) ===$")
+KEY_VALUE = re.compile(r"^([A-Za-z][A-Za-z0-9 _-]*): (.*)$")
+RECAP = re.compile(
+    r"(?P<host>\S+)\s+: ok=(?P<ok>\d+)\s+changed=(?P<changed>\d+)"
+    r"\s+unreachable=(?P<unreachable>\d+)\s+failed=(?P<failed>\d+)"
+    r"(?:\s+skipped=(?P<skipped>\d+))?(?:\s+rescued=(?P<rescued>\d+))?"
+    r"(?:\s+ignored=(?P<ignored>\d+))?"
+)
+EVENTS = (
+    ("recap", RECAP),
+    ("task", re.compile(r"TASK \[(?P<name>.*?)\]")),
+    ("fatal", re.compile(r"fatal: \[(?P<host>[^\]]*)\]: (?P<what>[A-Z]+)")),
+    ("failed_check", re.compile(r"FAILED for resource: (?P<resource>.*)")),
+    # A check of a test script that failed, e.g. "##### dns-views: FAILED ..."
+    ("failed_stage", re.compile(r"##### (?P<name>[A-Za-z-]+: FAILED .*)")),
+    ("stage", re.compile(r"##### (?P<name>.*)")),
+    ("systemd_state", re.compile(r"systemd state: (?P<state>\S+)")),
+    ("error", re.compile(r"\[ERROR\]|\bERROR\b|Error:")),
+)
+LIMIT = 500
+# The error of a failed task: the keys of its result that say what went wrong
+FIELD_LIMIT = 3000
+# The output of a command ends with its error, so these keep their last part
+TAIL_FIELDS = ("stdout", "stderr")
+RESULT_FIELDS = {
+    key: re.compile(rf'"{key}": "((?:[^"\\]|\\.)*)"')
+    for key in ("msg", "stderr", "stdout")
+}
+RETURN_CODE = re.compile(r'"rc": (\d+)')
+# Events that say what failed, and the task that ran before them is added
+FAILURE_KINDS = ("fatal", "failed_check", "failed_stage", "error")
+# The order of the failures in the summary: the fatal ones first
+FAILURE_ORDER = {
+    "fatal": 0,
+    "failed_check": 0,
+    "failed_stage": 0,
+    "recap": 1,
+    "error": 2,
+}
+MAX_FAILURES = 30
+
+
+def parse_header(lines):
+    """Return the meta dict and the index of the first line after it."""
+    meta = {}
+    if not lines or not KEY_VALUE.match(lines[0]):
+        return meta, 0
+    index = 0
+    while index < len(lines) and lines[index].strip():
+        if SECTION.match(lines[index]):
+            break
+        match = KEY_VALUE.match(lines[index])
+        if match:
+            meta[match.group(1)] = match.group(2)
+        index += 1
+    return meta, index
+
+
+def keep_section(section):
+    """Tell whether a section has a title or any text."""
+    has_text = any(line.strip() for line in section["lines"])
+    return bool(section["title"] or has_text)
+
+
+def find_event(text):
+    """Return the event of a line or None."""
+    for kind, pattern in EVENTS:
+        match = pattern.search(text)
+        if match:
+            fields = {
+                key: (int(value) if value.isdigit() else value)
+                for key, value in match.groupdict().items()
+                if value is not None
+            }
+            return kind, fields
+    return None
+
+
+def decode_field(raw):
+    """Return the text of the body of a JSON string, or raw if it is no JSON."""
+    try:
+        return json.loads(f'"{raw}"')
+    except ValueError:
+        return raw
+
+
+def fatal_details(line):
+    """Return rc, msg, stderr and stdout of a fatal line, if it has them.
+
+    Only the part after the arrow is read, so that the words of the command
+    line of a task do not match. Every text is cut at FIELD_LIMIT: msg keeps
+    its first characters, the fields of TAIL_FIELDS their last ones.
+    """
+    _, arrow, result = line.partition(" => ")
+    if not arrow:
+        return {}
+    details: dict[str, int | str] = {}
+    code = RETURN_CODE.search(result)
+    if code:
+        details["rc"] = int(code.group(1))
+    for key, pattern in RESULT_FIELDS.items():
+        match = pattern.search(result)
+        if match and match.group(1):
+            text = decode_field(match.group(1))
+            if key in TAIL_FIELDS:
+                text = text[-FIELD_LIMIT:]
+            details[key] = text[:FIELD_LIMIT]
+    return details
+
+
+def split_log(lines, start):
+    """Return the sections and the events of the lines from start on."""
+    sections = []
+    events = []
+    current = {"title": "", "lines": []}
+    last_task = ""
+    for number in range(start, len(lines)):
+        line = lines[number]
+        match = SECTION.match(line)
+        if match:
+            if keep_section(current):
+                sections.append(current)
+            current = {"title": match.group(1), "lines": []}
+            continue
+        current["lines"].append(line)
+        if current["title"].startswith("Excerpt"):
+            continue
+        found = find_event(line)
+        if found:
+            kind, fields = found
+            event = {
+                "line": number + 1,
+                "section": current["title"],
+                "kind": kind,
+            }
+            event.update(fields)
+            if kind == "task":
+                last_task = str(fields.get("name", ""))
+            elif kind in FAILURE_KINDS and last_task:
+                event["task"] = last_task
+            if kind == "fatal":
+                event.update(fatal_details(line))
+            event["text"] = line[:LIMIT]
+            events.append(event)
+    if keep_section(current):
+        sections.append(current)
+    return sections, events
+
+
+def collect_failures(events):
+    """Return the failure events (most telling first) and the failed tasks."""
+    chosen = [
+        dict(event)
+        for event in events
+        if event["kind"] in FAILURE_KINDS
+        or (event["kind"] == "recap" and event.get("failed", 0))
+    ]
+    chosen.sort(key=lambda event: (FAILURE_ORDER[event["kind"]], event["line"]))
+    tasks = []
+    for event in chosen:
+        task = event.get("task")
+        if event["kind"] in ("fatal", "failed_check") and task and task not in tasks:
+            tasks.append(task)
+    return chosen[:MAX_FAILURES], tasks
+
+
+def is_rescued_kind(event):
+    """Tell whether an event is what Ansible prints for a task that failed."""
+    if event["kind"] == "fatal":
+        return True
+    return event["kind"] == "error" and "Task failed" in event.get("text", "")
+
+
+def convert(text, source=""):
+    """Return the JSON document of one masked text log."""
+    lines = text.splitlines()
+    meta, start = parse_header(lines)
+    sections, events = split_log(lines, start)
+    kept = [s for s in sections if not s["title"].startswith("Excerpt")]
+    dropped = [s["title"] for s in sections if s["title"].startswith("Excerpt")]
+    counts = {}
+    for event in events:
+        counts[event["kind"]] = counts.get(event["kind"], 0) + 1
+    recaps = [e for e in events if e["kind"] == "recap"]
+    checks_failed = bool(counts.get("failed_check") or counts.get("failed_stage"))
+    if recaps:
+        # The recap counts the tasks that failed for good; a fatal line of a
+        # task that was rescued or ignored is not a failure
+        failed = checks_failed or any(
+            e.get("failed", 0) or e.get("unreachable", 0) for e in recaps
+        )
+    else:
+        failed = checks_failed or bool(counts.get("fatal"))
+    failures, failed_tasks = collect_failures(events)
+    rescued_failures = 0
+    if recaps and not failed:
+        rescued_failures = counts.get("fatal", 0)
+        failures = [e for e in failures if not is_rescued_kind(e)]
+        failed_tasks = []
+    return {
+        "source": source,
+        "meta": meta,
+        "summary": {
+            "failed": failed,
+            "failed_tasks": failed_tasks,
+            "failures": failures,
+            "events": counts,
+            "lines": len(lines),
+            "dropped_sections": dropped,
+            "rescued_failures": rescued_failures,
+        },
+        "events": events,
+        "sections": kept,
+    }
+
+
+def convert_tree(root, keep_text=False):
+    """Convert every text log under root and return the converted paths."""
+    root = pathlib.Path(root)
+    done = []
+    for path in sorted(root.rglob("*.log")):
+        target = path.with_suffix(".json")
+        if target.exists():
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        document = convert(text, path.relative_to(root).as_posix())
+        target.write_text(
+            json.dumps(document, indent=1, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        if not keep_text:
+            path.unlink()
+        done.append(target)
+    return done
+
+
+def main(argv=None):
+    """Run the conversion from the command line."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory")
+    parser.add_argument("--keep-text", action="store_true")
+    args = parser.parse_args(argv)
+    convert_tree(args.directory, args.keep_text)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

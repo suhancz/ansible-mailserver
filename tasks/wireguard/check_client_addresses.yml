@@ -1,0 +1,33 @@
+---
+# A client name is the name of the directory and of the files of the client, so
+# it must be used once; the owner of a repeated name would be unclear. The
+# message names the clients only.
+- name: Check that no VPN client name is used twice
+  ansible.builtin.assert:
+    that:
+      - wg_client_names | length == wg_client_names | unique | length
+    fail_msg: >-
+      A VPN client name is used more than once: {{ wg_duplicate_client_names }}
+    quiet: true
+  vars:
+    wg_client_names: "{{ wg_clients | default([]) | map(attribute='name') | list }}"
+    wg_duplicate_client_names: >-
+      {% for name in wg_client_names | unique if
+      (wg_client_names | select('equalto', name) | list | length) > 1
+      %}{{ name }} {% endfor %}
+# Every address of the server and of the clients must be used once, whether a
+# client address was generated or set by the user.
+- name: Check that no VPN address is used twice
+  ansible.builtin.assert:
+    that:
+      - wg_all_addresses | length == wg_all_addresses | unique | length
+    fail_msg: >-
+      A VPN address is used twice: the addresses of the server, of the clients
+      that set one and of the generated clients must all differ
+    quiet: true
+  vars:
+    wg_all_addresses: >-
+      {{ [wg_server_ipv4, wg_server_ipv6]
+      + (wg_clients | default([]) | map(attribute='cidr')
+      | map('split', ', ') | flatten | map('split', '/') | map('first')
+      | list) }}

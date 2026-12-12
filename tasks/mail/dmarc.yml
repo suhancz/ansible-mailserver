@@ -1,0 +1,50 @@
+---
+- name: Configure OpenDMARC
+  ansible.builtin.lineinfile:
+    regexp: '^\s*#?\s*{{ item.key }}\s'
+    line: "{{ '#' if item.comment }}{{ item.key }}    {{ item.value }}"
+    path: /etc/opendmarc.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+  loop:
+    - { key: "AuthservID", value: "OpenDMARC", comment: false }
+    - key: "TrustedAuthservIDs"
+      value: >-
+        {{ ([mailserver_domain] + (custom_domains | default([]))) |
+        join(',') }}
+      comment: false
+    - { key: "IgnoreAuthenticatedClients", value: "true", comment: false }
+    - { key: "RejectFailures", value: "true", comment: false }
+    - { key: "RequiredHeaders", value: "true", comment: false }
+    - { key: "SPFIgnoreResults", value: "false", comment: false }
+    - { key: "SPFSelfValidate", value: "true", comment: false }
+    - key: "IgnoreMailFrom"
+      value: "{{ undeliverable_exceptions | join(',') }}"
+      comment: false
+  notify: Restart opendmarc
+# public_dns is a boolean in defaults/main.yml and the string "yes" on the
+# command line; | bool takes both
+- name: Set up DMARC TXT records
+  ansible.builtin.include_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "{{ item }}"
+      name: "_dmarc"
+      ttl: "3600"
+      type: TXT
+      content: >-
+        v=DMARC1; p=none; pct=100; rua=mailto:dmarc-reports@{{ item }};
+        ruf=mailto:dmarc-reports@{{ item }}
+  when: public_dns | bool
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+# No restart of pdns here: the record is written with pdnsutil (see
+# dns/add_dns_record.yml), which writes to the backend and rectifies the zone;
+# a restart on every run was not needed and reported a change every time.
+- name: Wait for DNS to listen
+  ansible.builtin.wait_for:
+    # yamllint disable-line rule:line-length
+    port: 53 # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
+  when: public_dns | bool

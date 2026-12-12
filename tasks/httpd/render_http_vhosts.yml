@@ -1,0 +1,45 @@
+---
+# Renders the Apache vhosts of port 80 with or without the redirect to HTTPS,
+# as httpd_force_https says. The file names are the ones of the tasks that
+# render these templates first (tasks/httpd/main.yml, kolab/main.yml,
+# dns/dyndns.yml, httpd/webdav.yml and wireguard/main.yml);
+# tests/https_gate.yml checks that both lists agree.
+- name: Render the port 80 web configs
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+  loop:
+    - src: httpd/domain.conf.j2
+      dest: >-
+        /etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain
+        }}.conf
+    - src: httpd/wildcard.conf.j2
+      dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}.conf"
+    - src: httpd/kolab.conf.j2
+      dest: "/etc/httpd/conf.d/993-kolab.{{ mailserver_domain }}.conf"
+    - src: httpd/clientip.conf.j2
+      dest: "/etc/httpd/conf.d/004-clientip.{{ mailserver_domain }}.conf"
+    - src: httpd/dyndns.conf.j2
+      dest: "/etc/httpd/conf.d/005-dyndns.{{ mailserver_domain }}.conf"
+    - src: httpd/webdav.conf.j2
+      dest: "/etc/httpd/conf.d/401-webdav.{{ mailserver_domain }}.conf"
+    - src: httpd/vpn.conf.j2
+      dest: "/etc/httpd/conf.d/418-vpn.{{ mailserver_domain }}.conf"
+    - src: httpd/poweradmin.conf.j2
+      dest: "/etc/httpd/conf.d/003-poweradmin.{{ mailserver_domain }}.conf"
+  notify: Restart httpd
+- name: Render the port 80 web config of the old PostfixAdmin address
+  ansible.builtin.template:
+    src: httpd/postfixadmin.conf.j2
+    dest: >-
+      /etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+  when: postfixadmin_legacy | default(false) | bool
+  notify: Restart httpd

@@ -1,0 +1,210 @@
+---
+name: Tests in a systemd container over ssh (reusable)
+
+# The same tests as tests-systemd.yml, but as Ansible is used on a real
+# server. Started by tests.yml; not blocking yet.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  systemd-ssh:
+    name: ${{ matrix.title }} over ssh on AlmaLinux 8 (not blocking yet)
+    # The same tests as the systemd job, but as Ansible is used on a real
+    # server: the controller is the runner (ansible-core in a virtual
+    # environment on the Python of the runner), the target is a separate
+    # systemd container with sshd that does not have the repository, and the
+    # connection is ssh. The Python interpreter of the target is not set: its
+    # discovery is part of what this job shows.
+    runs-on: ubuntu-latest
+    # A test takes 2 to 4 minutes. Every step has its own limit, so that a
+    # hung step fails alone, the log is still published and names the step.
+    # The limit of the job is the sum of the limits and a margin.
+    timeout-minutes: 20
+    # Not blocking yet: the tests were written for a local connection and
+    # the first runs show what has to change. Before the merge of the pull
+    # request: remove continue-on-error (todo/ci.md)
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ssh-backups-functional
+            title: Backups and restores of the tarball services
+            playbook: tests/backups_functional.yml
+            prepare: "true"
+          - name: ssh-backup-before-deploy
+            title: Backup and stop before a deploy
+            playbook: tests/backup_before_deploy.yml
+            prepare: "true"
+          - name: ssh-restore-after-deploy
+            title: Restore after a deploy
+            playbook: tests/restore_after_deploy.yml
+            prepare: "true"
+          - name: ssh-backup-restore-mariadb
+            title: Backup and restore of MariaDB
+            playbook: tests/backup_restore_mariadb.yml
+            prepare: >-
+              dnf -y module enable mariadb:10.5 &&
+              dnf -y install mariadb-server mariadb-backup
+          - name: ssh-backup-restore-ldap
+            title: Backup and restore of LDAP
+            playbook: tests/backup_restore_ldap.yml
+            prepare: >-
+              dnf -y module enable 389-ds:1.4 &&
+              dnf -y install 389-ds-base openldap-clients
+          - name: ssh-backup-restore-vsftpd
+            title: Backup and restore of vsftpd
+            playbook: tests/backup_restore_vsftpd.yml
+            prepare: dnf -y install vsftpd
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Start the target server with systemd as PID 1
+        shell: bash
+        timeout-minutes: 5
+        # Privileged with the cgroup tree of the runner, which systemd needs;
+        # the shared memory is enlarged for the Directory Server. Only the ssh
+        # port is published, on the loopback address of the runner. The
+        # repository is not mounted: the target only has what a server has.
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+            docker run -d --name testhost --privileged --cgroupns=host \
+              --shm-size=2g \
+              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+              -p 127.0.0.1:2222:22 \
+              quay.io/almalinuxorg/8-init:latest
+            for _ in $(seq 1 60); do
+              state="$(docker exec testhost systemctl is-system-running || true)"
+              case "$state" in
+                running | degraded) break ;;
+              esac
+              sleep 2
+            done
+            echo "systemd state: ${state}"
+          } 2>&1 | tee result/full.log
+      - name: Prepare the target and let the runner log in over ssh
+        shell: bash
+        timeout-minutes: 10
+        # The target gets sshd, python3.12 (the system Python of AlmaLinux 8
+        # is 3.6, which ansible-core does not support) and the servers that
+        # the test needs. A new key pair lets root log in.
+        env:
+          PREPARE: ${{ matrix.prepare }}
+        run: |
+          set -o pipefail
+          remote() {
+            ssh -i "$RUNNER_TEMP/key" -p 2222 -o BatchMode=yes \
+              -o StrictHostKeyChecking=no \
+              -o UserKnownHostsFile=/dev/null -o ConnectTimeout=5 \
+              root@127.0.0.1 "$@"
+          }
+          {
+            ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/key"
+            docker exec testhost bash -euxc \
+              "dnf -y install openssh-server python3.12 tar bzip2 findutils
+               ${PREPARE}
+               ssh-keygen -A
+               mkdir -p -m 0700 /root/.ssh
+               systemctl enable --now sshd"
+            docker cp "$RUNNER_TEMP/key.pub" \
+              testhost:/root/.ssh/authorized_keys
+            docker exec testhost chown root:root /root/.ssh/authorized_keys
+            docker exec testhost chmod 0600 /root/.ssh/authorized_keys
+            for _ in $(seq 1 30); do
+              if remote true; then break; fi
+              sleep 2
+            done
+            remote "echo \"logged in over ssh as \$(whoami)\""
+          } 2>&1 | tee -a result/full.log
+      - name: Install Ansible on the runner
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ansible"
+          "$RUNNER_TEMP/ansible/bin/pip" install --upgrade pip ansible-core
+          "$RUNNER_TEMP/ansible/bin/ansible" --version
+      - name: Run the test over ssh
+        id: run
+        shell: bash
+        timeout-minutes: 10
+        # The connection is set as a variable, which wins over the keyword
+        # connection: local of the playbooks. The role is found as
+        # ansible_mailserver through a link in a directory of roles.
+        env:
+          PLAYBOOK: ${{ matrix.playbook }}
+        run: |
+          set -o pipefail
+          mkdir -p result "$RUNNER_TEMP/roles"
+          ln -s "$PWD" "$RUNNER_TEMP/roles/ansible_mailserver"
+          cat > "$RUNNER_TEMP/inventory.ini" <<EOF
+          [all]
+          case_container ansible_host=127.0.0.1 ansible_port=2222
+          case_container ansible_user=root
+          case_container ansible_ssh_private_key_file=$RUNNER_TEMP/key
+          EOF
+          export ANSIBLE_ROLES_PATH="$RUNNER_TEMP/roles"
+          export ANSIBLE_HOST_KEY_CHECKING=False
+          "$RUNNER_TEMP/ansible/bin/ansible-playbook" -v \
+            -i "$RUNNER_TEMP/inventory.ini" \
+            -e ansible_connection=ssh "$PLAYBOOK" \
+            2>&1 | tee -a result/full.log
+      - name: Add the journal of the target to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== journal of the target (last 300 lines) ==='
+            docker exec testhost journalctl --no-pager -n 300 || true
+            echo
+            echo '=== dirsrv units ==='
+            docker exec testhost systemctl status 'dirsrv@*' --no-pager || true
+            docker exec testhost journalctl -u 'dirsrv@*' --no-pager -n 100 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: ${{ matrix.name }}
+          # The job always succeeds (continue-on-error), so the outcome of
+          # the step that runs the test goes into the log
+          TEST_OUTCOME: ${{ steps.run.outcome }}
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo "outcome of the test over ssh: ${TEST_OUTCOME:-not run}" \
+              '(not blocking yet)'
+            echo
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e 'systemd state' -e 'logged in' -e dirsrv \
+              -e slapd -e interpreter result/masked.log |
+              tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-${{ matrix.name }}-result
+          path: result/test-${{ matrix.name }}.log
+          if-no-files-found: error

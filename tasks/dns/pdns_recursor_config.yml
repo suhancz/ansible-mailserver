@@ -1,0 +1,19 @@
+---
+# PowerDNS Recursor 5 reads recursor.conf as YAML (the package ships it in this
+# format); lines in the old key=value format make the recursor refuse to start.
+# The file is written from the data structure recursor_config (defaults/
+# main.yml) with recursor_config_extra merged over it, through to_nice_yaml, so
+# the indentation and the quoting are always valid.
+- name: Configure PowerDNS recursor
+  ansible.builtin.copy:
+    dest: "{{ recursor_conf_path }}"
+    content: |
+      ---
+      # Managed by Ansible. YAML format of PowerDNS Recursor 5 and later.
+      {{ recursor_config | combine(recursor_config_extra, recursive=True)
+      | to_nice_yaml(indent=2) }}
+    owner: "{{ recursor_conf_owner }}"
+    group: "{{ recursor_conf_owner }}"
+    mode: u=rw,go=r
+    backup: yes
+  notify: Restart pdns-recursor

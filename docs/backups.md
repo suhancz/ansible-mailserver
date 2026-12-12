@@ -8,21 +8,22 @@ This page explains what the role does with those photos, in plain words.
 
 ## 1. What gets photographed
 
-Eleven things are backed up:
+Twelve things are backed up:
 
-| Room | What is in the photo |
-|---|---|
-| mariadb | The databases (a full copy of the data directory) |
-| ldap | The LDAP address book (the Directory Server backup) |
-| postfix | Postfix settings and the stored mail in `/var/vmail` |
-| dovecot | Dovecot settings |
-| opendkim | The DKIM signing keys and settings |
-| opendmarc | The DMARC settings |
-| ssl | The Let's Encrypt certificates |
-| pdns | The PowerDNS settings |
-| wg_vpn | The WireGuard (VPN) keys and settings |
-| horde | The Horde webmail settings |
-| vsftpd | The FTP settings and the files of the users |
+| Room            | What is in the photo                                 |
+| --------------- | ---------------------------------------------------- |
+| mariadb         | The databases (a full copy of the data directory)    |
+| ldap            | The LDAP address book (the Directory Server backup)  |
+| postfix         | Postfix settings and the stored mail in `/var/vmail` |
+| cyrus-imap      | The Cyrus IMAP settings                              |
+| cyrus-imap-data | The Cyrus mail data and the mailbox list             |
+| opendkim        | The DKIM signing keys and settings                   |
+| opendmarc       | The DMARC settings                                   |
+| `ssl`           | The Let's Encrypt certificates                       |
+| pdns            | The PowerDNS settings                                |
+| wg_vpn          | The WireGuard (VPN) keys and settings                |
+| kolab           | The Kolab, Roundcube, iRony and freebusy settings    |
+| vsftpd          | The FTP settings and the files of the users          |
 
 ## 2. Every day, on its own
 
@@ -50,7 +51,7 @@ The role is about to rearrange the house. It does this in order:
 3. **Switch off.** The services of those rooms are stopped, so nobody is
    writing mail or changing data while the role works.
 4. **Rearrange.** The normal deploy runs and writes the new settings.
-5. **Put things back.** The *data* from the photos goes back (see below).
+5. **Put things back.** The _data_ from the photos goes back (see below).
 6. **Switch on.** Every service that was stopped is started again, whether
    something was put back or not.
 
@@ -63,28 +64,28 @@ The role writes new settings during the deploy. If it put back the old
 settings from the photo, it would undo its own work. So only the **data and
 secrets** are put back:
 
-| Room | Put back after the deploy |
-|---|---|
-| mariadb | Everything (the whole database) |
-| ldap | Everything (the whole address book) |
-| postfix | The stored mail (`/var/vmail`) |
-| ssl | The certificates (`/etc/letsencrypt`) |
-| opendkim | The DKIM keys |
-| wg_vpn | The WireGuard server config and client files |
-| vsftpd | The `files` folder of every user |
-| dovecot, horde, opendmarc, pdns | Nothing, they only hold settings |
+| Room                   | Put back after the deploy                    |
+| ---------------------- | -------------------------------------------- |
+| mariadb                | Everything (the whole database)              |
+| ldap                   | Everything (the whole address book)          |
+| postfix                | The stored mail (`/var/vmail`)               |
+| `ssl`                  | The certificates (`/etc/letsencrypt`)        |
+| opendkim               | The DKIM keys                                |
+| wg_vpn                 | The WireGuard server config and client files |
+| vsftpd                 | The `files` folder of every user             |
+| kolab, opendmarc, pdns | Nothing, they only hold settings             |
 
 ## 5. The switches
 
 You can change the behavior with these variables:
 
-| Variable | Default | What it does |
-|---|---|---|
-| `mailserver_backup_before_deploy` | `yes` | Set it to `no` to skip steps 1 to 3 completely. |
-| `mailserver_restore_backups` | Follows step 2: `yes` if a photo was taken, otherwise `no` | Set it to `no` to put nothing back. The services are still started again. |
-| `mailserver_restore_services` | All photographed rooms | A list of rooms to put back, for example `[postfix, ssl]`. |
-| `backup_full_every_days` | `7` | How many days pass before postfix takes a new complete photo. |
-| `backup_incremental_retention_days` | `2` | How long an old postfix chain stays after the next complete photo (section 7). |
+| Variable                            | Default                                                    | What it does                                                                   |
+| ----------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `mailserver_backup_before_deploy`   | `yes`                                                      | Set it to `no` to skip steps 1 to 3 completely.                                |
+| `mailserver_restore_backups`        | Follows step 2: `yes` if a photo was taken, otherwise `no` | Set it to `no` to put nothing back. The services are still started again.      |
+| `mailserver_restore_services`       | All photographed rooms                                     | A list of rooms to put back, for example `[postfix, ssl]`.                     |
+| `backup_full_every_days`            | `7`                                                        | How many days pass before postfix takes a new complete photo.                  |
+| `backup_incremental_retention_days` | `2`                                                        | How long an old postfix chain stays after the next complete photo (section 7). |
 
 ## 6. Putting a photo back by hand
 
@@ -97,7 +98,8 @@ ansible-playbook site.yml -e postfix_backup_path=/backup/postfix/postfix-2026-11
 
 The variables are `mariadb_backup_path`, `ldap_backup_path`,
 `opendkim_backup_path`, `opendmarc_backup_path`, `vsftpd_backup_path`,
-`ssl_backup_path`, `horde_backup_path`, `dovecot_backup_path`,
+`ssl_backup_path`, `kolab_backup_path`, `cyrus_imap_backup_path`,
+`cyrus_imap_data_backup_path`,
 `postfix_backup_path`, `pdns_backup_path` and `wg_vpn_backup_path`.
 
 A path that you give yourself is always put back **completely**, settings
@@ -146,14 +148,14 @@ Stop the services that use the mail, then put the complete photo back,
 followed by every change photo up to the day you want, oldest first:
 
 ```bash
-systemctl stop postfix dovecot
+systemctl stop postfix cyrus-imapd
 cd /
 for a in /backup/postfix/postfix-2026-12-08T00:00+01:00.full.tar.bz2 \
          /backup/postfix/postfix-2026-12-09T00:00+01:00.incr.tar.bz2 \
          /backup/postfix/postfix-2026-12-10T00:00+01:00.incr.tar.bz2; do
   tar xjf "$a" --listed-incremental=/dev/null -C /
 done
-systemctl start dovecot postfix
+systemctl start cyrus-imapd postfix
 ```
 
 `--listed-incremental=/dev/null` makes `tar` also delete the files that were
@@ -174,13 +176,13 @@ timestamp text depends on the time zone of the server.
 
 ## 9. Where the code lives
 
-| File | Job |
-|---|---|
-| `vars/backup_services.yml` | The list of rooms, their paths and what is put back |
-| `templates/systemd/` | The photo-taking services and their alarm clocks |
-| `files/mailserver-incremental-backup.sh` | The weekly full and daily change photos of postfix |
-| `tasks/backup_units.yml` | Installs those services, clocks and the script |
-| `tasks/backup_before_deploy.yml` | Steps 1 to 3 |
-| `tasks/restore.yml` | Steps 5 and 6 |
-| `tasks/restore_service_tarball_backup.yml` | Puts one tarball back |
-| `tests/` and `.github/workflows/tests.yml` | The automatic tests |
+| File                                               | Job                                                 |
+| -------------------------------------------------- | --------------------------------------------------- |
+| `vars/backup_services.yml`                         | The list of rooms, their paths and what is put back |
+| `templates/systemd/`                               | The photo-taking services and their alarm clocks    |
+| `files/mailserver-incremental-backup.sh`           | The weekly full and daily change photos of postfix  |
+| `tasks/backups/backup_units.yml`                   | Installs those services, clocks and the script      |
+| `tasks/backups/backup_before_deploy.yml`           | Steps 1 to 3                                        |
+| `tasks/backups/restore.yml`                        | Steps 5 and 6                                       |
+| `tasks/backups/restore_service_tarball_backup.yml` | Puts one tarball back                               |
+| `tests/` and `.github/workflows/tests.yml`         | The automatic tests                                 |

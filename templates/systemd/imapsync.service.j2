@@ -1,0 +1,15 @@
+[Unit]
+Description=Sync the old IMAP account {{ current_user.old_imap_mail.user }} at {{ current_user.old_imap_mail.host }} for {{ current_user.name }}
+Wants=network-online.target
+After=network-online.target
+OnFailure=mailserver-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+User={{ current_user.name }}
+EnvironmentFile=/etc/imapsync/{{ current_user.name }}.env
+Environment=MAILTO={{ current_user.name }}+cron@{{ mailserver_domain }}
+ExecStart=/usr/bin/imapsync --host1 {{ current_user.old_imap_mail.host }} --user1 {{ current_user.old_imap_mail.user }} --host2 mail.{{ mailserver_domain }} --user2 {{ current_user.name }}@{{ mailserver_domain }} --emailreport1 --emailreport2 --useheader Message-Id --noexpunge1 --nodelete1
+ExecStartPost=+/usr/bin/touch /var/lib/imapsync/{{ current_user.name }}.done
+Nice=19
+IOSchedulingClass=idle

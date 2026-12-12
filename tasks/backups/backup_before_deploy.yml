@@ -1,0 +1,135 @@
+---
+# Back up installed services with existing data before deployment, then stop
+# their timers and units. Backups and shutdown are skipped in check mode.
+# Old data without an installed unit is not backed up by this step.
+# restore.yml consumes mailserver_backup_archives and restarts the services.
+- name: Load the lists of the backup services
+  when: backup_predeploy_services is not defined
+  ansible.builtin.include_vars:
+    file: backup_services.yml
+- name: Look for the data of the services that are backed up
+  ansible.builtin.stat:
+    path: "{{ item.detect }}"
+  loop: "{{ backup_predeploy_services }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: backup_detect
+- name: Look for the unit of the services that have data
+  # No module provides the same installed-unit check without managing the unit.
+  ansible.builtin.command: # noqa command-instead-of-module
+    argv:
+      - systemctl
+      - cat
+      - "{{ item.item.unit }}.service"
+  check_mode: false
+  changed_when: false
+  failed_when: false
+  when:
+    - item.stat.exists
+    - item.item.unit is defined
+  loop: "{{ backup_detect.results }}"
+  loop_control:
+    label: "{{ item.item.name }}"
+  register: backup_unit
+- name: Initialize pre-deploy backup state
+  ansible.builtin.set_fact:
+    mailserver_existing_services: []
+    mailserver_backup_archives: {}
+    mailserver_backup_created: false
+- name: Note the services that exist on the machine
+  ansible.builtin.set_fact:
+    mailserver_existing_services: "{{ mailserver_existing_services + [item.item.item] }}"
+  when:
+    - item.item.stat.exists
+    - item.item.item.unit is not defined or (item.rc | default(1)) == 0
+  loop: "{{ backup_unit.results }}"
+  loop_control:
+    label: "{{ item.item.item.name }}"
+- name: Back up the existing services and take them offline
+  when:
+    - not ansible_check_mode
+    - mailserver_backup_before_deploy | default(true) | bool
+    - mailserver_existing_services | length > 0
+  block:
+    - name: Install the backup option file, services and timers
+      ansible.builtin.import_tasks: backups/backup_units.yml
+    - name: Mark the time before the backups
+      ansible.builtin.file:
+        path: /run/mailserver-backup-stamp
+        state: touch
+        mode: u=rw,go=
+        modification_time: now
+        access_time: now
+    - name: Read the backup marker timestamp
+      ansible.builtin.stat:
+        path: /run/mailserver-backup-stamp
+      register: backup_stamp
+    - name: Run pre-deploy backups with full archives
+      block:
+        - name: Make the incremental backups start a new full archive
+          ansible.builtin.file:
+            path: /run/mailserver-backup-force-full
+            state: touch
+            mode: u=rw,go=
+        - name: Run the backup service of every existing service
+          ansible.builtin.systemd_service:
+            name: "{{ item.name }}-backup.service"
+            state: started
+          loop: "{{ mailserver_existing_services }}"
+          loop_control:
+            label: "{{ item.name }}"
+      always:
+        - name: Remove the force-full flag
+          ansible.builtin.file:
+            path: /run/mailserver-backup-force-full
+            state: absent
+    - name: Find backup files and directories for every existing service
+      ansible.builtin.find:
+        paths: "/backup/{{ item.name }}"
+        recurse: false
+        hidden: true
+        file_type: any
+      loop: "{{ mailserver_existing_services }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: backup_archive_candidates
+    - name: Require each backup to have produced a new archive
+      ansible.builtin.assert:
+        that:
+          - backup_recent_entries | length > 0
+        fail_msg: >-
+          The backup of {{ item.item.name }} produced no new archive in
+          /backup/{{ item.item.name }}; services have not been taken offline.
+      vars:
+        backup_recent_entries: >-
+          {{ item.files | selectattr('mtime', 'gt', backup_stamp.stat.mtime) | list }}
+      loop: "{{ backup_archive_candidates.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+    - name: Remember the newest backup for each service
+      ansible.builtin.set_fact:
+        mailserver_backup_archives: >-
+          {{ mailserver_backup_archives | combine({item.item.name:
+          (item.files | selectattr('mtime', 'gt', backup_stamp.stat.mtime) |
+          sort(attribute='mtime') | last).path}) }}
+      loop: "{{ backup_archive_candidates.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+    - name: Mark the pre-deploy backups complete
+      ansible.builtin.set_fact:
+        mailserver_backup_created: true
+    - name: Stop the backup timers of the existing services
+      ansible.builtin.systemd_service:
+        name: "{{ item.name }}-backup.timer"
+        state: stopped
+      loop: "{{ mailserver_existing_services }}"
+      loop_control:
+        label: "{{ item.name }}"
+    - name: Take the existing services offline
+      ansible.builtin.systemd_service:
+        name: "{{ item.unit }}"
+        state: stopped
+      when: item.unit is defined
+      loop: "{{ mailserver_existing_services }}"
+      loop_control:
+        label: "{{ item.name }}"

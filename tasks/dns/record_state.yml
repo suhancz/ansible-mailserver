@@ -1,0 +1,30 @@
+---
+# Sets record_state from record, record_fqdn and zone_lines (the lines of
+# pdnsutil list-zone: name, TTL, IN, type, content). The values of the same
+# name and type are compared with the wanted content, ignoring quotes around
+# TXT values, the trailing dot of names and the case (not of TXT):
+# present: the content is there; missing: no value of the RRset;
+# single: one other value; multiple: several other values.
+- name: Set the state of the DNS record
+  ansible.builtin.set_fact:
+    record_state: >-
+      {%- set line_pattern = '(?i)^' ~ (record_fqdn | regex_escape)
+      ~ '\.?\s+\d+\s+IN\s+' ~ (record.type | regex_escape)
+      ~ '\s+(.*?)\s*$' -%}
+      {%- set dot_pattern = '(?!)' if record.type == 'TXT' else '\.$' -%}
+      {%- set values = zone_lines | select('match', line_pattern)
+      | map('regex_replace', line_pattern, '\\1') | list
+      + [record.content | string] -%}
+      {%- set normalized = values
+      | map('regex_replace', '"\s+"', '')
+      | map('regex_replace', '^"|"$', '')
+      | map('regex_replace', dot_pattern, '')
+      | map('regex_replace', '\s+', ' ')
+      | map('trim')
+      | map('string' if record.type == 'TXT' else 'lower') | list -%}
+      {%- set existing = normalized[:-1] -%}
+      {%- if normalized[-1] in existing -%}present
+      {%- elif existing | length == 0 -%}missing
+      {%- elif existing | length == 1 -%}single
+      {%- else -%}multiple
+      {%- endif -%}

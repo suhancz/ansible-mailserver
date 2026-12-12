@@ -1,0 +1,35 @@
+---
+- name: Check for existing aide database
+  ansible.builtin.stat:
+    path: /var/lib/aide/aide.db.gz
+  register: aide_db_check
+  changed_when: not aide_db_check.stat.exists
+  notify:
+    - Initialize aide database
+    - Move new aide database into place
+# The check ran from the crontab of root before; the entry must go, or the
+# check would run twice (this needs the crontab command of cronie)
+- name: Remove the AIDE check from the crontab
+  ansible.builtin.cron:
+    name: AIDE scheduled database checkup
+    backup: yes
+    user: root
+    state: absent
+- name: Install the units of the AIDE check
+  ansible.builtin.copy:
+    src: "systemd/{{ item }}"
+    dest: "/etc/systemd/system/{{ item }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - aide-check.service
+    - aide-check.timer
+- name: Enable the timer of the AIDE check
+  ansible.builtin.systemd_service:
+    name: aide-check.timer
+    daemon_reload: yes
+    enabled: yes
+    state: started
+# The update of the database is in tasks/security/aide_update.yml: it runs at
+# the end of the play, after the role has changed the files that AIDE watches

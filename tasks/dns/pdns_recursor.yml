@@ -1,0 +1,64 @@
+---
+- name: Render RPZ file for local addresses
+  ansible.builtin.template:
+    src: pdns-recursor/basic.rpz.j2
+    dest: /etc/pdns-recursor/pdns-recursor.rpz
+    owner: pdns-recursor
+    group: pdns-recursor
+    mode: ug=rw,o=r
+    backup: yes
+  when: public_dns | bool
+# - name: Create LUA config
+#   ansible.builtin.copy:
+# yamllint disable-line rule:line-length
+#     content: 'rpzFile("/etc/pdns-recursor/pdns-recursor.rpz", {defpol=Policy.NoAction})'
+#     dest: /etc/pdns-recursor/recursorconf.lua
+#     owner: pdns-recursor
+#     group: pdns-recursor
+#     backup: yes
+#   when: public_dns | bool
+- name: Configure PowerDNS recursor
+  ansible.builtin.include_tasks: dns/pdns_recursor_config.yml
+  when: public_dns | bool
+# The server addresses of the VPN pools come from the numbering of the pools
+# (tasks/wireguard/pool_addresses.yml); this file runs before the WireGuard
+# tasks, so the numbering is read here too. It only sets facts.
+- name: Number the VPN pools for the hosts file
+  tags: wireguard
+  ansible.builtin.import_tasks: wireguard/pool_addresses.yml
+  when: wireguard is defined
+# One line for each address family; the regexp replaces the line of an earlier
+# pool, so a changed pool does not leave the old line behind
+- name: Add VPN addresses to hosts file
+  tags: wireguard
+  ansible.builtin.lineinfile:
+    line: "{{ item.address }} poweradmin.vpn.{{ mailserver_domain }}"
+    regexp: "{{ item.regexp }}"
+    path: /etc/hosts
+    backup: yes
+    # /etc/hosts is a bind mount in a container and cannot be replaced
+    unsafe_writes: "{{ mailserver_container | default(false) | bool }}"
+  loop:
+    - address: "{{ wg_server_ipv4 }}"
+      regexp: >-
+        ^[0-9.]+\s+poweradmin\.vpn\.{{ mailserver_domain | regex_escape }}\s*$
+    - address: "{{ wg_server_ipv6 }}"
+      regexp: >-
+        ^[0-9A-Fa-f]*:[0-9A-Fa-f:]*\s+poweradmin\.vpn\.{{ mailserver_domain |
+        regex_escape }}\s*$
+  when: wireguard is defined
+  notify: Restart pdns-recursor
+- name: Set IPv6 route size
+  ansible.posix.sysctl:
+    name: net.ipv6.route.max_size
+    value: 16384
+    # not required. choices: present;absent. Whether the entry should be present
+    # or absent in the sysctl file.
+    state: present
+    # not required. Use this option to ignore errors about unknown keys.
+    ignoreerrors: no
+    # not required. If C(yes), performs a I(/sbin/sysctl -p) if the
+    # C(sysctl_file) is updated. If C(no), does not reload I(sysctl) even if the
+    # C(sysctl_file) is updated.
+    reload: yes
+    sysctl_set: yes

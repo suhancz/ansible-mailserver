@@ -1,0 +1,267 @@
+name: Tests, quick (reusable)
+
+# The quick tests in a minimal AlmaLinux 8 container. Started by tests.yml.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: ${{ matrix.title }} on AlmaLinux 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: users
+            title: Username and address derivation
+            script: |
+              microdnf -y install python3.12 python3.12-pip dnf
+              python3.12 -m pip install --upgrade pip ansible-core Unidecode
+              export ANSIBLE_ROLES_PATH=/roles
+              hosts=case_family,case_plain,case_missing
+              hosts=${hosts},case_addresses,case_legacy
+              hosts=${hosts},case_dup_name,case_dup_address,
+              ansible-playbook -v -i "$hosts" -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                -e mailserver_no_log=false \
+                tests/normalize_users.yml
+          - name: role
+            title: Syntax check of the whole role
+            script: |
+              microdnf -y install python3.12 python3.12-pip git
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-galaxy collection install -r collections/requirements.yml
+              export ANSIBLE_ROLES_PATH=/roles
+              set -o pipefail
+              ansible-playbook --syntax-check -i localhost, \
+                tests/role_syntax.yml 2>&1 | tee /tmp/syntax.log
+              if grep -q 'WARNING' /tmp/syntax.log; then
+                echo 'The syntax check printed warnings;' \
+                  'fix them at their cause' >&2
+                exit 1
+              fi
+          - name: unit
+            title: Unit tests of the scripts
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip Unidecode PyYAML
+              python3.12 -m unittest discover -s tests -v
+          - name: static-tags
+            title: Tag inheritance of imports and includes in Ansible
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core PyYAML
+              export PATH="$PATH:/usr/local/bin"
+              python3.12 -m unittest discover -s tests \
+                -p test_static_import_tags.py -v
+          - name: backups
+            title: Backup service templates
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i case_backups, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/backup_templates.yml
+          - name: kolab-aliases
+            title: Kolab LDAP alias construction
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/kolab_aliases.yml
+          - name: httpd-redirects
+            title: Apache redirects of the old PostfixAdmin address
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i case_httpd, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/httpd_redirects.yml
+          - name: https-gate
+            title: Redirects to HTTPS only after HTTPS is confirmed
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/https_gate.yml
+          - name: task-review
+            title: Fixes found in the review of the task files
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/task_review.yml
+          - name: dns-records
+            title: Default DNS records without IPv6
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/default_dns_records.yml
+          - name: dns-record-names
+            title: Absolute names of DNS records
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/dns_record_names.yml
+          - name: recursor-config
+            title: Recursor configuration in YAML
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/recursor_config.yml
+          - name: dns-ready
+            title: Order of the DNS readiness tasks
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/dns_ready.yml
+          - name: native-modules
+            title: Repository task with its Ansible module
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/native_modules.yml
+          - name: task-fixes
+            title: Behavior of the fixed mail, Kolab and LDAP tasks
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/task_fixes.yml
+          - name: postfix-tasks
+            title: Idempotent Postfix tasks
+            script: |
+              microdnf -y install python3.12 python3.12-pip shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/postfix_tasks.yml
+          - name: wireguard-addresses
+            title: Numbering of the VPN addresses
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/wireguard_addresses.yml
+          - name: os-packages
+            title: Idempotent DNF module and repository tasks
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/os_packages.yml
+          - name: wireguard-qr
+            title: Idempotent QR codes of the VPN clients
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/wireguard_qr.yml
+          - name: ldap-sudo-ssh
+            title: Sudo rules, SSH keys and ACIs in LDAP
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/ldap_sudo_ssh.yml
+          - name: certificate-order
+            title: Order of the certificate tasks and scripts
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/certificate_order.yml
+          - name: main-order
+            title: Inclusion order of the task files
+            script: |
+              microdnf -y install python3.12 python3.12-pip
+              python3.12 -m pip install --upgrade pip ansible-core
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/main_order.yml
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Run the test in a minimal AlmaLinux 8 container
+        shell: bash
+        # No tool is pinned: the latest ansible-core needs Python 3.12 or newer,
+        # so python3.12 from AlmaLinux 8 runs Ansible and is the interpreter of
+        # the test hosts too. The repository is mounted as the role
+        # ansible_mailserver. The test data contains no secrets, so no_log is
+        # switched off to see failures. The mirror of the package manager
+        # sometimes stalls (the log of kolab-aliases stopped at Downloading
+        # metadata), so every microdnf call is limited to 4 minutes and tried
+        # three times.
+        env:
+          TEST_SCRIPT: ${{ matrix.script }}
+          TEST_PREFIX: |
+            microdnf() {
+              for attempt in 1 2 3; do
+                timeout 240 /usr/bin/microdnf "$@" && return 0
+                echo "microdnf attempt ${attempt} failed" >&2
+              done
+              return 1
+            }
+        run: |
+          mkdir -p result
+          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
+            -w /roles/ansible_mailserver almalinux:8-minimal \
+            bash -euxc "${TEST_PREFIX}${TEST_SCRIPT}" 2>&1 |
+            tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: ${{ matrix.name }}
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Ran ' -e OK -e FAIL result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-${{ matrix.name }}-result
+          path: result/test-${{ matrix.name }}.log
+          if-no-files-found: error

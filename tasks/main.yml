@@ -2,121 +2,216 @@
 # tasks file for ansible-mailserver
 - name: Gather facts
   ansible.builtin.setup:
+- name: Derive effective user names
+  ansible.builtin.import_tasks: misc/normalize_users.yml
+  tags: always
+- name: Generate the email addresses of the users
+  ansible.builtin.import_tasks: misc/generate_addresses.yml
+  tags: always
 - name: Generate passwords if they don't exist yet
   ansible.builtin.set_fact:
-    postfixadmin_db_password: "{{ postfixadmin_db_password | default(lookup('password', '/tmp/ansible-mailserver-install.postfixadmin_db_password chars=ascii_letters,digits')) }}"
-    horde_db_password: "{{ horde_db_password | default(lookup('password', '/tmp/ansible-mailserver-install.horde_db_password chars=ascii_letters,digits')) }}"
-    powerdns_db_password: "{{ powerdns_db_password | default(lookup('password', '/tmp/ansible-mailserver-install.powerdns_db_password chars=ascii_letters,digits')) }}"
-    powerdns_api_key: "{{ powerdns_api_key | default(lookup('password', '/tmp/ansible-mailserver-install.powerdns_api_key chars=ascii_letters,digits')) }}"
-    mysql_root_password: "{{ mysql_root_password | default(lookup('password', '/tmp/ansible-mailserver-install.mysql_root_password chars=ascii_letters,digits')) }}"
-    ldap_admin_password: "{{ ldap_admin_password | default(lookup('password', '/tmp/ansible-mailserver-install.ldap_admin_password chars=ascii_letters,digits')) }}"
-    mariabackup_password: "{{ mariabackup_password | default(lookup('password', '/tmp/ansible-mailserver-install.mariabackup_password chars=ascii_letters,digits')) }}"
-    horde_secret_key: "{{ horde_secret_key | default(lookup('password', '/tmp/ansible-mailserver-install.horde_secret_key chars=ascii_letters,digits')) }}"
+    powerdns_db_password: >-
+      {{ powerdns_db_password | default(lookup('password',
+      '/tmp/ansible-mailserver-install.powerdns_db_password
+      chars=ascii_letters,digits')) }}
+    powerdns_api_key: >-
+      {{ powerdns_api_key | default(lookup('password',
+      '/tmp/ansible-mailserver-install.powerdns_api_key
+      chars=ascii_letters,digits')) }}
+    mysql_root_password: >-
+      {{ mysql_root_password | default(lookup('password',
+      '/tmp/ansible-mailserver-install.mysql_root_password
+      chars=ascii_letters,digits')) }}
+    ldap_admin_password: >-
+      {{ users | selectattr('name', 'equalto', mailserver_admin_user) |
+      map(attribute='password') | first }}
+    mariabackup_password: >-
+      {{ mariabackup_password | default(lookup('password',
+      '/tmp/ansible-mailserver-install.mariabackup_password
+      chars=ascii_letters,digits')) }}
   no_log: yes
   tags: always
-- name: Fill authorized submit user list
+# The redirects from HTTP to HTTPS are forced only where an earlier run
+# confirmed that HTTPS works (tasks/httpd/force_https.yml writes the marker)
+- name: Read whether HTTPS was confirmed on an earlier run
+  ansible.builtin.stat:
+    path: /etc/httpd/https-confirmed
+  register: https_confirmed_file
+  tags: always
+- name: Force the redirects to HTTPS only where HTTPS was confirmed
   ansible.builtin.set_fact:
-    authorized_submit_users: "{{ authorized_submit_users + [item.name] }}"
-  loop: "{{ users }}"
-  no_log: yes
+    httpd_force_https: "{{ https_confirmed_file.stat.exists }}"
   tags: always
 - name: Back up the existing services and take them offline
-  ansible.builtin.import_tasks: backup_before_deploy.yml
+  ansible.builtin.import_tasks: backups/backup_before_deploy.yml
   tags: always
 - name: Configure OS
-  ansible.builtin.import_tasks: os.yml
+  ansible.builtin.import_tasks: os/main.yml
   tags: os
 - name: Configure MariaDB
-  ansible.builtin.import_tasks: mariadb.yml
+  ansible.builtin.import_tasks: mariadb/main.yml
   tags: mariadb
 - name: Configure DNS
-  ansible.builtin.import_tasks: dns.yml
+  ansible.builtin.import_tasks: dns/main.yml
   tags:
     - dns
     - poweradmin
     - dyndns
-- name: Configure PostfixAdmin
-  ansible.builtin.import_tasks: postfixadmin.yml
-  tags:
-    - postfix
-    - postfixadmin
 - name: Set up SSL
-  ansible.builtin.import_tasks: ssl.yml
-  tags: ssl
-- name: Configure LDAP
-  ansible.builtin.import_tasks: ldap.yml
-  tags: ldap
-- name: Set up Horde
-  ansible.builtin.import_tasks: horde.yml
-  tags: horde
-- name: Set up ElasticSearch
-  ansible.builtin.import_tasks: elasticsearch.yml
-  tags: elasticsearch
+  ansible.builtin.import_tasks: security/ssl.yml
+  tags:
+    - ssl
+    - security
+- name: Set up Kolab
+  ansible.builtin.import_tasks: kolab/main.yml
+  tags:
+    - kolab
+    - users
+    - mail
+- name: Set up the optional features of Kolab
+  ansible.builtin.import_tasks: kolab/options.yml
+  tags:
+    - kolab
+    - users
+    - mail
+# - name: Add users
+#   ansible.builtin.import_tasks: os/users.yml
+#   tags: users
 - name: Set up FTP
-  ansible.builtin.import_tasks: ftp.yml
+  ansible.builtin.import_tasks: misc/ftp.yml
   tags: ftp
 - name: Configure Apache
-  ansible.builtin.import_tasks: httpd.yml
+  ansible.builtin.import_tasks: httpd/main.yml
   tags:
     - httpd
     - dyndns
-    - horde
-    - postfixadmin
+    - kolab
     - poweradmin
     - wireguard
     - webdav
 - name: Set up SPAMAssassin
-  ansible.builtin.import_tasks: spamassassin.yml
-  tags: spamassassin
+  ansible.builtin.import_tasks: mail/spamassassin.yml
+  tags:
+    - spamassassin
+    - mail
 - name: Configure Antivirus
-  ansible.builtin.import_tasks: antivirus.yml
-  tags: antivirus
+  ansible.builtin.import_tasks: security/antivirus.yml
+  tags:
+    - antivirus
+    - security
+# Amavis keeps its data in Redis (templates/amavisd/amavisd.conf.j2)
 - name: Configure Redis
-  ansible.builtin.import_tasks: redis.yml
+  ansible.builtin.import_tasks: misc/redis.yml
   tags: redis
 - name: Configure Postfix
-  ansible.builtin.import_tasks: postfix.yml
-  tags: postfix
-- name: Configure Dovecot
-  ansible.builtin.import_tasks: dovecot.yml
+  ansible.builtin.import_tasks: mail/postfix.yml
   tags:
-    - dovecot
-    - imapsync
-- name: Sync old IMAP account
-  # noqa jinja[invalid] for some reason this was the only way I found to pass the variable to the included task list
-  ansible.builtin.include_tasks: imapsync.yml
+    - postfix
+    - mail
+# The loop label hides the passwords of the users in the output; the one task
+# that writes them (the environment file) has its own no_log. The tags are on
+# the include (it runs when one of them is selected) and in apply (the tasks of
+# the included file get them too; tags of a dynamic include do not reach its
+# tasks otherwise).
+- name: Set up the IMAP sync of the users
+  # noqa jinja[invalid] for some reason this was the only way I found to pass
+  # the variable to the included task list
+  ansible.builtin.include_tasks:
+    file: mail/imapsync.yml
+    apply:
+      tags:
+        - imapsync
+        - users
+        - mail
   loop: "{{ users }}"
   loop_control:
     loop_var: current_user
+    label: "{{ current_user.name }}"
   vars:
     current_user: "{{ current_user }}"
-  no_log: yes
-  tags: imapsync
+  tags:
+    - imapsync
+    - users
+    - mail
 - name: Set up DKIM
-  ansible.builtin.import_tasks: dkim.yml
-  tags: dkim
+  ansible.builtin.import_tasks: mail/dkim.yml
+  tags:
+    - dkim
+    - mail
 - name: Set up DMARC
-  ansible.builtin.import_tasks: dmarc.yml
-  tags: dmarc
+  ansible.builtin.import_tasks: mail/dmarc.yml
+  tags:
+    - dmarc
+    - mail
+# Kolab 16 setup-kolab enables mongod (used by Manticore)
 - name: Set up MongoDB
-  ansible.builtin.import_tasks: mongodb.yml
+  ansible.builtin.import_tasks: misc/mongodb.yml
   tags: mongodb
 - name: Set up WebDav
-  ansible.builtin.import_tasks: webdav.yml
+  ansible.builtin.import_tasks: httpd/webdav.yml
   tags: webdav
+# The LDAP account of the helper exists by now (tasks/ldap/userhost_account.yml)
+- name: Set up the helper of the user web sites
+  ansible.builtin.import_tasks: httpd/userhosts.yml
+  tags:
+    - httpd
+    - users
+# After the web logins: SSSD and the LDAP users exist by now
+- name: Set up the LDAP login to MariaDB
+  ansible.builtin.import_tasks: mariadb/ldap_login.yml
+  tags:
+    - mariadb
+    - ldap
+    - users
 - name: Set up WireGuard
-  ansible.builtin.import_tasks: wireguard.yml
+  ansible.builtin.import_tasks: wireguard/main.yml
   tags:
     - wireguard
     - dyndns
     - poweradmin
     - postfixadmin
+# All web configs exist now; force HTTP to HTTPS only if HTTPS works
+- name: Force the redirects to HTTPS once HTTPS is confirmed
+  ansible.builtin.import_tasks: httpd/force_https.yml
+  tags:
+    - httpd
+    - ssl
+    - kolab
+    - dyndns
+    - poweradmin
+    - wireguard
+    - webdav
+# The vhost of PowerAdmin exists and Apache serves it now
+- name: Check PowerAdmin on PHP 8.3 and the access of Apache to it
+  ansible.builtin.import_tasks: dns/poweradmin_check.yml
+  tags:
+    - httpd
+    - dyndns
+    - poweradmin
 - name: Set up backups
-  ansible.builtin.import_tasks: backups.yml
+  ansible.builtin.import_tasks: backups/main.yml
   tags: backup
 - name: Configure fail2ban
-  ansible.builtin.import_tasks: fail2ban.yml
-  tags: fail2ban
+  ansible.builtin.import_tasks: security/fail2ban.yml
+  tags:
+    - fail2ban
+    - security
 - name: Restore the backups made before the deploy
-  ansible.builtin.import_tasks: restore.yml
-  tags: always
+  ansible.builtin.import_tasks: backups/restore.yml
+  tags:
+    - always
+    - restore
+# The baseline of AIDE is refreshed after everything above has changed the
+# files that it watches (the check of the database is in os/main.yml)
+- name: Update the AIDE database
+  ansible.builtin.import_tasks: security/aide_update.yml
+  when: not (mailserver_container | default(false) | bool)
+  tags: aide
+# Keep this the last import: the first IMAP sync starts only after everything
+# above succeeded, and it does not block the play
+- name: Start the first IMAP sync of the old accounts
+  ansible.builtin.import_tasks: mail/imapsync_first_run.yml
+  tags:
+    - imapsync
+    - users
+    - mail

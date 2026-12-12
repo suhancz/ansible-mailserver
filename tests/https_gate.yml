@@ -1,0 +1,244 @@
+---
+# Static test of the redirects from HTTP to HTTPS (tasks/httpd/force_https.yml
+# and the nine port 80 templates of templates/httpd). The templates are
+# rendered with test data in three states, the redirect forced, not forced
+# and the variable unset (the old behaviour, which tests/httpd_redirects.yml
+# relies on), and the result is checked: no redirect without the switch, no
+# redirect for the loopback, the [OR] chains in order (the last name without
+# [OR]), the Kolab vhost with RewriteEngine, the autodiscover names and the
+# vpn. names. A second play reads the task files
+# and checks the order of the tasks (the marker is read before anything is
+# rendered, the gate runs after WireGuard and before the backups, and it
+# checks the certificate and the HTTPS answers before it renders the
+# redirect, then checks the redirect) and that the filenames and templates of
+# tasks/httpd/render_http_vhosts.yml are the ones of the tasks that render
+# them first. It does not run Apache or the tasks: the ACME and container
+# jobs run the role. Every list entry that contains a colon and a space is a
+# folded or quoted scalar: as a plain scalar YAML reads it as a mapping. The
+# key of the file parts is not called token: the secret scanner of Checkov
+# reads every quoted value after that key as a secret. Run it from the root of
+# the repository:
+#   ansible-playbook -i localhost, -c local tests/https_gate.yml
+- name: Render the port 80 vhosts with and without the redirect
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    template_dir: "{{ role_dir }}/templates/httpd"
+    mailserver_hostname: mail
+    mailserver_domain: suhan.cz
+    custom_domains:
+      - example.org
+    http_templates:
+      - domain.conf.j2
+      - wildcard.conf.j2
+      - kolab.conf.j2
+      - vpn.conf.j2
+      - dyndns.conf.j2
+      - webdav.conf.j2
+      - clientip.conf.j2
+      - poweradmin.conf.j2
+      - postfixadmin.conf.j2
+  tasks:
+    - name: Check the vhosts with the redirect forced
+      vars:
+        httpd_force_https: true
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item) }}
+      ansible.builtin.assert:
+        that:
+          - "'<VirtualHost *:80>' in conf"
+          - "'RewriteEngine on' in conf"
+          - "'RewriteCond %{HTTPS} off' in conf"
+          - "'RewriteCond %{REMOTE_ADDR} !' in conf"
+          - "'::1' in conf"
+          - >-
+            'https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]'
+            in conf
+          - >-
+            conf.splitlines() | map('trim') | select('equalto', '[OR]') |
+            list | length == 0
+          - conf.count('<VirtualHost') == 1
+        quiet: true
+      loop: "{{ http_templates }}"
+    - name: Check the vhosts without the redirect
+      vars:
+        httpd_force_https: false
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item) }}
+      ansible.builtin.assert:
+        that:
+          - "'<VirtualHost *:80>' in conf"
+          - "'</VirtualHost>' in conf"
+          - "'RewriteRule' not in conf"
+          - "'RewriteEngine' not in conf"
+        quiet: true
+      loop: "{{ http_templates }}"
+    - name: Check that the old behaviour stays when the variable is unset
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item) }}
+      ansible.builtin.assert:
+        that:
+          - "'RewriteRule ^ https://%{SERVER_NAME}' in conf"
+          - "'R=permanent' in conf"
+        quiet: true
+      loop: "{{ http_templates }}"
+    - name: Check the Kolab vhost
+      vars:
+        httpd_force_https: true
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~
+          '/kolab.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - "'=kolab.suhan.cz [OR]' in conf"
+          - "'=autodiscover.suhan.cz [OR]' in conf"
+          - "'=kolab.example.org [OR]' in conf"
+          - "'=autodiscover.example.org [OR]' in conf"
+          - "'=kolab.vpn.suhan.cz [OR]' in conf"
+          - "'=autodiscover.vpn.suhan.cz' in conf"
+          - "'=autodiscover.vpn.suhan.cz [OR]' not in conf"
+        quiet: true
+    - name: Check the chains of the domain and WebDAV vhosts
+      vars:
+        httpd_force_https: true
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
+      ansible.builtin.assert:
+        that:
+          - "item.first in conf"
+          - "item.last in conf"
+          - "item.first ~ ' [OR]' in conf"
+          - "item.last ~ ' [OR]' not in conf"
+        quiet: true
+      loop:
+        - t: domain.conf.j2
+          first: "=mail.suhan.cz"
+          last: "=mail.vpn.suhan.cz"
+        - t: webdav.conf.j2
+          first: "=webdav.suhan.cz"
+          last: "=webdav.vpn.suhan.cz"
+
+- name: Check the order of the tasks and the files of the HTTPS gate
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    main_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/main.yml') }}
+    gate_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~
+      '/tasks/httpd/force_https.yml') }}
+    render_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~
+      '/tasks/httpd/render_http_vhosts.yml') }}
+    gate_order:
+      - Apply the pending handlers so that Apache serves the HTTPS vhosts
+      - Read the certificate that Apache serves for every name
+      - Check the served certificates against the names and the disk
+      - Ask Apache over HTTPS for the first page of every name
+      - Render the port 80 vhosts for the confirmed state
+      - Remember that HTTPS was confirmed
+      - Apply the new port 80 vhosts
+      - Ask Apache over HTTP through the address of the server
+      - Go back to plain HTTP
+    owners:
+      - src: domain.conf.j2
+        part: "conf.d/999-"
+        file: httpd/main.yml
+      - src: wildcard.conf.j2
+        part: "000-wildcard"
+        file: httpd/main.yml
+      - src: kolab.conf.j2
+        part: "993-kolab"
+        file: kolab/main.yml
+      - src: clientip.conf.j2
+        part: "004-clientip"
+        file: dns/dyndns.yml
+      - src: dyndns.conf.j2
+        part: "005-dyndns"
+        file: dns/dyndns.yml
+      - src: webdav.conf.j2
+        part: "401-webdav"
+        file: httpd/webdav.yml
+      - src: vpn.conf.j2
+        part: "418-vpn"
+        file: wireguard/main.yml
+      - src: poweradmin.conf.j2
+        part: "003-poweradmin"
+        file: wireguard/main.yml
+      - src: postfixadmin.conf.j2
+        part: "001-postfixadmin"
+        file: wireguard/main.yml
+  tasks:
+    - name: Check the place of the gate in tasks/main.yml
+      ansible.builtin.assert:
+        that:
+          - >-
+            main_text.find('path: /etc/httpd/https-confirmed') >= 0
+          - >-
+            main_text.find('path: /etc/httpd/https-confirmed') <
+            main_text.find('name: Configure OS')
+          - >-
+            'https_confirmed_file.stat.exists' in main_text
+          - >-
+            main_text.find('import_tasks: wireguard/main.yml') <
+            main_text.find('import_tasks: httpd/force_https.yml')
+          - >-
+            main_text.find('import_tasks: httpd/force_https.yml') <
+            main_text.find('import_tasks: backups/main.yml')
+        quiet: true
+    - name: Check the order of the tasks of the gate
+      ansible.builtin.assert:
+        that:
+          - >-
+            gate_text.find('name: ' ~ item.0) >= 0
+          - >-
+            gate_text.find('name: ' ~ item.1) >= 0
+          - >-
+            gate_text.find('name: ' ~ item.0) <
+            gate_text.find('name: ' ~ item.1)
+        quiet: true
+      loop: "{{ gate_order | zip(gate_order[1:]) | list }}"
+      loop_control:
+        label: "{{ item.0 }}"
+    - name: Check the safeguards of the gate
+      ansible.builtin.assert:
+        that:
+          - "'checkov:skip=CKV_ANSIBLE_1' in gate_text"
+          - "'checkov:skip=CKV2_ANSIBLE_1' in gate_text"
+          - "'follow_redirects: none' in gate_text"
+          - "'status_code: 301' in gate_text"
+          - >-
+            'serial_number == https_file_info.serial_number' in gate_text
+          - "'not item.expired' in gate_text"
+          - "'rescue:' in gate_text"
+          - "'state: absent' in gate_text"
+          - "'poweradmin.vpn' in gate_text"
+          - "'.vpn.' in gate_text"
+        quiet: true
+    - name: Check that the names of the VPN clients are not gated
+      ansible.builtin.assert:
+        that:
+          - >-
+            gate_text.split('Check that HTTPS works')[0]
+            .count('wg_configs') == 0
+        quiet: true
+    - name: Check that the template list and the first renderers agree
+      vars:
+        owner_text: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/' ~
+          item.file) }}
+      ansible.builtin.assert:
+        that:
+          - "'httpd/' ~ item.src in render_text"
+          - "'httpd/' ~ item.src in owner_text"
+          - "item.part in render_text"
+          - "item.part in owner_text"
+        quiet: true
+      loop: "{{ owners }}"
+      loop_control:
+        label: "{{ item.src }}"

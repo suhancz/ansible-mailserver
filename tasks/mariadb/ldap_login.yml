@@ -1,0 +1,99 @@
+---
+# Users log in to MariaDB with their LDAP password: the plugin auth_pam hands
+# the login to the PAM service mariadb (files/pam/mariadb), which asks SSSD,
+# which asks LDAP and answers from its credential cache when LDAP is down (the
+# same way as the web logins, see tasks/httpd/webdav.yml). The users are the
+# list mariadb_ldap_users (names, and optionally priv, the privileges as the
+# module mysql_user writes them); by default it is the admin user with all
+# privileges, and [] turns the whole feature off. The account is for localhost
+# only. The root account and the accounts of the applications keep their own
+# passwords, so nothing depends on LDAP being up.
+#
+# RISK: with SELinux enforcing, mysqld_t is not allowed everything that the
+# PAM plugin needs (for example the audit socket), so an LDAP login can fail
+# until a local SELinux policy module is added after the deployment on the
+# real server. The README and the GitHub issue "MariaDB LDAP login: add the
+# SELinux policy after a bare metal deployment" explain how. The deployment
+# itself does not fail because of it.
+- name: Set up the LDAP login to MariaDB
+  when: mariadb_ldap_login_users | length > 0
+  vars:
+    mariadb_ldap_login_users: >-
+      {{ mariadb_ldap_users | default([{'name': mailserver_admin_user,
+      'priv': '*.*:ALL'}]) }}
+  block:
+    - name: Look for the PAM plugin of MariaDB
+      ansible.builtin.find:
+        paths:
+          - /usr/lib64/mariadb/plugin
+          - /usr/lib64/mysql/plugin
+        patterns: auth_pam*.so
+      register: mariadb_pam_plugin_file
+    - name: Check that the PAM plugin of MariaDB is installed
+      ansible.builtin.assert:
+        that:
+          - mariadb_pam_plugin_file.matched > 0
+        fail_msg: >-
+          The MariaDB PAM plugin (auth_pam.so) is not installed. Install the
+          package of your MariaDB that provides it (on some distributions it
+          is called mariadb-pam), or set mariadb_ldap_users to [].
+        quiet: true
+    - name: Install the PAM service of the MariaDB logins
+      ansible.builtin.copy:
+        src: pam/mariadb
+        dest: /etc/pam.d/mariadb
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        backup: yes
+    - name: Look for the loaded PAM plugin
+      ansible.mysql.mysql_query:
+        query: "SELECT PLUGIN_NAME FROM information_schema.PLUGINS WHERE PLUGIN_NAME = 'pam'"
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+      register: mariadb_pam_plugin_loaded
+      changed_when: false
+      no_log: yes
+    # INSTALL SONAME is stored in the mysql.plugin table, so the plugin is
+    # loaded again after every start of MariaDB
+    - name: Load the PAM plugin
+      when: mariadb_pam_plugin_loaded.query_result[0] | length == 0
+      ansible.mysql.mysql_query:
+        query: "INSTALL SONAME 'auth_pam'"
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+      no_log: yes
+    # An account is made only for a name that the system knows (LDAP through
+    # SSSD or a local user), so that a user who is not in LDAP yet does not
+    # stop the run
+    - name: Look up the users of the LDAP login
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ item.name }}"
+        fail_key: false
+      loop: "{{ mariadb_ldap_login_users }}"
+      loop_control:
+        label: "{{ item.name }}"
+      register: mariadb_ldap_login_entries
+    - name: Create the MariaDB accounts of the LDAP users
+      when: item.ansible_facts.getent_passwd[item.item.name] is not none
+      ansible.mysql.mysql_user:
+        name: "{{ item.item.name }}"
+        host: localhost
+        plugin: pam
+        plugin_auth_string: mariadb
+        priv: "{{ item.item.priv | default('*.*:USAGE') }}"
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+      loop: "{{ mariadb_ldap_login_entries.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+      no_log: yes
+    # A container has no getenforce: no stdout counts as SELinux off
+    - name: Warn about SELinux and the MariaDB PAM plugin
+      when: getenforce.stdout | default('Disabled') == 'Enforcing'
+      ansible.builtin.debug:
+        msg: >-
+          SELinux is enforcing. If the LDAP login to MariaDB fails, add a local
+          SELinux policy for mysqld_t as described in the README (section
+          MariaDB login with LDAP). The root login of MariaDB is not affected.

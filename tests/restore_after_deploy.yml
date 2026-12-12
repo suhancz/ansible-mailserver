@@ -1,6 +1,6 @@
 ---
-# Test of the restore after a deploy (tasks/restore.yml). It runs in a container
-# with systemd as PID 1 (job "Restore after a deploy" of
+# Test of the restore after a deploy (tasks/backups/restore.yml). It runs in a
+# container with systemd as PID 1 (job "Restore after a deploy" of
 # .github/workflows/tests.yml) and uses the role from ANSIBLE_ROLES_PATH. The
 # services are backed up with the step of the role that runs before a deploy,
 # a deploy is simulated (configuration files are overwritten, data files are
@@ -8,8 +8,15 @@
 # (nothing is restored, the stopped services are started) and with the default
 # (the data and the secrets are restored, the configuration files stay as the
 # deploy wrote them, the services that have nothing to restore are untouched).
-# MariaDB and LDAP are not covered here (they need real servers). Never run
-# this on a real server: it writes to /etc, /var and /home. Run it as root:
+# After the run with the switch off, the four Cyrus restore conditions run
+# (tests/restore_cyrus_case.yml): no restore path, only the config path, only
+# the data path and both paths. They must run before the restore with the
+# default of the switch: that run sets the <name>_backup_path facts, which
+# last for the rest of the play and would restore the Cyrus data in every case.
+# MariaDB and LDAP are not covered here (they need real servers). The checks
+# read the files on the target (not with a lookup, which reads on the machine
+# that runs Ansible), so the test also works over ssh. Never run this on a real
+# server: it writes to /etc, /var and /home. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local tests/restore_after_deploy.yml
 - name: Restore the data of the services after a simulated deploy
@@ -20,14 +27,15 @@
     - ../vars/backup_services.yml
   vars:
     marker: backup-test-marker
-    mailserver_hostname: mrak
+    mailserver_hostname: testhost
     mailserver_no_log: false
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
     mariabackup_password: not-a-secret-test-value
     users:
       - name: bob
     dummy_units:
       - postfix
-      - dovecot
+      - cyrus-imapd
       - opendmarc
       - opendkim
       - vsftpd
@@ -36,8 +44,8 @@
     config_files:
       postfix:
         - /etc/postfix/main.cf
-      dovecot:
-        - /etc/dovecot/dovecot.conf
+      cyrus-imap:
+        - /etc/imapd.conf
       opendmarc:
         - /etc/opendmarc/ignore.hosts
       opendkim:
@@ -48,11 +56,14 @@
         - /etc/pdns/pdns.conf
       wg_vpn:
         - /etc/wireguard/helper/add-nat-routing.sh
-      horde:
-        - /etc/horde/conf.php
+      kolab:
+        - /etc/kolab/kolab.conf
     data_files:
       postfix:
         - /var/vmail/example.org/bob/Maildir/cur/1
+      cyrus-imap-data:
+        - /var/lib/imap/mailboxes.db
+        - /var/spool/imap/user/test/1.
       opendkim:
         - /etc/opendkim/keys/example.org/default.private
       vsftpd:
@@ -63,6 +74,19 @@
         - /etc/letsencrypt/live/example.org/fullchain.pem
     config_list: "{{ config_files | dict2items | subelements('value') }}"
     data_list: "{{ data_files | dict2items | subelements('value') }}"
+    restore_cases:
+      - name: neither path
+        config: false
+        data: false
+      - name: config path only
+        config: true
+        data: false
+      - name: data path only
+        config: false
+        data: true
+      - name: both paths
+        config: true
+        data: true
   tasks:
     - name: Install a dummy service for every unit
       ansible.builtin.copy:
@@ -103,7 +127,7 @@
     - name: Back up and stop the services as the role does before a deploy
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: backup_before_deploy.yml
+        tasks_from: backups/backup_before_deploy.yml
     - name: Check that the backups were made
       ansible.builtin.assert:
         that:
@@ -126,7 +150,7 @@
     - name: Run the restore with the switch off
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: restore.yml
+        tasks_from: backups/restore.yml
       vars:
         mailserver_restore_backups: false # noqa var-naming[no-role-prefix]
     - name: Look for the data files after the run with the switch off
@@ -157,33 +181,70 @@
       loop: "{{ units_off.results }}"
       loop_control:
         label: "{{ item.item }}"
+    - name: Check that both Cyrus archives were made before the cases
+      ansible.builtin.assert:
+        that:
+          - "'cyrus-imap' in mailserver_backup_archives"
+          - "'cyrus-imap-data' in mailserver_backup_archives"
+    - name: Run the Cyrus restore conditions
+      ansible.builtin.include_tasks: restore_cyrus_case.yml
+      loop: "{{ restore_cases }}"
+      loop_control:
+        loop_var: restore_case
+        label: "{{ restore_case.name }}"
+    - name: Bring the Cyrus configuration back to the deployed state
+      ansible.builtin.copy:
+        dest: "{{ item }}"
+        content: "deployed\n"
+        mode: u=rw,go=r
+      loop: "{{ config_files['cyrus-imap'] }}"
+    - name: Delete the Cyrus data files again
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ data_files['cyrus-imap-data'] }}"
     - name: Run the restore with the default of the switch
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: restore.yml
+        tasks_from: backups/restore.yml
     - name: Check the services that were restored
       ansible.builtin.assert:
         that:
           - >-
             mailserver_auto_restored | sort ==
-            ['opendkim', 'postfix', 'ssl', 'vsftpd', 'wg_vpn']
+            ['cyrus-imap-data', 'opendkim', 'postfix', 'ssl', 'vsftpd',
+            'wg_vpn']
+    - name: Read the data files
+      ansible.builtin.slurp:
+        src: "{{ item.1 }}"
+      loop: "{{ data_list }}"
+      loop_control:
+        label: "{{ item.1 }}"
+      register: data_content
     - name: Check that the data files are back
       ansible.builtin.assert:
         that:
           - >-
-            (marker ~ ' ' ~ item.0.key) in
-            lookup('ansible.builtin.file', item.1)
-      loop: "{{ data_list }}"
+            (marker ~ ' ' ~ item.item.0.key) in
+            (item.content | b64decode)
+      loop: "{{ data_content.results }}"
       loop_control:
-        label: "{{ item.1 }}"
-    - name: Check that the configuration files stay as the deploy wrote them
-      ansible.builtin.assert:
-        that:
-          - "'deployed' in lookup('ansible.builtin.file', item.1)"
-          - "marker not in lookup('ansible.builtin.file', item.1)"
+        label: "{{ item.item.1 }}"
+    - name: Read the configuration files
+      ansible.builtin.slurp:
+        src: "{{ item.1 }}"
       loop: "{{ config_list }}"
       loop_control:
         label: "{{ item.1 }}"
+      register: config_content
+    - name: Check that the configuration files stay as the deploy wrote them
+      ansible.builtin.assert:
+        that:
+          - "'deployed' in (item.content | b64decode)"
+          - "marker not in (item.content | b64decode)"
+      loop: "{{ config_content.results }}"
+      loop_control:
+        label: "{{ item.item.1 }}"
     - name: Look for the state of the services after the restore
       # yamllint disable-line rule:line-length
       ansible.builtin.command: "systemctl is-active {{ item }}" # noqa command-instead-of-module

@@ -1,0 +1,178 @@
+---
+- name: Open firewall
+  tags:
+    - dyndns
+    - poweradmin
+    - wireguard
+    - webdav
+  ansible.builtin.include_tasks: security/firewall.yml
+  vars:
+    mailserver_firewall_port: "{{ item }}"
+  loop:
+    - http
+    - https
+# The BindFS mounts (the certificates in the web roots) are FUSE mounts, which
+# SELinux labels fusefs_t. Apache may not read that, and the boolean
+# httpd_use_fusefs would open every FUSE mount to it. The context option labels
+# only these mounts, as content that Apache may read. Without SELinux (a
+# container has no getenforce) the option is left out.
+- name: Define the SELinux option of the BindFS mounts
+  tags: always
+  ansible.builtin.set_fact:
+    httpd_bindfs_context: >-
+      {{ ',context=system_u:object_r:httpd_sys_content_t:s0' if
+      getenforce.stdout | default('Disabled') != 'Disabled' else '' }}
+# A container has no getenforce: the result has no stdout then (see
+# tasks/os/main.yml), which counts as SELinux off
+- name: Set up SELinux rules
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
+  block:
+    # httpd_mod_auth_pam: Apache may use the PAM module of the web logins
+    # (tasks/httpd/webdav.yml)
+    - name: Set SELinux booleans
+      ansible.posix.seboolean:
+        name: "{{ item }}"
+        state: yes
+        persistent: yes
+      loop:
+        - httpd_can_network_connect
+        - httpd_execmem
+        - httpd_read_user_content
+        - httpd_mod_auth_pam
+    # - name: Generate SELinux policy
+    #   ansible.builtin.shell: |
+    #     set -o pipefail &&
+    #     sepolicy generate --init /usr/sbin/httpd
+    #     echo 'dovecot_read_config(httpd_t)' >> httpd.te
+    #     ./httpd.sh
+    #     ausearch -m AVC -ts recent | audit2allow -R
+    #   args:
+    #     executable: /usr/bin/bash
+    #   register: generate_apache_selinux_policy
+    #   changed_when: generate_apache_selinux_policy.rc == 0
+- name: Render generic web config templates
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+  loop:
+    - src: "httpd/domain.conf.j2"
+      dest: >-
+        /etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain
+        }}.conf
+    - src: "httpd/domain-le-ssl.conf.j2"
+      dest: >-
+        /etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain
+        }}-le-ssl.conf
+    - src: "httpd/wildcard.conf.j2"
+      dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}.conf"
+    - src: "httpd/wildcard-le-ssl.conf.j2"
+      dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf"
+  notify: Restart httpd
+- name: Deploy SSL config
+  tags: ssl
+  ansible.builtin.copy:
+    src: httpd/options-ssl-apache.conf
+    dest: /etc/letsencrypt/options-ssl-apache.conf
+    mode: u=rw,og=r
+    backup: yes
+    owner: root
+    group: root
+  notify: Restart httpd
+- name: Serve user ~/public_html directories
+  tags:
+    - webdav
+    - ftp
+    - wireguard
+  ansible.builtin.copy:
+    src: httpd/userdir.conf
+    dest: /etc/httpd/conf.d/userdir.conf
+    mode: u=rw,og=r
+    backup: yes
+    owner: root
+    group: root
+  notify: Restart httpd
+# The loops run over the names only, so that the passwords of the users are
+# never in the loop items and no task needs no_log (an error stays readable)
+- name: Set home directory permissions
+  tags:
+    - webdav
+    - ftp
+    - wireguard
+    - users
+  ansible.builtin.file:
+    path: "~{{ item }}"
+    state: directory
+    owner: "{{ item }}"
+    group: "{{ item }}"
+    mode: u=rwX,go=X
+  loop: "{{ users | map(attribute='name') | list }}"
+# Not recursive: public_html holds BindFS mounts (the certificates, the VPN
+# client directories), and a recursive change of the owner and mode would go
+# through them to the files behind them. What the users put in public_html
+# keeps its own owner and mode.
+- name: Set public_html directory permissions
+  tags:
+    - webdav
+    - ftp
+    - wireguard
+    - users
+  ansible.builtin.file:
+    path: "~{{ item }}/public_html"
+    state: directory
+    owner: "{{ item }}"
+    group: "{{ item }}"
+    mode: u=rwX,go=rX
+  loop: "{{ users | map(attribute='name') | list }}"
+# The mount module does not expand ~, so the home directories are read from
+# the user database (files or SSSD)
+- name: Look up the home directories of the users
+  tags:
+    - ssl
+    - users
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ item }}"
+  loop: "{{ users | map(attribute='name') | list }}"
+  register: user_passwd_entries
+# Read-only: the users get the certificates to read, and nobody may write the
+# real files of the server through the mount. An already mounted BindFS is
+# mounted again with the new options (the module falls back to umount and
+# mount when SELinux refuses to change the context of a mounted file system).
+- name: BindFS mount SSL certificates to user public_html
+  tags:
+    - ssl
+    - users
+  vars:
+    user_home: "{{ item.ansible_facts.getent_passwd[item.item][4] }}"
+  ansible.posix.mount:
+    path: "{{ user_home }}/public_html/.certificates"
+    src: /etc/letsencrypt/certificates
+    opts: >-
+      ro,map=root/{{ item.item }}:@root/@apache,perms=u=rwX:g=rwX{{
+      httpd_bindfs_context }}
+    state: mounted
+    fstype: fuse.bindfs
+  loop: "{{ user_passwd_entries.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+- name: Create HTTPD SystemD drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/system/httpd.service.d
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+# The handler Restart httpd reloads systemd before it restarts
+- name: Increase startup timeout
+  ansible.builtin.copy:
+    src: systemd/httpd.timeout.conf
+    dest: /etc/systemd/system/httpd.service.d/timeout.conf
+    owner: root
+    group: root
+    mode: u=rw,og=r
+    backup: yes
+  notify: Restart httpd

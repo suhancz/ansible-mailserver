@@ -1,0 +1,10 @@
+# Python packages for the Python that runs the Ansible modules on the server
+# (ansible_python_interpreter: the 3.6 of AlmaLinux 8 by default, 3.12 in the
+# CI container). The pip module installs them from tasks/os/python.yml with
+# the tags of the tasks that need them: mariadb, dns, poweradmin, dyndns and
+# kolab.
+
+# Driver of the MySQL modules of Ansible (mysql_user, mysql_db and others) in
+# tasks/mariadb/. The python3-mysqlclient package is too old for them. The
+# limit is there because PyMySQL 1.1 needs Python 3.7.
+PyMySQL<1.1

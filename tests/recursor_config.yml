@@ -1,0 +1,87 @@
+---
+# The recursor configuration (defaults/main.yml, tasks/dns/
+# pdns_recursor_config.yml): the file is written with copy and to_nice_yaml,
+# starts with the document start and parses as YAML. The first case checks the
+# defaults, the second one recursor_config_extra: the new key is added, the
+# other defaults stay and a list is replaced. The job "Quick tests" runs the
+# file (.github/workflows/tests-unit.yml).
+- name: Recursor configuration in YAML
+  hosts: localhost
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+  vars:
+    mailserver_domain: example.test
+    custom_domains:
+      - example.org
+      - example.test
+  tasks:
+    - name: Write the default configuration
+      ansible.builtin.include_tasks: ../tasks/dns/pdns_recursor_config.yml
+      vars:
+        recursor_conf_path: /tmp/recursor-default.conf
+        recursor_conf_owner: root
+    - name: Read the default configuration
+      ansible.builtin.slurp:
+        src: /tmp/recursor-default.conf
+      register: written_default
+    - name: Parse the default configuration
+      ansible.builtin.set_fact:
+        default_text: "{{ written_default.content | b64decode }}"
+        default_parsed: "{{ written_default.content | b64decode | from_yaml }}"
+    - name: Show the default configuration
+      ansible.builtin.debug:
+        var: default_text
+    - name: Check the default configuration
+      ansible.builtin.assert:
+        that:
+          - default_text.startswith('---\n')
+          - >-
+            default_parsed.recursor.forward_zones | map(attribute='zone') |
+            list == ['example.test', 'example.org']
+          - >-
+            default_parsed.recursor.forward_zones |
+            map(attribute='forwarders') | map('first') | unique | list ==
+            ['127.0.0.1:5300']
+          - default_parsed.incoming.listen == ['0.0.0.0:5301', '[::]:5301']
+          - default_parsed.recursor.export_etc_hosts == true
+          - default_parsed.recursor.setuid == 'pdns-recursor'
+        fail_msg: "The default configuration is wrong: {{ default_text }}"
+    - name: Write the configuration with recursor_config_extra
+      ansible.builtin.include_tasks: ../tasks/dns/pdns_recursor_config.yml
+      vars:
+        recursor_conf_path: /tmp/recursor-extra.conf
+        recursor_conf_owner: root
+        recursor_config_extra:
+          recursor:
+            threads: 2
+          incoming:
+            listen:
+              - 127.0.0.1:5399
+    - name: Read the configuration with recursor_config_extra
+      ansible.builtin.slurp:
+        src: /tmp/recursor-extra.conf
+      register: written_extra
+    - name: Parse the configuration with recursor_config_extra
+      ansible.builtin.set_fact:
+        extra_text: "{{ written_extra.content | b64decode }}"
+        extra_parsed: "{{ written_extra.content | b64decode | from_yaml }}"
+    - name: Show the configuration with recursor_config_extra
+      ansible.builtin.debug:
+        var: extra_text
+    - name: Check the configuration with recursor_config_extra
+      ansible.builtin.assert:
+        that:
+          - extra_text.startswith('---\n')
+          - extra_parsed.recursor.threads == 2
+          - extra_parsed.recursor.setuid == 'pdns-recursor'
+          - >-
+            extra_parsed.recursor.forward_zones | map(attribute='zone') |
+            list == ['example.test', 'example.org']
+          - extra_parsed.incoming.listen == ['127.0.0.1:5399']
+          - extra_parsed.outgoing.source_address == ['0.0.0.0', '::']
+        fail_msg: "The merged configuration is wrong: {{ extra_text }}"
+  handlers:
+    - name: Restart pdns-recursor
+      ansible.builtin.debug:
+        msg: The recursor would restart here

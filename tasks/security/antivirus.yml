@@ -1,0 +1,51 @@
+---
+# A container has no getenforce: no stdout counts as SELinux off
+- name: Set SELinux booleans
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
+  ansible.posix.seboolean:
+    name: antivirus_can_scan_system
+    state: yes
+    persistent: yes
+- name: Render AMAVISD config
+  ansible.builtin.template:
+    src: amavisd/amavisd.conf.j2
+    dest: /etc/amavisd/amavisd.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+  notify: Restart amavisd
+# freshclam ran on every run and restarted the freshclam service every time.
+# Now it runs only when there is no database yet; the service clamav-freshclam
+# keeps the database up to date after that.
+- name: Look for the ClamAV database
+  ansible.builtin.find:
+    paths: /var/lib/clamav
+    patterns:
+      - daily.cvd
+      - daily.cld
+  register: clamav_database
+- name: Download the ClamAV database for the first time
+  when: clamav_database.matched == 0
+  ansible.builtin.command: freshclam
+  register: start_freshclam
+  changed_when: start_freshclam.rc == 0
+  notify: Restart clamav-freshclam
+# sa-update exits with 0 when it installed new rules, with 1 when there was
+# nothing new, and with a higher code on errors
+- name: Update SPAMAssassin's signatures
+  ansible.builtin.command: sa-update -D
+  register: sa_update
+  failed_when: sa_update.rc >= 4
+  changed_when: sa_update.rc == 0
+  notify: Restart spamassassin
+# The handlers restart the two services when their configuration changed
+- name: Enable systemd services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    daemon_reload: yes
+    enabled: yes
+    state: started
+  loop:
+    - amavisd
+    - spamassassin

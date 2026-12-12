@@ -1,0 +1,14 @@
+---
+# One case of the login check of tests/task_fixes.yml: case.auth is the answer
+# of the Kolab API, case.failed tells whether the login has to count as failed.
+- name: Set the answer of the Kolab API
+  ansible.builtin.set_fact:
+    kolab_api_auth: "{{ case.auth }}"
+- name: Evaluate the failure condition of the login
+  ansible.builtin.include_tasks: "{{ work_dir }}/kolab_auth.yml"
+- name: Check the result of the case
+  ansible.builtin.assert:
+    that:
+      - (auth_failed | bool) == case.failed
+    fail_msg: "Wrong result for the case {{ case.name }}"
+    quiet: true

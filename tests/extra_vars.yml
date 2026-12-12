@@ -1,0 +1,46 @@
+---
+# Variables of the container deployment test (tests/container_deploy.sh).
+# The passwords are placeholders of the test, so the secret scanners are told
+# inline: checkov:skip for Checkov and gitleaks:allow for Gitleaks.
+# tests/container_deploy.sh reads mailserver_hostname and mailserver_domain
+# with sed: keep both as plain values on one line.
+mailserver_hostname: testhost
+mailserver_domain: example.test
+mailserver_admin_user: alice
+mailserver_no_log: false
+users:
+  - name: alice
+    firstname: Alice
+    surname: Example
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
+    password: DummyPass-alice-1 # gitleaks:allow
+    display_name: Alice Example
+    aliases:
+      - alice@alt-one.test
+      - shop@example.test
+      - billing@alt-one.test
+      - list@alt-two.test
+    imap_dedup: true
+    vpn:
+      - name: Laptop
+      - name: Phone
+  - firstname: Ágnes
+    surname: Kovács
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
+    password: DummyPass-agnes-1 # gitleaks:allow
+custom_domains:
+  - alt-one.test
+  - alt-two.test
+  - alt-three.test
+undeliverable_exceptions:
+  - example.test
+  - alt-one.test
+  - partner.test
+  - bank.test
+production: false
+# The certificates come from lego with the pdns provider (DNS-01 against
+# Pebble). That needs the authoritative PowerDNS with its API on port 8081,
+# the zones of the test domains and DNSDist on port 53 for Pebble, and the
+# role sets them up only with public_dns "yes".
+public_dns: "yes"
+default_surname: Example

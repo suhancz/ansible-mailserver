@@ -1,0 +1,103 @@
+---
+# The user web sites (<label>.<domain>). Apache asks the helper
+# files/httpd/userhost_map.py (RewriteMap prg:) which public_html directory
+# belongs to a name. The helper follows the users in the directory server with
+# the read-only account of tasks/ldap/userhost_account.yml (content
+# synchronization: the server sends every change, nothing runs on a timer), so
+# this file only installs three things: the helper, the password of that
+# account and the configuration (family mode, reserved labels, the domains, and
+# for a family domain its surname). The packages are in files/dnf/userhosts.txt
+# (python3-ldap, acl), installed by tasks/os/packages.yml. The configuration
+# holds no user data and no password. The helper reads it again when its
+# modification time changes, so only a new script, a new package or other LDAP
+# settings need a restart of Apache. The virtual host that uses the helper is
+# not part of this file.
+- name: Set up the helper of the user web sites
+  tags:
+    - httpd
+    - users
+  vars:
+    userhost_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    # mail_domains is the list of domains of the role; a domain with a surname
+    # is a family domain. Without mail_domains only the main domain is served.
+    userhost_domains_json: |-
+      {% set out = {mailserver_domain | lower: {}} %}
+      {% for d in mail_domains | default([]) %}
+      {% set _ = out.update({d.name | lower: ({'surname': d.surname} if d.surname is defined else {})}) %}
+      {% endfor %}
+      {{ out | to_json }}
+  block:
+    - name: Install the helper of the user web sites
+      ansible.builtin.copy:
+        src: httpd/userhost_map.py
+        dest: /usr/local/libexec/userhost_map.py
+        owner: root
+        group: root
+        mode: u=rwx,go=rx
+      notify: Restart httpd
+    # The password is read as it is (no newline at the end)
+    - name: Store the password of the read-only LDAP account
+      ansible.builtin.copy:
+        content: "{{ userhost_ldap_password }}"
+        dest: /etc/httpd/userhost-ldap.pw
+        owner: root
+        group: apache
+        mode: u=rw,g=r,o=
+      no_log: true
+    - name: Write the configuration of the user web sites
+      ansible.builtin.copy:
+        content: >-
+          {{ {'family_mode': family_mode | bool,
+          'reserved': (userhost_reserved_labels +
+          [mailserver_hostname | default('mail')]) | unique | list,
+          'domains': userhost_domains_json | from_json,
+          'ldap': {'uri': 'ldaps://' ~ mailserver_domain,
+          'base': 'ou=people,' ~ userhost_suffix,
+          'bind_dn': 'uid=userhost,ou=Services,' ~ userhost_suffix,
+          'password_file': '/etc/httpd/userhost-ldap.pw'}} | to_nice_json }}
+        dest: /etc/httpd/userhost.json
+        owner: root
+        group: apache
+        mode: u=rw,g=r,o=
+    # The number loads the file after every other vhost: its wildcard aliases
+    # would shadow the exact names that load later (999- is the main domain)
+    - name: Render the HTTPS web config of the user web sites
+      ansible.builtin.template:
+        src: httpd/userhosts-le-ssl.conf.j2
+        dest: "/etc/httpd/conf.d/9999-userhosts.{{ mailserver_domain }}-le-ssl.conf"
+        mode: u=rw,og=r
+        owner: root
+        group: root
+        backup: yes
+      notify: Restart httpd
+    # The helper runs inside Apache: it connects to LDAPS and looks into the
+    # home directories
+    - name: Let Apache connect to LDAP and read the home directories
+      ansible.posix.seboolean:
+        name: "{{ item }}"
+        state: yes
+        persistent: yes
+      loop:
+        - httpd_can_connect_ldap
+        - httpd_enable_homedirs
+      when: getenforce.stdout | default('Disabled') != 'Disabled'
+    # A user whose home directory is made at the first login (oddjob
+    # mkhomedir, umask 0077; tasks/kolab/main.yml) gets a public_html
+    # directory from /etc/skel. Both have the mode 0700, so Apache could not
+    # enter them: the login script gives Apache an ACL on both, once, when
+    # the user logs in. The users of the role keep the modes that
+    # tasks/httpd/main.yml sets.
+    - name: Add a public_html directory to the skeleton of new home directories
+      ansible.builtin.file:
+        path: /etc/skel/public_html
+        state: directory
+        owner: root
+        group: root
+        mode: u=rwx,go=rx
+    - name: Let Apache into the home directories at login
+      ansible.builtin.copy:
+        src: httpd/userhome_acl.sh
+        dest: /etc/profile.d/userhome_acl.sh
+        owner: root
+        group: root
+        mode: u=rw,og=r

@@ -1,0 +1,187 @@
+name: SSSD integration test (reusable)
+
+# Starts a real 389 Directory Server in a privileged AlmaLinux 8 container
+# with systemd, runs the LDAP task files of the role for the schema, the sudo
+# rules, the ACIs and the SSH keys against it, and checks what SSSD, sudo and
+# sshd make of them, the password changes and the administrative resets
+# (tests/sssd_integration.sh), and then the LDAP attributes
+# (tests/sssd_attributes.sh) and the nested groups (tests/sssd_groups.sh), in
+# the same container. Last comes the DynDNS login (tests/dyndns_integration.sh):
+# Apache checks the login of the LDAP users through PAM and SSSD, and the
+# update script of the role changes records in a real PowerDNS, which runs in
+# the network of the container (the image is built from the master branch of
+# PowerDNS, so a change of its API fails this job). The log is masked by
+# tests/mask_log.sh and published on the ci-results branch as test-sssd by
+# tests-report.yml. Started by tests.yml; blocking: a failed check fails the
+# job, and tests.yml counts the result of the job in the result of all tests.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    outputs:
+      sssd:
+        description: Outcome of the test step
+        value: ${{ jobs.sssd.outputs.sssd }}
+
+permissions:
+  contents: read
+
+jobs:
+  sssd:
+    name: SSSD, sudo rules, SSH keys and the DynDNS login on AlmaLinux 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    outputs:
+      sssd: ${{ steps.sssd.outcome }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Start a container with systemd
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          docker run -d --name testhost --privileged --cgroupns=host \
+            -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+            -v "$PWD:/roles/ansible_mailserver:ro" almalinux:8-init
+          for attempt in $(seq 1 30); do
+            state="$(docker exec testhost systemctl is-system-running \
+              2>/dev/null || true)"
+            case "${state}" in
+              running | degraded) exit 0 ;;
+              *) sleep 2 ;;
+            esac
+          done
+          echo 'systemd did not start' >&2
+          exit 1
+      - name: Install the packages of the Ansible controller
+        shell: bash
+        timeout-minutes: 10
+        # The same two lists that install.sh installs on a server (the entries
+        # are the lines that start with a letter or a digit)
+        run: |
+          docker exec testhost bash -c '
+            set -euo pipefail
+            cd /roles/ansible_mailserver
+            grep -E "^[A-Za-z0-9]" files/dnf/controller.txt |
+              xargs dnf -y install
+            python3.12 -m pip install --no-cache-dir --upgrade \
+              -r files/python/requirements-controller.txt
+          '
+      - name: Run the test
+        id: sssd
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker exec testhost bash \
+            /roles/ansible_mailserver/tests/sssd_integration.sh 2>&1 |
+            tee result/full.log
+      - name: Run the test cases of the LDAP attributes
+        id: attributes
+        # Runs after a failed first test too, if the container is there
+        if: ${{ always() && steps.sssd.outcome != 'skipped' }}
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker exec testhost bash \
+            /roles/ansible_mailserver/tests/sssd_attributes.sh 2>&1 |
+            tee -a result/full.log
+      - name: Run the test cases of the nested LDAP groups
+        id: groups
+        if: ${{ always() && steps.sssd.outcome != 'skipped' }}
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker exec testhost bash \
+            /roles/ansible_mailserver/tests/sssd_groups.sh 2>&1 |
+            tee -a result/full.log
+      - name: Start PowerDNS in the network of the container
+        id: pdns
+        if: ${{ always() && steps.sssd.outcome != 'skipped' }}
+        shell: bash
+        timeout-minutes: 5
+        # The authoritative server of the PowerDNS project, built from its
+        # master branch, shares the network of the container: its API is on
+        # 127.0.0.1:8081 there, where the update script of the role looks for
+        # it. The API key is test data (PDNS_AUTH_API_KEY turns the API on).
+        run: |
+          docker run -d --name pdns --network container:testhost \
+            -e PDNS_AUTH_API_KEY=ci-dyndns-key \
+            powerdns/pdns-auth-master:latest \
+            --local-address=127.0.0.1 --local-port=5300
+      - name: Run the test cases of the DynDNS login
+        id: dyndns
+        if: ${{ always() && steps.sssd.outcome != 'skipped' }}
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker exec testhost bash \
+            /roles/ansible_mailserver/tests/dyndns_integration.sh 2>&1 |
+            tee -a result/full.log
+      - name: Add the journals of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== sssd.service (last 100 lines) ==='
+            docker exec testhost journalctl -u sssd --no-pager -n 100 || true
+            echo
+            echo '=== dirsrv@test.service (last 100 lines) ==='
+            docker exec testhost journalctl -u dirsrv@test --no-pager \
+              -n 100 || true
+            echo
+            echo '=== sshd.service (last 50 lines) ==='
+            docker exec testhost journalctl -u sshd --no-pager -n 50 || true
+            echo
+            echo '=== httpd.service and php-fpm.service (last 50 lines) ==='
+            docker exec testhost journalctl -u httpd -u php-fpm --no-pager \
+              -n 50 || true
+            echo
+            echo '=== error log of the DynDNS virtual host (last 50 lines) ==='
+            docker exec testhost tail -n 50 \
+              /var/log/httpd/dyndns_error.log || true
+            echo
+            echo '=== PowerDNS (last 50 lines) ==='
+            docker logs --tail 50 pdns || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: sssd
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'FATAL:' -e 'FAIL:' -e 'ok:' -e '##### ' -e 'Failed checks' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-sssd-result
+          path: result/test-sssd.log
+          if-no-files-found: error

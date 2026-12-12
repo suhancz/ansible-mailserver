@@ -1,0 +1,656 @@
+# The DNF packages are in files/dnf/, one list for each group of tasks that
+# needs them (see the comment of the lists). A task here installs one list and
+# carries the tags of the tasks that use it, so that a run with those tags
+# installs its own packages; base.txt, controller.txt and the lists tagged
+# always are installed on every run. Add a package to the list of the tasks
+# that use it. The same files can be read outside of Ansible (grep -v '^#'
+# files/dnf/base.txt), so a container or a CI job installs the same packages.
+- name: Install EL repositories
+  tags:
+    - always
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/repositories.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+# The packages of the machine that runs Ansible: install.sh and the Dockerfile
+# install this list before Ansible starts, and it is installed here too, so
+# that a server that they did not set up has the same packages. The Python
+# packages of the controller are installed by os/python.yml.
+- name: Install the DNF packages of the Ansible controller
+  tags:
+    - always
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/controller.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+# yamllint disable rule:line-length
+- name: Set up UEK repository
+  tags: wireguard
+  ansible.builtin.blockinfile:
+    path: /etc/yum.repos.d/uek-ol8.repo
+    marker: "# {mark} ANSIBLE MANAGED BLOCK Unbreakable Enterprise Kernel Release 7 for Oracle Linux repository"
+    block: |
+      [ol8_UEKR7]
+      name=Latest Unbreakable Enterprise Kernel Release 7 for Oracle Linux $releasever ($basearch)
+      baseurl=https://yum.oracle.com/repo/OracleLinux/OL$releasever/UEKR7/$basearch/
+      gpgkey=https://yum.oracle.com/RPM-GPG-KEY-oracle-ol$releasever
+      gpgcheck=1
+      enabled=1
+
+      [ol8_baseos_latest]
+      name=Oracle Linux 8 BaseOS Latest ($basearch)
+      baseurl=https://yum.oracle.com/repo/OracleLinux/OL$releasever/baseos/latest/$basearch/
+      gpgkey=https://yum.oracle.com/RPM-GPG-KEY-oracle-ol$releasever
+      gpgcheck=1
+      enabled=0
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+    create: yes
+# yamllint enable rule:line-length
+# The key of Remi is imported first, so that the signature of the release
+# package is checked (the key URL has the major version of the OS, the old
+# URL without it gives a weak DSA key)
+- name: Accept Remi GPG key
+  ansible.builtin.rpm_key:
+    state: present
+    # yamllint disable-line rule:line-length
+    key: "https://rpms.remirepo.net/enterprise/{{ ansible_distribution_major_version }}/RPM-GPG-KEY-remi"
+- name: Set up Remi repository
+  ansible.builtin.package:
+    # yamllint disable-line rule:line-length
+    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
+    state: present
+- name: Accept Kolab GPG key
+  tags:
+    - kolab
+    - users
+  ansible.builtin.rpm_key:
+    state: present
+    key: https://mirror.apheleia-it.ch/repos/Kolab:/16/key.asc
+- name: Set up Kolab repository
+  tags:
+    - kolab
+    - users
+  ansible.builtin.package:
+    # yamllint disable-line rule:line-length
+    name: "https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el{{ ansible_distribution_major_version }}.rpm"
+    state: present
+# yamllint disable rule:line-length
+# - name: Set up Symas OpenLDAP for Linux RPM repository
+#   tags:
+#     - ldap
+#     - users
+#   ansible.builtin.blockinfile:
+#     path: /etc/yum.repos.d/sofl.repo
+#     marker: "# {mark} ANSIBLE MANAGED BLOCK Symas OpenLDAP for Linux RPM repository"
+#     block: |
+#       [sofl]
+#       name=Symas OpenLDAP for Linux RPM repository
+#       baseurl=https://repo.symas.com/repo/rpm/SOFL/rhel{{ ansible_distribution_major_version }}
+#       gpgkey=https://repo.symas.com/repo/gpg/RPM-GPG-KEY-symas-com-signing-key
+#       gpgcheck=1
+#       enabled=1
+#     mode: u=rw,og=r
+#     owner: root
+#     group: root
+#     state: present
+#     backup: yes
+#     create: yes
+# yamllint enable rule:line-length
+# yamllint disable rule:line-length
+- name: Set up PowerDNS repository
+  tags: dns
+  ansible.builtin.blockinfile:
+    path: /etc/yum.repos.d/powerdns.repo
+    marker: "# {mark} ANSIBLE MANAGED BLOCK PowerDNS repository"
+    block: |
+      [powerdns-auth-master]
+      name=PowerDNS repository for PowerDNS Authoritative Server – master branch
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/auth-master
+      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgcheck=1
+      enabled=1
+      priority=90
+      includepkg=pdns*
+
+      [powerdns-auth-master-debuginfo]
+      name=PowerDNS repository for PowerDNS Authoritative Server – master branch debug symbols
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/auth-master/debug
+      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgcheck=1
+      enabled=0
+      priority=90
+      includepkg=pdns*
+
+      [powerdns-recursor-master]
+      name=PowerDNS repository for PowerDNS recursor – master branch
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/rec-master
+      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgcheck=1
+      enabled=1
+      priority=90
+      includepkg=pdns*
+
+      [powerdns-recursor-master-debuginfo]
+      name=PowerDNS repository for PowerDNS recursor – master branch debug symbols
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/rec-master/debug
+      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgcheck=1
+      enabled=0
+      priority=90
+      includepkg=pdns*
+
+      [dnsdist-auth-master]
+      name=PowerDNS repository for DNSDist – master branch
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master
+      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgcheck=1
+      enabled=1
+      priority=90
+      includepkg=dnsdist*
+
+      [dnsdist-auth-master-debuginfo]
+      name=PowerDNS repository for DNSDist – master branch debug symbols
+      baseurl=https://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master/debug
+      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgcheck=1
+      enabled=0
+      priority=90
+      includepkg=dnsdist*
+
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+    create: yes
+- name: Set up MongoDB repository
+  tags: mongodb
+  ansible.builtin.blockinfile:
+    path: /etc/yum.repos.d/mongodb-org-5.0.repo
+    marker: "# {mark} ANSIBLE MANAGED BLOCK MongoDB 5.0 repository"
+    block: |
+      [mongodb-org-5.0]
+      name=MongoDB 5.0 Repository
+      baseurl=https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/5.0/$basearch/
+      gpgcheck=1
+      enabled=1
+      gpgkey=https://pgp.mongodb.com/server-5.0.asc
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+    create: yes
+# yamllint enable rule:line-length
+- name: Enable PowerTools
+  community.general.dnf_config_manager:
+    name: powertools
+    state: enabled
+# The commands below have no Ansible module: ansible.builtin.dnf installs the
+# packages of a module stream, it does not only enable or reset it. They report
+# a change only when dnf says that it changed a stream (the text is the one of
+# the dnf documentation; tests/os_packages.yml checks that the tasks read it).
+- name: Enable the go-toolset DNF module
+  ansible.builtin.command: dnf module enable go-toolset -y
+  register: enable_go_toolset
+  changed_when: "'Enabling module streams' in enable_go_toolset.stdout"
+# Read only, so it runs in check mode too. The task that enables the COPR
+# repositories reads the result to see which repositories are missing.
+- name: Query DNF repo list
+  tags:
+    - ldap
+    - dns
+  ansible.builtin.command: dnf repolist
+  register: dnf_repolist
+  changed_when: false
+  check_mode: false
+# community.general.copr is not used: its documentation lists the python3-dnf
+# bindings as a requirement, and the Python 3.12 interpreter of this role has
+# no bindings for the dnf of AlmaLinux 8. The task runs only for a repository
+# that is missing, so a run of the command is a change.
+- name: Enable the COPR repositories
+  # yamllint disable-line rule:line-length
+  when: "('copr:copr.fedorainfracloud.org:' ~ (item | split(' ') | first | replace('@', 'group_') | replace('/', ':'))) not in dnf_repolist.stdout"
+  ansible.builtin.command: "dnf copr enable -y {{ item }}"
+  tags:
+    - ldap
+    - dns
+  loop:
+    - "@389ds/389-directory-server"
+    - "eclipseo/golang-ng custom-1-x86_64"
+  register: enable_copr_repo
+  changed_when: enable_copr_repo.rc == 0
+# Kolab's Roundcube needs PHP 7.4 or newer, and mrak runs 7.4 (Piwigo and the
+# file host work on it), so the system PHP comes from php:remi-7.4. The
+# side-by-side php74 packages are installed further down.
+- name: Enable the php:remi-7.4 DNF module
+  tags:
+    - always
+  block:
+    - name: Enable the php:remi-7.4 DNF module
+      ansible.builtin.command: dnf module enable php:remi-7.4 -y
+      register: enable_php74_module
+      changed_when: "'Enabling module streams' in enable_php74_module.stdout"
+  rescue:
+    - name: Reset the php DNF module
+      ansible.builtin.command: dnf module reset php -y
+      register: reset_php_module
+      changed_when: "'Resetting modules' in reset_php_module.stdout"
+    - name: Enable the php:remi-7.4 DNF module
+      ansible.builtin.command: dnf module enable php:remi-7.4 -y
+      register: enable_php74_module
+      changed_when: "'Enabling module streams' in enable_php74_module.stdout"
+- name: Install the DNF packages that every run needs
+  tags: always
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of Postfix
+  tags:
+    - postfix
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/postfix.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the certificates
+  tags:
+    - ssl
+    - security
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/ssl.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of DKIM
+  tags:
+    - dkim
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/dkim.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of DMARC
+  tags:
+    - dmarc
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/dmarc.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of SpamAssassin
+  tags:
+    - spamassassin
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/spamassassin.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the FTP server
+  tags: ftp
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/ftp.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of MongoDB
+  tags: mongodb
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/mongodb.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of fail2ban
+  tags:
+    - fail2ban
+    - security
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/fail2ban.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the antivirus
+  tags:
+    - antivirus
+    - security
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/antivirus.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of DNS
+  tags:
+    - dns
+    - poweradmin
+    - dyndns
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/dns.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of Redis
+  tags: redis
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/redis.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of WireGuard
+  tags:
+    - wireguard
+    - dyndns
+    - poweradmin
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/wireguard.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the Apache authentication
+  tags:
+    - httpd
+    - dyndns
+    - kolab
+    - poweradmin
+    - wireguard
+    - webdav
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/httpd-auth.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of WebDAV
+  tags: webdav
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/webdav.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of the user web sites
+  tags:
+    - httpd
+    - users
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/userhosts.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+  notify: Restart httpd
+- name: Install the DNF packages of the IMAP synchronisation
+  tags:
+    - imapsync
+    - users
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/imapsync.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+- name: Install the DNF packages of Kolab
+  tags:
+    - kolab
+    - users
+    - mail
+  ansible.builtin.package:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/kolab.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+# The Kolab repository builds php-kolabformat and php-kolab for the PHP 7.2 ABI,
+# so they do not install on php:remi-7.4: dnf says that both require
+# php(api) = 20170718-64 (log of the ACME test, run 48095958761). Missing is
+# only a warning here; tasks/kolab/php_kolabformat.yml rebuilds them for the
+# enabled PHP. When dnf cannot install them, the rescue prints the message of
+# dnf and the builds that the repositories offer, so that the cause can be
+# read from the log. After the rebuild the packages are held with dnf
+# versionlock, so that this task does not bring back the PHP 7.2 builds.
+- name: Install the Kolab PHP extension
+  tags:
+    - always
+  vars:
+    kolab_php_names: >-
+      {{ lookup('ansible.builtin.file', 'dnf/kolab-php.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+  block:
+    - name: Install the Kolab PHP extension packages
+      ansible.builtin.package:
+        name: "{{ kolab_php_names }}"
+        state: latest # noqa package-latest I do prefer fresh stuff ;)
+  rescue:
+    - name: List the builds of the Kolab PHP extension that are offered
+      ansible.builtin.dnf:
+        list: "{{ item }}"
+      loop: "{{ kolab_php_names }}"
+      register: kolab_php_offered
+      failed_when: false
+    - name: Show why the Kolab PHP extension could not be installed
+      ansible.builtin.debug:
+        msg: >-
+          dnf said: {{ ansible_failed_result.msg | default('') }}. Offered
+          builds: {{ kolab_php_offered.results | default([]) |
+          selectattr('results', 'defined') | map(attribute='results') |
+          flatten | map(attribute='nevra') | list }}
+# One read of the installed RPMs serves the checks below (the Kolab PHP
+# extension and the EL7 leftovers), so it comes after the DNF tasks above
+- name: Gather the installed packages
+  tags:
+    - always
+  ansible.builtin.package_facts:
+    manager: rpm
+- name: Warn if the Kolab PHP extension is missing
+  when: "'php-kolabformat' not in ansible_facts.packages"
+  tags:
+    - always
+  ansible.builtin.debug:
+    msg: >-
+      php-kolabformat could not be installed for the enabled PHP module. The
+      Kolab calendar, task and note objects may not work in Roundcube.
+# The same PHP 7.4 packages as on main (without the Horde parts), side by
+# side with the system PHP. Piwigo, the file host and PowerAdmin run on it.
+- name: Install the PHP 7.4 packages of the web applications
+  tags:
+    - poweradmin
+  ansible.builtin.dnf:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'dnf/php74.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    enablerepo: remi
+    state: latest # noqa package-latest I do prefer fresh stuff ;)
+  notify: Restart php-fpm
+# - name: Reset the PHP DNF module
+#   ansible.builtin.command: dnf module reset php -y
+#   tags:
+#     - wireguard
+#     - dyndns
+# - name: Enable the php:remi-8.1 DNF module
+#   tags:
+#     - wireguard
+#     - dyndns
+#   ansible.builtin.command: dnf module enable php:remi-8.1 -y
+# - name: Install PHP 8.1 packages
+#   tags:
+#     - wireguard
+#     - dyndns
+#   ansible.builtin.package:
+#     name:
+#       - php81-php-fpm
+#       - php81-php-intl
+#       - php81-php-pecl-crypto
+#       - php81-php-pdo
+#       - php81-php-mysql
+#       - php81-php-mysqlnd
+#       - php81-php-pecl-mysql-xdevapi
+#       - php81-php-ldap
+#     state: latest # noqa package-latest I do prefer fresh stuff ;)
+#   register: php81_packages
+# - name: Restart php81-php-fpm
+#   when: php81_packages.changed
+#   tags:
+#     - wireguard
+#     - dyndns
+#   ansible.builtin.systemd_service:
+#     name: php81-php-fpm
+#     daemon_reload: yes
+#     enabled: yes
+#     state: restarted
+- name: Reset the PHP DNF module
+  ansible.builtin.command: dnf module reset php -y
+  tags:
+    - always
+  register: reset_php_module
+  changed_when: "'Resetting modules' in reset_php_module.stdout"
+# Tools that need a newer Python than the 3.6 of the system run from a virtual
+# environment in /opt/mailserver (getmail 6 needs Python 3.7 or newer, imapdedup
+# 3.10 or newer). The interpreter is the python3.12 package of AlmaLinux 8,
+# which is in files/dnf/controller.txt; another version is another package
+# (python3.9, python3.11) and another venv.
+# This replaces the EL7 packages getmail, wiredtiger and migrationtools from
+# the archived CentOS 7 and EPEL 7 repositories, and the imapdedup.py download
+# (upstream moved the script into a package that is only on PyPI now).
+# wiredtiger is not used by anything in the role (PyPI only has a source
+# package of it). The two migration tools stay installed in /opt/mailserver/bin
+# and are linked into /usr/local/bin, so that they can be used by hand after
+# the migration. The Python packages themselves are listed in files/python/,
+# one file for each tag, and installed by os/python.yml. The tasks here that
+# both tools need carry both tags (ldap and imapsync); the links carry the tag
+# of their own tool.
+- name: Create the directories of the mailserver tools
+  tags:
+    - ldap
+    - imapsync
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop:
+    - /opt/mailserver
+    - /opt/mailserver/bin
+- name: Install the Python requirements
+  ansible.builtin.import_tasks: os/python.yml
+- name: Link the getmail commands into /usr/local/bin
+  tags: ldap
+  ansible.builtin.file:
+    src: "/opt/mailserver/venv/bin/{{ item }}"
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+  loop:
+    - getmail
+    - getmail_maildir
+    - getmail_mbox
+    - getmail_fetch
+- name: Link the imapdedup command into /usr/local/bin
+  tags: imapsync
+  ansible.builtin.file:
+    src: /opt/mailserver/venv/bin/imapdedup
+    dest: /usr/local/bin/imapdedup
+    state: link
+# The systemd units of tasks/mail/imapsync.yml and old habits call it by the
+# old name
+- name: Keep the old name imapdedup.py as a link
+  tags: imapsync
+  ansible.builtin.file:
+    src: /opt/mailserver/venv/bin/imapdedup
+    dest: /usr/local/bin/imapdedup.py
+    state: link
+    force: yes
+- name: Install the migration tools and keep them
+  tags: ldap
+  ansible.builtin.copy:
+    src: "files/ldap/{{ item }}"
+    dest: "/opt/mailserver/bin/{{ item }}"
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop:
+    - passwd_to_ldif.py
+    - extract_user_data_to_migrate.sh
+- name: Link the migration tools into /usr/local/bin
+  tags: ldap
+  ansible.builtin.file:
+    src: "/opt/mailserver/bin/{{ item.source }}"
+    dest: "/usr/local/bin/{{ item.name }}"
+    state: link
+  loop:
+    - source: passwd_to_ldif.py
+      name: passwd_to_ldif
+    - source: extract_user_data_to_migrate.sh
+      name: extract_user_data_to_migrate
+# Only an upgraded server has these: a package counts as an EL7 leftover when
+# an installed copy has an .el7 release (read from the package facts above)
+- name: Remove the packages that came from the EL7 repositories
+  when: el7_leftover_packages | length > 0
+  tags: ldap
+  vars:
+    el7_candidates: >-
+      {{ lookup('ansible.builtin.file', 'dnf/el7-removed.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    el7_leftover_packages: >-
+      {%- set found = [] -%}
+      {%- for name in el7_candidates if name in ansible_facts.packages -%}
+      {%- if ansible_facts.packages[name] | map(attribute='release') |
+         select('search', '[.]el7') | list | length > 0 -%}
+      {%- set _ = found.append(name) -%}
+      {%- endif -%}
+      {%- endfor -%}
+      {{ found }}
+  ansible.builtin.package:
+    name: "{{ el7_leftover_packages }}"
+    state: absent
+- name: Remove the repository files of the EL7 repositories
+  tags: ldap
+  ansible.builtin.file:
+    path: "/etc/yum.repos.d/{{ item }}"
+    state: absent
+  loop:
+    - CentOS-Base.repo
+    - epel-el7.repo
+# A container cannot load kernel modules or reboot: the container runtime and
+# the host do that (docs/container.md)
+- name: Enable WireGuard kernel module
+  when: not (mailserver_container | default(false) | bool)
+  tags: wireguard
+  block:
+    - name: Load the WireGuard kernel module
+      community.general.modprobe:
+        name: wireguard
+  rescue:
+    - name: Install UEK packages
+      ansible.builtin.dnf:
+        name: >-
+          {{ lookup('ansible.builtin.file',
+          'dnf/wireguard-kernel.txt').splitlines() |
+          select('match', '[A-Za-z0-9]') | list }}
+        enablerepo: ol8_baseos_latest
+        state: latest # noqa package-latest I do prefer fresh stuff ;)
+    - name: Reboot to pick up changes
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+        msg: "Reboot initiated by Ansible to enable WireGuard"
+    - name: Load the WireGuard kernel module
+      community.general.modprobe:
+        name: wireguard
+# - name: Install go packages
+#   ansible.builtin.command: "go install {{ item }}"
+#   loop:
+#     - github.com/go-acme/lego/v4/cmd/lego@latest
+#   tags: ssl
+# - name: Copy GO binaries to /usr/local/bin
+#   ansible.builtin.copy:
+#     src: "{{ ansible_env.HOME }}/go/bin/"
+#     dest: /usr/local/bin/
+#     remote_src: yes
+#     backup: yes
+#   tags: ssl

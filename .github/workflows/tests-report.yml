@@ -1,0 +1,65 @@
+---
+name: Publish the test logs (reusable)
+
+# Adds the logs of the tests to the ci-results branch. Started by tests.yml,
+# which grants contents: write and decides when this runs.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    inputs:
+      test_result:
+        description: success or failure, the result of all blocking tests
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Publish the logs on the ci-results branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the logs
+        uses: actions/download-artifact@main
+        with:
+          pattern: test-*-result
+          merge-multiple: true
+          path: result
+      - name: Add the logs to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_RESULT: ${{ inputs.test_result }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir publish-files
+          for file in result/test-*.log; do
+            [ -f "$file" ] || continue
+            name="$(basename "$file")"
+            {
+              echo "result of all tests: ${TEST_RESULT}"
+              echo "tested commit: ${COMMIT_SHA}"
+              echo "branch: ${BRANCH_NAME}"
+              echo "event: ${EVENT_NAME}"
+              echo "run: ${RUN_URL}"
+              echo
+              cat "$file"
+            } > "publish-files/$name"
+          done
+          bash tests/publish_ci_log.sh publish-files \
+            "CI results of ${COMMIT_SHA}"

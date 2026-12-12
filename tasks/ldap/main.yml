@@ -1,0 +1,393 @@
+---
+# The certificate of Let's Encrypt goes into the directory server first, so
+# that every LDAPS client below (the LDAP tools, SSSD, Postfix) meets it
+- name: Put the Let's Encrypt certificate into the directory server
+  ansible.builtin.import_tasks: ldap/certificate.yml
+- name: Add the schema of the sudo rules and of the SSH keys
+  ansible.builtin.import_tasks: ldap/schema.yml
+# The CA file and the certificate check of the LDAP clients depend on
+# production (see ldap/tls_clients.yml)
+- name: Choose the CA file and the certificate check of the LDAP clients
+  ansible.builtin.import_tasks: ldap/tls_clients.yml
+# access_provider and ldap_access_filter keep the generic DynDNS account out of
+# every PAM service that checks the account; only httpd-dyndns lets it pass
+# (files/pam/httpd-dyndns, ldap/dyndns_account.yml)
+- name: Configure sssd
+  community.general.ini_file:
+    path: /etc/sssd/sssd.conf
+    section: "{{ sssd_item.section }}"
+    option: "{{ sssd_item.option }}"
+    value: "{{ sssd_item.value }}"
+    backup: true
+    mode: u=rw,og=
+    owner: root
+    group: root
+  notify: Restart sssd
+  loop:
+    - section: "domain/LDAP"
+      option: "id_provider"
+      value: "ldap"
+    - section: "domain/LDAP"
+      option: "autofs_provider"
+      value: "ldap"
+    - section: "domain/LDAP"
+      option: "auth_provider"
+      value: "ldap"
+    - section: "domain/LDAP"
+      option: "chpass_provider"
+      value: "ldap"
+    - section: "domain/LDAP"
+      option: "access_provider"
+      value: "ldap"
+    - section: "domain/LDAP"
+      option: "ldap_access_filter"
+      value: "(!(uid=dyndns))"
+    - section: "domain/LDAP"
+      option: "ldap_uri"
+      value: "ldaps://{{ mailserver_domain }}"
+    - section: "domain/LDAP"
+      option: "ldap_chpass_uri"
+      value: "ldaps://{{ mailserver_domain }}"
+    - section: "domain/LDAP"
+      option: "ldap_search_base"
+      value: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    - section: "domain/LDAP"
+      option: "ldap_sudo_search_base"
+      value: "ou=SUDOers,dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    - section: "domain/LDAP"
+      option: "ldap_user_ssh_public_key"
+      value: "sshPublicKey"
+    - section: "domain/LDAP"
+      option: "sudo_provider"
+      value: "ldap"
+    - section: "domain/LDAP"
+      option: "ldap_id_use_start_tls"
+      value: "True"
+    - section: "domain/LDAP"
+      option: "ldap_tls_cacert"
+      value: "{{ ldap_tls_ca_file }}"
+    - section: "domain/LDAP"
+      option: "cache_credentials"
+      value: "True"
+    - section: "domain/LDAP"
+      option: "enumerate"
+      value: "True"
+    - section: "domain/LDAP"
+      option: "ldap_tls_reqcert"
+      value: "{{ ldap_tls_reqcert }}"
+    - section: "domain/LDAP"
+      option: "entry_cache_timeout"
+      value: "600"
+    - section: "domain/LDAP"
+      option: "ldap_network_timeout"
+      value: "2"
+    - section: "domain/LDAP"
+      option: "ldap_schema"
+      value: "rfc2307bis"
+    - section: "domain/LDAP"
+      option: "ldap_group_member"
+      value: "uniqueMember"
+    - section: "domain/LDAP"
+      option: "ldap_default_authtok_type"
+      value: "password"
+    - section: "domain/LDAP"
+      option: "ldap_default_bind_dn"
+      value: "cn=Directory Manager"
+    - section: "domain/LDAP"
+      option: "ldap_default_authtok"
+      value: "{{ ldap_admin_password }}"
+    - section: "sssd"
+      option: "services"
+      value: "nss, pam, autofs, sudo, ssh"
+    - section: "sssd"
+      option: "domains"
+      value: "LDAP"
+    - section: "nss"
+      option: "homedir_substring"
+      value: "/home"
+    - section: "sudo"
+      option: ""
+      value: ""
+  loop_control:
+    loop_var: sssd_item
+  no_log: true
+# sudoers_base is an option of sudo-ldap, not of SSSD (ldap_sudo_search_base
+# above is the one of SSSD); earlier runs wrote it into sssd.conf
+- name: Remove the sudoers_base option that SSSD does not know
+  community.general.ini_file:
+    path: /etc/sssd/sssd.conf
+    section: "domain/LDAP"
+    option: sudoers_base
+    state: absent
+    backup: true
+    mode: u=rw,og=
+    owner: root
+    group: root
+  notify: Restart sssd
+- name: Configure the native LDAP client
+  ansible.builtin.lineinfile:
+    path: /etc/openldap/ldap.conf
+    line: "{{ openldap_item }}"
+    regex: "^{{ openldap_item | split(' ') | first }} "
+    state: present
+    backup: yes
+  loop:
+    - "BASE    dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    - "URI     ldaps://{{ mailserver_domain }}"
+    - "TLS_CACERT      {{ ldap_tls_ca_file }}"
+    - "TLS_REQCERT     {{ ldap_tls_reqcert }}"
+  loop_control:
+    loop_var: openldap_item
+# A directory with the self-signed CA is for the self-signed certificate only;
+# the bundle replaces it
+- name: Set the CA directory of the native LDAP client
+  ansible.builtin.lineinfile:
+    path: /etc/openldap/ldap.conf
+    regexp: "^TLS_CACERTDIR"
+    line: "TLS_CACERTDIR /etc/dirsrv/slapd-{{ mailserver_hostname }}"
+    state: "{{ 'absent' if (production | default(false) | bool) else 'present' }}"
+    backup: yes
+# The regexp names the database as well as enable-cache: the first word alone
+# is the same on every line, so every item matched every line and only the
+# last line of the file was set (four times, on every run).
+- name: Configure nscd
+  # noqa no-tabs nscd.conf does contain tabs, so we use them here
+  ansible.builtin.lineinfile:
+    path: /etc/nscd.conf
+    line: "enable-cache\t\t{{ nscd_item.database }}\t\t{{ nscd_item.value }}"
+    regex: "^enable-cache\\s+{{ nscd_item.database }}\\s"
+    state: present
+    backup: yes
+  loop:
+    - database: passwd
+      value: "no"
+    - database: group
+      value: "no"
+    - database: hosts
+      value: "yes"
+    - database: netgroup
+      value: "no"
+  loop_control:
+    loop_var: nscd_item
+  notify:
+    - Restart nscd
+    - Restart sssd
+- name: Add sudoers to nsswitch.conf if not there yet
+  ansible.builtin.lineinfile:
+    path: /etc/nsswitch.conf
+    line: "sudoers: files sss"
+    regex: "^sudoers: .*"
+    state: present
+    backup: yes
+- name: Configure nsswitch.conf
+  ansible.builtin.lineinfile:
+    path: /etc/nsswitch.conf
+    line: '\1 sss'
+    regex: "^({{ nsswitch_item }}: .*(?<! sss)$)"
+    backrefs: yes
+    state: present
+    backup: yes
+  loop:
+    - passwd
+    - group
+    - shadow
+    - sudoers
+  loop_control:
+    loop_var: nsswitch_item
+  notify: Restart sssd
+- name: Configure /etc/pam.d/system-auth
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/system-auth
+    line: "{{ system_auth_item }}"
+    insertbefore: "^{{ system_auth_item | split(' ') | first }} "
+    state: present
+    backup: yes
+  loop:
+    - "auth sufficient pam_sss.so forward_pass"
+    - >-
+      account [default=bad success=ok user_unknown=ignore
+      authinfo_unavail=ignore] pam_sss.so
+    - "password sufficient pam_sss.so"
+    - "session     required      pam_mkhomedir.so skel=/etc/skel/ umask=0077"
+  loop_control:
+    loop_var: system_auth_item
+  notify: Restart sssd
+- name: Add pam_sss to /etc/pam.d/system-auth
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/system-auth
+    insertafter: "session required pam_unix.so"
+    line: "session optional pam_sss.so"
+    # insertbefore: "session optional pam_permit.so"
+    state: present
+    backup: yes
+  notify: Restart sssd
+- name: Configure /etc/pam.d/su
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/su
+    insertafter: "^{{ su_item | split(' ') | first }}\\s*sufficient"
+    line: "{{ su_item }}"
+    state: present
+    backup: yes
+  loop:
+    - "auth sufficient   pam_sss.so      forward_pass"
+    - >-
+      account [default=bad success=ok user_unknown=ignore
+      authinfo_unavail=ignore] pam_sss.so
+    - "session optional pam_sss.so"
+  loop_control:
+    loop_var: su_item
+  notify: Restart sssd
+- name: Configure /etc/pam.d/sudo
+  ansible.builtin.lineinfile:
+    path: /etc/pam.d/sudo
+    insertafter: "^#%PAM-.*"
+    line: "auth           sufficient      pam_sss.so"
+    state: present
+    backup: yes
+  notify: Restart sssd
+
+# yamllint disable rule:line-length
+# - name: Enable dsconf plugins
+#   ansible.builtin.command: 'dsconf -D "cn=Directory Manager" -w {{ ldap_admin_password }} ldaps://{{ mailserver_domain }} plugin {{ item }} enable'
+#   no_log: true
+#   register: enable_dsconf_plugin
+#   changed_when: enable_dsconf_plugin.rc == 0 and 'Enabled plugin' in enable_dsconf_plugin.stdout
+#   notify: "Restart dirsrv@{{ mailserver_hostname }}"
+#   loop:
+#     - posix-winsync
+#     - ldap-pass-through-auth
+#     - automember
+#     - linked-attr
+#     - managed-entries
+#     # - pam-pass-through-auth
+# - name: Configure LDAP passthrough
+#   ansible.builtin.command: 'dsconf -D "cn=Directory Manager" -w {{ ldap_admin_password }} ldaps://{{ mailserver_domain }} plugin ldap-pass-through-auth add ldaps://{{ mailserver_domain }},dc={{ mailserver_domain | split(".") | join(",dc=") }}'
+#   no_log: true
+#   register: add_ldap_passthrough
+#   changed_when: add_ldap_passthrough.rc == 0 or 'already exists' in add_ldap_passthrough.stderr
+#   failed_when: add_ldap_passthrough.rc != 0 and 'already exists' not in add_ldap_passthrough.stderr
+#   notify: "Restart dirsrv@{{ mailserver_hostname }}"
+# - name: Configure content sync
+#   ansible.builtin.command: 'dsconf -D "cn=Directory Manager" -w {{ ldap_admin_password }} ldaps://{{ mailserver_domain }} plugin contentsync set --allow-openldap on'
+#   no_log: true
+#   register: enable_contentsync
+#   changed_when: enable_contentsync.rc == 0 or 'There is nothing to set in the cn=Content Synchronization,cn=plugins,cn=config plugin entry' in enable_contentsync.stderr
+#   failed_when: enable_contentsync.rc != 0 and 'There is nothing to set in the cn=Content Synchronization,cn=plugins,cn=config plugin entry' not in enable_contentsync.stderr
+#   notify: "Restart dirsrv@{{ mailserver_hostname }}"
+# yamllint enable rule:line-length
+
+# The users go into the directory server in tasks/kolab/add_kolab_user.yml
+# below, with the LDAP modules: a user that is missing there is made from the
+# local passwd and shadow entries. The tasks that extracted the passwd file,
+# turned it into LDIF with passwd_to_ldif and loaded it with ldapadd are gone;
+# both tools stay in /opt/mailserver/bin for use by hand (os/packages.yml).
+# This removes the files that those tasks and the former LDIF tasks left in
+# /var/tmp.
+- name: Remove the files of the former LDIF tasks
+  ansible.builtin.file:
+    path: "/var/tmp/{{ ldap_leftover_item }}"
+    state: absent
+  vars:
+    ldap_leftover_files:
+      - passwd.mig
+      - group.mig
+      - shadow.mig
+      - gshadow.mig
+      - group.ldif
+      - passwd.ldif
+      - extract_user_data_to_migrate.sh
+      - fix_domain_aci.ldif
+      - wheel.ldif
+      - sudo_rules.ldif
+      - admin_full_access.ldif
+      - ssh_key_access.ldif
+      - user_password_access.ldif
+      - dyndns_account.ldif
+      - dyndns_password.ldif
+      - "{{ mailserver_admin_user }}_Directory_Administrators.ldif"
+      - "{{ mailserver_admin_user }}_Accounting_Managers.ldif"
+      - "{{ mailserver_admin_user }}_HR_Managers.ldif"
+      - "{{ mailserver_admin_user }}_QA_Managers.ldif"
+      - "{{ mailserver_admin_user }}_PD_Managers.ldif"
+    ldap_leftover_user_files: >-
+      {{ users | map(attribute='name') | product(['.mig', '.ldif']) |
+      map('join') | list }}
+  loop: "{{ ldap_leftover_files + ldap_leftover_user_files }}"
+  loop_control:
+    loop_var: ldap_leftover_item
+- name: Add Kolab users
+  no_log: true
+  tags:
+    - users
+  block:
+    - name: "Add user to Kolab: {{ user.name }}"
+      ansible.builtin.include_tasks: kolab/add_kolab_user.yml
+      loop: "{{ users }}"
+      loop_control:
+        loop_var: user
+  rescue:
+    - name: Authenticate against the Kolab API
+      ansible.builtin.include_tasks: kolab/kolab_auth.yml
+    - name: "Add user to Kolab: {{ user.name }}"
+      ansible.builtin.include_tasks: kolab/add_kolab_user.yml
+      loop: "{{ users }}"
+      loop_control:
+        loop_var: user
+- name: Set admin user group membership
+  ansible.builtin.include_tasks: ldap/add_admin_user_to_ldap_groups.yml
+  loop:
+    - >-
+      cn=Directory Administrators,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+    - >-
+      cn=Accounting Managers,ou=groups,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+    - >-
+      cn=HR Managers,ou=groups,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+    - >-
+      cn=QA Managers,ou=groups,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+    - >-
+      cn=PD Managers,ou=groups,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+  loop_control:
+    loop_var: group_dn
+# Once, not once for each group above
+- name: Add the wheel POSIX group to LDAP
+  ansible.builtin.import_tasks: ldap/wheel.yml
+# The members of this group may log in over FTP (files/pam/vsftpd-sssd)
+- name: Add the ftp POSIX group to LDAP
+  ansible.builtin.import_tasks: ldap/ftp_group.yml
+# An ACI that the directory server already holds answers "Type or value
+# exists"; that is no error
+- name: LDAP admin access
+  community.general.ldap_attrs:
+    dn: cn=kolab,cn=config
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: cn=Directory Manager
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes:
+      aci: >-
+        (targetattr = "*") (version 3.0;acl "Admin Access for
+        {{ mailserver_admin_user }} at {{ mailserver_domain }}";allow
+        (all)(userdn = "ldap:///uid={{ mailserver_admin_user }},ou=people,dc={{
+        mailserver_domain | split('.') | join(',dc=') }}??sub?(objectclass=*)");)
+    state: present
+  register: ldap_admin_access
+  failed_when:
+    - ldap_admin_access.failed | default(false)
+    - >-
+      'Type or value exists' not in
+      (ldap_admin_access.details | default('') | string)
+- name: Set up the sudo rules, the access of the admin and the SSH keys
+  ansible.builtin.import_tasks: ldap/sudo_ssh.yml
+- name: Add the LDAP account of the generic DynDNS clients
+  ansible.builtin.import_tasks: ldap/dyndns_account.yml
+# Read-only, for the helper of Apache that finds the user web sites
+# (tasks/httpd/userhosts.yml)
+- name: Add the read-only LDAP account of the user web sites
+  ansible.builtin.import_tasks: ldap/userhost_account.yml
+# After the CA choice (ldap/tls_clients.yml), which the tables use
+- name: Connect the LDAP tables of Postfix over LDAPS
+  ansible.builtin.import_tasks: ldap/postfix.yml

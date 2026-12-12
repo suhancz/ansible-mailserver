@@ -5,17 +5,17 @@
 # their backup directory themselves, run the retention after the new backup is
 # written without matching the backup directory itself, the MariaDB password
 # must not be in the unit file, the LDAP service must use the instance named
-# after the hostname, a service with a different unit name must depend on that
-# unit, the mailbox data service must dump the mailbox list, and the timers
-# belong to timers.target. Run it from the root of the repository:
+# after the hostname, the Cyrus services must depend on cyrus-imapd.service and
+# the mailbox data service must dump the mailbox list, and the timers belong to
+# timers.target. Run it from the root of the repository:
 #   ansible-playbook -i case_backups, -c local tests/backup_templates.yml
 - name: Render and check the systemd templates of the backups
   hosts: case_backups
   connection: local
   gather_facts: false
   vars:
-    mailserver_hostname: mrak
-    mailserver_domain: suhan.cz
+    mailserver_hostname: testhost
+    mailserver_domain: example.org
     users:
       - name: bob
     template_dir: "{{ playbook_dir }}/../templates/systemd"
@@ -92,7 +92,7 @@
         mode: u=rw,og=r
       vars:
         item: mariadb
-    - name: Check the tarball service with a different unit name
+    - name: Check the tarball service of the Cyrus configuration
       vars:
         unit: >-
           {{ lookup('ansible.builtin.file', render_dir ~ '/tarball.service') }}
@@ -109,7 +109,7 @@
           - "'After=cyrus-imapd.service' in unit"
           - "'ctl_mboxlist' not in unit"
           - "unit.index('tar cjvf') < unit.index('/usr/bin/find')"
-    - name: Check the tarball service with the mailbox list dump
+    - name: Check the tarball service of the Cyrus mailbox data
       vars:
         unit: >-
           {{ lookup('ansible.builtin.file', render_dir ~
@@ -163,11 +163,11 @@
           - "'ExecStartPre=/usr/bin/mkdir -p /backup/ldap' in unit"
           - "'-mindepth 1' in unit"
           - "'{} +' in unit"
-          - "'Requires=dirsrv@mrak.service' in unit"
-          - "'After=dirsrv@mrak.service' in unit"
-          - "'/usr/sbin/dsconf mrak backup create' in unit"
-          - "'dsctl mrak backups' in unit"
-          - "'mrak.suhan' not in unit"
+          - "'Requires=dirsrv@testhost.service' in unit"
+          - "'After=dirsrv@testhost.service' in unit"
+          - "'/usr/sbin/dsconf testhost backup create' in unit"
+          - "'dsctl testhost backups' in unit"
+          - "'testhost.example' not in unit"
           - "unit.index('backup create') < unit.index('/usr/bin/find')"
     - name: Check the FTP service
       vars:

@@ -1,0 +1,93 @@
+---
+# The VPN pools are the addresses that are assigned to the VPN clients (and
+# the server). WireGuard drops a packet whose source address is outside the
+# AllowedIPs of the peer that sent it, so only an authenticated client can
+# have an address of a pool, and a failed login from there is never banned.
+- name: Set the fail2ban ignore list
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: DEFAULT
+    option: ignoreip
+    value: >-
+      127.0.0.1/8, ::1, {{ wireguard.ipv4_pool }}, {{ wireguard.ipv6_pool }}
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  notify: Restart fail2ban
+
+# Jails of the services that are reachable from outside: SSH, the web server
+# (Apache and PHP), the mail server (Postfix and the Cyrus IMAP server with its
+# Sieve service) and FTP. mysqld-auth, mongodb-auth and pam-generic cover
+# services that listen on the local host only, and log failures from there.
+# The directory server (slapd) is not reachable from outside, its jail stays off.
+- name: Enable fail2ban jails
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: "{{ item }}"
+    option: enabled
+    value: "true"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - sshd
+    - selinux-ssh
+    - apache-auth
+    - apache-badbots
+    - apache-noscript
+    - apache-overflows
+    - apache-nohome
+    - apache-botsearch
+    - apache-fakegooglebot
+    - apache-modsecurity
+    - apache-shellshock
+    - php-url-fopen
+    - cyrus-imap
+    - vsftpd
+    - postfix
+    - postfix-rbl
+    - sendmail-auth
+    - sendmail-reject
+    - sieve
+    - postfix-sasl
+    - mysqld-auth
+    - mongodb-auth
+    - pam-generic
+    # - slapd
+  notify: Restart fail2ban
+
+# Failed logins of the Roundcube webmail. The filter that ships with fail2ban
+# reads /var/log/roundcube/errors*, Kolab writes /var/log/roundcubemail/
+# errors.log, so the path is set here. fail2ban does not start when a jail has
+# no log file, and Roundcube creates its log only with the first error, so the
+# file is created first when it is missing (the times are kept, an existing
+# file is not touched).
+- name: Make sure the Roundcube error log exists
+  ansible.builtin.file:
+    path: /var/log/roundcubemail/errors.log
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    owner: apache
+    group: apache
+    mode: u=rw,g=r,o=
+- name: Enable the Roundcube login jail
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: roundcube-auth
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - option: enabled
+      value: "true"
+    - option: port
+      value: http,https
+    - option: logpath
+      value: /var/log/roundcubemail/errors.log
+  notify: Restart fail2ban

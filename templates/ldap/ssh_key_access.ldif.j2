@@ -1,0 +1,4 @@
+dn: dc={{ mailserver_domain | split('.') | join(',dc=') }}
+changetype: modify
+add: aci
+aci: (targetattr = "sshPublicKey")(version 3.0; acl "Users edit their own SSH keys"; allow (write) userdn = "ldap:///self" and authmethod = "ssl";)

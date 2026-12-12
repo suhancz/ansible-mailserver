@@ -1,0 +1,110 @@
+---
+# Sudo rules and SSH keys in LDAP (see tasks/ldap/schema.yml for the schema).
+# - ou=SUDOers holds the sudo rules; SSSD reads them (ldap_sudo_search_base in
+#   tasks/ldap/main.yml). The admin may run every command as every user and
+#   group. Local rules in /etc/sudoers and /etc/sudoers.d still work first
+#   (sudoers: files sss), so sudo works when LDAP or SSSD fail.
+# - The admin gets the access of the Directory Manager through ACIs on the
+#   suffix: over TLS, and from the host itself (the tasks of the role connect
+#   over LDAPS now, see tests/test_ldaps_only.py). The Directory Manager
+#   account itself stays as it is.
+# - Users may write their own sshPublicKey and their own userPassword over
+#   TLS. The users have the ldapPublicKey object class
+#   (tasks/kolab/add_kolab_user.yml).
+# The entries and the ACIs are set with the LDAP modules. An ACI that the
+# directory server already holds answers "Type or value exists"; that is no
+# error.
+- name: Add the sudo rules and the ACIs to LDAP
+  vars:
+    ldap_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    ldap_admin_dn: "uid={{ mailserver_admin_user }},ou=people,{{ ldap_suffix }}"
+    ldap_suffix_acis:
+      - >-
+        (targetattr = "*")(version 3.0; acl "Admin full access over TLS for
+        {{ mailserver_admin_user }}"; allow (all) userdn =
+        "ldap:///{{ ldap_admin_dn }}" and authmethod = "ssl";)
+      - >-
+        (targetattr = "*")(version 3.0; acl "Admin full access from the host
+        for {{ mailserver_admin_user }}"; allow (all) userdn =
+        "ldap:///{{ ldap_admin_dn }}" and ip = "127.0.0.1";)
+      - >-
+        (targetattr = "sshPublicKey")(version 3.0; acl "Users edit their own
+        SSH keys"; allow (write) userdn = "ldap:///self" and authmethod =
+        "ssl";)
+      - >-
+        (targetattr = "userPassword")(version 3.0; acl "Users change their own
+        password"; allow (write) userdn = "ldap:///self" and authmethod =
+        "ssl";)
+  module_defaults:
+    community.general.ldap_entry: &ldap_connection
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
+  block:
+    - name: Add the organizational unit of the sudo rules
+      community.general.ldap_entry:
+        dn: "ou=SUDOers,{{ ldap_suffix }}"
+        objectClass:
+          - top
+          - organizationalUnit
+        attributes:
+          ou: SUDOers
+    - name: Add the sudo rule of the admin
+      community.general.ldap_entry:
+        dn: "cn={{ mailserver_admin_user }},ou=SUDOers,{{ ldap_suffix }}"
+        objectClass:
+          - top
+          - sudoRole
+        attributes:
+          cn: "{{ mailserver_admin_user }}"
+          description: The admin may run every command as every user and group
+          sudoUser: "{{ mailserver_admin_user }}"
+          sudoHost: ALL
+          sudoRunAsUser: ALL
+          sudoRunAsGroup: ALL
+          sudoCommand: ALL
+    - name: Add the ACIs of the suffix
+      community.general.ldap_attrs:
+        dn: "{{ ldap_suffix }}"
+        attributes:
+          aci: "{{ aci_item }}"
+        state: present
+      loop: "{{ ldap_suffix_acis }}"
+      loop_control:
+        loop_var: aci_item
+        label: "{{ aci_item | truncate(60) }}"
+      register: ldap_suffix_aci_result
+      failed_when:
+        - ldap_suffix_aci_result.failed | default(false)
+        - >-
+          'Type or value exists' not in
+          (ldap_suffix_aci_result.details | default('') | string)
+# sshd asks SSSD for the keys of the user; the keys in ~/.ssh/authorized_keys
+# still work
+- name: Make sure that sshd reads the drop-in directory
+  ansible.builtin.lineinfile:
+    path: /etc/ssh/sshd_config
+    regexp: "^Include[ \t]+/etc/ssh/sshd_config.d/"
+    line: "Include /etc/ssh/sshd_config.d/*.conf"
+    insertbefore: BOF
+    backup: yes
+    validate: sshd -t -f %s
+  register: sshd_include
+- name: Let sshd read the SSH keys of the users from SSSD
+  ansible.builtin.copy:
+    dest: /etc/ssh/sshd_config.d/50-sssd-keys.conf
+    content: |
+      # Managed by Ansible. The SSH keys of the users are in LDAP (sshPublicKey).
+      AuthorizedKeysCommand /usr/bin/sss_ssh_authorizedkeys
+      AuthorizedKeysCommandUser nobody
+    owner: root
+    group: root
+    mode: u=rw,og=r
+    validate: sshd -t -f %s
+  register: sshd_sssd_keys
+- name: Reload sshd
+  when: sshd_include.changed or sshd_sssd_keys.changed
+  ansible.builtin.systemd_service:
+    name: sshd
+    state: reloaded

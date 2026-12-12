@@ -1,14 +1,16 @@
 ---
 # Test of the step that backs up the existing services before a deploy and
-# stops them (tasks/backup_before_deploy.yml). It runs in a container with
-# systemd as PID 1 (job "Backup and stop before a deploy" of
+# stops them (tasks/backups/backup_before_deploy.yml). It runs in a container
+# with systemd as PID 1 (job "Backup and stop before a deploy" of
 # .github/workflows/tests.yml) and uses the role from ANSIBLE_ROLES_PATH.
-# Three cases run in this order: a machine without any of the services (nothing
-# happens), a machine with the services (every service is backed up, the units
-# are stopped, no *_backup_path variable is set) and a failing backup (the run
-# stops before any service is stopped). MariaDB and LDAP are not covered here
-# (they need real servers). Never run this on a real server: it writes to /etc
-# and /var. Run it as root:
+# Four cases run in this order: a machine without any of the services (nothing
+# happens), a machine with the data of services but without their units
+# (nothing happens: the backup services require the units), a machine with the
+# services (every service is backed up, the units and their backup timers are
+# stopped, no *_backup_path variable is set) and a failing backup (the run
+# stops before any service or timer is stopped). MariaDB and LDAP are not
+# covered here (they need real servers; their own tests check their timers).
+# Never run this on a real server: it writes to /etc and /var. Run it as root:
 #   export ANSIBLE_ROLES_PATH=/roles
 #   ansible-playbook -i case_container, -c local tests/backup_before_deploy.yml
 - name: Back up and stop the existing services before the changes
@@ -19,25 +21,33 @@
     - ../vars/backup_services.yml
   vars:
     marker: backup-test-marker
-    mailserver_hostname: mrak
+    mailserver_hostname: testhost
     mailserver_no_log: false
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
     mariabackup_password: not-a-secret-test-value
     users:
       - name: bob
     dummy_units:
       - postfix
-      - dovecot
+      - cyrus-imapd
       - opendmarc
       - opendkim
       - vsftpd
       - pdns
       - wg_vpn
+    orphan_data:
+      - /etc/opendkim
+      - /var/lib/imap
+      - /var/lib/mysql
     sample_files:
       postfix:
         - /etc/postfix/main.cf
         - /var/vmail/example.org/bob/Maildir/cur/1
-      dovecot:
-        - /etc/dovecot/dovecot.conf
+      cyrus-imap:
+        - /etc/imapd.conf
+      cyrus-imap-data:
+        - /var/lib/imap/mailboxes.db
+        - /var/spool/imap/user/test/1.
       opendmarc:
         - /etc/opendmarc/ignore.hosts
       opendkim:
@@ -49,15 +59,15 @@
         - /etc/pdns/pdns.conf
       wg_vpn:
         - /etc/wireguard/wg0.conf
-      horde:
-        - /etc/horde/conf.php
+      kolab:
+        - /etc/kolab/kolab.conf
       ssl:
         - /etc/letsencrypt/live/example.org/fullchain.pem
   tasks:
     - name: Run the step on a machine without any of the services
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: backup_before_deploy.yml
+        tasks_from: backups/backup_before_deploy.yml
     - name: Look for the backup service of postfix
       ansible.builtin.stat:
         path: /etc/systemd/system/postfix-backup.service
@@ -69,6 +79,32 @@
           - not mailserver_backup_created
           - mailserver_backup_archives | length == 0
           - not fresh_unit.stat.exists
+    - name: Create the data of services whose units are not installed
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: u=rwx,go=rx
+      loop: "{{ orphan_data }}"
+    - name: Run the step on a machine with the data but without the units
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: backups/backup_before_deploy.yml
+    - name: Look for the backup service of opendkim
+      ansible.builtin.stat:
+        path: /etc/systemd/system/opendkim-backup.service
+      register: orphan_unit
+    - name: Check that services without a unit are not backed up
+      ansible.builtin.assert:
+        that:
+          - mailserver_existing_services | length == 0
+          - not mailserver_backup_created
+          - mailserver_backup_archives | length == 0
+          - not orphan_unit.stat.exists
+    - name: Remove the data of the services without a unit
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop: "{{ orphan_data }}"
     - name: Install a dummy service for every unit
       ansible.builtin.copy:
         dest: "/etc/systemd/system/{{ item }}.service"
@@ -108,7 +144,7 @@
     - name: Run the step on a machine with the services
       ansible.builtin.include_role:
         name: ansible_mailserver
-        tasks_from: backup_before_deploy.yml
+        tasks_from: backups/backup_before_deploy.yml
     - name: Check that every service was found and backed up
       ansible.builtin.assert:
         that:
@@ -153,10 +189,26 @@
       loop: "{{ units_after.results }}"
       loop_control:
         label: "{{ item.item }}"
+    - name: Look for the state of the backup timers
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}-backup.timer" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ sample_files.keys() | list }}"
+      register: timers_after
+    - name: Check that the backup timers are stopped
+      ansible.builtin.assert:
+        that:
+          - item.stdout != 'active'
+        fail_msg: >-
+          The timer of {{ item.item }} is {{ item.stdout }} after the step
+      loop: "{{ timers_after.results }}"
+      loop_control:
+        label: "{{ item.item }}"
     - name: Check that no variable of the restore block was set
       ansible.builtin.assert:
         that:
-          - vars[item ~ '_backup_path'] is not defined
+          - vars[(item | replace('-', '_')) ~ '_backup_path'] is not defined
       loop: "{{ sample_files.keys() | list }}"
     - name: Start the dummy services again
       ansible.builtin.systemd_service:
@@ -177,7 +229,7 @@
         - name: Run the step
           ansible.builtin.include_role:
             name: ansible_mailserver
-            tasks_from: backup_before_deploy.yml
+            tasks_from: backups/backup_before_deploy.yml
         - name: Note that the step did not stop
           ansible.builtin.set_fact:
             step_stopped: false
@@ -198,5 +250,21 @@
           - step_stopped
           - item.stdout == 'active'
       loop: "{{ units_failed.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+    - name: Look for the state of the backup timers after the failure
+      # yamllint disable-line rule:line-length
+      ansible.builtin.command: "systemctl is-active {{ item }}-backup.timer" # noqa command-instead-of-module
+      changed_when: false
+      failed_when: false
+      loop: "{{ sample_files.keys() | list }}"
+      register: timers_failed
+    - name: Check that the run stopped before any timer was stopped
+      ansible.builtin.assert:
+        that:
+          - item.stdout == 'active'
+        fail_msg: >-
+          The timer of {{ item.item }} is {{ item.stdout }} after the failure
+      loop: "{{ timers_failed.results }}"
       loop_control:
         label: "{{ item.item }}"

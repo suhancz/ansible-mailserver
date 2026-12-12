@@ -1,0 +1,13 @@
+[Unit]
+Description=Only vsftpd may receive on the FTP passive ports
+After=firewalld.service
+Wants=firewalld.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables/ftp_passive.nft
+ExecStop=-/usr/sbin/nft delete table inet ftp_passive
+
+[Install]
+WantedBy=multi-user.target

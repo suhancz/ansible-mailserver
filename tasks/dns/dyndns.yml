@@ -1,0 +1,410 @@
+---
+- name: Render DynDNS web config templates
+  tags:
+    - dyndns
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: yes
+  loop:
+    - src: "httpd/clientip.conf.j2"
+      dest: "/etc/httpd/conf.d/004-clientip.{{ mailserver_domain }}.conf"
+    - src: "httpd/clientip-le-ssl.conf.j2"
+      dest: "/etc/httpd/conf.d/004-clientip.{{ mailserver_domain }}-le-ssl.conf"
+    - src: "httpd/dyndns.conf.j2"
+      dest: "/etc/httpd/conf.d/005-dyndns.{{ mailserver_domain }}.conf"
+    - src: "httpd/dyndns-le-ssl.conf.j2"
+      dest: "/etc/httpd/conf.d/005-dyndns.{{ mailserver_domain }}-le-ssl.conf"
+  notify: Restart httpd
+# The update endpoint checks the login through PAM and SSSD, so through LDAP
+# (tasks/dns/dyndns_endpoint.yml). The PowerAdmin users of the old login (the
+# permission template Dynamic, the user dyndns and one user per user, with
+# hashes of the passwords of the users list) are not used any more. Earlier
+# runs created them, so they are deleted here, with their zone ownership and
+# the template. Users that were made by hand in PowerAdmin with another
+# template stay.
+- name: Remove the PowerAdmin users of the old DynDNS login
+  tags:
+    - dyndns
+    - users
+  when: public_dns | bool
+  ansible.mysql.mysql_query:
+    login_db: powerdnsdb
+    login_user: "{{ mailserver_admin_user }}@{{ mailserver_domain }}"
+    login_password: >-
+      {{ users | selectattr('name', 'equalto', mailserver_admin_user) |
+      map(attribute='password') | first }}
+    query:
+      - >-
+        DELETE zones FROM zones INNER JOIN users ON zones.owner = users.id
+        WHERE users.perm_templ = 2
+      - DELETE FROM users WHERE perm_templ = 2
+      - DELETE FROM perm_templ_items WHERE templ_id = 2
+      - DELETE FROM perm_templ WHERE id = 2 AND name = 'Dynamic'
+      - DELETE FROM perm_items WHERE id = 2 AND name = 'Dynamic'
+  register: dyndns_old_users_removed
+  changed_when: dyndns_old_users_removed.rowcount | sum > 0
+  no_log: yes
+- name: Check if DynDNS .htaccess exists
+  tags:
+    - dyndns
+    - poweradmin
+  ansible.builtin.stat:
+    path: /var/www/poweradmin/.htaccess
+  register: htaccess_exists
+  when: public_dns | bool
+- name: Set up DynDNS .htaccess
+  tags:
+    - dyndns
+    - poweradmin
+  when: (public_dns | bool) and not htaccess_exists.stat.exists
+  block:
+    - name: Set up DynDNS .htaccess from installer files
+      ansible.builtin.copy:
+        src: /var/www/poweradmin/install/htaccess.dist
+        dest: /var/www/poweradmin/.htaccess
+        remote_src: yes
+        owner: apache
+        group: apache
+        mode: ug=rw,o=r
+  rescue:
+    - name: Set up DynDNS .htaccess from repository
+      ansible.builtin.copy:
+        src: poweradmin/htaccess.dist
+        dest: /var/www/poweradmin/.htaccess
+        owner: apache
+        group: apache
+        mode: ug=rw,o=r
+# Read only: the zones that exist and, among them, the primary ones. The tasks
+# below create and change only the zones that need it. A zone is listed
+# without a trailing dot; the tests below accept both spellings. If a run with
+# tags skips these two tasks, the lists are empty and a zone that exists is
+# tolerated by the create task.
+- name: List the DNS zones
+  when: public_dns | bool
+  ansible.builtin.command: pdnsutil list-all-zones
+  become: yes
+  become_user: pdns
+  register: dyndns_all_zones
+  changed_when: false
+  check_mode: false
+  tags:
+    - users
+- name: List the primary DNS zones
+  when: public_dns | bool
+  ansible.builtin.command: pdnsutil list-all-zones primary
+  become: yes
+  become_user: pdns
+  register: dyndns_primary_zones
+  changed_when: false
+  check_mode: false
+  tags:
+    - users
+- name: Create DynDNS zones
+  when: >-
+    (public_dns | bool) and (dyndns_zone not in dyndns_zone_list) and
+    ((dyndns_zone ~ '.') not in dyndns_zone_list)
+  vars:
+    dyndns_zone: "{{ user.name }}.dyndns.{{ mailserver_domain }}"
+    dyndns_zone_list: >-
+      {{ (dyndns_all_zones | default({})).stdout_lines | default([]) }}
+  ansible.builtin.command: >-
+    pdnsutil create-zone {{ dyndns_zone }} ns.{{ mailserver_domain }}
+  become: yes
+  become_user: pdns
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user
+  register: create_dns_zones
+  changed_when: create_dns_zones.rc == 0
+  failed_when: >-
+    create_dns_zones.rc != 0 and 'already exists' not in
+    (create_dns_zones.stderr | default('') | lower)
+  tags:
+    - users
+# With reset the zones that exist are created again
+- name: Recreate DynDNS zones
+  when: >-
+    (public_dns | bool) and (reset | default(false) | bool) and
+    ((dyndns_zone in dyndns_zone_list) or
+    ((dyndns_zone ~ '.') in dyndns_zone_list))
+  vars:
+    dyndns_zone: "{{ user.name }}.dyndns.{{ mailserver_domain }}"
+    dyndns_zone_list: >-
+      {{ (dyndns_all_zones | default({})).stdout_lines | default([]) }}
+  ansible.builtin.command: >-
+    pdnsutil --force create-zone {{ dyndns_zone }} ns.{{ mailserver_domain }}
+  become: yes
+  become_user: pdns
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user
+  register: recreate_dns_zones
+  changed_when: recreate_dns_zones.rc == 0
+  tags:
+    - users
+- name: Make sure DynDNS zones are master zones
+  when: >-
+    (public_dns | bool) and ((reset | default(false) | bool) or
+    ((dyndns_zone not in dyndns_primary_list) and
+    ((dyndns_zone ~ '.') not in dyndns_primary_list)))
+  vars:
+    dyndns_zone: "{{ user.name }}.dyndns.{{ mailserver_domain }}"
+    dyndns_primary_list: >-
+      {{ (dyndns_primary_zones | default({})).stdout_lines | default([]) }}
+  ansible.builtin.command: pdnsutil set-kind {{ dyndns_zone }} primary
+  become: yes
+  become_user: pdns
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user
+  register: set_primary_zone
+  changed_when: set_primary_zone.rc == 0
+# Read only, so it runs in check mode too and never reports a change
+- name: Count user DNS records
+  when: public_dns | bool
+  ansible.builtin.command: >-
+    pdnsutil list-zone {{ user }}.dyndns.{{ mailserver_domain }}
+  register: zone_records
+  loop: "{{ users | map(attribute='name') | list }}"
+  loop_control:
+    loop_var: user
+  changed_when: false
+  check_mode: false
+  tags:
+    - users
+# The serial is the number of the records. A SOA record that already has the
+# wanted name server, serial and timers is left alone (the contact name is not
+# compared).
+- name: Correct SOA record for user DynDNS domains
+  # PowerDNS 5 needs an absolute name: the zone with a trailing dot, not @
+  when: >-
+    (public_dns | bool) and (user_zone.stdout_lines | select('search',
+    soa_pattern) | list | length == 0)
+  vars:
+    soa_pattern: >-
+      \sSOA\s+ns\.{{ mailserver_domain | regex_escape }}\.?\s+\S+\s+{{
+      user_zone.stdout_lines | length }}\s+10800\s+3600\s+604800\s+3600\s*$
+  ansible.builtin.command: >-
+    pdnsutil replace-rrset {{ user_zone.user }}.dyndns.{{ mailserver_domain }}
+    {{ user_zone.user }}.dyndns.{{ mailserver_domain }}. SOA 3600
+    "ns.{{ mailserver_domain }} hostmaster\\.{{ user_zone.user }}.{{
+    mailserver_domain }} {{ user_zone.stdout_lines | length }} 10800 3600
+    604800 3600"
+  loop: "{{ zone_records.results }}"
+  loop_control:
+    loop_var: user_zone
+  register: zone_record
+  changed_when: zone_record.rc == 0
+  tags:
+    - users
+# rectify-all-zones only repairs the ordering data of the zones; it has no
+# output that tells whether it changed something, so it reports no change
+- name: Rectify all zones
+  ansible.builtin.command: pdnsutil rectify-all-zones
+  register: rectify_zones
+  changed_when: false
+- name: Add DynDNS root A record
+  tags:
+    - dyndns
+    - poweradmin
+  ansible.builtin.import_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "dyndns.{{ mailserver_domain }}"
+      name: "@"
+      ttl: "3600"
+      type: A
+      content: "{{ ansible_default_ipv4.address }}"
+- name: Add DynDNS root AAAA record
+  tags:
+    - dyndns
+    - poweradmin
+  when: ansible_default_ipv6.address is defined
+  ansible.builtin.import_tasks: dns/add_dns_record.yml
+  vars:
+    record:
+      zone: "dyndns.{{ mailserver_domain }}"
+      name: "@"
+      ttl: "3600"
+      type: AAAA
+      content: "{{ ansible_default_ipv6.address }}"
+# The tags of a dynamic include (include_tasks) reach only the include itself,
+# so the tasks of the included file get them through apply (the same tags as
+# on the include; tests/test_dynamic_include_tags.py checks this)
+- name: Add generic DynDNS A records
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  ansible.builtin.include_tasks:
+    file: dns/add_dns_record.yml
+    apply:
+      tags:
+        - dyndns
+        - poweradmin
+        - users
+  when: dyndns_item != "server"
+  vars:
+    record:
+      zone: "dyndns.{{ mailserver_domain }}"
+      name: "{{ dyndns_item | default('@') }}"
+      ttl: "3600"
+      type: A
+      content: "{{ wg_configs[dyndns_item]['cidr'].split(', ') | first }}"
+  loop: "{{ wg_configs.keys() | list }}"
+  loop_control:
+    loop_var: dyndns_item
+- name: Add generic DynDNS AAAA records
+  when: dyndns_item != "server"
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  ansible.builtin.include_tasks:
+    file: dns/add_dns_record.yml
+    apply:
+      tags:
+        - dyndns
+        - poweradmin
+        - users
+  vars:
+    record:
+      zone: "dyndns.{{ mailserver_domain }}"
+      name: "{{ dyndns_item | default('@') }}"
+      ttl: "3600"
+      type: AAAA
+      content: "{{ wg_configs[dyndns_item]['cidr'].split(', ') | last }}"
+  loop: "{{ wg_configs.keys() | list }}"
+  loop_control:
+    loop_var: dyndns_item
+- name: Configure DynDNS subdomains
+  ansible.builtin.include_tasks:
+    file: dns/configure_dyndns_subdomain.yml
+    apply:
+      tags:
+        - users
+  when: dyndns_item != "server"
+  loop: "{{ [''] + (wg_configs.keys() | list) }}"
+  loop_control:
+    loop_var: dyndns_item
+  tags:
+    - users
+- name: Generate generic BASH DynDNS clients
+  tags:
+    - dyndns
+    - poweradmin
+  ansible.builtin.template:
+    src: dyndns/dynamic_dns_client.sh.j2
+    dest: "{{ wireguard.config_dir }}/clients/generic/dynamic_dns_client.sh"
+    owner: "{{ mailserver_admin_user }}"
+    group: "{{ mailserver_admin_user }}"
+    mode: u=rwX
+    backup: true
+  vars:
+    dyndns_item: dyndns
+# The Python client is the one of PowerAdmin (addons/dynamic_dns_client.py), at
+# the commit dyndns_client_ref: the script of the release v4.4.3 sets its
+# values from the command line even when none is given, so it cannot run
+# without arguments. Change the commit to a release tag once a release has the
+# DEFAULTS of the script. The copy is kept per commit and downloaded once;
+# the dyndns_client filter (filter_plugins/dyndns_client.py) puts in the
+# values of this server and fails if the layout of the script changed.
+- name: Download the DynDNS client of PowerAdmin
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  ansible.builtin.get_url:
+    url: >-
+      https://raw.githubusercontent.com/poweradmin/poweradmin/{{
+      dyndns_client_ref }}/addons/dynamic_dns_client.py
+    dest: >-
+      {{ wireguard.config_dir }}/dynamic_dns_client-{{
+      dyndns_client_ref[:12] }}.py
+    owner: root
+    group: root
+    mode: u=rw,go=r
+- name: Read the DynDNS client of PowerAdmin
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  ansible.builtin.slurp:
+    src: >-
+      {{ wireguard.config_dir }}/dynamic_dns_client-{{
+      dyndns_client_ref[:12] }}.py
+  register: dyndns_client_upstream
+- name: Generate generic Python DynDNS clients
+  tags:
+    - dyndns
+    - poweradmin
+  ansible.builtin.copy:
+    content: >-
+      {{ dyndns_client_upstream.content | b64decode | dyndns_client(
+      login='dyndns',
+      password=(users | selectattr('name', 'equalto', mailserver_admin_user)
+      | map(attribute='password') | first),
+      url='https://dyndns.' ~ mailserver_domain,
+      lookup_url='https://clientip.' ~ mailserver_domain,
+      generic_suffix='.dyndns.' ~ mailserver_domain) }}
+    dest: "{{ wireguard.config_dir }}/clients/generic/dynamic_dns_client.py"
+    owner: "{{ mailserver_admin_user }}"
+    group: "{{ mailserver_admin_user }}"
+    mode: u=rwX
+    backup: true
+  no_log: true
+- name: Generate user-specific BASH DynDNS clients
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  when: dyndns_item != "server"
+  ansible.builtin.template:
+    src: dyndns/dynamic_dns_client.sh.j2
+    dest: >-
+      {{ wireguard.config_dir }}/clients/{{ dyndns_item }}/dynamic_dns_client.sh
+    owner: >-
+      {{ wg_configs[dyndns_item]['owner'] | default(mailserver_admin_user) }}
+    group: >-
+      {{ wg_configs[dyndns_item]['owner'] | default(mailserver_admin_user) }}
+    mode: u=rwX
+    backup: true
+  loop: "{{ ['dyndns'] + (wg_configs.keys() | list) }}"
+  loop_control:
+    loop_var: dyndns_item
+- name: Generate user-specific Python DynDNS clients
+  tags:
+    - dyndns
+    - poweradmin
+    - users
+  when: dyndns_item != "server"
+  vars:
+    dyndns_owner: "{{ wg_configs[dyndns_item]['owner'] | default('') }}"
+  ansible.builtin.copy:
+    content: >-
+      {{ dyndns_client_upstream.content | b64decode | dyndns_client(
+      login=(dyndns_owner or 'dyndns'),
+      password=(users | selectattr('name', 'equalto', (dyndns_owner or
+      mailserver_admin_user)) | map(attribute='password') | first),
+      url='https://dyndns.' ~ mailserver_domain,
+      lookup_url='https://clientip.' ~ mailserver_domain,
+      hostname=((dyndns_item ~ '.' ~ dyndns_owner ~ '.dyndns.' ~
+      mailserver_domain) if dyndns_owner else none),
+      generic_suffix=(none if dyndns_owner else '.dyndns.' ~
+      mailserver_domain)) }}
+    dest: >-
+      {{ wireguard.config_dir }}/clients/{{ dyndns_item }}/dynamic_dns_client.py
+    owner: >-
+      {{ wg_configs[dyndns_item]['owner'] | default(mailserver_admin_user) }}
+    group: >-
+      {{ wg_configs[dyndns_item]['owner'] | default(mailserver_admin_user) }}
+    mode: u=rwX
+    backup: true
+  no_log: true
+  loop: "{{ ['dyndns'] + (wg_configs.keys() | list) }}"
+  loop_control:
+    loop_var: dyndns_item

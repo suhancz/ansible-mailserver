@@ -1,0 +1,46 @@
+{# The user web sites: <label>.<domain> serves ~/public_html of the user that
+   owns the label (files/httpd/userhost_map.py, tasks/httpd/userhosts.yml). The
+   file is loaded after every other vhost (see the file name in the task): its
+   wildcard aliases would shadow the exact names that load later. A name that
+   is no user site gets the answer of the catch-all vhost (wildcard-le-ssl). #}
+<IfModule mod_ssl.c>
+SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
+<VirtualHost *:443>
+  ServerName userhosts.{{ mailserver_domain }}
+  ServerAlias {{ (['*.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', '*.') | list)) | join(' ') }}
+
+  ErrorLog /var/log/httpd/userhosts_error.log
+  CustomLog /var/log/httpd/userhosts_access.log combined
+
+  RewriteEngine on
+  RewriteMap userhost "prg:/usr/local/libexec/userhost_map.py"
+  # One label in front of one of the domains of the role; the helper says
+  # whether a user owns the label and gives the public_html directory
+  RewriteCond %{HTTP_HOST} ^([a-z0-9-]+)\.({{ ([mailserver_domain] + custom_domains) | map('lower') | map('regex_escape') | join('|') }})(?::[0-9]+)?$ [NC]
+  RewriteCond ${userhost:%1@%2} ^(/.+)$
+  RewriteRule ^/(.*)$ %1/$1 [END]
+  RewriteRule ^ https://youtu.be/LLFhKaqnWwk [END,NE,R=permanent]
+
+  # The rewrite points at a file system path, so only this is allowed there
+  <Directory "/home/*/public_html">
+    Options Indexes SymLinksIfOwnerMatch
+    AllowOverride None
+    Require all granted
+    DirectoryIndex index.html index.htm
+  </Directory>
+  # Nothing that starts with a dot, except .well-known: the VPN files of the
+  # user are in public_html/.vpn (private keys)
+  <DirectoryMatch "^/home/[^/]+/public_html/(.*/)?\.(?!well-known)">
+    Require all denied
+  </DirectoryMatch>
+  <FilesMatch "^\.(?!well-known)">
+    Require all denied
+  </FilesMatch>
+
+SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
+SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
+Include /etc/letsencrypt/options-ssl-apache.conf
+Header always set Strict-Transport-Security "max-age=31536000"
+SSLUseStapling on
+</VirtualHost>
+</IfModule>

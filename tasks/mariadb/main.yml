@@ -1,0 +1,202 @@
+---
+# The Python driver of the MySQL modules (PyMySQL) is in
+# files/python/requirements-system.txt, installed by tasks/os/python.yml.
+- name: Enable UNIX socket authentication
+  community.general.ini_file:
+    path: /etc/my.cnf.d/mariadb-server.cnf
+    section: mariadb
+    option: plugin_load_add
+    value: auth_socket
+    mode: u=rw,go=r
+    backup: true
+  register: mariadb_socket_plugin
+  tags:
+    - kolab
+# MariaDB is started, and restarted only when its configuration changed (it was
+# restarted on every run before)
+- name: Make sure MariaDB is running
+  ansible.builtin.systemd_service:
+    name: mariadb
+    daemon_reload: yes
+    enabled: yes
+    state: started
+  tags:
+    - kolab
+- name: Restart MariaDB after a change of its configuration
+  when: mariadb_socket_plugin.changed
+  ansible.builtin.systemd_service:
+    name: mariadb
+    state: restarted
+  tags:
+    - kolab
+- name: Set MariaDB root password
+  vars:
+    # The variables reset and forgotten_mariadb_root_password are optional;
+    # reset is a boolean in a variable file and the string "yes" on the command
+    # line, | bool takes both
+    mariadb_reset_requested: >-
+      {{ (reset | default(false) | bool) or
+      (forgotten_mariadb_root_password | default(false) | bool) }}
+  block:
+    - name: Set the MariaDB root password
+      ansible.mysql.mysql_user:
+        name: root
+        password: "{{ mysql_root_password }}"
+        host: localhost
+      no_log: yes
+  rescue:
+    - name: Make sure MySQL root password is right
+      block:
+        - name: Ensure the MariaDB root password
+          ansible.mysql.mysql_user:
+            name: root
+            password: "{{ mysql_root_password }}"
+            host: localhost
+            login_user: root
+            login_password: "{{ mysql_root_password }}"
+          no_log: yes
+      rescue:
+        - name: Stop MariaDB
+          when: mariadb_reset_requested | bool
+          ansible.builtin.systemd_service:
+            name: mariadb
+            daemon_reload: yes
+            enabled: yes
+            state: stopped
+        # A server in the background that no task waits for: an asynchronous
+        # command (poll 0) instead of a shell with an ampersand
+        - name: Start MariaDB in safe mode
+          when: mariadb_reset_requested | bool
+          ansible.builtin.command:
+            argv:
+              - mysqld_safe
+              - --skip-grant-tables
+              - --skip-networking
+          async: 3600
+          poll: 0
+          register: mariadb_safe_mode
+          changed_when: true
+        - name: Wait for the socket of MariaDB in safe mode
+          when: mariadb_reset_requested | bool
+          ansible.builtin.wait_for:
+            path: /var/lib/mysql/mysql.sock
+            timeout: 60
+        # The file holds the new root password: root only, no backup copy
+        - name: "Generate MariaDB root password reset SQL"
+          when: mariadb_reset_requested | bool
+          ansible.builtin.template:
+            src: mariadb/reset_mariadb_root_password.sql.j2
+            dest: >-
+              /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
+            mode: u=rw,go=
+            owner: root
+            group: root
+          no_log: yes
+        - name: Force-reset the MariaDB root password
+          when: mariadb_reset_requested | bool
+          ansible.mysql.mysql_db:
+            name: all
+            state: import
+            login_user: root
+            target: >-
+              /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
+          no_log: yes
+        - name: Remove the MariaDB root password reset SQL
+          when: mariadb_reset_requested | bool
+          ansible.builtin.file:
+            path: /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
+            state: absent
+        - name: Read MariaDB PID
+          when: mariadb_reset_requested | bool
+          ansible.builtin.slurp:
+            src: /var/run/mariadb/mariadb.pid
+          register: mariadb_pid
+        - name: Stop MariaDB
+          when: mariadb_reset_requested | bool
+          ansible.builtin.command: "kill {{ mariadb_pid.content | b64decode | trim }}"
+          register: kill_mariadb
+          changed_when: kill_mariadb.rc == 0
+        - name: Wait until MariaDB in safe mode is gone
+          when: mariadb_reset_requested | bool
+          ansible.builtin.wait_for:
+            path: /var/run/mariadb/mariadb.pid
+            state: absent
+            timeout: 60
+        - name: Make sure MariaDB is running
+          when: mariadb_reset_requested | bool
+          ansible.builtin.systemd_service:
+            name: mariadb
+            daemon_reload: yes
+            enabled: yes
+            state: restarted
+- name: Delete anonymous MySQL server user for ansible_fqdn
+  ansible.mysql.mysql_user:
+    name: ""
+    host: "{{ ansible_fqdn }}"
+    state: absent
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+- name: Delete anonymous MySQL server user for localhost
+  ansible.mysql.mysql_user:
+    name: ""
+    state: absent
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+- name: Secure the MySQL root user for IPV6 localhost (::1)
+  ansible.mysql.mysql_user:
+    name: root
+    password: "{{ mysql_root_password }}"
+    host: "::1"
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+- name: Secure the MySQL root user for IPV4 localhost (127.0.0.1)
+  ansible.mysql.mysql_user:
+    name: root
+    password: "{{ mysql_root_password }}"
+    host: 127.0.0.1
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+# This task looped over localhost, the fqdn and the custom domains, but it
+# never used the loop variable: it did the same thing for every item
+- name: Ensure the MySQL root password for localhost
+  ansible.mysql.mysql_user:
+    name: root
+    password: "{{ mysql_root_password }}"
+    host: localhost
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+# TODO: check this task. plugin_auth_string is the authentication string of a
+# plugin, the plugin itself is set with plugin, and "plugin: unix_socket" would
+# replace the password of root@localhost, which the task above sets again on
+# every run. It is left as it was until it is tested on a server.
+- name: Secure the MySQL root user for UNIX socket connections
+  ansible.mysql.mysql_user:
+    name: root
+    host: localhost
+    plugin_auth_string: unix_socket
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+  tags:
+    - kolab
+- name: Remove the MySQL test database
+  ansible.mysql.mysql_db:
+    name: test
+    state: absent
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes
+- name: Set up MariaBackup DB privileges
+  ansible.mysql.mysql_user:
+    name: mariabackup
+    password: "{{ mariabackup_password }}"
+    priv: "*.*:RELOAD,PROCESS,LOCK TABLES,REPLICATION CLIENT"
+    host: localhost
+    login_user: root
+    login_password: "{{ mysql_root_password }}"
+  no_log: yes

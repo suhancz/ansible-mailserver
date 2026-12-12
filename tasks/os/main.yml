@@ -1,0 +1,114 @@
+---
+# A read only check: it never changes the host. Other files read its stdout.
+- name: Check SELinux status
+  ansible.builtin.command: getenforce
+  changed_when: false
+  # A container image has no SELinux tools; the host decides there
+  failed_when: >-
+    getenforce.rc != 0 and not (mailserver_container | default(false) | bool)
+  register: getenforce
+  tags: always
+# yamllint disable-line rule:line-length
+- name: "Set hostname to {{ mailserver_hostname }}.{{ mailserver_domain }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.hostname:
+    name: "{{ mailserver_hostname }}.{{ mailserver_domain }}"
+  when: not (mailserver_container | default(false) | bool)
+- name: Check the host name of the container
+  ansible.builtin.assert:
+    that:
+      - >-
+        ansible_nodename == mailserver_hostname ~ '.' ~ mailserver_domain
+    fail_msg: >-
+      Start the container with the full host name {{ mailserver_hostname }}.{{
+      mailserver_domain }} (hostname in docker-compose.yml)
+  when: mailserver_container | default(false) | bool
+- name: Add hostnames to /etc/hosts
+  ansible.builtin.lineinfile:
+    path: /etc/hosts
+    regexp: "^{{ item }}"
+    line: >-
+      {{ item }} {{ mailserver_hostname }}.{{ mailserver_domain }} {{
+      mailserver_domain }} {{ custom_domains | join(" ") }}
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+    # /etc/hosts is a bind mount in a container and cannot be replaced
+    unsafe_writes: "{{ mailserver_container | default(false) | bool }}"
+  loop:
+    - 127.0.0.1 localhost.localdomain localhost
+    - ::1 localhost6.localdomain6 localhost6
+  tags: kolab
+
+- name: Enable IPv6
+  when: >-
+    ansible_default_ipv6.address is not defined and not
+    (mailserver_container | default(false) | bool)
+  block:
+    - name: Enable IPv6 via sysctl
+      ansible.posix.sysctl:
+        name: "{{ item }}"
+        value: 0
+        state: present
+        sysctl_set: true
+      loop:
+        - "net.ipv6.conf.all.disable_ipv6"
+        - "net.ipv6.conf.{{ ansible_default_ipv4.interface }}.disable_ipv6"
+      register: ipv6_enable
+    - name: Reboot to pick up changes
+      when: ipv6_enable.changed
+      ansible.builtin.reboot:
+        reboot_timeout: 600
+        msg: "Reboot initiated by Ansible to enable IPv6"
+    - name: Gather facts
+      ansible.builtin.setup:
+- name: Install the packages
+  ansible.builtin.import_tasks: os/packages.yml
+# The mail that the system sends to root goes to hostmaster+system@<domain>.
+# That address is an alias of the admin account (virtual_alias_maps, see
+# tasks/kolab/main.yml), so it ends up in the mailbox of the admin user, not in
+# the local mail spool. Jobs and services use their own extension instead of
+# +system (hostmaster+aide-check@, hostmaster+postfix@, ...).
+- name: Set up OS mail aliases
+  ansible.builtin.lineinfile:
+    path: /etc/aliases
+    regexp: "^root:"
+    line: "root: hostmaster+system@{{ mailserver_domain }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+- name: Enable nf_conntrack
+  community.general.modprobe:
+    name: nf_conntrack
+    state: present
+  when: not (mailserver_container | default(false) | bool)
+  tags: wireguard
+# The role has no cron jobs any more, all jobs are systemd timers that mail
+# their failure. The MAILTO of the old crontab of root must go (this needs the
+# crontab command of cronie).
+- name: Remove the cron mailto
+  ansible.builtin.cron:
+    backup: yes
+    env: yes
+    name: MAILTO
+    state: absent
+- name: Set up the failure notification of the systemd timers
+  ansible.builtin.import_tasks: systemd/failure_notification.yml
+- name: Add GO path to PATH
+  ansible.builtin.lineinfile:
+    path: /etc/profile.d/gopath.sh
+    line: "export PATH=$PATH:$(go env GOPATH)/bin"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    create: yes
+    backup: yes
+  tags: ssl
+- name: Configure AIDE
+  ansible.builtin.import_tasks: security/aide.yml
+  when: not (mailserver_container | default(false) | bool)
+  tags: aide

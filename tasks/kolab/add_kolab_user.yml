@@ -1,0 +1,166 @@
+---
+# yamllint disable-line rule:line-length
+# TODO: Users probably also need to be created via plain LDAP ldapsearch -x -LLL -H ldaps://{{ mailserver_domain }} -D "cn=Directory Manager" -w "{{ ldap_admin_password }}" -s sub '(alias={{ user.name ~ '@' ~ mailserver_domain }})'
+# The LDAP tasks below connect over LDAPS: they run from tasks/ldap/main.yml,
+# after the certificate is in the directory server and /etc/openldap/ldap.conf
+# names the CA file and the certificate check (ldap/tls_clients.yml).
+- name: Find the user by uid
+  no_log: true
+  community.general.ldap_search:
+    dn: >-
+      ou=people,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+    scope: onelevel
+    filter: >-
+      (uid={{ user.name | replace('\\', '\\5c') | replace('*', '\\2a') |
+      replace('(', '\\28') | replace(')', '\\29') }})
+    attrs:
+      - uid
+      - uidNumber
+      - gidNumber
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: "cn=Directory Manager"
+    bind_pw: "{{ ldap_admin_password }}"
+  register: kolab_user_entry
+- name: Reject ambiguous LDAP user matches
+  ansible.builtin.assert:
+    that:
+      - kolab_user_entry.results | length <= 1
+    fail_msg: "More than one LDAP entry has the configured uid."
+    quiet: true
+- name: Build the aliases of the user
+  ansible.builtin.include_tasks: build_ldap_aliases.yml
+- name: Set user attributes
+  ansible.builtin.set_fact:
+    ldap_user_attributes:
+      # yamllint disable-line rule:line-length
+      # dn: "uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+      sn: "{{ user.surname | default(default_surname) }}"
+      loginShell: /bin/bash
+      preferredLanguage: en_US
+      cn: >-
+        {{ user.firstname | default(user.name) }} {{ user.surname |
+        default(default_surname) }}
+      displayName: "{{ user.display_name | default(user.name) }}"
+      mail: >-
+        {{ user.primary_address | default(user.name ~ '@' ~ mailserver_domain) }}
+      alias: "{{ kolab_user_email_aliases }}"
+      uid: "{{ user.name }}"
+      # ldapPublicKey lets the user hold sshPublicKey (tasks/ldap/schema.yml)
+      objectClass:
+        - top
+        - kolabinetorgperson
+        - inetorgperson
+        - mailrecipient
+        - organizationalperson
+        - person
+        - posixaccount
+        - ldapPublicKey
+      givenName: "{{ user.firstname | default(user.name) }}"
+      homeDirectory: "/home/{{ user.name }}"
+- name: Set alternate email address
+  when: user.old_imap_mail.user is defined
+  ansible.builtin.set_fact:
+    ldap_user_attributes: >-
+      {{ ldap_user_attributes | combine({'mailAlternateAddress':
+      user.old_imap_mail.user}) }}
+- name: Provision a missing LDAP user from the local account
+  when: (kolab_user_entry.results | length) == 0
+  block:
+    - name: Read the local passwd entry without consulting SSSD
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ user.name }}"
+        service: files
+    # The command keeps the hash out of the host facts, which the getent
+    # module would fill
+    - name: Read the local password hash without consulting SSSD
+      ansible.builtin.command:
+        argv:
+          - getent
+          - -s
+          - files
+          - shadow
+          - "{{ user.name }}"
+      register: kolab_local_shadow
+      changed_when: false
+      check_mode: false
+      no_log: true
+    - name: Create new LDAP entry with the local POSIX identity
+      vars:
+        kolab_passwd_fields: "{{ ansible_facts.getent_passwd[user.name] }}"
+        kolab_shadow_hash: "{{ kolab_local_shadow.stdout.split(':')[1] }}"
+        kolab_create_attributes: >-
+          {{ {'uidNumber': kolab_passwd_fields[1],
+          'gidNumber': kolab_passwd_fields[2]} }}
+        kolab_create_password: >-
+          {{ {'userPassword': '{crypt}' ~ kolab_shadow_hash}
+          if kolab_shadow_hash and kolab_shadow_hash[0] not in ['!', '*']
+          else {} }}
+      community.general.ldap_entry:
+        dn: >-
+          uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
+          join(',dc=') }}
+        server_uri: "ldaps://{{ mailserver_domain }}/"
+        bind_dn: "cn=Directory Manager"
+        bind_pw: "{{ ldap_admin_password }}"
+        attributes: >-
+          {{ ldap_user_attributes |
+          combine(kolab_create_attributes, kolab_create_password) }}
+      no_log: true
+# An entry that Kolab created has no POSIX numbers, which the posixAccount
+# class requires. Only the missing numbers are added, from the local account,
+# so that numbers that exist are never changed.
+- name: Add the POSIX numbers that the LDAP entry lacks
+  when:
+    - (kolab_user_entry.results | length) > 0
+    - >-
+      kolab_user_entry.results[0].uidNumber is not defined or
+      kolab_user_entry.results[0].gidNumber is not defined
+  block:
+    - name: Read the local passwd entry for the POSIX numbers
+      ansible.builtin.getent:
+        database: passwd
+        key: "{{ user.name }}"
+        service: files
+    - name: Add the missing POSIX numbers to the LDAP entry
+      vars:
+        kolab_passwd_fields: "{{ ansible_facts.getent_passwd[user.name] }}"
+        kolab_missing_numbers: >-
+          {{ {'uidNumber': kolab_passwd_fields[1],
+          'gidNumber': kolab_passwd_fields[2]} | dict2items |
+          rejectattr('key', 'in', kolab_user_entry.results[0].keys() | list) |
+          items2dict }}
+      community.general.ldap_attrs:
+        dn: "{{ kolab_user_entry.results[0].dn }}"
+        server_uri: "ldaps://{{ mailserver_domain }}/"
+        bind_dn: "cn=Directory Manager"
+        bind_pw: "{{ ldap_admin_password }}"
+        attributes: "{{ kolab_missing_numbers }}"
+        state: present
+      no_log: true
+# Exact: a changed name replaces the value (state present would add a second
+# value to a single-valued attribute and fail), and an address that is not in
+# the list any more is removed. The object classes are only added, so that the
+# classes that Kolab itself put on the entry stay.
+- name: Update the attributes of the LDAP entry
+  when: (kolab_user_entry.results | length) > 0
+  community.general.ldap_attrs:
+    dn: "{{ kolab_user_entry.results[0].dn }}"
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: "cn=Directory Manager"
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes: >-
+      {{ ldap_user_attributes | dict2items |
+      rejectattr('key', 'in', ['objectClass', 'uid']) | items2dict }}
+    state: exact
+- name: Add the missing object classes to the LDAP entry
+  when: (kolab_user_entry.results | length) > 0
+  community.general.ldap_attrs:
+    dn: "{{ kolab_user_entry.results[0].dn }}"
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: "cn=Directory Manager"
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes:
+      objectClass: "{{ ldap_user_attributes.objectClass }}"
+    state: present

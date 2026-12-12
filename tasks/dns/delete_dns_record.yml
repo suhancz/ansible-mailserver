@@ -1,0 +1,15 @@
+---
+- name: Get the absolute name of the DNS record
+  ansible.builtin.include_tasks: dns/record_fqdn.yml
+# The names of the tasks are templates on purpose (noqa name[template]):
+# we need to be informative, even if we deviate from the standards.
+# yamllint disable-line rule:line-length
+- name: Quote and escape record content "{{ record.content }}" # noqa name[template]
+  ansible.builtin.set_fact:
+    record_content: '"{{ record.content }}"'
+# yamllint disable-line rule:line-length
+- name: Delete DNS record {{ record_fqdn }} {{ record.type }} # noqa name[template]
+  ansible.builtin.command: >-
+    pdnsutil delete-rrset {{ record.zone }} {{ record_fqdn }} {{ record.type }}
+  register: delete_rrset
+  changed_when: delete_rrset.rc == 0

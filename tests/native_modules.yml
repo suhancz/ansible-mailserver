@@ -1,0 +1,326 @@
+---
+# Static test: a task that has an Ansible module does not run a command. It
+# covers what ansible-lint does not: the rule command-instead-of-module knows
+# a fixed list of 20 commands (systemctl, rpm, sed, tar, ...), but not
+# hostnamectl, cat or dnf. The systemctl tasks need no check here: lint flags
+# them, and the tasks carry no noqa for that rule. The test reads four files of
+# the role and checks that
+# - tasks/os/packages.yml enables the PowerTools repository with the module
+#   community.general.dnf_config_manager and has no command of the
+#   config-manager left,
+# - tasks/dns/propagate_dkim_txt_records.yml reads the DKIM key with the
+#   slurp module, not with a command,
+# - tasks/os/main.yml sets the host name with the hostname module, not with
+#   hostnamectl,
+# - tasks/mariadb/main.yml reads the PID file with the slurp module, not with
+#   cat.
+# The other command tasks of these files have no module (see the comments
+# there and todo/ci.md). A second play checks the hardening of Apache in
+# tasks/httpd and templates/httpd: Apache gets no access to /etc/shadow, the
+# WebDAV and VPN vhosts log in through the PAM provider with the SSSD-only
+# service httpd-sssd (and no other vhost uses PAM or pwauth), and the BindFS
+# mounts are read-only and carry the SELinux context of content that Apache
+# may read. A third play checks the firewall, antivirus and MariaDB tasks: the
+# firewall tells ports from services by their form and does not restart
+# firewalld, freshclam runs only without a database, the MariaDB tasks start
+# the safe mode without a shell, keep the SQL files private and remove them.
+# A fourth play checks the LDAP login to MariaDB (tasks/mariadb/ldap_login.yml
+# and files/pam/mariadb): the PAM service has only pam_sss, the accounts are
+# for localhost and use the pam plugin, the tasks run in the right order and
+# after the web logins, and the README names the SELinux risk. Run it from the
+# root of the repository:
+#   ansible-playbook -i localhost, -c local tests/native_modules.yml
+- name: Check that the tasks use their modules
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    packages_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/os/packages.yml') }}
+    dkim_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/dns/propagate_dkim_txt_records.yml') }}
+    os_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/os/main.yml') }}
+    mariadb_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/main.yml') }}
+  tasks:
+    - name: Check the task of the PowerTools repository
+      ansible.builtin.assert:
+        that:
+          - "'community.general.dnf_config_manager' in packages_text"
+          - "'config-manager' not in packages_text"
+        quiet: true
+    - name: Check the read of the DKIM key
+      ansible.builtin.assert:
+        that:
+          - "'ansible.builtin.slurp' in dkim_text"
+          - "'ansible.builtin.command' not in dkim_text"
+        quiet: true
+    - name: Check the host name task
+      ansible.builtin.assert:
+        that:
+          - "'ansible.builtin.hostname' in os_text"
+          - "'hostnamectl' not in os_text"
+        quiet: true
+    - name: Check the read of the MariaDB PID file
+      ansible.builtin.assert:
+        that:
+          - "'ansible.builtin.slurp' in mariadb_text"
+          - "'cat /var/run' not in mariadb_text"
+        quiet: true
+
+- name: Check the hardening of Apache
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    httpd_main_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/httpd/main.yml') }}
+    httpd_webdav_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/httpd/webdav.yml') }}
+    pam_service_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/pam/httpd-sssd') }}
+    pam_vhosts:
+      - webdav-le-ssl
+      - vpn-le-ssl
+    httpd_templates:
+      - clientip-le-ssl
+      - clientip
+      - domain-le-ssl
+      - domain
+      - dyndns-le-ssl
+      - dyndns
+      - kolab-le-ssl
+      - kolab
+      - postfixadmin-le-ssl
+      - postfixadmin
+      - poweradmin-le-ssl
+      - poweradmin
+      - vpn-le-ssl
+      - vpn
+      - webdav-le-ssl
+      - webdav
+      - wildcard-le-ssl
+      - wildcard
+  tasks:
+    - name: Check that Apache has no access to the password file
+      ansible.builtin.assert:
+        that:
+          - "'mode: ug=r' not in httpd_webdav_text"
+          - "'path: /etc/shadow' in httpd_webdav_text"
+          - '''mode: "0000"'' in httpd_webdav_text'
+          - "'group: root' in httpd_webdav_text"
+          - "'ldap_search' in httpd_webdav_text"
+          - >-
+            httpd_webdav_text.index('Check that the LDAP login of the admin user works')
+            < httpd_webdav_text.index('Take back the read access of Apache to /etc/shadow')
+        quiet: true
+    - name: Check the PAM service of the web logins
+      ansible.builtin.assert:
+        that:
+          - "'pam_sss.so' in pam_service_text"
+          - "'pam_unix' not in pam_service_text"
+          - "'system-auth' not in pam_service_text"
+          - "'src: pam/httpd-sssd' in httpd_webdav_text"
+          - "'dest: /etc/pam.d/httpd-sssd' in httpd_webdav_text"
+          - "'src: httpd/55-authnz_pam.conf' in httpd_webdav_text"
+          - "'ansible.builtin.dnf' not in httpd_webdav_text"
+          - >-
+            'mod_authnz_pam' in
+            lookup('ansible.builtin.file', role_dir ~ '/files/dnf/webdav.txt')
+          - "'src: pam/httpd-auth' not in httpd_webdav_text"
+          - "'path: /etc/pam.d/httpd-auth' in httpd_webdav_text"
+        quiet: true
+    - name: Check that only the WebDAV and VPN vhosts use the PAM provider
+      vars:
+        vhost_text: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/templates/httpd/' ~
+          item ~ '.conf.j2') | lower }}
+      ansible.builtin.assert:
+        that:
+          - "(item in pam_vhosts) == ('authbasicprovider pam' in vhost_text)"
+          - "(item in pam_vhosts) == ('authpamservice httpd-sssd' in vhost_text)"
+          - "'addexternalauth' not in vhost_text"
+          - "'authexternal' not in vhost_text"
+          - "'authldapbindpassword' not in vhost_text or item == 'poweradmin-le-ssl'"
+        quiet: true
+      loop: "{{ httpd_templates }}"
+    - name: Check that the BindFS mounts are read-only with the SELinux context
+      ansible.builtin.assert:
+        that:
+          - "'ro,map=root/' in httpd_main_text"
+          - "'ro,map=root/apache' in httpd_webdav_text"
+          - "'httpd_bindfs_context' in httpd_main_text"
+          - "'httpd_bindfs_context' in httpd_webdav_text"
+          - "'context=system_u:object_r:httpd_sys_content_t:s0' in httpd_main_text"
+          - "'name: httpd_use_fusefs' not in httpd_main_text"
+          - "'        - httpd_mod_auth_pam' in httpd_main_text"
+          - "'Turn off the SELinux boolean' not in httpd_main_text"
+        quiet: true
+
+- name: Check the firewall, antivirus and MariaDB tasks
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    firewall_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/firewall.yml') }}
+    antivirus_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/antivirus.yml') }}
+    mariadb_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/main.yml') }}
+    schema_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/create_mariadb_schema.yml') }}
+    data_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/fill_mariadb_data.yml') }}
+    port_pattern: "^[0-9]+(-[0-9]+)?/(tcp|udp)$"
+    ports:
+      - { value: "51820/udp", port: true }
+      - { value: "6000-6010/tcp", port: true }
+      - { value: "http", port: false }
+      - { value: "smtp-submission", port: false }
+      - { value: "51820", port: false }
+      - { value: "25/icmp", port: false }
+  tasks:
+    - name: Check that the firewall tells ports from services by their form
+      ansible.builtin.assert:
+        that:
+          - "'rescue:' not in firewall_text"
+          - "'Restart firewalld' not in firewall_text"
+          - "firewall_text.count('ansible.posix.firewalld:') == 2"
+          - "'    service: ' in firewall_text"
+          - "'    port: ' in firewall_text"
+          - "firewall_text.count('immediate: yes') == 2"
+        quiet: true
+    - name: Check the pattern that the firewall uses for ports
+      ansible.builtin.assert:
+        that:
+          - "(item.value is match(port_pattern)) == item.port"
+          - "port_pattern in firewall_text"
+        quiet: true
+      loop: "{{ ports }}"
+      loop_control:
+        label: "{{ item.value }}"
+    - name: Check the antivirus tasks
+      ansible.builtin.assert:
+        that:
+          - "'getenforce.stdout | default' in antivirus_text"
+          - "'ansible.builtin.find' in antivirus_text"
+          - "'when: clamav_database.matched == 0' in antivirus_text"
+          - "'changed_when: sa_update.rc == 0' in antivirus_text"
+        quiet: true
+    - name: Check the safe mode and the reset file of MariaDB
+      ansible.builtin.assert:
+        that:
+          - "'ansible.builtin.shell' not in mariadb_text"
+          - "'async: 3600' in mariadb_text"
+          - "'poll: 0' in mariadb_text"
+          - "'ansible.builtin.wait_for' in mariadb_text"
+          - "'mode: u=rw,go=' in mariadb_text"
+          - "'backup: yes' not in mariadb_text[mariadb_text.index('Generate MariaDB root password reset SQL'):mariadb_text.index('Force-reset the MariaDB root password')]"
+          - "'state: absent' in mariadb_text[mariadb_text.index('Remove the MariaDB root password reset SQL'):mariadb_text.index('Read MariaDB PID')]"
+          - "'mariadb_socket_plugin.changed' in mariadb_text"
+        quiet: true
+    - name: Check that the SQL files are private and removed
+      ansible.builtin.assert:
+        that:
+          - "'/tmp/' not in schema_text"
+          - "'/tmp/' not in data_text"
+          - "'/opt/mailserver/sql' in schema_text"
+          - "'mode: u=rw,go=' in schema_text"
+          - "'mode: u=rw,go=' in data_text"
+          - "'backup: yes' not in data_text"
+          - "'state: absent' in data_text"
+        quiet: true
+
+- name: Check the LDAP login to MariaDB
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    ldap_login_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mariadb/ldap_login.yml') }}
+    pam_mariadb_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/pam/mariadb') }}
+    main_tasks_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/main.yml') }}
+    readme_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/README.md') }}
+  tasks:
+    - name: Check that the PAM service of MariaDB asks only SSSD
+      ansible.builtin.assert:
+        that:
+          - "'auth       required     pam_sss.so' in pam_mariadb_text"
+          - "'account    required     pam_sss.so' in pam_mariadb_text"
+          - "'pam_unix' not in pam_mariadb_text"
+          - "'system-auth' not in pam_mariadb_text"
+          - "'src: pam/mariadb' in ldap_login_text"
+          - "'dest: /etc/pam.d/mariadb' in ldap_login_text"
+        quiet: true
+    - name: Check the plugin and the accounts of the LDAP login
+      ansible.builtin.assert:
+        that:
+          - "'ansible.mysql.mysql_query' in ldap_login_text"
+          - "'INSTALL SONAME' in ldap_login_text"
+          - "'information_schema.PLUGINS' in ldap_login_text"
+          - "'plugin: pam' in ldap_login_text"
+          - "'plugin_auth_string: mariadb' in ldap_login_text"
+          - "'host: localhost' in ldap_login_text"
+          - '''host: "%"'' not in ldap_login_text'
+          - "'ansible.builtin.shell' not in ldap_login_text"
+          - "'fail_key: false' in ldap_login_text"
+          - "'is not none' in ldap_login_text"
+          - "'mariadb_ldap_users | default' in ldap_login_text"
+          - "'mariadb_ldap_login_users | length > 0' in ldap_login_text"
+          - "ldap_login_text.count('no_log: yes') >= 3"
+        quiet: true
+    - name: Check the order of the tasks of the LDAP login
+      ansible.builtin.assert:
+        that:
+          - >-
+            ldap_login_text.index('Check that the PAM plugin of MariaDB is installed')
+            < ldap_login_text.index('Load the PAM plugin')
+          - >-
+            ldap_login_text.index('Load the PAM plugin')
+            < ldap_login_text.index('Create the MariaDB accounts of the LDAP users')
+          - "'getenforce.stdout | default' in ldap_login_text"
+          - "'Warn about SELinux' in ldap_login_text"
+        quiet: true
+    - name: Check that the LDAP login runs after the web logins
+      ansible.builtin.assert:
+        that:
+          - "'mariadb/ldap_login.yml' in main_tasks_text"
+          - >-
+            main_tasks_text.index('httpd/webdav.yml')
+            < main_tasks_text.index('mariadb/ldap_login.yml')
+        quiet: true
+    - name: Check that the README names the variable and the SELinux risk
+      ansible.builtin.assert:
+        that:
+          - "'## MariaDB login with LDAP' in readme_text"
+          - "'mariadb_ldap_users' in readme_text"
+          - "'**SELinux risk.**' in readme_text"
+          - "'mysqld_t' in readme_text"
+          - "'The deployment does not fail because of it' in readme_text"
+          - "'httpd_pam_deny_users' not in readme_text"
+        quiet: true

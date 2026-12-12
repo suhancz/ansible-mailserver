@@ -1,0 +1,274 @@
+---
+# Behavior test of the idempotent tasks of tasks/mail/postfix.yml. It runs the
+# real tasks (pulled out of the file by tests/extract_tasks.py) against
+# fixtures: the settings of main.cf, the one place of mydestination, newaliases
+# (a fake tool) and the recursion in /var/vmail. It writes to /etc and /var, so
+# it runs only in the disposable container of the CI job (the first task checks
+# MAILSERVER_TEST_CONTAINER=1). Run it from the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/postfix_tasks.yml
+- name: Run the Postfix tasks against test data
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    extractor: "{{ playbook_dir }}/extract_tasks.py"
+    work_dir: /tmp/postfix-tasks
+    fake_dir: /tmp/postfix-tasks/bin
+    mailserver_hostname: mail
+    mailserver_domain: example.com
+    main_cf: /etc/postfix/main.cf
+    postfix_text: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mail/postfix.yml') }}"
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - name: Restart postfix
+      ansible.builtin.debug:
+        msg: Handler of the test
+  tasks:
+    - name: Refuse to run outside the test container
+      ansible.builtin.assert:
+        that:
+          - lookup('ansible.builtin.env', 'MAILSERVER_TEST_CONTAINER') == '1'
+        fail_msg: >-
+          This test writes to /etc and /var; run it only in the disposable
+          container of the CI job (MAILSERVER_TEST_CONTAINER=1)
+        quiet: true
+    - name: Create the directories of the test
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: u=rwx,go=rx
+      loop:
+        - "{{ work_dir }}"
+        - "{{ fake_dir }}"
+        - /etc/postfix
+    - name: Install the fake newaliases
+      ansible.builtin.copy:
+        dest: "{{ fake_dir }}/newaliases"
+        mode: u=rwx,og=rx
+        content: |
+          #!/bin/sh
+          echo run >> "$FAKE_DIR/newaliases.calls"
+          touch /etc/aliases.db
+    - name: Check that the file has no postconf command left
+      ansible.builtin.assert:
+        that:
+          - "'postconf' not in postfix_text"
+        quiet: true
+
+    - name: The settings of main.cf are written once and are idempotent
+      block:
+        - name: Write the main.cf of the test
+          ansible.builtin.copy:
+            dest: "{{ main_cf }}"
+            mode: u=rw,og=r
+            content: |
+              # myhostname = commented
+              myhostname = old
+              inet_interfaces = localhost
+              smtpd_tls_loglevel = 0
+              mydestination = old.example, $mydomain
+        - name: Run the settings task the first time
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/postfix.yml
+            fx_out: settings.yml
+            fx_specs:
+              - "Configure postfix::reg=cfg_run"
+        - name: Check the settings
+          vars:
+            lines: "{{ lookup('ansible.builtin.file', main_cf).splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - cfg_run is changed
+              - lines | select('match', '^inet_interfaces = all$') | list | length == 1
+              - lines | select('match', '^myhostname = ') | list == ['myhostname = mail.example.com']
+              - "'# myhostname = commented' in lines"
+              - lines | select('match', '^smtpd_tls_loglevel = ') | list == ['smtpd_tls_loglevel = 1']
+              - "'mydomain = example.com' in lines"
+              - "'myorigin = example.com' in lines"
+              - "'message_size_limit = 52428800' in lines"
+              - "'smtpd_tls_cert_file = /etc/letsencrypt/certificates/example.com.pem' in lines"
+              - "'mydestination = old.example, $mydomain' in lines"
+            quiet: true
+        - name: Run the settings task the second time
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/postfix.yml
+            fx_out: settings.yml
+            fx_specs:
+              - "Configure postfix::reg=cfg_run"
+        - name: Check that the second run changed nothing
+          ansible.builtin.assert:
+            that:
+              - cfg_run is not changed
+            quiet: true
+
+    - name: The mydestination setting has one line and is idempotent
+      block:
+        - name: Run the destination task the first time
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/postfix.yml
+            fx_out: destination.yml
+            fx_specs:
+              - "Clean postfix destination::reg=dest_run"
+        - name: Check the line
+          vars:
+            lines: "{{ lookup('ansible.builtin.file', main_cf).splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - dest_run is changed
+              - >-
+                lines | select('match', '^mydestination') | list ==
+                ['mydestination = $myhostname, localhost.$mydomain, localhost']
+            quiet: true
+        - name: Run the destination task the second time
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/postfix.yml
+            fx_out: destination.yml
+            fx_specs:
+              - "Clean postfix destination::reg=dest_run"
+        - name: Check that the second run changed nothing
+          ansible.builtin.assert:
+            that:
+              - dest_run is not changed
+            quiet: true
+
+    - name: The newaliases tool runs only when the database is missing or older
+      vars:
+        alias_specs:
+          - Look for the aliases file
+          - Look for the alias database
+          - Apply mail aliases
+      block:
+        - name: Remove the calls and the files of an earlier run
+          ansible.builtin.file:
+            path: "{{ item }}"
+            state: absent
+          loop:
+            - "{{ fake_dir }}/newaliases.calls"
+            - /etc/aliases
+            - /etc/aliases.db
+        - name: Run the tasks without an aliases file
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/postfix.yml
+            fx_out: aliases.yml
+            fx_specs: "{{ alias_specs }}"
+        - name: Write the aliases file
+          ansible.builtin.copy:
+            dest: /etc/aliases
+            content: "root: nobody\n"
+            mode: u=rw,og=r
+        - name: Make the aliases file old
+          ansible.builtin.file:
+            path: /etc/aliases
+            state: touch
+            mode: u=rw,og=r
+            modification_time: "202001010000.00"
+            access_time: preserve
+        - name: Run the tasks with a missing database
+          ansible.builtin.include_tasks: "{{ work_dir }}/aliases.yml"
+        - name: Run the tasks with a current database
+          ansible.builtin.include_tasks: "{{ work_dir }}/aliases.yml"
+        - name: Check that the first two runs gave one call
+          ansible.builtin.assert:
+            that:
+              - lookup('ansible.builtin.file', fake_dir ~ '/newaliases.calls').splitlines() | length == 1
+            quiet: true
+        - name: Make the aliases file newer than the database
+          ansible.builtin.file:
+            path: /etc/aliases
+            state: touch
+            mode: u=rw,og=r
+            modification_time: "203001010000.00"
+            access_time: preserve
+        - name: Run the tasks with an old database
+          ansible.builtin.include_tasks: "{{ work_dir }}/aliases.yml"
+        - name: Check that the old database gave a second call
+          ansible.builtin.assert:
+            that:
+              - lookup('ansible.builtin.file', fake_dir ~ '/newaliases.calls').splitlines() | length == 2
+            quiet: true
+
+    - name: /var/vmail is changed recursively only when needed
+      block:
+        - name: Remove the mail directory of an earlier run
+          ansible.builtin.file:
+            path: /var/vmail
+            state: absent
+        - name: Create the vmail group and user
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/mail/postfix.yml
+            fx_out: vmail_user.yml
+            fx_specs:
+              - Add vmail group
+              - Add vmail user
+        - name: Pull the mail directory tasks out of the file
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/mail/postfix.yml
+            fx_out: vmail_dir.yml
+            fx_specs:
+              - Look for the mail directory
+              - Create directory for virtuals
+        - name: Run the tasks when the directory is missing
+          ansible.builtin.include_tasks: "{{ work_dir }}/vmail_dir.yml"
+        - name: Look at the new directory
+          ansible.builtin.stat:
+            path: /var/vmail
+          register: vmail_new
+        - name: Check the new directory
+          ansible.builtin.assert:
+            that:
+              - vmail_new.stat.isdir
+              - vmail_new.stat.pw_name == 'vmail'
+              - vmail_new.stat.mode == '0755'
+            quiet: true
+        - name: Put a file of root into the mail directory
+          ansible.builtin.copy:
+            dest: /var/vmail/message
+            content: "mail\n"
+            owner: root
+            group: root
+            mode: u=rw,go=
+        - name: Run the tasks when vmail owns the directory
+          ansible.builtin.include_tasks: "{{ work_dir }}/vmail_dir.yml"
+        - name: Look at the file after the run
+          ansible.builtin.stat:
+            path: /var/vmail/message
+          register: message_kept
+        - name: Check that the file was not touched
+          ansible.builtin.assert:
+            that:
+              - message_kept.stat.pw_name == 'root'
+              - message_kept.stat.mode == '0600'
+            quiet: true
+        - name: Give the directory to root
+          ansible.builtin.file:
+            path: /var/vmail
+            state: directory
+            owner: root
+            group: root
+            mode: u=rwx,go=rx
+        - name: Run the tasks when vmail does not own the directory
+          ansible.builtin.include_tasks: "{{ work_dir }}/vmail_dir.yml"
+        - name: Look at the file and the directory after the run
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop:
+            - /var/vmail
+            - /var/vmail/message
+          register: vmail_fixed
+        - name: Check that the owner was changed recursively
+          ansible.builtin.assert:
+            that:
+              - vmail_fixed.results | map(attribute='stat.pw_name') | unique | list == ['vmail']
+            quiet: true

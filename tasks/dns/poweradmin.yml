@@ -1,0 +1,237 @@
+---
+# PowerAdmin 4 runs on PHP 8.3 (Remi, the packages php83-php-*, files/dnf/
+# php83.txt) beside the system PHP that Kolab needs. Apache hands the .php files
+# of the PowerAdmin vhost to the socket of php83-php-fpm
+# (templates/httpd/poweradmin-le-ssl.conf.j2). PowerAdmin has its own database
+# (poweradmin) and reads and changes the zones through the PowerDNS API
+# (dns.backend = api), so there is nothing to migrate: the PowerAdmin 3 tables
+# in powerdnsdb stay as they are, and the DNS data is not touched. A PowerAdmin
+# 3 installation (inc/config.inc.php and no config/settings.php) is detected
+# and its files, which this role made, are replaced; a fresh install has
+# nothing to replace. Users that were made by hand in PowerAdmin 3 are not
+# carried over. The version is the latest release, unless poweradmin_version
+# is set. The DynDNS endpoint does not depend on PowerAdmin
+# (tasks/dns/dyndns_endpoint.yml).
+- name: Configure PowerAdmin when public DNS is enabled
+  when: public_dns | bool
+  block:
+    - name: Install PHP 8.3 beside the system PHP
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.dnf:
+        name: >-
+          {{ lookup('ansible.builtin.file', 'dnf/php83.txt').splitlines() |
+          select('match', '[A-Za-z0-9]') | list }}
+        enablerepo: remi
+        state: latest # noqa package-latest I do prefer fresh stuff ;)
+      register: poweradmin_php_packages
+    - name: Start PHP-FPM 8.3
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.systemd_service:
+        name: php83-php-fpm
+        enabled: true
+        state: "{{ 'restarted' if poweradmin_php_packages.changed else 'started' }}"
+    - name: Look for a PowerAdmin 3 installation
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.stat:
+        path: /var/www/poweradmin/inc/config.inc.php
+      register: poweradmin_old_config
+    - name: Look for a PowerAdmin 4 installation
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.stat:
+        path: /var/www/poweradmin/config/settings.php
+      register: poweradmin_new_config
+    - name: Remove the files of the PowerAdmin 3 installation
+      when:
+        - poweradmin_old_config.stat.exists
+        - not poweradmin_new_config.stat.exists
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.file:
+        path: /var/www/poweradmin
+        state: absent
+    - name: Look up the latest PowerAdmin release
+      when:
+        - poweradmin_version is not defined
+        - not poweradmin_new_config.stat.exists
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.uri:
+        url: https://api.github.com/repos/poweradmin/poweradmin/releases/latest
+        return_content: true
+      register: poweradmin_latest
+      failed_when: false
+      check_mode: false
+    # 4.4.3 is the fallback when GitHub does not answer
+    - name: Choose the PowerAdmin version
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.set_fact:
+        poweradmin_version: >-
+          {{ poweradmin_version | default(((poweradmin_latest | default({})).json
+          | default({})).tag_name | default('v4.4.3') | regex_replace('^v', '')) }}
+    - name: Create the PowerAdmin directory
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.file:
+        path: /var/www/poweradmin
+        state: directory
+        owner: apache
+        group: apache
+        mode: u=rwX,go=rX
+    # The archive holds one directory (poweradmin-<version>), and the vendor
+    # directory with the PHP libraries is in it. Its content is unpacked
+    # straight into /var/www/poweradmin. The task is skipped when the defaults
+    # of PowerAdmin 4 are there, so the archive is not downloaded on every run.
+    - name: Unpack PowerAdmin
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.unarchive:
+        src: >-
+          https://github.com/poweradmin/poweradmin/archive/v{{ poweradmin_version
+          }}.tar.gz
+        dest: /var/www/poweradmin
+        remote_src: yes
+        extra_opts:
+          - --strip-components=1
+        creates: /var/www/poweradmin/config/settings.defaults.php
+    - name: Set up PowerAdmin permissions
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.file:
+        path: /var/www/poweradmin
+        state: directory
+        owner: apache
+        group: apache
+        recurse: yes
+    - name: Generate PowerAdmin session key
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.set_fact:
+        poweradmin_session_key: >-
+          {{ poweradmin_session_key | default(lookup('password',
+          '/tmp/ansible-mailserver-install.poweradmin_session_key
+          chars=ascii_lowercase,ascii_uppercase,digits,@,#,$,%,^,*,(,),_,-,!
+          length=46')) }}
+      no_log: yes
+    - name: Generate the password of the PowerAdmin database user
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.set_fact:
+        poweradmin_db_password: >-
+          {{ poweradmin_db_password | default(lookup('password',
+          '/tmp/ansible-mailserver-install.poweradmin_db_password
+          chars=ascii_lowercase,ascii_uppercase,digits length=40')) }}
+      no_log: yes
+    # The user of the PowerDNS database that earlier runs made; the DynDNS tasks
+    # use it to remove the users of the old DynDNS login
+    - name: "Add PowerAdmin user"
+      tags:
+        - dyndns
+        - poweradmin
+        - users
+      ansible.mysql.mysql_user:
+        name: "{{ mailserver_admin_user }}@{{ mailserver_domain }}"
+        password: >-
+          {{ users | selectattr('name', 'equalto', mailserver_admin_user) |
+          map(attribute='password') | first }}
+        priv: "powerdnsdb.*:SELECT,INSERT,UPDATE,DELETE"
+        host: localhost
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+      no_log: yes
+      notify: Warn on passwords
+    - name: Add the database user of PowerAdmin
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.mysql.mysql_user:
+        name: poweradmin
+        password: "{{ poweradmin_db_password }}"
+        priv: "poweradmin.*:SELECT,INSERT,UPDATE,DELETE"
+        host: localhost
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+      no_log: yes
+    - name: Check if the PowerAdmin database exists
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.mysql.mysql_db:
+        name: poweradmin
+        state: present
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+      no_log: yes
+      register: poweradmin_database
+    - name: Create the tables of PowerAdmin
+      when: poweradmin_database.changed
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.mysql.mysql_db:
+        name: poweradmin
+        state: import
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+        target: /var/www/poweradmin/sql/poweradmin-mysql-db-structure.sql
+      no_log: yes
+    # The login of the admin of PowerAdmin (the template with the id 1 is the
+    # Administrator template that the schema holds). The web interface is
+    # behind the LDAP login of Apache as well.
+    - name: Set the PowerAdmin admin user
+      tags:
+        - dyndns
+        - poweradmin
+        - users
+      ansible.mysql.mysql_query:
+        login_db: poweradmin
+        login_user: root
+        login_password: "{{ mysql_root_password }}"
+        query:
+          - >-
+            REPLACE INTO `users` (`id`, `username`, `password`, `fullname`,
+            `email`, `description`, `perm_templ`, `active`, `use_ldap`,
+            `auth_method`) VALUES (1, 'admin',
+            '{{ users | selectattr("name", "equalto", mailserver_admin_user) |
+            map(attribute="password") | first | password_hash("blowfish") |
+            replace("$2b$", "$2y$") }}', 'Administrator', 'hostmaster@{{
+            mailserver_domain }}', 'Administrator with full rights.', 1, 1, 0,
+            'sql')
+      changed_when: false
+      no_log: yes
+    # The config holds the database password, the API key and the session key,
+    # so it is not readable by others
+    - name: Render PowerAdmin config
+      tags:
+        - dyndns
+        - poweradmin
+      ansible.builtin.template:
+        src: poweradmin/settings.php.j2
+        dest: /var/www/poweradmin/config/settings.php
+        mode: u=rw,g=r,o=
+        owner: root
+        group: apache
+        backup: yes
+      no_log: yes
+    - name: Remove install directory
+      tags:
+        - poweradmin
+      ansible.builtin.file:
+        path: /var/www/poweradmin/install/
+        state: absent

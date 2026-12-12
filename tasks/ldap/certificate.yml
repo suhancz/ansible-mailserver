@@ -1,0 +1,38 @@
+---
+# The directory server serves its self-signed certificate until the Let's
+# Encrypt certificate of this server is in its NSS database. The renewal hook
+# (certificate-reload) puts every renewed certificate there; this file does it
+# for the certificate that exists when the LDAP tasks start (the instance did
+# not exist when tasks/security/ssl.yml issued it). It is the first import of
+# tasks/ldap/main.yml, so that every client of the directory server that the
+# role sets up or runs (the LDAP tools, SSSD, Postfix) meets the certificate
+# of Let's Encrypt. The script runs only when the certificate that the server
+# serves on port 636 is not the one on disk, so a second run changes nothing.
+# It stops and starts the instance, and reloads or restarts Apache, Postfix,
+# Cyrus IMAP and Kolab.
+- name: Look for the main certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.crt"
+  register: ldap_main_certificate_file
+- name: Read the main certificate
+  when: ldap_main_certificate_file.stat.exists
+  community.crypto.x509_certificate_info:
+    path: "{{ ldap_main_certificate_file.stat.path }}"
+  register: ldap_main_certificate_info
+- name: Read the certificate that the directory server serves
+  when: ldap_main_certificate_file.stat.exists
+  community.crypto.get_certificate:
+    host: 127.0.0.1
+    port: 636
+    server_name: "{{ mailserver_domain }}"
+  register: ldap_served_certificate
+  # A closed port or an error counts as a different certificate
+  failed_when: false
+- name: Put the main certificate into the directory server
+  when:
+    - ldap_main_certificate_file.stat.exists
+    - >-
+      (ldap_served_certificate.serial_number | default(-1))
+      != ldap_main_certificate_info.serial_number
+  ansible.builtin.command: /usr/local/sbin/certificate-reload
+  changed_when: true

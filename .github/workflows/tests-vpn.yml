@@ -1,0 +1,89 @@
+---
+name: VPN routing test (reusable)
+
+# Builds a server, two clients, an Internet host and the LAN of a client as
+# network namespaces on the runner, renders the WireGuard templates of the
+# role into them and checks with wg-quick that the clients reach the server
+# and each other, use the server as DNS, reach the Internet through the
+# server and keep their own local network (tests/vpn_routing.sh). The log is
+# masked by tests/mask_log.sh and published on the ci-results branch as
+# test-vpn-routing by tests-report.yml. Started by tests.yml; not blocking
+# yet. The output vpn is the outcome of the test step, because the result of
+# the job is always success (continue-on-error).
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    outputs:
+      vpn:
+        description: Outcome of the test step
+        value: ${{ jobs.vpn-routing.outputs.vpn }}
+
+permissions:
+  contents: read
+
+jobs:
+  vpn-routing:
+    name: VPN routing test (not blocking yet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      vpn: ${{ steps.vpn.outcome }}
+    # Not blocking yet: the test has not run yet. Before the merge of the
+    # pull request: remove continue-on-error (todo/ci.md)
+    continue-on-error: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Install the tools
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            wireguard-tools iproute2 iptables iputils-ping python3-venv
+          sudo modprobe wireguard || true
+          sudo modprobe iptable_nat || true
+          sudo modprobe ip6table_nat || true
+          python3 -m venv "${RUNNER_TEMP}/venv"
+          "${RUNNER_TEMP}/venv/bin/pip" install ansible-core
+          echo "${RUNNER_TEMP}/venv/bin" >> "${GITHUB_PATH}"
+      - name: Test the VPN routing
+        id: vpn
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -o pipefail
+          mkdir -p result
+          sudo env "PATH=${PATH}" bash tests/vpn_routing.sh 2>&1 |
+            tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: vpn-routing
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures ==='
+            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
+              tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-vpn-routing-result
+          path: result/test-vpn-routing.log
+          if-no-files-found: error

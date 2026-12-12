@@ -1,0 +1,12 @@
+---
+# One case of the test of tasks/ldap/tls_clients.yml (see
+# tests/ldap_sudo_ssh.yml): runs the real task file with the variables of the
+# caller and checks the two facts that it sets.
+- name: Run the task file of the LDAP clients
+  ansible.builtin.include_tasks: "{{ tls_file }}"
+- name: Check the CA file and the certificate check
+  ansible.builtin.assert:
+    that:
+      - "ldap_tls_ca_file | trim == expected_ca_file"
+      - "ldap_tls_reqcert | trim == expected_reqcert"
+    quiet: true

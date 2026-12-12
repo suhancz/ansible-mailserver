@@ -1,0 +1,424 @@
+---
+- name: Add vmail group
+  ansible.builtin.group:
+    name: vmail
+    system: yes
+    gid: 2000
+- name: Add vmail user
+  ansible.builtin.user:
+    name: vmail
+    group: vmail
+    create_home: no
+    system: yes
+    uid: 2000
+- name: Open firewall
+  ansible.builtin.include_tasks: security/firewall.yml
+  vars:
+    mailserver_firewall_port: "{{ item }}"
+  loop:
+    - smtp
+    - smtp-submission
+    - smtps
+- name: Create policyd-spf group
+  ansible.builtin.group:
+    name: policyd-spf
+    state: present
+- name: Create policyd-spf user
+  ansible.builtin.user:
+    name: policyd-spf
+    group: policyd-spf
+    create_home: no
+    shell: /bin/false
+# newaliases has no module; it runs only when the alias database is missing or
+# older than /etc/aliases
+- name: Look for the aliases file
+  ansible.builtin.stat:
+    path: /etc/aliases
+  register: aliases_file
+- name: Look for the alias database
+  ansible.builtin.stat:
+    path: /etc/aliases.db
+  register: aliases_database
+- name: Apply mail aliases
+  ansible.builtin.command: newaliases
+  when: >-
+    aliases_file.stat.exists and (not aliases_database.stat.exists or
+    aliases_file.stat.mtime > aliases_database.stat.mtime)
+  register: apply_new_aliases
+  changed_when: apply_new_aliases.rc == 0
+- name: Set up automatic restart of services
+  ansible.builtin.import_tasks: systemd/autorestart.yml
+  vars:
+    service: postfix
+# - name: Deploy Postfix master config
+#   ansible.builtin.copy:
+#     src: postfix/master.cf
+#     dest: /etc/postfix/master.cf
+#     mode: u=rw,og=r
+#     backup: yes
+#     owner: root
+#     group: root
+#   notify: Restart postfix
+# mydestination is set once, further down (Clean postfix destination), because
+# the domains of the server come from LDAP, not from mydestination.
+- name: Configure postfix
+  ansible.builtin.lineinfile:
+    regexp: "^{{ item.key }}\\s*="
+    path: /etc/postfix/main.cf
+    line: "{{ item.key }} = {{ item.value }}"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - key: "inet_interfaces"
+      value: "all"
+    - key: "myhostname"
+      value: "{{ mailserver_hostname }}.{{ mailserver_domain }}"
+    - key: "mydomain"
+      value: "{{ mailserver_domain }}"
+    - key: "myorigin"
+      value: "{{ mailserver_domain }}"
+    - key: "message_size_limit"
+      value: "52428800"
+    - key: "mailbox_size_limit"
+      value: "0"
+    - key: "smtpd_tls_cert_file"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+    - key: "smtpd_tls_key_file"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+    - key: "smtpd_tls_loglevel"
+      value: "1"
+    - key: "smtp_tls_loglevel"
+      value: "1"
+  notify: Restart postfix
+- name: Fill authorized submit user list
+  ansible.builtin.set_fact:
+    authorized_submit_users: "{{ authorized_submit_users + [item.name] }}"
+  loop: "{{ users }}"
+  no_log: yes
+  tags: always
+# Where Kolab and the role both set a security rule, the stricter one is
+# kept: the checks of both are combined. Kolab's policy services
+# (recipient_policy_incoming, sender_policy_incoming, submission_policy) stay
+# in the lists. The content_filter is the Kolab value (smtp-amavis), set here
+# explicitly so that it is always present, because the amavisfeed transport
+# of the old master.cf does not exist with Kolab. The Spamhaus checks stay
+# commented out, as they were before Kolab, although Kolab enables
+# reject_rbl_client zen.spamhaus.org by default.
+- name: Configure Postfix main.cf
+  tags:
+    - users
+  ansible.builtin.lineinfile:
+    regexp: "^{{ item.key }} = "
+    path: /etc/postfix/main.cf
+    line: "{{ item.key }} = {{ item.value }}"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - key: "smtpd_tls_mandatory_protocols"
+      value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1"
+    - key: "smtpd_tls_protocols"
+      value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1"
+    - key: "smtp_tls_mandatory_protocols"
+      value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1"
+    - key: "smtp_tls_protocols"
+      value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1"
+    # STARTTLS on port 25, AUTH only after it, and TLS for outgoing mail
+    # when the other server offers it (todo/tls.md). The submission and smtps
+    # listeners set their own security level in master.cf.
+    - key: smtpd_tls_security_level
+      value: "may"
+    - key: smtpd_tls_auth_only
+      value: "yes"
+    - key: smtp_tls_security_level
+      value: "may"
+    - key: "smtputf8_enable"
+      value: "no"
+    - key: "authorized_submit_users"
+      value: "{{ authorized_submit_users | join(',') }}"
+    - key: "recipient_delimiter"
+      value: "+"
+    - key: "propagate_unmatched_extensions"
+      value: ""
+    - key: policyd-spf_time_limit
+      value: 3600
+    # Mail goes to Amavis on port 10024 through the smtp-amavis transport of
+    # Kolab's master.cf, the same value Kolab ships.
+    - key: content_filter
+      value: "smtp-amavis:[127.0.0.1]:10024"
+    # Port 25. Checks of Kolab and of the role, both kept. The HELO checks
+    # of Kolab are in smtpd_helo_restrictions below.
+    - key: smtpd_recipient_restrictions
+      #   reject_rhsbl_helo dbl.spamhaus.org
+      #   reject_rhsbl_reverse_client dbl.spamhaus.org
+      #   reject_rhsbl_sender dbl.spamhaus.org
+      #   reject_rbl_client zen.spamhaus.org
+      value: >-
+        permit_mynetworks,
+        permit_sasl_authenticated,
+        reject_unauth_pipelining,
+        reject_non_fqdn_recipient,
+        reject_unknown_recipient_domain,
+        reject_unauth_destination,
+        check_policy_service unix:private/recipient_policy_incoming,
+        check_policy_service unix:private/policyd-spf,
+        check_policy_service unix:postgrey/socket,
+        check_client_access hash:/etc/postfix/rbl_override,
+        permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3],
+        permit_dnswl_client swl.spamhaus.org
+    # A failing milter defers the mail (the Postfix default) instead of
+    # letting it through unchecked.
+    - key: milter_default_action
+      value: tempfail
+    - key: milter_protocol
+      value: 6
+    - key: smtpd_milters
+      # yamllint disable-line rule:line-length
+      value: inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock
+    - key: non_smtpd_milters
+      value: "$smtpd_milters"
+    # Port 25. reject_sender_login_mismatch and the Kolab sender policy come
+    # before permit_sasl_authenticated, so they also apply to logged in
+    # clients.
+    - key: smtpd_sender_restrictions
+      value: >-
+        permit_mynetworks,
+        reject_sender_login_mismatch,
+        check_policy_service unix:private/sender_policy_incoming,
+        permit_sasl_authenticated,
+        reject_unknown_sender_domain,
+        reject_unknown_reverse_client_hostname,
+        reject_unknown_client_hostname
+    # Port 587. Kolab's list plus the unknown sender domain check of the
+    # role. The client hostname checks do not fit mobile clients.
+    - key: submission_sender_restrictions
+      value: >-
+        reject_non_fqdn_sender,
+        reject_unknown_sender_domain,
+        check_policy_service unix:private/submission_policy,
+        permit_sasl_authenticated,
+        reject
+    - key: smtpd_discard_ehlo_keywords
+      value: "''"
+    - key: smtpd_helo_required
+      value: "yes"
+    - key: smtpd_helo_restrictions
+      value: >-
+        permit_mynetworks
+        permit_sasl_authenticated
+        check_helo_access hash:/etc/postfix/helo_access
+        reject_invalid_helo_hostname
+        reject_non_fqdn_helo_hostname
+        reject_unknown_helo_hostname
+  notify: Restart postfix
+- name: Start SPF policy daemon with Postfix
+  ansible.builtin.blockinfile:
+    path: /etc/postfix/master.cf
+    marker: "# {mark} ANSIBLE MANAGED BLOCK SPF policy"
+    block: |
+      policyd-spf  unix  -       n       n       -       0       spawn
+        user=policyd-spf argv=/usr/libexec/postfix/policyd-spf
+    backup: yes
+  notify: Restart postfix
+# Kolab only ships the submission listener (587). This is the same listener
+# in TLS wrapper mode for port 465, which the firewall opens above. It uses
+# Kolab's submission policies, and the relay restriction is the one the
+# smtps listener of the old master.cf had.
+- name: Add the smtps listener (port 465) to master.cf
+  ansible.builtin.blockinfile:
+    path: /etc/postfix/master.cf
+    marker: "# {mark} ANSIBLE MANAGED BLOCK smtps listener"
+    block: |
+      smtps       inet  n       -       n       -       -       smtpd
+        -o syslog_name=postfix/smtps
+        -o smtpd_tls_wrappermode=yes
+        -o smtpd_tls_security_level=encrypt
+        -o smtpd_sasl_auth_enable=yes
+        -o smtpd_sasl_authenticated_header=yes
+        -o cleanup_service_name=cleanup_submission
+        -o smtpd_relay_restrictions=permit_sasl_authenticated,reject
+        -o smtpd_client_restrictions=permit_sasl_authenticated,reject
+        -o smtpd_sender_restrictions=$submission_sender_restrictions
+        -o smtpd_recipient_restrictions=$submission_recipient_restrictions
+        -o smtpd_data_restrictions=$submission_data_restrictions
+    backup: yes
+  notify: Restart postfix
+# postmap runs when a line of the text file changed or when the .db file is
+# missing: Postfix refuses to run when a hash table of the restrictions is
+# not there, also when the text file is right (a restored /etc/postfix).
+- name: Set up HELO access whitelist
+  when: helo_access is defined
+  block:
+    # The regexp is single quoted: in a double quoted YAML string \b is a
+    # backspace and the line would be added again on every run
+    - name: Create HELO access whitelist
+      ansible.builtin.lineinfile:
+        regexp: '^{{ item.key | regex_escape }}\s'
+        line: "{{ item.key }}    {{ item.value }}"
+        path: /etc/postfix/helo_access
+        mode: u=rw,og=r
+        owner: root
+        group: root
+        state: present
+        backup: yes
+        create: yes
+      loop: "{{ helo_access }}"
+      register: helo_access_lines
+      notify: Restart postfix
+    - name: Look for the HELO access database
+      ansible.builtin.stat:
+        path: /etc/postfix/helo_access.db
+      register: helo_access_database
+    - name: Generate HELO access database
+      ansible.builtin.command: postmap /etc/postfix/helo_access
+      when: helo_access_lines is changed or not helo_access_database.stat.exists
+      register: generate_helo_access
+      changed_when: generate_helo_access.rc == 0
+# Postfix refuses to run when a hash table of the restrictions is missing.
+- name: Set up an empty HELO access whitelist
+  when: helo_access is not defined
+  block:
+    - name: Create the empty HELO access file
+      ansible.builtin.copy:
+        content: ""
+        dest: /etc/postfix/helo_access
+        mode: u=rw,og=r
+        owner: root
+        group: root
+        force: false
+    - name: Generate the empty HELO access database
+      ansible.builtin.command: postmap /etc/postfix/helo_access
+      args:
+        creates: /etc/postfix/helo_access.db
+- name: Set up RBL whitelist
+  when: rbl_override is defined
+  block:
+    - name: Create RBL whitelist
+      ansible.builtin.lineinfile:
+        regexp: '^{{ item.key | regex_escape }}\s'
+        line: "{{ item.key }}    {{ item.value }}"
+        path: /etc/postfix/rbl_override
+        mode: u=rw,og=r
+        owner: root
+        group: root
+        state: present
+        backup: yes
+        create: yes
+      loop: "{{ rbl_override }}"
+      register: rbl_override_lines
+      notify: Restart postfix
+    - name: Look for the RBL database
+      ansible.builtin.stat:
+        path: /etc/postfix/rbl_override.db
+      register: rbl_override_database
+    - name: Generate RBL database
+      ansible.builtin.command: postmap /etc/postfix/rbl_override
+      when: rbl_override_lines is changed or not rbl_override_database.stat.exists
+      register: generate_rbl_override
+      changed_when: generate_rbl_override.rc == 0
+- name: Set up an empty RBL whitelist
+  when: rbl_override is not defined
+  block:
+    - name: Create the empty RBL whitelist file
+      ansible.builtin.copy:
+        content: ""
+        dest: /etc/postfix/rbl_override
+        mode: u=rw,og=r
+        owner: root
+        group: root
+        force: false
+    - name: Generate the empty RBL database
+      ansible.builtin.command: postmap /etc/postfix/rbl_override
+      args:
+        creates: /etc/postfix/rbl_override.db
+- name: Set Postgrey whitelist
+  ansible.builtin.lineinfile:
+    line: "{{ item }}"
+    path: /etc/postfix/postgrey_whitelist_clients
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+    create: yes
+  loop: >-
+    {{ (postgrey_whitelist_clients + undeliverable_exceptions | default([])) |
+    unique }}
+  notify: Restart postgrey
+- name: Set POSTGREY_DELAY to 1
+  ansible.builtin.lineinfile:
+    regex: "^POSTGREY_DELAY="
+    line: 'POSTGREY_DELAY="--delay=1"'
+    path: /etc/sysconfig/postgrey
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: yes
+  notify: Restart postgrey
+# The domains of the server are virtual (LDAP), so mydestination holds only
+# the host names
+- name: Clean postfix destination
+  ansible.builtin.lineinfile:
+    regexp: "^mydestination\\s*="
+    path: /etc/postfix/main.cf
+    line: "mydestination = $myhostname, localhost.$mydomain, localhost"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  notify: Restart postfix
+# The whole mail store is changed recursively only when the directory is new or
+# not owned by vmail, not on every run
+- name: Look for the mail directory
+  ansible.builtin.stat:
+    path: /var/vmail/
+  register: vmail_directory
+- name: Create directory for virtuals
+  ansible.builtin.file:
+    path: /var/vmail/
+    state: directory
+    mode: u=rwX,og=rX
+    owner: vmail
+    group: vmail
+    setype: mail_spool_t
+    recurse: >-
+      {{ not vmail_directory.stat.exists or
+      vmail_directory.stat.pw_name | default('') != 'vmail' }}
+# The report ran from the crontab of root before; the entry must go, or the
+# report would be mailed twice (this needs the crontab command of cronie)
+- name: Remove the daily Postfix log report from the crontab
+  ansible.builtin.cron:
+    name: "Generate daily Postfix log report"
+    backup: yes
+    state: absent
+- name: Install the script of the daily Postfix log report
+  ansible.builtin.copy:
+    src: postfix/postfix-daily-report.sh
+    dest: /usr/local/sbin/postfix-daily-report
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+- name: Install the service of the daily Postfix log report
+  ansible.builtin.template:
+    src: systemd/postfix-daily-report.service.j2
+    dest: /etc/systemd/system/postfix-daily-report.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the timer of the daily Postfix log report
+  ansible.builtin.copy:
+    src: systemd/postfix-daily-report.timer
+    dest: /etc/systemd/system/postfix-daily-report.timer
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Enable the timer of the daily Postfix log report
+  ansible.builtin.systemd_service:
+    name: postfix-daily-report.timer
+    daemon_reload: yes
+    enabled: yes
+    state: started
