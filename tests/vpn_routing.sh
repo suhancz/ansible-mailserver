@@ -207,8 +207,25 @@ EOF
 	chmod 600 "${work}"/*-run/wg0.conf
 }
 
+# Shows who opens the config of the server and with which rights; the CI log
+# of a failed wg-quick start said Permission denied without a cause
+diagnose_access() {
+	local label="$1"
+	shift
+	echo "===== access to the config of the server as ${label} ====="
+	"$@" id
+	"$@" grep '^Cap' /proc/self/status
+	"$@" cat /proc/self/attr/current || true
+	"$@" head -c 0 "${work}/srv-run/wg0.conf" && echo "can open the config"
+}
+
 diagnose() {
 	local ns
+	echo "===== permissions of the work directory and the configs ====="
+	namei -l "${work}/srv-run/wg0.conf"
+	ls -l "${work}"/*-run/wg0.conf
+	diagnose_access "root of the runner"
+	diagnose_access "root in ${srv}" nsx "${srv}"
 	for ns in "${srv}" "${ca}" "${cb}"; do
 		echo "===== ${ns}: addresses, routes, rules, wg ====="
 		nsx "${ns}" ip -br addr
