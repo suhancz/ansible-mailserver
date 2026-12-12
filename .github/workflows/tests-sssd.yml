@@ -44,7 +44,7 @@ jobs:
           docker run -d --name testhost --privileged --cgroupns=host \
             -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
             -v "$PWD:/roles/ansible_mailserver:ro" almalinux:8-init
-          for attempt in $(seq 1 30); do
+          for _ in $(seq 1 30); do
             state="$(docker exec testhost systemctl is-system-running \
               2>/dev/null || true)"
             case "${state}" in

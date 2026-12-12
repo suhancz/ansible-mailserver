@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-client_ip4="$(/usr/bin/curl -L -4 https://clientip.{{ mailserver_domain }})"
-client_ip6="$(/usr/bin/curl -L -6 https://clientip.{{ mailserver_domain }})"
+client_ip4="$(/usr/bin/curl -L -4 "https://clientip.{{ mailserver_domain }}")"
+client_ip6="$(/usr/bin/curl -L -6 "https://clientip.{{ mailserver_domain }}")"
 username="{{ wg_configs[dyndns_item]['owner'] | default('dyndns') }}"
 password="{{ users | selectattr('name', 'equalto', (wg_configs[dyndns_item]['owner'] | default(users | selectattr('name', 'equalto', mailserver_admin_user) | map(attribute='name') | first))) | map(attribute='password') | first }}"
-{% if wg_configs[dyndns_item]['owner'] is defined %}
-target_hostname={{ (dyndns_item ~ '.' ~ wg_configs[dyndns_item]['owner']) | quote }}
-{% else %}
+#{% if wg_configs[dyndns_item]['owner'] is defined %}
+#{% set owner_hostname = dyndns_item ~ '.' ~ wg_configs[dyndns_item]['owner'] %}
+# shellcheck disable=SC1083
+target_hostname={{ owner_hostname | quote }}
+#{% else %}
 mixed_hostname="$(/bin/hostname -s)"
 target_hostname="${mixed_hostname,,}"
-{% endif %}
-/usr/bin/curl -L -u ${username}:${password} "https://dyndns.{{ mailserver_domain }}/?hostname=${target_hostname}.dyndns.{{ mailserver_domain }}&verbose=true&myip=${client_ip4}"
-/usr/bin/curl -L -u ${username}:${password} "https://dyndns.{{ mailserver_domain }}/?hostname=${target_hostname}.dyndns.{{ mailserver_domain }}&verbose=true&myip=${client_ip6}"
+#{% endif %}
+/usr/bin/curl -L -u "${username}:${password}" "https://dyndns.{{ mailserver_domain }}/?hostname=${target_hostname}.dyndns.{{ mailserver_domain }}&verbose=true&myip=${client_ip4}"
+/usr/bin/curl -L -u "${username}:${password}" "https://dyndns.{{ mailserver_domain }}/?hostname=${target_hostname}.dyndns.{{ mailserver_domain }}&verbose=true&myip=${client_ip6}"

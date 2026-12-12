@@ -9,7 +9,7 @@ FILTER = (
     pathlib.Path(__file__).resolve().parents[1] / "filter_plugins" / "dyndns_client.py"
 )
 
-UPSTREAM = '''#!/usr/bin/env python3
+UPSTREAM = """#!/usr/bin/env python3
 
 import socket
 
@@ -24,7 +24,7 @@ DEFAULTS = {
 url = DEFAULTS["url"]
 ip_lookup_url = url + "/addons/clientip.php"
 verbose = 1
-'''
+"""
 
 KWARGS = {
     "login": "bob",
@@ -78,7 +78,7 @@ class DyndnsClientTest(unittest.TestCase):
         """Only the DEFAULTS block and the lookup line differ."""
         text = self.module.dyndns_client(UPSTREAM, hostname="a.b.c", **KWARGS)
         self.assertTrue(text.startswith("#!/usr/bin/env python3\n\nimport socket\n"))
-        self.assertIn("\nurl = DEFAULTS[\"url\"]\nip_lookup_url = ", text)
+        self.assertIn('\nurl = DEFAULTS["url"]\nip_lookup_url = ', text)
         self.assertTrue(text.endswith("\nverbose = 1\n"))
 
     def test_the_generic_client_names_the_machine(self):
@@ -92,7 +92,7 @@ class DyndnsClientTest(unittest.TestCase):
 
     def test_special_characters_survive(self):
         """Quotes, backslashes, group references and umlauts are kept."""
-        password = 'a"b\\c\\1\\g<0>\'dä\n$e{{f}}'
+        password = "a\"b\\c\\1\\g<0>'dä\n$e{{f}}"
         kwargs = dict(KWARGS, password=password)
         text = self.module.dyndns_client(UPSTREAM, hostname="a.b.c", **kwargs)
         self.assertEqual(password, run(text)["DEFAULTS"]["password"])
