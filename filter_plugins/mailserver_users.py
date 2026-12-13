@@ -39,19 +39,6 @@ def mailserver_effective_users(users, converted):
     ]
 
 
-def mailserver_duplicates(values):
-    """Return the values that occur more than once, each once, in order."""
-    seen = set()
-    duplicates = []
-    for value in values:
-        if value in seen:
-            if value not in duplicates:
-                duplicates.append(value)
-        else:
-            seen.add(value)
-    return duplicates
-
-
 class FilterModule:  # pylint: disable=too-few-public-methods
     """Ansible filter plugin."""
 
@@ -60,5 +47,4 @@ class FilterModule:  # pylint: disable=too-few-public-methods
         return {
             "mailserver_raw_usernames": mailserver_raw_usernames,
             "mailserver_effective_users": mailserver_effective_users,
-            "mailserver_duplicates": mailserver_duplicates,
         }

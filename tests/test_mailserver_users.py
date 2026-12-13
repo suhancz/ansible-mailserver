@@ -83,31 +83,14 @@ class EffectiveUserTest(unittest.TestCase):
             self.module.mailserver_effective_users([{"firstname": "Al"}], [])
 
 
-class DuplicateTest(unittest.TestCase):
-    """Tests of the duplicates."""
-
-    def setUp(self):
-        """Load the filter."""
-        self.module = load_filter()
-
-    def test_duplicates_once_each_in_order(self):
-        """A value that occurs three times is listed once."""
-        values = ["a", "b", "c", "b", "a", "b"]
-        self.assertEqual(["b", "a"], self.module.mailserver_duplicates(values))
-
-    def test_no_duplicates(self):
-        """Different values give an empty list."""
-        self.assertEqual([], self.module.mailserver_duplicates(["a", "b"]))
+class PluginTest(unittest.TestCase):
+    """Tests of the plugin itself."""
 
     def test_the_plugin_names_its_filters(self):
-        """The three filters are registered."""
+        """The two filters are registered."""
         self.assertEqual(
-            [
-                "mailserver_duplicates",
-                "mailserver_effective_users",
-                "mailserver_raw_usernames",
-            ],
-            sorted(self.module.FilterModule().filters()),
+            ["mailserver_effective_users", "mailserver_raw_usernames"],
+            sorted(load_filter().FilterModule().filters()),
         )
 
 

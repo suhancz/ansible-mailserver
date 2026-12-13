@@ -5,16 +5,15 @@
 - name: Check that no VPN client name is used twice
   ansible.builtin.assert:
     that:
-      - wg_client_names | length == wg_client_names | unique | length
+      - wg_duplicate_client_names | length == 0
     fail_msg: >-
-      A VPN client name is used more than once: {{ wg_duplicate_client_names }}
+      A VPN client name is used more than once:
+      {{ wg_duplicate_client_names | join(' ') }}
     quiet: true
   vars:
-    wg_client_names: "{{ wg_clients | default([]) | map(attribute='name') | list }}"
     wg_duplicate_client_names: >-
-      {% for name in wg_client_names | unique if
-      (wg_client_names | select('equalto', name) | list | length) > 1
-      %}{{ name }} {% endfor %}
+      {{ wg_clients | default([]) | map(attribute='name') |
+      mailserver_duplicates }}
 # Every address of the server and of the clients must be used once, whether a
 # client address was generated or set by the user.
 - name: Check that no VPN address is used twice

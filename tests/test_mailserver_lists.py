@@ -62,6 +62,62 @@ class UserhostDomainsTest(unittest.TestCase):
         )
 
 
+class DuplicateTest(unittest.TestCase):
+    """Tests of the duplicates."""
+
+    def setUp(self):
+        """Load the filter."""
+        self.module = load_filter()
+
+    def test_duplicates_once_each_in_order(self):
+        """A value that occurs three times is listed once."""
+        values = ["a", "b", "c", "b", "a", "b"]
+        self.assertEqual(["b", "a"], self.module.mailserver_duplicates(values))
+
+    def test_no_duplicates(self):
+        """Different values give an empty list."""
+        self.assertEqual([], self.module.mailserver_duplicates(["a", "b"]))
+
+
+class VpnClientsTest(unittest.TestCase):
+    """Tests of the VPN clients of the users."""
+
+    def setUp(self):
+        """Load the filter."""
+        self.module = load_filter()
+
+    def test_a_user_without_a_vpn_list_is_one_client(self):
+        """The client is named after the user, who is the owner."""
+        self.assertEqual(
+            [{"name": "alice", "owner": "alice"}],
+            self.module.mailserver_vpn_clients([{"name": "alice"}]),
+        )
+
+    def test_a_vpn_list_gives_one_client_for_each_entry(self):
+        """The entries are the clients, the user owns them, the order stays."""
+        users = [
+            {"name": "alice"},
+            {
+                "name": "bob",
+                "vpn": [{"name": "phone"}, {"name": "laptop", "cidr": "x"}],
+            },
+        ]
+        self.assertEqual(
+            [
+                {"name": "alice", "owner": "alice"},
+                {"name": "phone", "owner": "bob"},
+                {"name": "laptop", "owner": "bob"},
+            ],
+            self.module.mailserver_vpn_clients(users),
+        )
+
+    def test_an_empty_vpn_list_gives_no_client(self):
+        """A user who sets an empty list has no client at all."""
+        self.assertEqual(
+            [], self.module.mailserver_vpn_clients([{"name": "bob", "vpn": []}])
+        )
+
+
 class InstalledFromTest(unittest.TestCase):
     """Tests of the packages with a matching release."""
 
@@ -98,9 +154,14 @@ class InstalledFromTest(unittest.TestCase):
         )
 
     def test_the_plugin_names_its_filters(self):
-        """The two filters are registered."""
+        """The four filters are registered."""
         self.assertEqual(
-            ["mailserver_installed_from", "mailserver_userhost_domains"],
+            [
+                "mailserver_duplicates",
+                "mailserver_installed_from",
+                "mailserver_userhost_domains",
+                "mailserver_vpn_clients",
+            ],
             sorted(self.module.FilterModule().filters()),
         )
 

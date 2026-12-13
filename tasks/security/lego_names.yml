@@ -24,36 +24,30 @@
 - name: Define the domains of the certificates
   ansible.builtin.set_fact:
     lego_cert_domains: "{{ [mailserver_domain] + custom_domains }}"
-    lego_vpn_clients: []
-    lego_all_client_names: []
-    lego_client_owners: {}
 - name: Collect the VPN clients of every user
   ansible.builtin.set_fact:
-    lego_vpn_clients: >-
-      {{ (lego_vpn_clients + (lego_user.vpn | default([{'name':
-      lego_user.name}]) | map(attribute='name') | list)) | unique | list }}
+    lego_client_list: "{{ users | mailserver_vpn_clients }}"
+- name: Name the VPN clients and their owners
+  ansible.builtin.set_fact:
     lego_all_client_names: >-
-      {{ lego_all_client_names + (lego_user.vpn | default([{'name':
-      lego_user.name}]) | map(attribute='name') | list) }}
+      {{ lego_client_list | map(attribute='name') | list }}
+    lego_vpn_clients: >-
+      {{ lego_client_list | map(attribute='name') | unique | list }}
     lego_client_owners: >-
-      {{ lego_client_owners | combine(dict(lego_user.vpn | default([{'name':
-      lego_user.name}]) | map(attribute='name') | product([lego_user.name]))) }}
-  loop: "{{ users }}"
-  loop_control:
-    loop_var: lego_user
-# The list above has no repeats, so the check needs lego_all_client_names. The
+      {{ dict(lego_client_list | map(attribute='name') |
+      zip(lego_client_list | map(attribute='owner'))) }}
+# lego_vpn_clients has no repeats, so the check needs lego_all_client_names. The
 # message names the clients only: the users carry their passwords.
 - name: Check that no VPN client name is used twice
   vars:
     lego_duplicate_client_names: >-
-      {% for name in lego_all_client_names | unique if
-      (lego_all_client_names | select('equalto', name) | list | length) > 1
-      %}{{ name }} {% endfor %}
+      {{ lego_all_client_names | mailserver_duplicates }}
   ansible.builtin.assert:
     that:
-      - lego_all_client_names | length == lego_all_client_names | unique | length
+      - lego_duplicate_client_names | length == 0
     fail_msg: >-
-      A VPN client name is used more than once: {{ lego_duplicate_client_names }}
+      A VPN client name is used more than once:
+      {{ lego_duplicate_client_names | join(' ') }}
     quiet: true
 - name: Define the names of the main certificate
   ansible.builtin.set_fact:
