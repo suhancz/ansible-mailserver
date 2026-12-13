@@ -10,7 +10,8 @@
 # Nothing happens when the entries exist, or without public_html.
 userhome_acl() {
 	[ "$(id -u)" -ge 1000 ] || return 0
-	[ -O "$HOME" ] && [ -d "$HOME/public_html" ] || return 0
+	[ "$(stat -c %u -- "$HOME" 2>/dev/null)" = "$(id -u)" ] || return 0
+	[ -d "$HOME/public_html" ] || return 0
 	[ ! -L "$HOME/public_html" ] || return 0
 	command -v setfacl >/dev/null 2>&1 || return 0
 	command -v getfacl >/dev/null 2>&1 || return 0
