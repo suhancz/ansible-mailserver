@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Dynamic DNS update endpoint of the mailserver role (dyndns2 style).
  *
@@ -21,19 +22,35 @@
  *   badauth     no user (HTTP 401)
  *   911         the update failed on the server (HTTP 500)
  */
+
 declare(strict_types=1);
 
 const DYNDNS_TTL = 60;
 const DYNDNS_SETTINGS_FILE = '/etc/dyndns/settings.json';
 const DYNDNS_GENERIC_USER = 'dyndns';
 
-function respond(int $status, string $text): void
+/**
+ * Send the answer and stop.
+ *
+ * @return never
+ */
+function respond(int $status, string $text)
 {
     http_response_code($status);
     header('Content-Type: text/plain; charset=utf-8');
     header('Cache-Control: no-store');
     echo $text . "\n";
     exit;
+}
+
+/** A query parameter as trimmed text; an array or other non-text value gets the answer $error. */
+function query_value(string $name, string $error): string
+{
+    $value = $_GET[$name] ?? '';
+    if (!is_string($value)) {
+        respond(200, $error);
+    }
+    return trim($value);
 }
 
 /** A call of the PowerDNS API: [HTTP status, body]. */
@@ -52,8 +69,10 @@ function api_call(array $settings, string $method, string $path, ?array $body): 
         stream_context_create(['http' => $http])
     );
     $status = 0;
-    if (isset($http_response_header[0])
-        && preg_match('#^HTTP/\S+\s+(\d+)#', $http_response_header[0], $match)) {
+    if (
+        isset($http_response_header[0])
+        && preg_match('#^HTTP/\S+\s+(\d+)#', $http_response_header[0], $match)
+    ) {
         $status = (int) $match[1];
     }
     return [$status, $raw === false ? '' : $raw];
@@ -66,7 +85,9 @@ function classify_address(string $address): ?array
         return ['A', $address];
     }
     if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false) {
-        return ['AAAA', inet_ntop(inet_pton($address))];
+        $packed = inet_pton($address);
+        $text = $packed === false ? false : inet_ntop($packed);
+        return ['AAAA', $text === false ? $address : $text];
     }
     return null;
 }
@@ -76,14 +97,14 @@ if (!is_array($settings) || !isset($settings['domain'], $settings['api'], $setti
     respond(500, '911');
 }
 
-$user = strtolower((string) ($_SERVER['REMOTE_USER'] ?? ''));
+$user = strtolower($_SERVER['REMOTE_USER'] ?? '');
 if (!preg_match('/^[a-z_][a-z0-9_.-]{0,63}$/', $user)) {
     respond(401, 'badauth');
 }
 $generic = $user === DYNDNS_GENERIC_USER;
 $zone = ($generic ? '' : $user . '.') . 'dyndns.' . strtolower((string) $settings['domain']);
 
-$hostname = strtolower(rtrim(trim((string) ($_GET['hostname'] ?? '')), '.'));
+$hostname = strtolower(rtrim(query_value('hostname', 'notfqdn'), '.'));
 $label = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?';
 if (strlen($hostname) > 253 || !preg_match('/^(?:' . $label . '\.)+' . $label . '$/', $hostname)) {
     respond(200, 'notfqdn');
@@ -93,19 +114,21 @@ if ($hostname !== $zone && substr($hostname, -(strlen($zone) + 1)) !== '.' . $zo
 }
 // The zones of the users are below the generic zone: the generic account
 // changes single labels only, never a name in the zone of a user
-if ($generic && $hostname !== $zone
-    && strpos(substr($hostname, 0, -(strlen($zone) + 1)), '.') !== false) {
+if (
+    $generic && $hostname !== $zone
+    && strpos(substr($hostname, 0, -(strlen($zone) + 1)), '.') !== false
+) {
     respond(200, 'notfqdn');
 }
 
-$myip = trim((string) ($_GET['myip'] ?? ''));
+$myip = query_value('myip', 'badip');
 // The client script of PowerAdmin sends the IPv6 address as myip6 and no myip
-$myip6 = trim((string) ($_GET['myip6'] ?? ''));
+$myip6 = query_value('myip6', 'badip');
 if ($myip6 !== '') {
     $myip = $myip === '' ? $myip6 : $myip . ',' . $myip6;
 }
 if ($myip === '' || strtolower($myip) === 'auto') {
-    $myip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    $myip = $_SERVER['REMOTE_ADDR'] ?? '';
 }
 $wanted = [];
 foreach (explode(',', $myip) as $candidate) {
@@ -141,7 +164,7 @@ foreach ($wanted as $type => $addresses) {
             continue;
         }
         foreach ($rrset['records'] as $record) {
-            if (!($record['disabled'] ?? false)) {
+            if (($record['disabled'] ?? false) !== true) {
                 $classified = classify_address((string) $record['content']);
                 $current[] = $classified === null ? (string) $record['content'] : $classified[1];
             }

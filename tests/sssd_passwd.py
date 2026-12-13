@@ -30,6 +30,7 @@ PROMPTS = [
 
 
 def main():
+    """Run su or passwd for the user and return the exit status."""
     user, current = sys.argv[1], sys.argv[2]
     new = sys.argv[3] if len(sys.argv) > 3 else None
     command = "passwd" if new is not None else "true"

@@ -35,6 +35,7 @@ import json
 import pathlib
 import re
 import sys
+from collections import Counter
 
 SECTION = re.compile(r"^=== (.*) ===$")
 KEY_VALUE = re.compile(r"^([A-Za-z][A-Za-z0-9 _-]*): (.*)$")
@@ -209,6 +210,18 @@ def is_rescued_kind(event):
     return event["kind"] == "error" and "Task failed" in event.get("text", "")
 
 
+def run_failed(counts, recaps):
+    """Tell whether the run failed: a failed check or what the recaps count."""
+    checks_failed = bool(counts.get("failed_check") or counts.get("failed_stage"))
+    if recaps:
+        # The recap counts the tasks that failed for good; a fatal line of a
+        # task that was rescued or ignored is not a failure
+        return checks_failed or any(
+            e.get("failed", 0) or e.get("unreachable", 0) for e in recaps
+        )
+    return checks_failed or bool(counts.get("fatal"))
+
+
 def convert(text, source=""):
     """Return the JSON document of one masked text log."""
     lines = text.splitlines()
@@ -216,19 +229,9 @@ def convert(text, source=""):
     sections, events = split_log(lines, start)
     kept = [s for s in sections if not s["title"].startswith("Excerpt")]
     dropped = [s["title"] for s in sections if s["title"].startswith("Excerpt")]
-    counts = {}
-    for event in events:
-        counts[event["kind"]] = counts.get(event["kind"], 0) + 1
+    counts = Counter(event["kind"] for event in events)
     recaps = [e for e in events if e["kind"] == "recap"]
-    checks_failed = bool(counts.get("failed_check") or counts.get("failed_stage"))
-    if recaps:
-        # The recap counts the tasks that failed for good; a fatal line of a
-        # task that was rescued or ignored is not a failure
-        failed = checks_failed or any(
-            e.get("failed", 0) or e.get("unreachable", 0) for e in recaps
-        )
-    else:
-        failed = checks_failed or bool(counts.get("fatal"))
+    failed = run_failed(counts, recaps)
     failures, failed_tasks = collect_failures(events)
     rescued_failures = 0
     if recaps and not failed:

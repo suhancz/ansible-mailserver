@@ -33,7 +33,10 @@ MOVES = {
 
 
 class CiLogLayoutTest(unittest.TestCase):
+    """Checks of the folders that ci_log_layout.sh sorts the logs into."""
+
     def layout(self, directory):
+        """Run the script on a directory."""
         subprocess.run(["bash", str(SCRIPT), str(directory)], check=True)
 
     def test_every_log_moves_to_its_folder(self):
