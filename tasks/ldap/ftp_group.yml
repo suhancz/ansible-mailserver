@@ -11,13 +11,10 @@
   vars:
     ftp_base_dn: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
     ftp_group_dn: "cn=ftp,ou=Groups,{{ ftp_base_dn }}"
-    ftp_members: "{{ ftp_members_json | from_json }}"
-    ftp_members_json: |-
-      {% set out = [] %}
-      {% for u in users %}
-      {% set _ = out.append('uid=' ~ u.name ~ ',ou=people,' ~ ftp_base_dn) %}
-      {% endfor %}
-      {{ out | to_json }}
+    ftp_members: >-
+      {{ users | map(attribute='name') |
+      map('regex_replace', '^(.*)$', 'uid=\\1,ou=people,' ~ ftp_base_dn) |
+      list }}
   module_defaults:
     community.general.ldap_entry:
       server_uri: "ldaps://{{ mailserver_domain }}/"
