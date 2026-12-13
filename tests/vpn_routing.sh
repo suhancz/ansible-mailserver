@@ -219,6 +219,37 @@ diagnose_access() {
 	"$@" head -c 0 "${work}/srv-run/wg0.conf" && echo "can open the config"
 }
 
+# Starts the server again to see which call is refused: the installed lines of
+# wg-quick, the file system and security settings, the kernel log, a trace of
+# the shell and the system calls on the file. The tunnel is taken down again if
+# it comes up.
+diagnose_start() {
+	local conf="${work}/srv-run/wg0.conf" quick
+	quick="$(command -v wg-quick)"
+	echo "===== wg-quick: package and lines 35 to 45 ====="
+	dpkg -s wireguard-tools | grep -E '^Version'
+	sed -n '35,45p' "${quick}"
+	echo "===== file system and security settings ====="
+	findmnt -T "${work}"
+	cat /sys/kernel/security/lsm
+	echo
+	sysctl fs.protected_regular fs.protected_hardlinks
+	echo "===== denials in the kernel log ====="
+	dmesg 2>&1 | grep -iE 'apparmor|denied|audit' | tail -n 10 || true
+	echo "===== the start of the server with bash -x ====="
+	nsx "${srv}" bash -x "${quick}" up "${conf}" 2>&1 | tail -n 40 || true
+	nsx "${srv}" wg-quick down "${conf}" >/dev/null 2>&1 || true
+	echo "===== the start of the server with strace ====="
+	if command -v strace >/dev/null; then
+		nsx "${srv}" strace -f -qq -e trace=file,execve \
+			-o "${work}/strace.log" "${quick}" up "${conf}" 2>&1 | tail -n 5 || true
+		grep -E 'EACCES|EPERM|wg0.conf|execve' "${work}/strace.log" | tail -n 40 || true
+		nsx "${srv}" wg-quick down "${conf}" >/dev/null 2>&1 || true
+	else
+		echo "strace is not installed"
+	fi
+}
+
 diagnose() {
 	local ns
 	echo "===== permissions of the work directory and the configs ====="
@@ -226,6 +257,7 @@ diagnose() {
 	ls -l "${work}"/*-run/wg0.conf
 	diagnose_access "root of the runner"
 	diagnose_access "root in ${srv}" nsx "${srv}"
+	diagnose_start
 	for ns in "${srv}" "${ca}" "${cb}"; do
 		echo "===== ${ns}: addresses, routes, rules, wg ====="
 		nsx "${ns}" ip -br addr
