@@ -220,6 +220,46 @@
               - "'used more than once' in ansible_failed_result.msg"
               - "'alice' in ansible_failed_result.msg"
             quiet: true
+    - name: Client names that are not DNS labels are rejected
+      block:
+        - name: Define the names
+          ansible.builtin.include_tasks: "{{ sec_tasks }}/lego_names.yml"
+          vars:
+            users:
+              - name: alice
+                vpn:
+                  - name: "phone'; true"
+                  - name: tablet-
+                  - name: ok-one
+              - name: bob_x
+        - name: Fail because the names were accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'not a DNS label' in ansible_failed_result.msg"
+              - "'tablet-' in ansible_failed_result.msg"
+              - "'bob_x' in ansible_failed_result.msg"
+              - "'ok-one' not in ansible_failed_result.msg"
+            quiet: true
+    - name: Client names with uppercase letters and hyphens are accepted
+      block:
+        - name: Define the names
+          ansible.builtin.include_tasks: "{{ sec_tasks }}/lego_names.yml"
+          vars:
+            users:
+              - name: alice
+                vpn:
+                  - name: Laptop
+                  - name: Phone-2
+        - name: Check the certificates of the clients
+          ansible.builtin.assert:
+            that:
+              - "'vpn-Laptop' in (lego_certificates | map(attribute='id') | list)"
+              - "'dyndns-Phone-2' in (lego_certificates | map(attribute='id') | list)"
+            quiet: true
 
 - name: The task files use the shared numbering
   hosts: localhost
