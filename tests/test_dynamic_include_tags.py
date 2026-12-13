@@ -17,7 +17,10 @@ DYNDNS = role_tags.TASKS / "dns" / "dyndns.yml"
 
 
 class DynDnsIncludeTagsTest(unittest.TestCase):
+    """Checks of the tags of the includes in tasks/dns/dyndns.yml."""
+
     def includes(self):
+        """The include tasks of the DynDNS task file."""
         return [
             task
             for task in role_tags.load(DYNDNS)
@@ -25,6 +28,7 @@ class DynDnsIncludeTagsTest(unittest.TestCase):
         ]
 
     def test_the_includes_are_the_known_ones(self):
+        """The file has exactly the three known includes."""
         self.assertEqual(
             [
                 ("Add generic DynDNS A records", "dns/add_dns_record.yml"),
@@ -41,6 +45,7 @@ class DynDnsIncludeTagsTest(unittest.TestCase):
         )
 
     def test_every_include_applies_its_tags(self):
+        """Each include applies the same tags to the tasks it includes."""
         for task in self.includes():
             with self.subTest(include=task.get("name")):
                 arguments = role_tags.include_arguments(task)
@@ -53,6 +58,7 @@ class DynDnsIncludeTagsTest(unittest.TestCase):
                 )
 
     def test_the_tag_users_reaches_the_included_tasks(self):
+        """The tag users is among the tags applied to the included tasks."""
         for task in self.includes():
             with self.subTest(include=task.get("name")):
                 applied = role_tags.include_arguments(task)["apply"]["tags"]

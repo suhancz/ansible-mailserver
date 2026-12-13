@@ -31,6 +31,7 @@ SOURCE = re.compile(r"^\s*(?:-\s*)?src:\s*[\"']?([^\"'\s{]+)", re.MULTILINE)
 
 
 def resolve(name, parent=None):
+    """The path of a task file by its name, or None if there is no such file."""
     candidates = [role_tags.TASKS / name]
     if parent is not None:
         candidates.append(parent.parent / name)
@@ -69,6 +70,7 @@ def text_of(name):
 
 
 def main_imports():
+    """The file names that tasks/main.yml imports, in order."""
     names = []
     for task in role_tags.load(role_tags.MAIN):
         name = role_tags.included_file(task)
@@ -78,15 +80,20 @@ def main_imports():
 
 
 def uses_certificate(name):
+    """Whether an import mentions the paths of the certificate."""
     text = text_of(name)
     return any(needle in text for needle in NEEDLES)
 
 
 class CertificateBeforeConsumersTest(unittest.TestCase):
+    """Checks of the order of the imports of tasks/main.yml."""
+
     def test_ssl_is_imported_by_main(self):
+        """The certificate task file is imported exactly once."""
         self.assertEqual(1, main_imports().count(SSL))
 
     def test_known_consumers_are_found(self):
+        """The search finds the services that are known to use the certificate."""
         consumers = {name for name in main_imports() if uses_certificate(name)}
         for name in (
             "kolab/main.yml",
@@ -98,6 +105,7 @@ class CertificateBeforeConsumersTest(unittest.TestCase):
                 self.assertIn(name, consumers)
 
     def test_nothing_before_ssl_uses_the_certificate(self):
+        """No import before the certificate task file mentions the certificate."""
         names = main_imports()
         before = names[: names.index(SSL)]
         offenders = [
@@ -108,6 +116,7 @@ class CertificateBeforeConsumersTest(unittest.TestCase):
         self.assertEqual([], offenders)
 
     def test_the_directory_server_gets_the_certificate_before_its_clients(self):
+        """The LDAP tasks install the certificate before the tasks that need it."""
         text = (role_tags.TASKS / "ldap/main.yml").read_text(encoding="utf-8")
         certificate = text.index("ldap/certificate.yml")
         for later in (

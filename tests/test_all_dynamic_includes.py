@@ -30,6 +30,7 @@ ROLE_INCLUDE_KEYS = role_tags.INCLUDE_KEYS + (
 
 
 def relative(path):
+    """The name of a task file relative to the tasks directory."""
     return path.relative_to(role_tags.TASKS).as_posix()
 
 
@@ -46,6 +47,7 @@ def walk(tasks, block_tags=()):
 
 
 def dynamic_arguments(task):
+    """The arguments of an include or include_role task, or None."""
     for key in ROLE_INCLUDE_KEYS:
         if key in task:
             return task[key]
@@ -53,6 +55,7 @@ def dynamic_arguments(task):
 
 
 def applied_tags(task):
+    """The tags that a dynamic include gives to its tasks with apply."""
     arguments = dynamic_arguments(task)
     if not isinstance(arguments, dict):
         return set()
@@ -63,6 +66,7 @@ def applied_tags(task):
 
 
 def target(task):
+    """The fixed file name that a task loads, or None."""
     name = role_tags.included_file(task)
     if isinstance(name, str) and "{{" not in name and name.endswith(".yml"):
         return name
@@ -109,35 +113,37 @@ def dynamic_includes():
 
 
 class AllDynamicIncludesTest(unittest.TestCase):
+    """Checks of the tags of every dynamic include of the role."""
+
     def test_the_role_has_dynamic_includes(self):
+        """The search finds the known dynamic includes."""
         names = {(name, task.get("name")) for name, task, _, _ in dynamic_includes()}
         self.assertIn(("main.yml", "Set up the IMAP sync of the users"), names)
         self.assertIn(("dns/dyndns.yml", "Configure DynDNS subdomains"), names)
         self.assertGreaterEqual(len(names), 8)
 
     def test_tags_that_the_tasks_do_not_inherit_are_applied(self):
+        """Tags of an include that its tasks do not inherit are in apply."""
         offenders = []
         for name, task, block_tags, inherited in dynamic_includes():
             own = set(role_tags.as_list(task.get("tags")))
             missing = own - block_tags - inherited - applied_tags(task)
             if missing:
                 offenders.append(
-                    "{}: {} needs apply tags {}".format(
-                        name, task.get("name"), sorted(missing)
-                    )
+                    f"{name}: {task.get('name')} needs apply tags {sorted(missing)}"
                 )
         self.assertEqual([], offenders)
 
     def test_applied_tags_select_the_include(self):
+        """Every tag in apply is a tag that selects the include."""
         offenders = []
         for name, task, block_tags, inherited in dynamic_includes():
             own = set(role_tags.as_list(task.get("tags")))
             useless = applied_tags(task) - own - block_tags - inherited
             if useless:
                 offenders.append(
-                    "{}: {} applies {} but the include lacks them".format(
-                        name, task.get("name"), sorted(useless)
-                    )
+                    f"{name}: {task.get('name')} applies {sorted(useless)} "
+                    "but the include lacks them"
                 )
         self.assertEqual([], offenders)
 
