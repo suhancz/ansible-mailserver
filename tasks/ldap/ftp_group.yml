@@ -1,11 +1,12 @@
 ---
 # The POSIX group ftp (gid 60054). Its members may log in over FTP: the PAM
-# service of vsftpd (files/pam/vsftpd-sssd) lets only them pass. The decision
-# is kept in LDAP, so the role never changes the members of an existing group.
-# The entry is added when it is missing, with the users of `users` as its first
-# members: every one of them could log in over FTP before the group existed.
-# Add or remove members later in LDAP. A groupOfUniqueNames needs one member,
-# so nothing is added without users.
+# service of vsftpd (files/pam/vsftpd-sssd) lets only them pass. The group is
+# kept in LDAP: the role adds it when it is missing, and on every run it makes
+# the users of `users` members of it (every one of them could log in over FTP
+# before the group existed, and so does a user that is added later). The role
+# only adds: members that it did not add stay, and a member that the operator
+# removes in LDAP while the user is still in `users` is added again by the next
+# run. A groupOfUniqueNames needs one member, so nothing is done without users.
 - name: Set up the ftp POSIX group in LDAP
   when: users | length > 0
   vars:
@@ -16,10 +17,11 @@
       map('regex_replace', '^(.*)$', 'uid=\\1,ou=people,' ~ ftp_base_dn) |
       list }}
   module_defaults:
-    community.general.ldap_entry:
+    community.general.ldap_entry: &ldap_connection
       server_uri: "ldaps://{{ mailserver_domain }}/"
       bind_dn: cn=Directory Manager
       bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
   block:
     - name: Add the ftp POSIX group to LDAP
       community.general.ldap_entry:
@@ -32,3 +34,11 @@
           cn: ftp
           gidNumber: "60054"
           uniqueMember: "{{ ftp_members }}"
+    # ldap_entry leaves an existing entry as it is; this adds the members that
+    # are missing and keeps the others
+    - name: Make the users members of the ftp group
+      community.general.ldap_attrs:
+        dn: "{{ ftp_group_dn }}"
+        attributes:
+          uniqueMember: "{{ ftp_members }}"
+        state: present

@@ -113,6 +113,20 @@ class FtpTest(unittest.TestCase):
         self.assertIn("posixGroup", group)
         self.assertIn("ldap/ftp_group.yml", LDAP_MAIN.read_text(encoding="utf-8"))
 
+    def test_the_users_are_made_members_of_the_ftp_group(self):
+        """An existing group gets the users that are missing, nothing is removed."""
+        group = GROUP.read_text(encoding="utf-8")
+        self.assertIn("community.general.ldap_attrs:", group)
+        self.assertIn("state: present", group)
+        self.assertNotIn("state: absent", group)
+        self.assertNotIn("state: exact", group)
+
+    def test_tcp_wrappers_are_off(self):
+        """The vsftpd of EL8 has no TCP wrappers and refuses tcp_wrappers=YES."""
+        text = FTP.read_text(encoding="utf-8")
+        self.assertIn('key: "tcp_wrappers", value: "NO"', text)
+        self.assertNotIn('"tcp_wrappers", value: "YES"', text)
+
 
 if __name__ == "__main__":
     unittest.main()

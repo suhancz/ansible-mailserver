@@ -78,7 +78,11 @@
     - { key: "listen_ipv6", value: "YES" }
     - { key: "pam_service_name", value: "vsftpd-sssd" }
     - { key: "userlist_enable", value: "NO" }
-    - { key: "tcp_wrappers", value: "YES" }
+    # The vsftpd of EL8 is built without TCP wrappers (Red Hat removed them in
+    # RHEL 8); tcp_wrappers=YES then ends in "500 OOPS: tcp_wrappers is set to
+    # YES but no tcp wrapper support compiled in". Access is the job of
+    # firewalld, nftables and the PAM service.
+    - { key: "tcp_wrappers", value: "NO" }
     - { key: "chroot_local_user", value: "YES" }
     - { key: "allow_writeable_chroot", value: "NO" }
     - { key: "user_sub_token", value: "$USER" }
