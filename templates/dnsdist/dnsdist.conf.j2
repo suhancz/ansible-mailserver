@@ -10,9 +10,6 @@ ansible_default_ipv4.address ~ '/32'] %}
 {% set internal_networks = internal_networks + [own_ipv6 ~ '/128'] %}
 {% endif %}
 {% if wireguard is defined %}
-{% set wg4_server = wireguard.ipv4_pool.split('/') | first | regex_replace('.0$', '.1') %}
-{% set wg6_base = wireguard.ipv6_pool.split('/') | first %}
-{% set wg6_server = (wg6_base ~ '1') if wg6_base.endswith(':') else (wg6_base | regex_replace(':0$', ':1')) %}
 {% set internal_networks = internal_networks + [wireguard.ipv4_pool, wireguard.ipv6_pool] %}
 {% endif %}
 
@@ -23,8 +20,8 @@ addLocal('{{ ansible_default_ipv4.address }}:53')
 addLocal('[{{ own_ipv6 }}]:53')
 {% endif %}
 {% if wireguard is defined %}
-addLocal('{{ wg4_server }}:53')
-addLocal('[{{ wg6_server }}]:53')
+addLocal('{{ wg_server_ipv4 }}:53')
+addLocal('[{{ wg_server_ipv6 }}]:53')
 {% endif %}
 
 setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access
