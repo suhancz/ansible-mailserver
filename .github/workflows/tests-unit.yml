@@ -48,8 +48,9 @@ jobs:
           - name: unit
             title: Unit tests of the scripts
             script: |
-              microdnf -y install python3.12 python3.12-pip
-              python3.12 -m pip install --upgrade pip Unidecode PyYAML
+              microdnf -y install $(grep -v '^#' files/dnf/controller.txt)
+              python3.12 -m pip install --upgrade pip \
+                -r files/python/requirements-controller.txt
               python3.12 -m unittest discover -s tests -v
           - name: static-tags
             title: Tag inheritance of imports and includes in Ansible

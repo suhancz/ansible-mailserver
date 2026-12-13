@@ -60,6 +60,7 @@ import sys
 import threading
 import time
 import unicodedata
+from typing import NamedTuple, Optional
 
 try:
     from unidecode import unidecode
@@ -91,6 +92,7 @@ class Unsupported(Exception):
 
 
 def log(message):
+    """Write a message to stderr, where Apache collects it."""
     print(f"userhost_map: {message}", file=sys.stderr, flush=True)
 
 
@@ -100,6 +102,7 @@ def clean(text):
 
 
 def ascii_fold(text):
+    """The text with its accents removed, as ASCII where possible."""
     if unidecode is not None:
         return unidecode(text)
     decomposed = unicodedata.normalize("NFKD", text)
@@ -107,6 +110,7 @@ def ascii_fold(text):
 
 
 def is_ascii(text):
+    """Whether the text has only ASCII characters."""
     try:
         text.encode("ascii")
     except UnicodeEncodeError:
@@ -149,6 +153,7 @@ def user_labels(user, family_mode):
 
 
 def valid_label(text, reserved):
+    """The punycode label of a text if it is a valid, not reserved label."""
     label = idna_label(text) if text else None
     if label and LABEL.match(label) and label not in reserved:
         return label
@@ -206,6 +211,18 @@ def resolve(label, domain, index, config):
     return path if os.path.isdir(path) else None
 
 
+class View(NamedTuple):
+    """What a request reads: the configuration and the index made with it.
+
+    The three belong together, so they are replaced in one step; a request
+    never sees an index that does not match the configuration.
+    """
+
+    config: Optional[dict]
+    index: dict
+    ambiguous: list
+
+
 class Store:
     """The users of the directory server and the label index made from them."""
 
@@ -213,33 +230,43 @@ class Store:
         self.lock = threading.Lock()
         self.users = {}
         self.pending = None  # the users of a refresh that is not finished
-        self.index = {}
-        self.ambiguous = []
-        self.config = None
+        self.view = View(None, {}, [])
         self.ready = threading.Event()  # the first refresh has finished
         self.polling = False  # no synchronization: ldapsearch on demand
         self.built = 0.0
 
+    @property
+    def index(self):
+        """label -> user, as built from the users and the configuration."""
+        return self.view.index
+
+    @property
+    def ambiguous(self):
+        """The labels that more than one user claims."""
+        return self.view.ambiguous
+
     def rebuild(self):
         """Make the index from the users in memory; the caller holds the lock."""
-        if self.config is None:
+        config = self.view.config
+        if config is None:
             return
-        index, ambiguous = build_index(list(self.users.values()), self.config)
-        self.index = index
-        if ambiguous != self.ambiguous:
-            self.ambiguous = ambiguous
-            if ambiguous:
-                log(
-                    "labels of more than one user, served for nobody: "
-                    + ", ".join(ambiguous)
-                )
+        index, ambiguous = build_index(list(self.users.values()), config)
+        changed = ambiguous != self.view.ambiguous
+        self.view = View(config, index, ambiguous)
+        if changed and ambiguous:
+            log(
+                "labels of more than one user, served for nobody: "
+                + ", ".join(ambiguous)
+            )
 
     def set_config(self, config):
+        """Take a new configuration and build the index again."""
         with self.lock:
-            self.config = config
+            self.view = self.view._replace(config=config)
             self.rebuild()
 
     def start_refresh(self):
+        """A full refresh begins: its entries are kept apart until it is done."""
         with self.lock:
             self.pending = {}
 
@@ -255,6 +282,7 @@ class Store:
                 self.rebuild()
 
     def delete(self, keys):
+        """Entries were deleted: remove them and build the index again."""
         with self.lock:
             target = self.users if self.pending is None else self.pending
             changed = [key for key in keys if target.pop(key, None) is not None]
@@ -334,6 +362,7 @@ def parse_ldif(text):
 
 
 def fetch_users(config):
+    """All accounts of the directory server, read with ldapsearch."""
     ldap_config = config["ldap"]
     command = [
         "ldapsearch",
@@ -364,7 +393,12 @@ def fetch_users(config):
     return parse_ldif(result.stdout)
 
 
-if ldap is not None:
+def follower_class():
+    """The class of the synchronization connection; python-ldap must be there.
+
+    It is built when it is needed, so that the module loads without python-ldap
+    and follow() can fall back to ldapsearch.
+    """
 
     class Follower(SimpleLDAPObject, SyncreplConsumer):
         """The connection of the synchronization search: it feeds the store."""
@@ -375,22 +409,32 @@ if ldap is not None:
             self.cookie = None
 
         def syncrepl_get_cookie(self):
+            """The cookie of the search, as python-ldap asks for it."""
             return self.cookie
 
         def syncrepl_set_cookie(self, cookie):
+            """Keep the cookie that python-ldap hands over."""
             self.cookie = cookie
 
-        def syncrepl_entry(self, dn, attrs, uuid):
+        def syncrepl_entry(self, _dn, attrs, uuid):
+            """An entry was added or changed; python-ldap passes the dn first."""
             self.store.entry(uuid, user_from_attrs(attrs))
 
         def syncrepl_delete(self, uuids):
+            """Entries were deleted on the server."""
             self.store.delete(uuids)
 
-        def syncrepl_present(self, uuids, refreshDeletes=False):
-            """Not needed: every connection starts with a full refresh."""
+        def syncrepl_present(self, uuids, **_options):
+            """Not needed: every connection starts with a full refresh.
+
+            python-ldap passes refreshDeletes as a keyword argument.
+            """
 
         def syncrepl_refreshdone(self):
+            """The server has sent the whole refresh."""
             self.store.refresh_done()
+
+    return Follower
 
 
 def follow(config):
@@ -404,7 +448,7 @@ def follow(config):
         ldap.UNWILLING_TO_PERFORM,
     )
     try:
-        connection = Follower(settings["uri"], STORE)
+        connection = follower_class()(settings["uri"], STORE)
         connection.set_option(ldap.OPT_NETWORK_TIMEOUT, 10)
         with open(settings["password_file"], encoding="utf-8") as handle:
             password = handle.read()
@@ -475,6 +519,7 @@ def supervisor():
 
 
 def load_config():
+    """The configuration, read again when the file has changed; None if unusable."""
     with CONFIG_LOCK:
         try:
             mtime = os.stat(CONFIG_FILE).st_mtime
@@ -493,6 +538,7 @@ def load_config():
 
 
 def answer(key):
+    """The public_html directory for a key <label>@<domain>, or None."""
     label, _, domain = key.strip().lower().partition("@")
     if not LABEL.match(label) or not DOMAIN.match(domain):
         return None
@@ -506,6 +552,7 @@ def answer(key):
 
 
 def main():
+    """Start the supervisor, then answer one request per line of stdin."""
     threading.Thread(target=supervisor, daemon=True).start()
     # No miss because of a cold start; a directory server that does not answer
     # holds the first request for STARTUP_WAIT seconds, no longer

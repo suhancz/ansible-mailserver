@@ -13,5 +13,11 @@ Unidecode
 
 # Driver of the LDAP modules of community.general (tasks/ldap, tasks/kolab).
 # PyPI has no Linux wheel, so pip builds it: gcc, python3.12-devel,
-# openldap-devel and cyrus-sasl-devel are in files/dnf/controller.txt.
+# openldap-devel and cyrus-sasl-devel are in files/dnf/controller.txt. The unit
+# tests of the Apache helper (files/httpd/userhost_map.py) import it too; on a
+# server the helper uses python3-ldap of the system Python (files/dnf/userhosts.txt).
 python-ldap
+
+# Read by the unit tests (tests/test_*_tags.py parse the task files with it).
+# ansible-core depends on it as well, but the tests name it themselves.
+PyYAML
