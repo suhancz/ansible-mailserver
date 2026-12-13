@@ -103,6 +103,17 @@
 #     create: yes
 # yamllint enable rule:line-length
 # yamllint disable rule:line-length
+# The packages of the master repositories are signed with 0xFD380FBB (the page
+# repo.powerdns.com says so; the older 0xCBC8B383 of the repository files is
+# not the signing key of the current builds: the ACME and container tests of
+# run 49147650565 stopped at dnsdist with "Public key ... is not installed").
+# ansible.builtin.dnf does not import the gpgkey of a repository, so the key is
+# imported here, as for Remi and Kolab.
+- name: Accept the PowerDNS GPG key
+  tags: dns
+  ansible.builtin.rpm_key:
+    state: present
+    key: https://repo.powerdns.com/FD380FBB-pub.asc
 - name: Set up PowerDNS repository
   tags: dns
   ansible.builtin.blockinfile:
@@ -112,7 +123,7 @@
       [powerdns-auth-master]
       name=PowerDNS repository for PowerDNS Authoritative Server – master branch
       baseurl=https://repo.powerdns.com/el/$basearch/$releasever/auth-master
-      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgkey=https://repo.powerdns.com/FD380FBB-pub.asc
       gpgcheck=1
       enabled=1
       priority=90
@@ -121,7 +132,7 @@
       [powerdns-auth-master-debuginfo]
       name=PowerDNS repository for PowerDNS Authoritative Server – master branch debug symbols
       baseurl=https://repo.powerdns.com/el/$basearch/$releasever/auth-master/debug
-      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgkey=https://repo.powerdns.com/FD380FBB-pub.asc
       gpgcheck=1
       enabled=0
       priority=90
@@ -130,7 +141,7 @@
       [powerdns-recursor-master]
       name=PowerDNS repository for PowerDNS recursor – master branch
       baseurl=https://repo.powerdns.com/el/$basearch/$releasever/rec-master
-      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgkey=https://repo.powerdns.com/FD380FBB-pub.asc
       gpgcheck=1
       enabled=1
       priority=90
@@ -139,7 +150,7 @@
       [powerdns-recursor-master-debuginfo]
       name=PowerDNS repository for PowerDNS recursor – master branch debug symbols
       baseurl=https://repo.powerdns.com/el/$basearch/$releasever/rec-master/debug
-      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgkey=https://repo.powerdns.com/FD380FBB-pub.asc
       gpgcheck=1
       enabled=0
       priority=90
@@ -148,7 +159,7 @@
       [dnsdist-auth-master]
       name=PowerDNS repository for DNSDist – master branch
       baseurl=https://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master
-      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgkey=https://repo.powerdns.com/FD380FBB-pub.asc
       gpgcheck=1
       enabled=1
       priority=90
@@ -157,7 +168,7 @@
       [dnsdist-auth-master-debuginfo]
       name=PowerDNS repository for DNSDist – master branch debug symbols
       baseurl=https://repo.powerdns.com/el/$basearch/$releasever/dnsdist-master/debug
-      gpgkey=https://repo.powerdns.com/CBC8B383-pub.asc
+      gpgkey=https://repo.powerdns.com/FD380FBB-pub.asc
       gpgcheck=1
       enabled=0
       priority=90
