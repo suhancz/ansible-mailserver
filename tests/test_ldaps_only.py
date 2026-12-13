@@ -36,7 +36,7 @@ DIRECTORIES = ("tasks", "templates", "files", "defaults", "vars", "handlers")
 PLAIN_URL = re.compile(r"ldap://(?!/)")
 
 # (file, text): a plain URL that stays, and why. None now.
-ALLOWED = set()
+ALLOWED: set[tuple[str, str]] = set()
 
 # The plain ldap:// that stays in the tests, and why. The integration tests
 # fill a throwaway instance over the loopback address and check the ACIs, which
