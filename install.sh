@@ -251,6 +251,8 @@ bootstrap_target() {
 	# packages are known here and are part of the text that runs on the target
 	# shellcheck disable=SC2029
 	ssh "${ssh_args[@]}" "${user}@${host}" "${sudo_cmd}dnf -y install ${packages}"
+	# Same on purpose: sudo_cmd is expanded here and sent to the target
+	# shellcheck disable=SC2029
 	list_entries "$1/files/python/requirements-controller.txt" |
 		ssh "${ssh_args[@]}" "${user}@${host}" \
 			"${sudo_cmd}python3.12 -m pip install --no-cache-dir --upgrade -r /dev/stdin"

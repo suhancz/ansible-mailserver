@@ -77,7 +77,7 @@ run_play() {
 recap_unchanged() { grep -Eq 'changed=0 +unreachable=0 +failed=0' "/tmp/play-$1.log"; }
 dm() {
 	ldapadd -x -H ldap://127.0.0.1 -D 'cn=Directory Manager' \
-		-w "${DM_PASSWORD}" "$@"
+		-w "${DM_PASSWORD}"
 }
 ldap_as() {
 	local user="$1" password="$2"
