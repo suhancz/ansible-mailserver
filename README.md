@@ -99,7 +99,7 @@ All names are converted to lowercase Latin ASCII on the target host, and spaces 
 
 The role installs Unidecode on the target for the Python that runs the Ansible modules (with `pip`, like the other Python packages of the role), but only when `users` is not empty.
 The conversion itself is done by the script [files/misc/ascii_name.py](files/misc/ascii_name.py), which runs on the target and not on the Ansible controller.
-The result has to be a valid POSIX username (`[a-z_][a-z0-9_-]*`), otherwise the run stops with a message and you can set `name` explicitly.
+The result has to be a valid username that is also a DNS label (`[a-z]([a-z0-9-]{0,61}[a-z0-9])?`: lowercase letters, digits and hyphens, starting with a letter, not ending in a hyphen), because the username is part of the DynDNS and certificate names of the VPN clients of the user; otherwise the run stops with a message and you can set `name` explicitly. The names of the VPN clients (`vpn` list) must be DNS labels too (`[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?`).
 
 ## Email addresses and display names
 

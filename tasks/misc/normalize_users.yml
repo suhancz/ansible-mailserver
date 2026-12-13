@@ -65,12 +65,17 @@
     converted_names: "{{ ascii_name_result.stdout | default('[]') | from_json }}"
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
-- name: Check that the usernames are valid POSIX names
+# The username is also a label of DNS names (the DynDNS and certificate names
+# of the user's VPN clients, tasks/security/lego_names.yml), so it must be a DNS
+# label: no underscore, no hyphen at the end, at most 63 characters. The first
+# character is a letter, as a POSIX username needs. The names are lowercase here.
+- name: Check that the usernames are valid POSIX names and DNS labels
   ansible.builtin.assert:
-    that: user_item.name is match('^[a-z_][a-z0-9_-]*$')
+    that: user_item.name is match('^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$')
     fail_msg: >-
-      Username '{{ user_item.name }}' is not a valid lowercase ASCII username.
-      Set `name` explicitly for this user.
+      Username '{{ user_item.name }}' is not valid: lowercase ASCII letters,
+      digits and hyphens only, starting with a letter, not ending in a
+      hyphen, at most 63 characters. Set `name` explicitly for this user.
   loop: "{{ normalized_users }}"
   loop_control:
     loop_var: user_item
