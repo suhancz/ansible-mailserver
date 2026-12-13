@@ -672,6 +672,8 @@
           - ldaptest@example.org
         kolab_user_entry:
           results: []
+        kolab_ldap_numbers:
+          results: []
         user:
           name: ldaptest
       block:
@@ -685,6 +687,9 @@
               - Check whether the user needs POSIX numbers
               - Read the local passwd entry without consulting SSSD
               - Take the numbers of the local account
+              - Read all local accounts without consulting SSSD
+              - Read all local groups without consulting SSSD
+              - Check that no other account has the user number of the local account
               - Choose the POSIX numbers
               - Read the local password hash without consulting SSSD
               - "Create the new LDAP entry::debug=attributes::reg=created_entry"
@@ -781,6 +786,48 @@
               - created_entry.msg.gidNumber == '30002'
               - created_entry.msg.uid == 'ldapnew'
               - created_entry.msg.userPassword.startswith('{crypt}$6$')
+            quiet: true
+
+    # The local account ldaptest has the user number 4711; another entry of the
+    # directory has it too
+    - name: A user number that another account has is refused
+      vars:
+        mailserver_domain: example.org
+        default_surname: Test
+        kolab_user_email_aliases:
+          - ldaptest@example.org
+        kolab_user_entry:
+          results: []
+        kolab_ldap_numbers:
+          results:
+            - dn: uid=other,ou=people,dc=example,dc=org
+              uid: other
+              uidNumber: "4711"
+              gidNumber: "4711"
+        user:
+          name: ldaptest
+      block:
+        - name: Run the tasks up to the check
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_conflict.yml
+            fx_specs:
+              - Check whether the user needs POSIX numbers
+              - Read the local passwd entry without consulting SSSD
+              - Take the numbers of the local account
+              - Read all local accounts without consulting SSSD
+              - Check that no other account has the user number of the local account
+        - name: Fail because the shared number was accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'4711' in ansible_failed_result.msg"
+              - "'other' in ansible_failed_result.msg"
+              - "'must not share' in ansible_failed_result.msg"
             quiet: true
 
     - name: The Kolab API login fails on anything but a clean OK

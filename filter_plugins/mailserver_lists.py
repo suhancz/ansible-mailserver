@@ -107,6 +107,25 @@ def mailserver_next_id(
     return number
 
 
+def mailserver_uid_owners(ldap_entries, local_passwd, number):
+    """Return the names of the accounts that have the user number.
+
+    ldap_entries are the directory entries (dicts with uid and uidNumber; the
+    dn names an entry without a uid), local_passwd is the getent table of the
+    local accounts (name to a list of fields). The names are sorted and each
+    one is there once.
+    """
+    owners = set()
+    for entry in ldap_entries or []:
+        if number in _numbers(entry.get("uidNumber")):
+            names = entry.get("uid") or entry.get("dn") or "?"
+            owners.update(names if isinstance(names, list) else [names])
+    for name, fields in (local_passwd or {}).items():
+        if fields and number in _numbers(fields[1:2]):
+            owners.add(name)
+    return sorted(owners)
+
+
 class FilterModule:  # pylint: disable=too-few-public-methods
     """Ansible filter plugin."""
 
@@ -118,4 +137,5 @@ class FilterModule:  # pylint: disable=too-few-public-methods
             "mailserver_duplicates": mailserver_duplicates,
             "mailserver_vpn_clients": mailserver_vpn_clients,
             "mailserver_next_id": mailserver_next_id,
+            "mailserver_uid_owners": mailserver_uid_owners,
         }

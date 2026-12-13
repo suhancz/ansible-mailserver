@@ -165,6 +165,39 @@ class NextIdTest(unittest.TestCase):
             )
 
 
+class UidOwnersTest(unittest.TestCase):
+    """Tests of the accounts that have a user number."""
+
+    def setUp(self):
+        """Load the filter."""
+        self.module = load_filter()
+
+    def test_directory_entries_and_local_accounts_are_found(self):
+        """Both sources count, each name once, sorted."""
+        entries = [
+            {"dn": "uid=b,ou=people", "uid": "b", "uidNumber": "4711"},
+            {"dn": "uid=c,ou=people", "uid": "c", "uidNumber": "4712"},
+            {"dn": "cn=g,ou=groups", "gidNumber": "4711"},
+        ]
+        passwd = {"a": ["x", "4711", "4711"], "b": ["x", "4711", "4711"], "z": None}
+        self.assertEqual(
+            ["a", "b"], self.module.mailserver_uid_owners(entries, passwd, 4711)
+        )
+
+    def test_a_number_that_nobody_has(self):
+        """The list is empty."""
+        entries = [{"uid": "b", "uidNumber": "1"}]
+        self.assertEqual([], self.module.mailserver_uid_owners(entries, {}, 4711))
+        self.assertEqual([], self.module.mailserver_uid_owners(None, None, 4711))
+
+    def test_an_entry_without_a_uid_is_named_by_its_dn(self):
+        """The dn tells which entry it is."""
+        entries = [{"dn": "cn=odd,dc=x", "uidNumber": "4711"}]
+        self.assertEqual(
+            ["cn=odd,dc=x"], self.module.mailserver_uid_owners(entries, {}, 4711)
+        )
+
+
 class InstalledFromTest(unittest.TestCase):
     """Tests of the packages with a matching release."""
 
@@ -201,12 +234,13 @@ class InstalledFromTest(unittest.TestCase):
         )
 
     def test_the_plugin_names_its_filters(self):
-        """The five filters are registered."""
+        """The six filters are registered."""
         self.assertEqual(
             [
                 "mailserver_duplicates",
                 "mailserver_installed_from",
                 "mailserver_next_id",
+                "mailserver_uid_owners",
                 "mailserver_userhost_domains",
                 "mailserver_vpn_clients",
             ],
