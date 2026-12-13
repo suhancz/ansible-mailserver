@@ -118,45 +118,47 @@ MAIN_TAGS = {
 }
 
 
-# Why type() and not "class Loader(yaml.SafeLoader):"? (explained simply)
-#
-# We need our own copy of PyYAML's SafeLoader. If we taught the original
-# SafeLoader about Ansible tags (!vault, !unsafe), every other piece of code in
-# this process that uses SafeLoader would change too. So we make a copy, a
-# child class, and teach only the child.
-#
-# The usual way to make a child class is the "class" keyword. type() is the
-# function behind that keyword and gives the very same result: a class named
-# "Loader", with SafeLoader as its parent, and nothing of its own inside.
-#
-# We use type() because pylint counts the ancestors of a "class X(Parent):"
-# line and complains when there are more than 7 (too-many-ancestors). The
-# ancestors of SafeLoader live inside PyYAML, so we cannot remove them. pylint
-# does not look inside a type() call, so it does not count them here. The class
-# is not smaller; the check just does not see it. Nothing is switched off.
-Loader = type(
-    "Loader",
-    (yaml.SafeLoader,),
-    {"__doc__": "Reads the Ansible YAML tags (!vault, !unsafe) as plain values."},
-)
+# PyYAML's SafeLoader does not know the Ansible tags (!vault, !unsafe), and the
+# tests only need what they contain as a plain value. So load() composes the
+# document (that needs no constructors), gives every node with such a tag the
+# standard tag of its kind, and then builds the data with the same loader.
+# Nothing is subclassed and no global state of PyYAML changes.
+KIND_TAGS = {
+    yaml.ScalarNode: "tag:yaml.org,2002:str",
+    yaml.SequenceNode: "tag:yaml.org,2002:seq",
+    yaml.MappingNode: "tag:yaml.org,2002:map",
+}
 
 
-def _plain(loader, _suffix, node):
-    """Builds the plain value of a node with an Ansible tag."""
-    if isinstance(node, yaml.ScalarNode):
-        return loader.construct_scalar(node)
-    if isinstance(node, yaml.SequenceNode):
-        return loader.construct_sequence(node)
-    return loader.construct_mapping(node)
-
-
-Loader.add_multi_constructor("!", _plain)
+def strip_ansible_tags(root):
+    """Gives every node with a custom tag (!vault, !unsafe) the tag of its kind."""
+    seen = set()
+    pending = [root]
+    while pending:
+        node = pending.pop()
+        if id(node) in seen:
+            continue
+        seen.add(id(node))
+        if node.tag.startswith("!"):
+            node.tag = KIND_TAGS[type(node)]
+        if isinstance(node, yaml.SequenceNode):
+            pending.extend(node.value)
+        elif isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                pending.extend((key, value))
 
 
 def load(path):
     """The content of a YAML file, an empty list for an empty file."""
-    data = yaml.load(path.read_text(encoding="utf-8"), Loader=Loader)
-    return [] if data is None else data
+    loader = yaml.SafeLoader(path.read_text(encoding="utf-8"))
+    try:
+        root = loader.get_single_node()
+        if root is None:
+            return []
+        strip_ansible_tags(root)
+        return loader.construct_document(root)
+    finally:
+        loader.dispose()
 
 
 def as_list(value):

@@ -219,7 +219,7 @@ class View(NamedTuple):
     """
 
     config: Optional[dict]
-    index: dict
+    labels: dict
     ambiguous: list
 
 
@@ -238,7 +238,7 @@ class Store:
     @property
     def index(self):
         """label -> user, as built from the users and the configuration."""
-        return self.view.index
+        return self.view.labels
 
     @property
     def ambiguous(self):
