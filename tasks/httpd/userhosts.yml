@@ -20,12 +20,9 @@
     userhost_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
     # mail_domains is the list of domains of the role; a domain with a surname
     # is a family domain. Without mail_domains only the main domain is served.
-    userhost_domains_json: |-
-      {% set out = {mailserver_domain | lower: {}} %}
-      {% for d in mail_domains | default([]) %}
-      {% set _ = out.update({d.name | lower: ({'surname': d.surname} if d.surname is defined else {})}) %}
-      {% endfor %}
-      {{ out | to_json }}
+    userhost_domains: >-
+      {{ mail_domains | default([]) |
+      mailserver_userhost_domains(mailserver_domain) }}
   block:
     - name: Install the helper of the user web sites
       ansible.builtin.copy:
@@ -50,7 +47,7 @@
           {{ {'family_mode': family_mode | bool,
           'reserved': (userhost_reserved_labels +
           [mailserver_hostname | default('mail')]) | unique | list,
-          'domains': userhost_domains_json | from_json,
+          'domains': userhost_domains,
           'ldap': {'uri': 'ldaps://' ~ mailserver_domain,
           'base': 'ou=people,' ~ userhost_suffix,
           'bind_dn': 'uid=userhost,ou=Services,' ~ userhost_suffix,

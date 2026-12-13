@@ -609,14 +609,8 @@
       {{ lookup('ansible.builtin.file', 'dnf/el7-removed.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     el7_leftover_packages: >-
-      {%- set found = [] -%}
-      {%- for name in el7_candidates if name in ansible_facts.packages -%}
-      {%- if ansible_facts.packages[name] | map(attribute='release') |
-         select('search', '[.]el7') | list | length > 0 -%}
-      {%- set _ = found.append(name) -%}
-      {%- endif -%}
-      {%- endfor -%}
-      {{ found }}
+      {{ ansible_facts.packages |
+      mailserver_installed_from(el7_candidates, '[.]el7') }}
   ansible.builtin.package:
     name: "{{ el7_leftover_packages }}"
     state: absent
