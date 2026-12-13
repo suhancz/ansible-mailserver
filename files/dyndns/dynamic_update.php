@@ -98,7 +98,9 @@ if (!is_array($settings) || !isset($settings['domain'], $settings['api'], $setti
 }
 
 $user = strtolower($_SERVER['REMOTE_USER'] ?? '');
-if (!preg_match('/^[a-z_][a-z0-9_.-]{0,63}$/', $user)) {
+// The user is the label of its zone (<user>.dyndns.<domain>), so it is a DNS
+// label like the usernames of the role (tasks/misc/normalize_users.yml)
+if (!preg_match('/^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/', $user)) {
     respond(401, 'badauth');
 }
 $generic = $user === DYNDNS_GENERIC_USER;
