@@ -5,9 +5,12 @@
 # Source: explicit `name` > family mode: first name
 #         > otherwise: first initial + surname
 # Every username, derived or explicit, is converted to lowercase Latin ASCII on
-# the target host (files/misc/ascii_name.py, which needs the Unidecode package).
-# The explicit `name` is kept as `name_input` (it can be a nickname with any
-# characters); generate_addresses.yml uses it for the display names.
+# the target host (files/misc/ascii_name.py, which needs the Unidecode package;
+# one call converts the names of all users). The explicit `name` is kept as
+# `name_input` (it can be a nickname with any characters);
+# generate_addresses.yml uses it for the display names. The rules of the
+# derivation are in filter_plugins/mailserver_users.py (unit tests in
+# tests/test_mailserver_users.py); tests/normalize_users.yml runs this file.
 #
 # The tasks that carry user data hide their output (`no_log`). Set
 # `mailserver_no_log: false` (only with test data!) to see why they fail.
@@ -42,48 +45,24 @@
     name: Unidecode
     state: present
 - name: Convert the usernames to plain Latin ASCII
+  when: users | length > 0
   check_mode: false
   changed_when: false
   ansible.builtin.script:
     # yamllint disable-line rule:line-length
-    # The name goes over as ASCII-only JSON, so the locale of the target does not matter
-    cmd: "files/misc/ascii_name.py {{ raw_name | to_json | quote }}"
+    # The names go over as ASCII-only JSON, so the locale of the target does not matter
+    cmd: "files/misc/ascii_name.py {{ raw_names | to_json | quote }}"
     executable: "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
   vars:
-    raw_name: >-
-      {{ user_item.name if user_item.name is defined
-      else (user_item.firstname if (family_mode | bool)
-      else (user_item.firstname[0:1] ~ user_item.surname)) }}
+    raw_names: "{{ users | mailserver_raw_usernames(family_mode | bool) }}"
   register: ascii_name_result
-  loop: "{{ users }}"
-  loop_control:
-    loop_var: user_item
-    label: "{{ user_item.name | default(user_item.firstname | default('?')) }}"
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
-- name: Start with an empty list of users with effective names
-  # yamllint disable-line rule:line-length
-  # Facts stay on the host, so a second run would otherwise append to the old list
-  ansible.builtin.set_fact:
-    normalized_users: []
-  tags: always
 - name: Derive effective usernames
-  # yamllint disable-line rule:line-length
-  # The loop item of the registered results is stored under `user_item` (the loop_var above)
   ansible.builtin.set_fact:
-    normalized_users: >-
-      {{ normalized_users + [result_item.user_item | combine({'name':
-      effective_user_name, 'name_input': result_item.user_item.name |
-      default('')})] }}
+    normalized_users: "{{ users | mailserver_effective_users(converted_names) }}"
   vars:
-    effective_user_name: >-
-      {{ result_item.stdout | lower | regex_replace("[ ']", "") }}
-  loop: "{{ ascii_name_result.results }}"
-  loop_control:
-    loop_var: result_item
-    label: >-
-      {{ result_item.user_item.name | default(result_item.user_item.firstname |
-      default('?')) }}
+    converted_names: "{{ ascii_name_result.stdout | default('[]') | from_json }}"
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
 - name: Check that the usernames are valid POSIX names
@@ -105,18 +84,8 @@
       {{ duplicate_names | join(', ') }}. Set `name` explicitly for all
       but one of them.
   vars:
-    duplicate_names: "{{ duplicate_names_json | from_json }}"
-    duplicate_names_json: |-
-      {% set seen = [] %}
-      {% set dup = [] %}
-      {% for u in normalized_users %}
-      {% if u.name in seen %}
-      {% if u.name not in dup %}{% set _ = dup.append(u.name) %}{% endif %}
-      {% else %}
-      {% set _ = seen.append(u.name) %}
-      {% endif %}
-      {% endfor %}
-      {{ dup | to_json }}
+    duplicate_names: >-
+      {{ normalized_users | map(attribute='name') | mailserver_duplicates }}
   tags: always
 - name: Use the users with effective names from now on
   ansible.builtin.set_fact:

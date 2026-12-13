@@ -84,6 +84,23 @@ class AsciiNameTest(unittest.TestCase):
         self.assertEqual(status, 0)
         self.assertEqual(out, "Kovacs")
 
+    def test_main_converts_a_list_in_one_call(self):
+        """A JSON list gives a JSON list in the same order, empty names stay."""
+        modules = {"unidecode": mock.Mock(unidecode=fake_unidecode)}
+        names = ["Kovács", "", "Щербаков", "北"]
+        argv = ["ascii_name.py", json.dumps(names)]
+        status, out, _ = self.run_main(argv, modules)
+        self.assertEqual(status, 0)
+        self.assertEqual(json.loads(out), ["Kovacs", "", "Shcherbakov", "[北]"])
+        self.assertTrue(out.isascii())
+
+    def test_main_converts_an_empty_list(self):
+        """An empty list gives an empty list."""
+        modules = {"unidecode": mock.Mock(unidecode=fake_unidecode)}
+        status, out, _ = self.run_main(["ascii_name.py", "[]"], modules)
+        self.assertEqual(status, 0)
+        self.assertEqual(out, "[]")
+
     def test_main_needs_unidecode(self):
         """Without the Unidecode package the script says so and stops."""
         argv = ["ascii_name.py", json.dumps("Kovács")]

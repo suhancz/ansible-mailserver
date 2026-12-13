@@ -3,9 +3,12 @@
 """Print the plain Latin ASCII version of a name.
 
 Usage: ascii_name.py '<name as a JSON string>'
+       ascii_name.py '<names as a JSON list of strings>'
 
 The name is passed as a JSON string (non-ASCII characters escaped), so that
-it survives any locale setting on the target host.
+it survives any locale setting on the target host. A JSON string prints the
+ASCII text; a JSON list prints a JSON list of the ASCII texts in the same
+order, so that one call converts all names of a run.
 
 Accents are removed, Cyrillic and Greek letters are transliterated with the
 tables below and everything else (e.g. Chinese, Arabic, Hebrew, Hindi) is
@@ -163,7 +166,13 @@ def main():
     if len(sys.argv) != 2:
         sys.stderr.write("Usage: ascii_name.py JSON_STRING\n")
         return 1
-    sys.stdout.write(ascii_name(json.loads(sys.argv[1]), unidecode))
+    value = json.loads(sys.argv[1])
+    if isinstance(value, list):
+        # One call converts many names: a JSON list in, a JSON list out
+        converted = [ascii_name(item, unidecode) for item in value]
+        sys.stdout.write(json.dumps(converted))
+    else:
+        sys.stdout.write(ascii_name(value, unidecode))
     return 0
 
 

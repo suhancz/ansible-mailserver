@@ -37,24 +37,24 @@
       {{ users | mailserver_address_inputs(default_surname | default(''),
       mail_domains | default([])) }}
   tags: always
+# One call of the script converts all the names
 - name: Convert the names to plain Latin ASCII
+  when: address_inputs | length > 0
   check_mode: false
   changed_when: false
   ansible.builtin.script:
-    cmd: "files/misc/ascii_name.py {{ input_item | to_json | quote }}"
+    cmd: "files/misc/ascii_name.py {{ address_inputs | to_json | quote }}"
     executable: "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
   register: address_ascii_results
-  loop: "{{ address_inputs }}"
-  loop_control:
-    loop_var: input_item
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
 - name: Remember the converted names
   ansible.builtin.set_fact:
-    address_ascii_names: >-
-      {{ dict(address_ascii_results.results | map(attribute='input_item') | list
-      | zip(address_ascii_results.results | map(attribute='stdout')
-      | map('lower') | map('regex_replace', "[ ']", "") | list)) }}
+    address_ascii_names: "{{ dict(address_inputs | zip(converted_names)) }}"
+  vars:
+    converted_names: >-
+      {{ address_ascii_results.stdout | default('[]') | from_json |
+      map('lower') | map('regex_replace', "[ ']", "") | list }}
   no_log: "{{ mailserver_no_log | default(true) }}"
   tags: always
 - name: Work out the addresses and display names of every user
