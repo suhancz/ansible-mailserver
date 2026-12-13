@@ -11,6 +11,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 - 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the role line was recounted from `todo/role.md` (1 done, 5 in progress, 3 to do, with the VPN item; it said 3 in progress before, the file had 4); the other category lines and the totals above were not recounted.
 - 2026-12-09: nothing was recounted for the commits of 2026-12-09 (see Current state); the new open points are findings or open decisions below, not counted items, and `todo/ci.md` and the other category files do not list these commits and jobs yet.
 - 2026-12-13: the VPN item of `todo/role.md` is closed on CI proof, so that file now has 2 done, 4 in progress and 3 to do; the totals above were not recounted.
+- 2026-12-13 (owner): one last item, to start only when every other item is done: check all of the code, remove what is unused and simplify it without changing what the owner asked for; see [release](todo/release.md). It is not in the counts above.
 
 ## Goal
 
