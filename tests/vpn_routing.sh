@@ -227,7 +227,7 @@ diagnose_start() {
 	local conf="${work}/srv-run/wg0.conf" quick
 	quick="$(command -v wg-quick)"
 	echo "===== wg-quick: package and lines 35 to 45 ====="
-	dpkg -s wireguard-tools | grep -E '^Version'
+	{ rpm -q wireguard-tools || dpkg -s wireguard-tools | grep -E '^Version'; } 2>&1
 	sed -n '35,45p' "${quick}"
 	echo "===== file system and security settings ====="
 	findmnt -T "${work}"

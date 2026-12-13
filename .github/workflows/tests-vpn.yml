@@ -2,10 +2,13 @@
 name: VPN routing test (reusable)
 
 # Builds a server, two clients, an Internet host and the LAN of a client as
-# network namespaces on the runner, renders the WireGuard templates of the
-# role into them and checks with wg-quick that the clients reach the server
-# and each other, use the server as DNS, reach the Internet through the
-# server and keep their own local network (tests/vpn_routing.sh). The log is
+# network namespaces in a privileged AlmaLinux 8 container on the runner (the
+# operating system of the servers; the kernel and its WireGuard module are
+# those of the runner), renders the WireGuard templates of the role into them
+# and checks with wg-quick that the clients reach the server and each other,
+# use the server as DNS, reach the Internet through the server and keep their
+# own local network (tests/vpn_routing_container.sh starts
+# tests/vpn_routing.sh in the container). The log is
 # masked by tests/mask_log.sh and published on the ci-results branch as
 # test-vpn-routing by tests-report.yml. Started by tests.yml; not blocking
 # yet. The output vpn is the outcome of the test step, because the result of
@@ -36,27 +39,24 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
-      - name: Install the tools
+      - name: Load the kernel modules of the runner
         shell: bash
-        timeout-minutes: 5
+        timeout-minutes: 2
+        # The container uses the kernel of the runner
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            wireguard-tools iproute2 iptables iputils-ping python3-venv strace
-          sudo modprobe wireguard || true
-          sudo modprobe iptable_nat || true
-          sudo modprobe ip6table_nat || true
-          python3 -m venv "${RUNNER_TEMP}/venv"
-          "${RUNNER_TEMP}/venv/bin/pip" install ansible-core
-          echo "${RUNNER_TEMP}/venv/bin" >> "${GITHUB_PATH}"
+          for module in wireguard nf_tables nft_nat nft_masq iptable_nat \
+            ip6table_nat; do
+            sudo modprobe "${module}" || true
+          done
       - name: Test the VPN routing
         id: vpn
         shell: bash
-        timeout-minutes: 8
+        timeout-minutes: 12
         run: |
           set -o pipefail
           mkdir -p result
-          sudo env "PATH=${PATH}" bash tests/vpn_routing.sh 2>&1 |
+          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
+            almalinux:8 bash tests/vpn_routing_container.sh 2>&1 |
             tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}
