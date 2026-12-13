@@ -39,6 +39,18 @@ Check: CKV_DOCKER_2: "Ensure that HEALTHCHECK instructions have been added to co
 	PASSED for resource: /Dockerfile.HEALTHCHECK
 	File: /Dockerfile:47-48
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-that-healthcheck-instructions-have-been-added-to-container-images
+Check: CKV2_DOCKER_11: "Ensure that the '--force-yes' option is not used, as it disables signature validation and allows packages to be downgraded which can leave the system in a broken or inconsistent state"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:25-26
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-apt-force
+Check: CKV2_DOCKER_11: "Ensure that the '--force-yes' option is not used, as it disables signature validation and allows packages to be downgraded which can leave the system in a broken or inconsistent state"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:32-33
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-apt-force
+Check: CKV2_DOCKER_11: "Ensure that the '--force-yes' option is not used, as it disables signature validation and allows packages to be downgraded which can leave the system in a broken or inconsistent state"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:39-40
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-apt-force
 Check: CKV2_DOCKER_1: "Ensure that sudo isn't used"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:25-26
@@ -63,18 +75,6 @@ Check: CKV2_DOCKER_8: "Ensure that packages with untrusted or missing signatures
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:39-40
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-apt-authenticated
-Check: CKV2_DOCKER_13: "Ensure that certificate validation isn't disabled for npm or yarn by setting the option strict-ssl to false"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:25-26
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-npm-strict-ssl2
-Check: CKV2_DOCKER_13: "Ensure that certificate validation isn't disabled for npm or yarn by setting the option strict-ssl to false"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:32-33
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-npm-strict-ssl2
-Check: CKV2_DOCKER_13: "Ensure that certificate validation isn't disabled for npm or yarn by setting the option strict-ssl to false"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:39-40
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-npm-strict-ssl2
 Check: CKV2_DOCKER_12: "Ensure that certificate validation isn't disabled for npm via the 'NPM_CONFIG_STRICT_SSL' environment variable"
 	PASSED for resource: /Dockerfile.ENV
 	File: /Dockerfile:11-11
@@ -91,30 +91,34 @@ Check: CKV2_DOCKER_12: "Ensure that certificate validation isn't disabled for np
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:39-40
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-npm-strict-ssl
-Check: CKV2_DOCKER_11: "Ensure that the '--force-yes' option is not used, as it disables signature validation and allows packages to be downgraded which can leave the system in a broken or inconsistent state"
+Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
+	PASSED for resource: /Dockerfile.ENV
+	File: /Dockerfile:11-11
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
+Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:25-26
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-apt-force
-Check: CKV2_DOCKER_11: "Ensure that the '--force-yes' option is not used, as it disables signature validation and allows packages to be downgraded which can leave the system in a broken or inconsistent state"
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
+Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:32-33
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-apt-force
-Check: CKV2_DOCKER_11: "Ensure that the '--force-yes' option is not used, as it disables signature validation and allows packages to be downgraded which can leave the system in a broken or inconsistent state"
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
+Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:39-40
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-apt-force
-Check: CKV2_DOCKER_2: "Ensure that certificate validation isn't disabled with curl"
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
+Check: CKV2_DOCKER_13: "Ensure that certificate validation isn't disabled for npm or yarn by setting the option strict-ssl to false"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:25-26
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-curl-secure
-Check: CKV2_DOCKER_2: "Ensure that certificate validation isn't disabled with curl"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:39-40
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-curl-secure
-Check: CKV2_DOCKER_2: "Ensure that certificate validation isn't disabled with curl"
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-npm-strict-ssl2
+Check: CKV2_DOCKER_13: "Ensure that certificate validation isn't disabled for npm or yarn by setting the option strict-ssl to false"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:32-33
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-curl-secure
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-npm-strict-ssl2
+Check: CKV2_DOCKER_13: "Ensure that certificate validation isn't disabled for npm or yarn by setting the option strict-ssl to false"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:39-40
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-npm-strict-ssl2
 Check: CKV2_DOCKER_7: "Ensure that packages with untrusted or missing signatures are not used by apk via the '--allow-untrusted' option"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:25-26
@@ -155,22 +159,6 @@ Check: CKV2_DOCKER_17: "Ensure that 'chpasswd' is not used to set or remove pass
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:39-40
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/bc-docker-2-17
-Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
-	PASSED for resource: /Dockerfile.ENV
-	File: /Dockerfile:11-11
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
-Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:25-26
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
-Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:32-33
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
-Check: CKV2_DOCKER_6: "Ensure that certificate validation isn't disabled with the NODE_TLS_REJECT_UNAUTHORIZED environment variable"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:39-40
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-node-tls-secure
 Check: CKV2_DOCKER_16: "Ensure that certificate validation isn't disabled with pip via the 'PIP_TRUSTED_HOST' environment variable"
 	PASSED for resource: /Dockerfile.ENV
 	File: /Dockerfile:11-11
@@ -203,17 +191,53 @@ Check: CKV2_DOCKER_5: "Ensure that certificate validation isn't disabled with th
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:39-40
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-PYTHONHTTPSVERIFY-secure
+Check: CKV2_DOCKER_2: "Ensure that certificate validation isn't disabled with curl"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:25-26
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-curl-secure
+Check: CKV2_DOCKER_2: "Ensure that certificate validation isn't disabled with curl"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:32-33
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-curl-secure
+Check: CKV2_DOCKER_2: "Ensure that certificate validation isn't disabled with curl"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:39-40
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-curl-secure
+Check: CKV2_DOCKER_9: "Ensure that packages with untrusted or missing GPG signatures are not used by dnf, tdnf, or yum via the '--nogpgcheck' option"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:25-26
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-signed
+Check: CKV2_DOCKER_9: "Ensure that packages with untrusted or missing GPG signatures are not used by dnf, tdnf, or yum via the '--nogpgcheck' option"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:39-40
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-signed
+Check: CKV2_DOCKER_9: "Ensure that packages with untrusted or missing GPG signatures are not used by dnf, tdnf, or yum via the '--nogpgcheck' option"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:32-33
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-signed
+Check: CKV2_DOCKER_3: "Ensure that certificate validation isn't disabled with wget"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:25-26
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-wget-secure
+Check: CKV2_DOCKER_3: "Ensure that certificate validation isn't disabled with wget"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:32-33
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-wget-secure
+Check: CKV2_DOCKER_3: "Ensure that certificate validation isn't disabled with wget"
+	PASSED for resource: /Dockerfile.RUN
+	File: /Dockerfile:39-40
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-wget-secure
 Check: CKV2_DOCKER_15: "Ensure that the yum and dnf package managers are not configured to disable SSL certificate validation via the 'sslverify' configuration option"
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:25-26
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-ssl
 Check: CKV2_DOCKER_15: "Ensure that the yum and dnf package managers are not configured to disable SSL certificate validation via the 'sslverify' configuration option"
 	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:39-40
+	File: /Dockerfile:32-33
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-ssl
 Check: CKV2_DOCKER_15: "Ensure that the yum and dnf package managers are not configured to disable SSL certificate validation via the 'sslverify' configuration option"
 	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:32-33
+	File: /Dockerfile:39-40
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-ssl
 Check: CKV2_DOCKER_10: "Ensure that packages with untrusted or missing signatures are not used by rpm via the '--nodigest', '--nosignature', '--noverify', or '--nofiledigest' options"
 	PASSED for resource: /Dockerfile.RUN
@@ -239,30 +263,6 @@ Check: CKV2_DOCKER_4: "Ensure that certificate validation isn't disabled with th
 	PASSED for resource: /Dockerfile.RUN
 	File: /Dockerfile:32-33
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-pip-secure
-Check: CKV2_DOCKER_9: "Ensure that packages with untrusted or missing GPG signatures are not used by dnf, tdnf, or yum via the '--nogpgcheck' option"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:25-26
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-signed
-Check: CKV2_DOCKER_9: "Ensure that packages with untrusted or missing GPG signatures are not used by dnf, tdnf, or yum via the '--nogpgcheck' option"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:32-33
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-signed
-Check: CKV2_DOCKER_9: "Ensure that packages with untrusted or missing GPG signatures are not used by dnf, tdnf, or yum via the '--nogpgcheck' option"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:39-40
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-yum-signed
-Check: CKV2_DOCKER_3: "Ensure that certificate validation isn't disabled with wget"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:25-26
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-wget-secure
-Check: CKV2_DOCKER_3: "Ensure that certificate validation isn't disabled with wget"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:39-40
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-wget-secure
-Check: CKV2_DOCKER_3: "Ensure that certificate validation isn't disabled with wget"
-	PASSED for resource: /Dockerfile.RUN
-	File: /Dockerfile:32-33
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-docker-wget-secure
 Check: CKV_DOCKER_7: "Ensure the base image uses a non latest version tag"
 	SKIPPED for resource: /Dockerfile.
 	Suppress comment:  the role targets the current AlmaLinux 8; the tooling it installs is not pinned either, and CI rebuilds the image on every run
@@ -273,10 +273,330 @@ Check: CKV_DOCKER_3: "Ensure that a user for the container has been created"
 	Suppress comment:  systemd runs as PID 1 and needs root; the services of the role drop their privileges themselves
 	File: /Dockerfile:1-52
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/docker-policies/docker-policy-index/ensure-that-a-user-for-the-container-has-been-created
+secrets scan results:
+
+Passed checks: 0, Failed checks: 0, Skipped checks: 5
+
+Check: CKV_SECRET_6: "Base64 High Entropy String"
+	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
+	Suppress comment:  placeholder password of the test
+	File: /tests/backup_before_deploy.yml:27-28
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
+Check: CKV_SECRET_6: "Base64 High Entropy String"
+	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
+	Suppress comment:  placeholder password of the test
+	File: /tests/backup_restore_ldap.yml:22-23
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
+Check: CKV_SECRET_6: "Base64 High Entropy String"
+	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
+	Suppress comment:  placeholder password of the test
+	File: /tests/backup_restore_mariadb.yml:24-25
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
+Check: CKV_SECRET_6: "Base64 High Entropy String"
+	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
+	Suppress comment:  placeholder password of the test
+	File: /tests/backup_restore_vsftpd.yml:25-26
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
+Check: CKV_SECRET_6: "Base64 High Entropy String"
+	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
+	Suppress comment:  placeholder password of the test
+	File: /tests/restore_after_deploy.yml:33-34
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
 github_actions scan results:
 
 Passed checks: 747, Failed checks: 0, Skipped checks: 1
 
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests-systemd.yml:14-159
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests-systemd.yml:14-159
+Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/tests-systemd.yml:13-159
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests-systemd.yml:14-159
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests-systemd.yml:14-159
+Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/tests-systemd.yml:13-159
+Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+	PASSED for resource: on(Tests in a systemd container (reusable))
+	File: /.github/workflows/tests-systemd.yml:7-10
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd.yml:53-58
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
+	File: /.github/workflows/tests-systemd.yml:57-83
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
+	File: /.github/workflows/tests-systemd.yml:82-98
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
+	File: /.github/workflows/tests-systemd.yml:97-111
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
+	File: /.github/workflows/tests-systemd.yml:110-129
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd.yml:128-152
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
+	File: /.github/workflows/tests-systemd.yml:151-159
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd.yml:53-58
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
+	File: /.github/workflows/tests-systemd.yml:57-83
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
+	File: /.github/workflows/tests-systemd.yml:82-98
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
+	File: /.github/workflows/tests-systemd.yml:97-111
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
+	File: /.github/workflows/tests-systemd.yml:110-129
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd.yml:128-152
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
+	File: /.github/workflows/tests-systemd.yml:151-159
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd.yml:53-58
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
+	File: /.github/workflows/tests-systemd.yml:57-83
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
+	File: /.github/workflows/tests-systemd.yml:82-98
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
+	File: /.github/workflows/tests-systemd.yml:97-111
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
+	File: /.github/workflows/tests-systemd.yml:110-129
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd.yml:128-152
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
+	File: /.github/workflows/tests-systemd.yml:151-159
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd.yml:53-58
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
+	File: /.github/workflows/tests-systemd.yml:57-83
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
+	File: /.github/workflows/tests-systemd.yml:82-98
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
+	File: /.github/workflows/tests-systemd.yml:97-111
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
+	File: /.github/workflows/tests-systemd.yml:110-129
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd.yml:128-152
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
+	File: /.github/workflows/tests-systemd.yml:151-159
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(tests)
+	File: /.github/workflows/tests.yml:57-61
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests.yml:61-65
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests.yml:65-69
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(acme)
+	File: /.github/workflows/tests.yml:69-76
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(pdns-recursor)
+	File: /.github/workflows/tests.yml:76-83
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(sssd)
+	File: /.github/workflows/tests.yml:83-90
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests.yml:90-97
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(container)
+	File: /.github/workflows/tests.yml:97-104
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/tests.yml:104-134
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests.yml:134-147
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(tests)
+	File: /.github/workflows/tests.yml:57-61
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests.yml:61-65
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests.yml:65-69
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(acme)
+	File: /.github/workflows/tests.yml:69-76
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(pdns-recursor)
+	File: /.github/workflows/tests.yml:76-83
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(sssd)
+	File: /.github/workflows/tests.yml:83-90
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests.yml:90-97
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(container)
+	File: /.github/workflows/tests.yml:97-104
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/tests.yml:104-134
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests.yml:134-147
+Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/tests.yml:56-147
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(tests)
+	File: /.github/workflows/tests.yml:57-61
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests.yml:61-65
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests.yml:65-69
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(acme)
+	File: /.github/workflows/tests.yml:69-76
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(pdns-recursor)
+	File: /.github/workflows/tests.yml:76-83
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(sssd)
+	File: /.github/workflows/tests.yml:83-90
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests.yml:90-97
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(container)
+	File: /.github/workflows/tests.yml:97-104
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/tests.yml:104-134
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests.yml:134-147
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(tests)
+	File: /.github/workflows/tests.yml:57-61
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd)
+	File: /.github/workflows/tests.yml:61-65
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests.yml:65-69
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(acme)
+	File: /.github/workflows/tests.yml:69-76
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(pdns-recursor)
+	File: /.github/workflows/tests.yml:76-83
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(sssd)
+	File: /.github/workflows/tests.yml:83-90
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests.yml:90-97
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(container)
+	File: /.github/workflows/tests.yml:97-104
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/tests.yml:104-134
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests.yml:134-147
+Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/tests.yml:56-147
+Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+	PASSED for resource: on(Tests)
+	File: /.github/workflows/tests.yml:25-46
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(lint)
+	File: /.github/workflows/devskim.yml:29-51
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(lint)
+	File: /.github/workflows/devskim.yml:29-51
+Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/devskim.yml:28-51
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(lint)
+	File: /.github/workflows/devskim.yml:29-51
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(lint)
+	File: /.github/workflows/devskim.yml:29-51
+Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/devskim.yml:28-51
+Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+	PASSED for resource: on(DevSkim)
+	File: /.github/workflows/devskim.yml:20-28
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(lint).steps[1](Checkout code)
+	File: /.github/workflows/devskim.yml:36-42
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
+	File: /.github/workflows/devskim.yml:41-47
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
+	File: /.github/workflows/devskim.yml:46-51
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(lint).steps[1](Checkout code)
+	File: /.github/workflows/devskim.yml:36-42
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
+	File: /.github/workflows/devskim.yml:41-47
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
+	File: /.github/workflows/devskim.yml:46-51
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(lint).steps[1](Checkout code)
+	File: /.github/workflows/devskim.yml:36-42
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
+	File: /.github/workflows/devskim.yml:41-47
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
+	File: /.github/workflows/devskim.yml:46-51
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(lint).steps[1](Checkout code)
+	File: /.github/workflows/devskim.yml:36-42
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
+	File: /.github/workflows/devskim.yml:41-47
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
+	File: /.github/workflows/devskim.yml:46-51
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(container)
 	File: /.github/workflows/tests-container.yml:21-176
@@ -431,296 +751,143 @@ Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(container).steps[11](Upload the masked log)
 	File: /.github/workflows/tests-container.yml:168-176
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(lint)
-	File: /.github/workflows/devskim.yml:29-51
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests-vpn.yml:26-91
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(lint)
-	File: /.github/workflows/devskim.yml:29-51
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests-vpn.yml:26-91
 Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/devskim.yml:28-51
+	File: /.github/workflows/tests-vpn.yml:25-91
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(lint)
-	File: /.github/workflows/devskim.yml:29-51
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests-vpn.yml:26-91
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(lint)
-	File: /.github/workflows/devskim.yml:29-51
+	PASSED for resource: jobs(vpn-routing)
+	File: /.github/workflows/tests-vpn.yml:26-91
 Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/devskim.yml:28-51
+	File: /.github/workflows/tests-vpn.yml:25-91
 Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(DevSkim)
-	File: /.github/workflows/devskim.yml:20-28
+	PASSED for resource: on(VPN routing test (reusable))
+	File: /.github/workflows/tests-vpn.yml:15-22
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(lint).steps[1](Checkout code)
-	File: /.github/workflows/devskim.yml:36-42
+	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
+	File: /.github/workflows/tests-vpn.yml:35-40
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
-	File: /.github/workflows/devskim.yml:41-47
+	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
+	File: /.github/workflows/tests-vpn.yml:39-53
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
-	File: /.github/workflows/devskim.yml:46-51
+	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
+	File: /.github/workflows/tests-vpn.yml:52-62
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
+	File: /.github/workflows/tests-vpn.yml:61-84
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
+	File: /.github/workflows/tests-vpn.yml:83-91
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(lint).steps[1](Checkout code)
-	File: /.github/workflows/devskim.yml:36-42
+	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
+	File: /.github/workflows/tests-vpn.yml:35-40
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
-	File: /.github/workflows/devskim.yml:41-47
+	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
+	File: /.github/workflows/tests-vpn.yml:39-53
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
-	File: /.github/workflows/devskim.yml:46-51
+	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
+	File: /.github/workflows/tests-vpn.yml:52-62
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
+	File: /.github/workflows/tests-vpn.yml:61-84
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
+	File: /.github/workflows/tests-vpn.yml:83-91
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(lint).steps[1](Checkout code)
-	File: /.github/workflows/devskim.yml:36-42
+	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
+	File: /.github/workflows/tests-vpn.yml:35-40
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
-	File: /.github/workflows/devskim.yml:41-47
+	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
+	File: /.github/workflows/tests-vpn.yml:39-53
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
-	File: /.github/workflows/devskim.yml:46-51
+	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
+	File: /.github/workflows/tests-vpn.yml:52-62
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
+	File: /.github/workflows/tests-vpn.yml:61-84
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
+	File: /.github/workflows/tests-vpn.yml:83-91
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(lint).steps[1](Checkout code)
-	File: /.github/workflows/devskim.yml:36-42
+	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
+	File: /.github/workflows/tests-vpn.yml:35-40
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(lint).steps[2](Run DevSkim scanner)
-	File: /.github/workflows/devskim.yml:41-47
+	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
+	File: /.github/workflows/tests-vpn.yml:39-53
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(lint).steps[3](Upload DevSkim scan results to GitHub Security tab)
-	File: /.github/workflows/devskim.yml:46-51
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests.yml:57-61
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests.yml:61-65
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests.yml:65-69
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(acme)
-	File: /.github/workflows/tests.yml:69-76
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(pdns-recursor)
-	File: /.github/workflows/tests.yml:76-83
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(sssd)
-	File: /.github/workflows/tests.yml:83-90
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests.yml:90-97
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(container)
-	File: /.github/workflows/tests.yml:97-104
+	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
+	File: /.github/workflows/tests-vpn.yml:52-62
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
+	File: /.github/workflows/tests-vpn.yml:61-84
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
+	File: /.github/workflows/tests-vpn.yml:83-91
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests.yml:104-134
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests.yml:134-147
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests.yml:57-61
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests.yml:61-65
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests.yml:65-69
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(acme)
-	File: /.github/workflows/tests.yml:69-76
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(pdns-recursor)
-	File: /.github/workflows/tests.yml:76-83
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(sssd)
-	File: /.github/workflows/tests.yml:83-90
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests.yml:90-97
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(container)
-	File: /.github/workflows/tests.yml:97-104
+	File: /.github/workflows/tests-report.yml:20-70
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests.yml:104-134
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests.yml:134-147
+	File: /.github/workflows/tests-report.yml:20-70
 Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/tests.yml:56-147
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests.yml:57-61
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests.yml:61-65
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests.yml:65-69
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(acme)
-	File: /.github/workflows/tests.yml:69-76
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(pdns-recursor)
-	File: /.github/workflows/tests.yml:76-83
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(sssd)
-	File: /.github/workflows/tests.yml:83-90
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests.yml:90-97
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(container)
-	File: /.github/workflows/tests.yml:97-104
+	File: /.github/workflows/tests-report.yml:19-70
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests.yml:104-134
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests.yml:134-147
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests.yml:57-61
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests.yml:61-65
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests.yml:65-69
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(acme)
-	File: /.github/workflows/tests.yml:69-76
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(pdns-recursor)
-	File: /.github/workflows/tests.yml:76-83
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(sssd)
-	File: /.github/workflows/tests.yml:83-90
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests.yml:90-97
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(container)
-	File: /.github/workflows/tests.yml:97-104
+	File: /.github/workflows/tests-report.yml:20-70
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests.yml:104-134
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests.yml:134-147
+	File: /.github/workflows/tests-report.yml:20-70
 Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/tests.yml:56-147
+	File: /.github/workflows/tests-report.yml:19-70
 Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Tests)
-	File: /.github/workflows/tests.yml:25-46
+	PASSED for resource: on(Publish the test logs (reusable))
+	File: /.github/workflows/tests-report.yml:8-16
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests-systemd.yml:14-159
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests-systemd.yml:14-159
-Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-systemd.yml:13-159
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests-systemd.yml:14-159
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd)
-	File: /.github/workflows/tests-systemd.yml:14-159
-Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-systemd.yml:13-159
-Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Tests in a systemd container (reusable))
-	File: /.github/workflows/tests-systemd.yml:7-10
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report.yml:26-32
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd.yml:53-58
+	PASSED for resource: jobs(report).steps[2](Download the logs)
+	File: /.github/workflows/tests-report.yml:31-38
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
-	File: /.github/workflows/tests-systemd.yml:57-83
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
-	File: /.github/workflows/tests-systemd.yml:82-98
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
-	File: /.github/workflows/tests-systemd.yml:97-111
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
-	File: /.github/workflows/tests-systemd.yml:110-129
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd.yml:128-152
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
-	File: /.github/workflows/tests-systemd.yml:151-159
+	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
+	File: /.github/workflows/tests-report.yml:37-70
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd.yml:53-58
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report.yml:26-32
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
-	File: /.github/workflows/tests-systemd.yml:57-83
+	PASSED for resource: jobs(report).steps[2](Download the logs)
+	File: /.github/workflows/tests-report.yml:31-38
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
-	File: /.github/workflows/tests-systemd.yml:82-98
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
-	File: /.github/workflows/tests-systemd.yml:97-111
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
-	File: /.github/workflows/tests-systemd.yml:110-129
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd.yml:128-152
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
-	File: /.github/workflows/tests-systemd.yml:151-159
+	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
+	File: /.github/workflows/tests-report.yml:37-70
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd.yml:53-58
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report.yml:26-32
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
-	File: /.github/workflows/tests-systemd.yml:57-83
+	PASSED for resource: jobs(report).steps[2](Download the logs)
+	File: /.github/workflows/tests-report.yml:31-38
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
-	File: /.github/workflows/tests-systemd.yml:82-98
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
-	File: /.github/workflows/tests-systemd.yml:97-111
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
-	File: /.github/workflows/tests-systemd.yml:110-129
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd.yml:128-152
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
-	File: /.github/workflows/tests-systemd.yml:151-159
+	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
+	File: /.github/workflows/tests-report.yml:37-70
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd.yml:53-58
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report.yml:26-32
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd).steps[2](Start the container with systemd as PID 1)
-	File: /.github/workflows/tests-systemd.yml:57-83
+	PASSED for resource: jobs(report).steps[2](Download the logs)
+	File: /.github/workflows/tests-report.yml:31-38
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd).steps[3](Install the packages in the container)
-	File: /.github/workflows/tests-systemd.yml:82-98
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd).steps[4](Run the test in the container)
-	File: /.github/workflows/tests-systemd.yml:97-111
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd).steps[5](Add the journal of the container to the log)
-	File: /.github/workflows/tests-systemd.yml:110-129
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd.yml:128-152
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd).steps[7](Upload the masked log)
-	File: /.github/workflows/tests-systemd.yml:151-159
+	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
+	File: /.github/workflows/tests-report.yml:37-70
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(pdns-recursor)
 	File: /.github/workflows/tests-pdns-recursor.yml:28-131
@@ -827,6 +994,39 @@ Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(pdns-recursor).steps[7](Upload the masked log)
 	File: /.github/workflows/tests-pdns-recursor.yml:123-131
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(release)
+	File: /.github/workflows/release.yml:34-116
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(release)
+	File: /.github/workflows/release.yml:34-116
+Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/release.yml:33-116
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(release)
+	File: /.github/workflows/release.yml:34-116
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(release)
+	File: /.github/workflows/release.yml:34-116
+Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/release.yml:33-116
+Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+	PASSED for resource: on(Publish release)
+	File: /.github/workflows/release.yml:5-26
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
+	File: /.github/workflows/release.yml:41-116
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
+	File: /.github/workflows/release.yml:41-116
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
+	File: /.github/workflows/release.yml:41-116
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
+	File: /.github/workflows/release.yml:41-116
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(acme)
 	File: /.github/workflows/tests-acme.yml:24-112
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
@@ -931,504 +1131,6 @@ Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(acme).steps[7](Upload the masked log)
 	File: /.github/workflows/tests-acme.yml:104-112
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests-report.yml:20-70
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests-report.yml:20-70
-Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-report.yml:19-70
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests-report.yml:20-70
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/tests-report.yml:20-70
-Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-report.yml:19-70
-Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Publish the test logs (reusable))
-	File: /.github/workflows/tests-report.yml:8-16
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report.yml:26-32
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[2](Download the logs)
-	File: /.github/workflows/tests-report.yml:31-38
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
-	File: /.github/workflows/tests-report.yml:37-70
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report.yml:26-32
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[2](Download the logs)
-	File: /.github/workflows/tests-report.yml:31-38
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
-	File: /.github/workflows/tests-report.yml:37-70
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report.yml:26-32
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[2](Download the logs)
-	File: /.github/workflows/tests-report.yml:31-38
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
-	File: /.github/workflows/tests-report.yml:37-70
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report.yml:26-32
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[2](Download the logs)
-	File: /.github/workflows/tests-report.yml:31-38
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[3](Add the logs to the ci-results branch history)
-	File: /.github/workflows/tests-report.yml:37-70
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests-vpn.yml:26-91
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests-vpn.yml:26-91
-Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-vpn.yml:25-91
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests-vpn.yml:26-91
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(vpn-routing)
-	File: /.github/workflows/tests-vpn.yml:26-91
-Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-vpn.yml:25-91
-Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(VPN routing test (reusable))
-	File: /.github/workflows/tests-vpn.yml:15-22
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
-	File: /.github/workflows/tests-vpn.yml:35-40
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
-	File: /.github/workflows/tests-vpn.yml:39-53
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
-	File: /.github/workflows/tests-vpn.yml:52-62
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
-	File: /.github/workflows/tests-vpn.yml:61-84
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
-	File: /.github/workflows/tests-vpn.yml:83-91
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
-	File: /.github/workflows/tests-vpn.yml:35-40
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
-	File: /.github/workflows/tests-vpn.yml:39-53
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
-	File: /.github/workflows/tests-vpn.yml:52-62
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
-	File: /.github/workflows/tests-vpn.yml:61-84
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
-	File: /.github/workflows/tests-vpn.yml:83-91
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
-	File: /.github/workflows/tests-vpn.yml:35-40
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
-	File: /.github/workflows/tests-vpn.yml:39-53
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
-	File: /.github/workflows/tests-vpn.yml:52-62
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
-	File: /.github/workflows/tests-vpn.yml:61-84
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
-	File: /.github/workflows/tests-vpn.yml:83-91
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(vpn-routing).steps[1](Check out the repository)
-	File: /.github/workflows/tests-vpn.yml:35-40
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(vpn-routing).steps[2](Install the tools)
-	File: /.github/workflows/tests-vpn.yml:39-53
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(vpn-routing).steps[3](Test the VPN routing)
-	File: /.github/workflows/tests-vpn.yml:52-62
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(vpn-routing).steps[4](Mask and collect the log for the report)
-	File: /.github/workflows/tests-vpn.yml:61-84
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(vpn-routing).steps[5](Upload the masked log)
-	File: /.github/workflows/tests-vpn.yml:83-91
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(patches)
-	File: /.github/workflows/kolab-patches.yml:31-76
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab-patches.yml:76-121
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(patches)
-	File: /.github/workflows/kolab-patches.yml:31-76
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab-patches.yml:76-121
-Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/kolab-patches.yml:30-121
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(patches)
-	File: /.github/workflows/kolab-patches.yml:31-76
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab-patches.yml:76-121
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(patches)
-	File: /.github/workflows/kolab-patches.yml:31-76
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab-patches.yml:76-121
-Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/kolab-patches.yml:30-121
-Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Kolab 16 patches)
-	File: /.github/workflows/kolab-patches.yml:14-23
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(patches).steps[1](Check out the repository)
-	File: /.github/workflows/kolab-patches.yml:35-40
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
-	File: /.github/workflows/kolab-patches.yml:39-49
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab-patches.yml:48-68
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab-patches.yml:67-76
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab-patches.yml:85-90
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab-patches.yml:89-95
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab-patches.yml:94-121
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(patches).steps[1](Check out the repository)
-	File: /.github/workflows/kolab-patches.yml:35-40
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
-	File: /.github/workflows/kolab-patches.yml:39-49
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab-patches.yml:48-68
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab-patches.yml:67-76
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab-patches.yml:85-90
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab-patches.yml:89-95
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab-patches.yml:94-121
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(patches).steps[1](Check out the repository)
-	File: /.github/workflows/kolab-patches.yml:35-40
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
-	File: /.github/workflows/kolab-patches.yml:39-49
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab-patches.yml:48-68
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab-patches.yml:67-76
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab-patches.yml:85-90
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab-patches.yml:89-95
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab-patches.yml:94-121
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(patches).steps[1](Check out the repository)
-	File: /.github/workflows/kolab-patches.yml:35-40
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
-	File: /.github/workflows/kolab-patches.yml:39-49
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab-patches.yml:48-68
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab-patches.yml:67-76
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab-patches.yml:85-90
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab-patches.yml:89-95
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab-patches.yml:94-121
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config)
-	File: /.github/workflows/postfix-config.yml:31-370
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/postfix-config.yml:370-421
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config)
-	File: /.github/workflows/postfix-config.yml:31-370
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/postfix-config.yml:370-421
-Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/postfix-config.yml:30-421
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config)
-	File: /.github/workflows/postfix-config.yml:31-370
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/postfix-config.yml:370-421
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config)
-	File: /.github/workflows/postfix-config.yml:31-370
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/postfix-config.yml:370-421
-Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/postfix-config.yml:30-421
-Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Postfix LDAP map regression)
-	File: /.github/workflows/postfix-config.yml:14-23
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
-	File: /.github/workflows/postfix-config.yml:35-46
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
-	File: /.github/workflows/postfix-config.yml:45-50
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
-	File: /.github/workflows/postfix-config.yml:49-101
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
-	File: /.github/workflows/postfix-config.yml:100-191
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
-	File: /.github/workflows/postfix-config.yml:190-340
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/postfix-config.yml:339-362
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
-	File: /.github/workflows/postfix-config.yml:361-370
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/postfix-config.yml:379-385
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/postfix-config.yml:384-391
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/postfix-config.yml:390-421
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
-	File: /.github/workflows/postfix-config.yml:35-46
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
-	File: /.github/workflows/postfix-config.yml:45-50
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
-	File: /.github/workflows/postfix-config.yml:49-101
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
-	File: /.github/workflows/postfix-config.yml:100-191
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
-	File: /.github/workflows/postfix-config.yml:190-340
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/postfix-config.yml:339-362
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
-	File: /.github/workflows/postfix-config.yml:361-370
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/postfix-config.yml:379-385
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/postfix-config.yml:384-391
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/postfix-config.yml:390-421
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
-	File: /.github/workflows/postfix-config.yml:35-46
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
-	File: /.github/workflows/postfix-config.yml:45-50
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
-	File: /.github/workflows/postfix-config.yml:49-101
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
-	File: /.github/workflows/postfix-config.yml:100-191
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
-	File: /.github/workflows/postfix-config.yml:190-340
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/postfix-config.yml:339-362
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
-	File: /.github/workflows/postfix-config.yml:361-370
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/postfix-config.yml:379-385
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/postfix-config.yml:384-391
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/postfix-config.yml:390-421
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
-	File: /.github/workflows/postfix-config.yml:35-46
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
-	File: /.github/workflows/postfix-config.yml:45-50
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
-	File: /.github/workflows/postfix-config.yml:49-101
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
-	File: /.github/workflows/postfix-config.yml:100-191
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
-	File: /.github/workflows/postfix-config.yml:190-340
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
-	File: /.github/workflows/postfix-config.yml:339-362
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
-	File: /.github/workflows/postfix-config.yml:361-370
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/postfix-config.yml:379-385
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/postfix-config.yml:384-391
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/postfix-config.yml:390-421
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(release)
-	File: /.github/workflows/release.yml:34-116
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(release)
-	File: /.github/workflows/release.yml:34-116
-Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/release.yml:33-116
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(release)
-	File: /.github/workflows/release.yml:34-116
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(release)
-	File: /.github/workflows/release.yml:34-116
-Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/release.yml:33-116
-Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Publish release)
-	File: /.github/workflows/release.yml:5-26
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
-	File: /.github/workflows/release.yml:41-116
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
-	File: /.github/workflows/release.yml:41-116
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
-	File: /.github/workflows/release.yml:41-116
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(release).steps[1](Validate version and publish release)
-	File: /.github/workflows/release.yml:41-116
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests-report-container.yml:21-72
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests-report-container.yml:21-72
-Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-report-container.yml:20-72
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests-report-container.yml:21-72
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report-container)
-	File: /.github/workflows/tests-report-container.yml:21-72
-Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
-	PASSED for resource: jobs
-	File: /.github/workflows/tests-report-container.yml:20-72
-Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Publish the container log (reusable))
-	File: /.github/workflows/tests-report-container.yml:8-17
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report-container.yml:27-33
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report-container).steps[2](Download the log)
-	File: /.github/workflows/tests-report-container.yml:32-39
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/tests-report-container.yml:38-72
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report-container.yml:27-33
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report-container).steps[2](Download the log)
-	File: /.github/workflows/tests-report-container.yml:32-39
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/tests-report-container.yml:38-72
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report-container.yml:27-33
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report-container).steps[2](Download the log)
-	File: /.github/workflows/tests-report-container.yml:32-39
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/tests-report-container.yml:38-72
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/tests-report-container.yml:27-33
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report-container).steps[2](Download the log)
-	File: /.github/workflows/tests-report-container.yml:32-39
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/tests-report-container.yml:38-72
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(sssd)
 	File: /.github/workflows/tests-sssd.yml:30-189
@@ -1583,122 +1285,122 @@ Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(sssd).steps[11](Upload the masked log)
 	File: /.github/workflows/tests-sssd.yml:181-189
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(envfile)
-	File: /.github/workflows/envfile-unquoted.yml:31-90
+	PASSED for resource: jobs(patches)
+	File: /.github/workflows/kolab-patches.yml:31-76
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/envfile-unquoted.yml:90-141
+	File: /.github/workflows/kolab-patches.yml:76-121
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(envfile)
-	File: /.github/workflows/envfile-unquoted.yml:31-90
+	PASSED for resource: jobs(patches)
+	File: /.github/workflows/kolab-patches.yml:31-76
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/envfile-unquoted.yml:90-141
+	File: /.github/workflows/kolab-patches.yml:76-121
 Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/envfile-unquoted.yml:30-141
+	File: /.github/workflows/kolab-patches.yml:30-121
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(envfile)
-	File: /.github/workflows/envfile-unquoted.yml:31-90
+	PASSED for resource: jobs(patches)
+	File: /.github/workflows/kolab-patches.yml:31-76
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/envfile-unquoted.yml:90-141
+	File: /.github/workflows/kolab-patches.yml:76-121
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(envfile)
-	File: /.github/workflows/envfile-unquoted.yml:31-90
+	PASSED for resource: jobs(patches)
+	File: /.github/workflows/kolab-patches.yml:31-76
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(report)
-	File: /.github/workflows/envfile-unquoted.yml:90-141
+	File: /.github/workflows/kolab-patches.yml:76-121
 Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/envfile-unquoted.yml:30-141
+	File: /.github/workflows/kolab-patches.yml:30-121
 Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Environment file without quotes)
-	File: /.github/workflows/envfile-unquoted.yml:14-23
+	PASSED for resource: on(Kolab 16 patches)
+	File: /.github/workflows/kolab-patches.yml:14-23
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
-	File: /.github/workflows/envfile-unquoted.yml:35-40
+	PASSED for resource: jobs(patches).steps[1](Check out the repository)
+	File: /.github/workflows/kolab-patches.yml:35-40
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
-	File: /.github/workflows/envfile-unquoted.yml:39-62
+	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
+	File: /.github/workflows/kolab-patches.yml:39-49
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/envfile-unquoted.yml:61-82
+	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab-patches.yml:48-68
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
-	File: /.github/workflows/envfile-unquoted.yml:81-90
+	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab-patches.yml:67-76
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/envfile-unquoted.yml:99-105
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab-patches.yml:85-90
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/envfile-unquoted.yml:104-111
+	File: /.github/workflows/kolab-patches.yml:89-95
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/envfile-unquoted.yml:110-141
+	File: /.github/workflows/kolab-patches.yml:94-121
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
-	File: /.github/workflows/envfile-unquoted.yml:35-40
+	PASSED for resource: jobs(patches).steps[1](Check out the repository)
+	File: /.github/workflows/kolab-patches.yml:35-40
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
-	File: /.github/workflows/envfile-unquoted.yml:39-62
+	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
+	File: /.github/workflows/kolab-patches.yml:39-49
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/envfile-unquoted.yml:61-82
+	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab-patches.yml:48-68
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
-	File: /.github/workflows/envfile-unquoted.yml:81-90
+	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab-patches.yml:67-76
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/envfile-unquoted.yml:99-105
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab-patches.yml:85-90
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/envfile-unquoted.yml:104-111
+	File: /.github/workflows/kolab-patches.yml:89-95
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/envfile-unquoted.yml:110-141
+	File: /.github/workflows/kolab-patches.yml:94-121
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
-	File: /.github/workflows/envfile-unquoted.yml:35-40
+	PASSED for resource: jobs(patches).steps[1](Check out the repository)
+	File: /.github/workflows/kolab-patches.yml:35-40
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
-	File: /.github/workflows/envfile-unquoted.yml:39-62
+	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
+	File: /.github/workflows/kolab-patches.yml:39-49
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/envfile-unquoted.yml:61-82
+	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab-patches.yml:48-68
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
-	File: /.github/workflows/envfile-unquoted.yml:81-90
+	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab-patches.yml:67-76
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/envfile-unquoted.yml:99-105
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab-patches.yml:85-90
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/envfile-unquoted.yml:104-111
+	File: /.github/workflows/kolab-patches.yml:89-95
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/envfile-unquoted.yml:110-141
+	File: /.github/workflows/kolab-patches.yml:94-121
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
-	File: /.github/workflows/envfile-unquoted.yml:35-40
+	PASSED for resource: jobs(patches).steps[1](Check out the repository)
+	File: /.github/workflows/kolab-patches.yml:35-40
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
-	File: /.github/workflows/envfile-unquoted.yml:39-62
+	PASSED for resource: jobs(patches).steps[2](Run the patches in a container)
+	File: /.github/workflows/kolab-patches.yml:39-49
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/envfile-unquoted.yml:61-82
+	PASSED for resource: jobs(patches).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab-patches.yml:48-68
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
-	File: /.github/workflows/envfile-unquoted.yml:81-90
+	PASSED for resource: jobs(patches).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab-patches.yml:67-76
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
-	File: /.github/workflows/envfile-unquoted.yml:99-105
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab-patches.yml:85-90
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/envfile-unquoted.yml:104-111
+	File: /.github/workflows/kolab-patches.yml:89-95
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/envfile-unquoted.yml:110-141
+	File: /.github/workflows/kolab-patches.yml:94-121
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(dropin)
 	File: /.github/workflows/manticore-dropin.yml:29-86
@@ -1817,122 +1519,449 @@ Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
 	File: /.github/workflows/manticore-dropin.yml:106-137
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:15-212
+	PASSED for resource: jobs(postfix-config)
+	File: /.github/workflows/postfix-config.yml:31-370
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/postfix-config.yml:370-421
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:15-212
+	PASSED for resource: jobs(postfix-config)
+	File: /.github/workflows/postfix-config.yml:31-370
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/postfix-config.yml:370-421
 Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/tests-systemd-ssh.yml:14-212
+	File: /.github/workflows/postfix-config.yml:30-421
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:15-212
+	PASSED for resource: jobs(postfix-config)
+	File: /.github/workflows/postfix-config.yml:31-370
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/postfix-config.yml:370-421
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:15-212
+	PASSED for resource: jobs(postfix-config)
+	File: /.github/workflows/postfix-config.yml:31-370
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/postfix-config.yml:370-421
 Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/tests-systemd-ssh.yml:14-212
+	File: /.github/workflows/postfix-config.yml:30-421
 Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Tests in a systemd container over ssh (reusable))
-	File: /.github/workflows/tests-systemd-ssh.yml:8-11
+	PASSED for resource: on(Postfix LDAP map regression)
+	File: /.github/workflows/postfix-config.yml:14-23
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd-ssh.yml:64-69
+	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
+	File: /.github/workflows/postfix-config.yml:35-46
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
-	File: /.github/workflows/tests-systemd-ssh.yml:68-94
+	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
+	File: /.github/workflows/postfix-config.yml:45-50
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:93-128
+	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
+	File: /.github/workflows/postfix-config.yml:49-101
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
-	File: /.github/workflows/tests-systemd-ssh.yml:127-135
+	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
+	File: /.github/workflows/postfix-config.yml:100-191
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:134-160
+	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
+	File: /.github/workflows/postfix-config.yml:190-340
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
-	File: /.github/workflows/tests-systemd-ssh.yml:159-175
+	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/postfix-config.yml:339-362
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
+	File: /.github/workflows/postfix-config.yml:361-370
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
-	File: /.github/workflows/tests-systemd-ssh.yml:204-212
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/postfix-config.yml:379-385
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/postfix-config.yml:384-391
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/postfix-config.yml:390-421
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd-ssh.yml:64-69
+	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
+	File: /.github/workflows/postfix-config.yml:35-46
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
-	File: /.github/workflows/tests-systemd-ssh.yml:68-94
+	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
+	File: /.github/workflows/postfix-config.yml:45-50
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:93-128
+	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
+	File: /.github/workflows/postfix-config.yml:49-101
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
-	File: /.github/workflows/tests-systemd-ssh.yml:127-135
+	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
+	File: /.github/workflows/postfix-config.yml:100-191
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:134-160
+	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
+	File: /.github/workflows/postfix-config.yml:190-340
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
-	File: /.github/workflows/tests-systemd-ssh.yml:159-175
+	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/postfix-config.yml:339-362
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
+	File: /.github/workflows/postfix-config.yml:361-370
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
-	File: /.github/workflows/tests-systemd-ssh.yml:204-212
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/postfix-config.yml:379-385
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/postfix-config.yml:384-391
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/postfix-config.yml:390-421
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd-ssh.yml:64-69
+	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
+	File: /.github/workflows/postfix-config.yml:35-46
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
-	File: /.github/workflows/tests-systemd-ssh.yml:68-94
+	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
+	File: /.github/workflows/postfix-config.yml:45-50
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:93-128
+	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
+	File: /.github/workflows/postfix-config.yml:49-101
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
-	File: /.github/workflows/tests-systemd-ssh.yml:127-135
+	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
+	File: /.github/workflows/postfix-config.yml:100-191
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:134-160
+	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
+	File: /.github/workflows/postfix-config.yml:190-340
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
-	File: /.github/workflows/tests-systemd-ssh.yml:159-175
+	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/postfix-config.yml:339-362
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
+	File: /.github/workflows/postfix-config.yml:361-370
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
-	File: /.github/workflows/tests-systemd-ssh.yml:204-212
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/postfix-config.yml:379-385
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/postfix-config.yml:384-391
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/postfix-config.yml:390-421
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
-	File: /.github/workflows/tests-systemd-ssh.yml:64-69
+	PASSED for resource: jobs(postfix-config).steps[1](Install test dependencies)
+	File: /.github/workflows/postfix-config.yml:35-46
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
-	File: /.github/workflows/tests-systemd-ssh.yml:68-94
+	PASSED for resource: jobs(postfix-config).steps[2](Check out the tested commit)
+	File: /.github/workflows/postfix-config.yml:45-50
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:93-128
+	PASSED for resource: jobs(postfix-config).steps[3](Test the actual Kolab cleanup task)
+	File: /.github/workflows/postfix-config.yml:49-101
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
-	File: /.github/workflows/tests-systemd-ssh.yml:127-135
+	PASSED for resource: jobs(postfix-config).steps[4](Test the main.cf settings with postconf)
+	File: /.github/workflows/postfix-config.yml:100-191
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
-	File: /.github/workflows/tests-systemd-ssh.yml:134-160
+	PASSED for resource: jobs(postfix-config).steps[5](Test sender and HELO restrictions with a running Postfix)
+	File: /.github/workflows/postfix-config.yml:190-340
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
-	File: /.github/workflows/tests-systemd-ssh.yml:159-175
+	PASSED for resource: jobs(postfix-config).steps[6](Mask and collect the log for the report)
+	File: /.github/workflows/postfix-config.yml:339-362
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
-	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+	PASSED for resource: jobs(postfix-config).steps[7](Upload the masked log)
+	File: /.github/workflows/postfix-config.yml:361-370
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
-	File: /.github/workflows/tests-systemd-ssh.yml:204-212
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/postfix-config.yml:379-385
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/postfix-config.yml:384-391
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/postfix-config.yml:390-421
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(probe)
+	File: /.github/workflows/kolab16-submission-probe.yml:22-100
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(probe)
+	File: /.github/workflows/kolab16-submission-probe.yml:22-100
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/kolab16-submission-probe.yml:21-147
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(probe)
+	File: /.github/workflows/kolab16-submission-probe.yml:22-100
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(probe)
+	File: /.github/workflows/kolab16-submission-probe.yml:22-100
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/kolab16-submission-probe.yml:21-147
+Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+	PASSED for resource: on(Kolab 16 submission defaults probe)
+	File: /.github/workflows/kolab16-submission-probe.yml:8-14
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(probe).steps[1](Check out the repository)
+	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
+	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(probe).steps[1](Check out the repository)
+	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
+	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(probe).steps[1](Check out the repository)
+	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
+	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(probe).steps[1](Check out the repository)
+	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
+	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
+	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
+	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests-report-container.yml:21-72
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests-report-container.yml:21-72
+Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/tests-report-container.yml:20-72
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests-report-container.yml:21-72
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report-container)
+	File: /.github/workflows/tests-report-container.yml:21-72
+Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/tests-report-container.yml:20-72
+Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+	PASSED for resource: on(Publish the container log (reusable))
+	File: /.github/workflows/tests-report-container.yml:8-17
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report-container.yml:27-33
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report-container).steps[2](Download the log)
+	File: /.github/workflows/tests-report-container.yml:32-39
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/tests-report-container.yml:38-72
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report-container.yml:27-33
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report-container).steps[2](Download the log)
+	File: /.github/workflows/tests-report-container.yml:32-39
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/tests-report-container.yml:38-72
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report-container.yml:27-33
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report-container).steps[2](Download the log)
+	File: /.github/workflows/tests-report-container.yml:32-39
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/tests-report-container.yml:38-72
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report-container).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/tests-report-container.yml:27-33
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report-container).steps[2](Download the log)
+	File: /.github/workflows/tests-report-container.yml:32-39
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report-container).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/tests-report-container.yml:38-72
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(envfile)
+	File: /.github/workflows/envfile-unquoted.yml:31-90
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/envfile-unquoted.yml:90-141
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(envfile)
+	File: /.github/workflows/envfile-unquoted.yml:31-90
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/envfile-unquoted.yml:90-141
+Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/envfile-unquoted.yml:30-141
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(envfile)
+	File: /.github/workflows/envfile-unquoted.yml:31-90
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/envfile-unquoted.yml:90-141
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(envfile)
+	File: /.github/workflows/envfile-unquoted.yml:31-90
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report)
+	File: /.github/workflows/envfile-unquoted.yml:90-141
+Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
+	PASSED for resource: jobs
+	File: /.github/workflows/envfile-unquoted.yml:30-141
+Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
+	PASSED for resource: on(Environment file without quotes)
+	File: /.github/workflows/envfile-unquoted.yml:14-23
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
+	File: /.github/workflows/envfile-unquoted.yml:35-40
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
+	File: /.github/workflows/envfile-unquoted.yml:39-62
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/envfile-unquoted.yml:61-82
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
+	File: /.github/workflows/envfile-unquoted.yml:81-90
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/envfile-unquoted.yml:99-105
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/envfile-unquoted.yml:104-111
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/envfile-unquoted.yml:110-141
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
+	File: /.github/workflows/envfile-unquoted.yml:35-40
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
+	File: /.github/workflows/envfile-unquoted.yml:39-62
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/envfile-unquoted.yml:61-82
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
+	File: /.github/workflows/envfile-unquoted.yml:81-90
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/envfile-unquoted.yml:99-105
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/envfile-unquoted.yml:104-111
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/envfile-unquoted.yml:110-141
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
+	File: /.github/workflows/envfile-unquoted.yml:35-40
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
+	File: /.github/workflows/envfile-unquoted.yml:39-62
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/envfile-unquoted.yml:61-82
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
+	File: /.github/workflows/envfile-unquoted.yml:81-90
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/envfile-unquoted.yml:99-105
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/envfile-unquoted.yml:104-111
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/envfile-unquoted.yml:110-141
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(envfile).steps[1](Check out the repository)
+	File: /.github/workflows/envfile-unquoted.yml:35-40
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(envfile).steps[2](Run the test in a container with systemd as PID 1)
+	File: /.github/workflows/envfile-unquoted.yml:39-62
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(envfile).steps[3](Mask and collect the log for the report)
+	File: /.github/workflows/envfile-unquoted.yml:61-82
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(envfile).steps[4](Upload the masked log)
+	File: /.github/workflows/envfile-unquoted.yml:81-90
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[1](Check out the tested commit for the publishing helper)
+	File: /.github/workflows/envfile-unquoted.yml:99-105
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[2](Download the log)
+	File: /.github/workflows/envfile-unquoted.yml:104-111
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
+	File: /.github/workflows/envfile-unquoted.yml:110-141
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(check-permissions)
 	File: /.github/workflows/linter.yml:112-164
@@ -2159,122 +2188,122 @@ Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(report-lint).steps[3](Add the lint log to the ci-results branch history)
 	File: /.github/workflows/linter.yml:355-384
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(probe)
-	File: /.github/workflows/kolab16-submission-probe.yml:22-100
-Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:15-212
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(probe)
-	File: /.github/workflows/kolab16-submission-probe.yml:22-100
-Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:15-212
 Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/kolab16-submission-probe.yml:21-147
+	File: /.github/workflows/tests-systemd-ssh.yml:14-212
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(probe)
-	File: /.github/workflows/kolab16-submission-probe.yml:22-100
-Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:15-212
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(probe)
-	File: /.github/workflows/kolab16-submission-probe.yml:22-100
-Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report)
-	File: /.github/workflows/kolab16-submission-probe.yml:100-147
+	PASSED for resource: jobs(systemd-ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:15-212
 Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/kolab16-submission-probe.yml:21-147
+	File: /.github/workflows/tests-systemd-ssh.yml:14-212
 Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
-	PASSED for resource: on(Kolab 16 submission defaults probe)
-	File: /.github/workflows/kolab16-submission-probe.yml:8-14
+	PASSED for resource: on(Tests in a systemd container over ssh (reusable))
+	File: /.github/workflows/tests-systemd-ssh.yml:8-11
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(probe).steps[1](Check out the repository)
-	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd-ssh.yml:64-69
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
-	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
+	File: /.github/workflows/tests-systemd-ssh.yml:68-94
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:93-128
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
+	File: /.github/workflows/tests-systemd-ssh.yml:127-135
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:134-160
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
+	File: /.github/workflows/tests-systemd-ssh.yml:159-175
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+Check: CKV_GHA_3: "Suspicious use of curl with secrets"
+	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
+	File: /.github/workflows/tests-systemd-ssh.yml:204-212
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(probe).steps[1](Check out the repository)
-	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd-ssh.yml:64-69
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
-	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
+	File: /.github/workflows/tests-systemd-ssh.yml:68-94
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:93-128
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
+	File: /.github/workflows/tests-systemd-ssh.yml:127-135
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:134-160
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
+	File: /.github/workflows/tests-systemd-ssh.yml:159-175
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
+	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
+	File: /.github/workflows/tests-systemd-ssh.yml:204-212
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(probe).steps[1](Check out the repository)
-	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd-ssh.yml:64-69
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
-	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
+	File: /.github/workflows/tests-systemd-ssh.yml:68-94
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:93-128
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
+	File: /.github/workflows/tests-systemd-ssh.yml:127-135
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:134-160
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
+	File: /.github/workflows/tests-systemd-ssh.yml:159-175
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
+	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
+	File: /.github/workflows/tests-systemd-ssh.yml:204-212
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(probe).steps[1](Check out the repository)
-	File: /.github/workflows/kolab16-submission-probe.yml:26-31
+	PASSED for resource: jobs(systemd-ssh).steps[1](Check out the repository)
+	File: /.github/workflows/tests-systemd-ssh.yml:64-69
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(probe).steps[2](Inspect the RPM payloads in a container)
-	File: /.github/workflows/kolab16-submission-probe.yml:30-71
+	PASSED for resource: jobs(systemd-ssh).steps[2](Start the target server with systemd as PID 1)
+	File: /.github/workflows/tests-systemd-ssh.yml:68-94
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(probe).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/kolab16-submission-probe.yml:70-92
+	PASSED for resource: jobs(systemd-ssh).steps[3](Prepare the target and let the runner log in over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:93-128
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(probe).steps[4](Upload the masked log)
-	File: /.github/workflows/kolab16-submission-probe.yml:91-100
+	PASSED for resource: jobs(systemd-ssh).steps[4](Install Ansible on the runner)
+	File: /.github/workflows/tests-systemd-ssh.yml:127-135
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[1](Check out the commit for the publishing helper)
-	File: /.github/workflows/kolab16-submission-probe.yml:109-114
+	PASSED for resource: jobs(systemd-ssh).steps[5](Run the test over ssh)
+	File: /.github/workflows/tests-systemd-ssh.yml:134-160
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[2](Download the log)
-	File: /.github/workflows/kolab16-submission-probe.yml:113-119
+	PASSED for resource: jobs(systemd-ssh).steps[6](Add the journal of the target to the log)
+	File: /.github/workflows/tests-systemd-ssh.yml:159-175
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
-	PASSED for resource: jobs(report).steps[3](Add the log to the ci-results branch history)
-	File: /.github/workflows/kolab16-submission-probe.yml:118-147
+	PASSED for resource: jobs(systemd-ssh).steps[7](Mask and collect the log for the report)
+	File: /.github/workflows/tests-systemd-ssh.yml:174-205
+Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
+	PASSED for resource: jobs(systemd-ssh).steps[8](Upload the masked log)
+	File: /.github/workflows/tests-systemd-ssh.yml:204-212
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(probe)
 	File: /.github/workflows/probe.yml:36-125
@@ -2391,124 +2420,103 @@ Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	File: /.github/workflows/probe.yml:143-176
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests-unit.yml:13-285
+	File: /.github/workflows/tests-unit.yml:13-280
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests-unit.yml:13-285
+	File: /.github/workflows/tests-unit.yml:13-280
 Check: CKV_GHA_5: "Found artifact build without evidence of cosign sign execution in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/tests-unit.yml:12-285
+	File: /.github/workflows/tests-unit.yml:12-280
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests-unit.yml:13-285
+	File: /.github/workflows/tests-unit.yml:13-280
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(tests)
-	File: /.github/workflows/tests-unit.yml:13-285
+	File: /.github/workflows/tests-unit.yml:13-280
 Check: CKV_GHA_6: "Found artifact build without evidence of cosign sbom attestation in pipeline"
 	PASSED for resource: jobs
-	File: /.github/workflows/tests-unit.yml:12-285
+	File: /.github/workflows/tests-unit.yml:12-280
 Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
 	PASSED for resource: on(Tests, quick (reusable))
 	File: /.github/workflows/tests-unit.yml:6-9
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(tests).steps[1](Check out the repository)
-	File: /.github/workflows/tests-unit.yml:225-230
+	File: /.github/workflows/tests-unit.yml:220-225
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(tests).steps[2](Run the test in a minimal AlmaLinux 8 container)
-	File: /.github/workflows/tests-unit.yml:229-256
+	File: /.github/workflows/tests-unit.yml:224-251
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(tests).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/tests-unit.yml:255-278
+	File: /.github/workflows/tests-unit.yml:250-273
 Check: CKV_GHA_3: "Suspicious use of curl with secrets"
 	PASSED for resource: jobs(tests).steps[4](Upload the masked log)
-	File: /.github/workflows/tests-unit.yml:277-285
+	File: /.github/workflows/tests-unit.yml:272-280
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(tests).steps[1](Check out the repository)
-	File: /.github/workflows/tests-unit.yml:225-230
+	File: /.github/workflows/tests-unit.yml:220-225
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(tests).steps[2](Run the test in a minimal AlmaLinux 8 container)
-	File: /.github/workflows/tests-unit.yml:229-256
+	File: /.github/workflows/tests-unit.yml:224-251
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(tests).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/tests-unit.yml:255-278
+	File: /.github/workflows/tests-unit.yml:250-273
 Check: CKV_GHA_4: "Suspicious use of netcat with IP address"
 	PASSED for resource: jobs(tests).steps[4](Upload the masked log)
-	File: /.github/workflows/tests-unit.yml:277-285
+	File: /.github/workflows/tests-unit.yml:272-280
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(tests).steps[1](Check out the repository)
-	File: /.github/workflows/tests-unit.yml:225-230
+	File: /.github/workflows/tests-unit.yml:220-225
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(tests).steps[2](Run the test in a minimal AlmaLinux 8 container)
-	File: /.github/workflows/tests-unit.yml:229-256
+	File: /.github/workflows/tests-unit.yml:224-251
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(tests).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/tests-unit.yml:255-278
+	File: /.github/workflows/tests-unit.yml:250-273
 Check: CKV_GHA_1: "Ensure ACTIONS_ALLOW_UNSECURE_COMMANDS isn't true on environment variables"
 	PASSED for resource: jobs(tests).steps[4](Upload the masked log)
-	File: /.github/workflows/tests-unit.yml:277-285
+	File: /.github/workflows/tests-unit.yml:272-280
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(tests).steps[1](Check out the repository)
-	File: /.github/workflows/tests-unit.yml:225-230
+	File: /.github/workflows/tests-unit.yml:220-225
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(tests).steps[2](Run the test in a minimal AlmaLinux 8 container)
-	File: /.github/workflows/tests-unit.yml:229-256
+	File: /.github/workflows/tests-unit.yml:224-251
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(tests).steps[3](Mask and collect the log for the report)
-	File: /.github/workflows/tests-unit.yml:255-278
+	File: /.github/workflows/tests-unit.yml:250-273
 Check: CKV_GHA_2: "Ensure run commands are not vulnerable to shell injection"
 	PASSED for resource: jobs(tests).steps[4](Upload the masked log)
-	File: /.github/workflows/tests-unit.yml:277-285
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Deployment in a container (reusable))
-	File: /.github/workflows/tests-container.yml:17-20
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(DevSkim)
-	File: /.github/workflows/devskim.yml:9-10
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Tests)
-	File: /.github/workflows/tests.yml:46-49
+	File: /.github/workflows/tests-unit.yml:272-280
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
 	PASSED for resource: on(Tests in a systemd container (reusable))
 	File: /.github/workflows/tests-systemd.yml:10-13
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(ACME test (reusable))
-	File: /.github/workflows/tests-acme.yml:20-23
+	PASSED for resource: on(Tests)
+	File: /.github/workflows/tests.yml:46-49
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(DevSkim)
+	File: /.github/workflows/devskim.yml:9-10
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Deployment in a container (reusable))
+	File: /.github/workflows/tests-container.yml:17-20
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
 	PASSED for resource: on(Publish the test logs (reusable))
 	File: /.github/workflows/tests-report.yml:16-19
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Kolab 16 patches)
-	File: /.github/workflows/kolab-patches.yml:23-26
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(PowerDNS recursor test (reusable))
-	File: /.github/workflows/tests-pdns-recursor.yml:24-27
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(VPN routing test (reusable))
-	File: /.github/workflows/tests-vpn.yml:22-25
+	PASSED for resource: on(ACME test (reusable))
+	File: /.github/workflows/tests-acme.yml:20-23
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
 	PASSED for resource: on(SSSD integration test (reusable))
 	File: /.github/workflows/tests-sssd.yml:26-29
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Kolab 16 patches)
+	File: /.github/workflows/kolab-patches.yml:23-26
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(VPN routing test (reusable))
+	File: /.github/workflows/tests-vpn.yml:22-25
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
 	PASSED for resource: on(Publish release)
 	File: /.github/workflows/release.yml:26-29
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Publish the container log (reusable))
-	File: /.github/workflows/tests-report-container.yml:17-20
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Postfix LDAP map regression)
-	File: /.github/workflows/postfix-config.yml:23-26
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Manticore drop-in)
-	File: /.github/workflows/manticore-dropin.yml:21-24
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Probe in a systemd container)
-	File: /.github/workflows/probe.yml:23-26
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Tests in a systemd container over ssh (reusable))
-	File: /.github/workflows/tests-systemd-ssh.yml:11-14
-Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
-	PASSED for resource: on(Lint Code Base)
-	File: /.github/workflows/linter.yml:49-50
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
 	PASSED for resource: on(Environment file without quotes)
 	File: /.github/workflows/envfile-unquoted.yml:23-26
@@ -2516,46 +2524,33 @@ Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
 	PASSED for resource: on(Kolab 16 submission defaults probe)
 	File: /.github/workflows/kolab16-submission-probe.yml:14-17
 Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Probe in a systemd container)
+	File: /.github/workflows/probe.yml:23-26
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Publish the container log (reusable))
+	File: /.github/workflows/tests-report-container.yml:17-20
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Postfix LDAP map regression)
+	File: /.github/workflows/postfix-config.yml:23-26
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(PowerDNS recursor test (reusable))
+	File: /.github/workflows/tests-pdns-recursor.yml:24-27
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Lint Code Base)
+	File: /.github/workflows/linter.yml:49-50
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Tests in a systemd container over ssh (reusable))
+	File: /.github/workflows/tests-systemd-ssh.yml:11-14
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
 	PASSED for resource: on(Tests, quick (reusable))
 	File: /.github/workflows/tests-unit.yml:9-12
+Check: CKV2_GHA_1: "Ensure top-level permissions are not set to write-all"
+	PASSED for resource: on(Manticore drop-in)
+	File: /.github/workflows/manticore-dropin.yml:21-24
 Check: CKV_GHA_7: "The build output cannot be affected by user parameters other than the build entry point and the top-level source location. GitHub Actions workflow_dispatch inputs MUST be empty. "
 	SKIPPED for resource: on(Probe in a systemd container)
 	Suppress comment:  manual probe, the script name is the only input
 	File: /.github/workflows/probe.yml:9-23
-secrets scan results:
-
-Passed checks: 0, Failed checks: 0, Skipped checks: 6
-
-Check: CKV_SECRET_6: "Base64 High Entropy String"
-	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
-	Suppress comment:  placeholder password of the test
-	File: /tests/backup_before_deploy.yml:27-28
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
-Check: CKV_SECRET_6: "Base64 High Entropy String"
-	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
-	Suppress comment:  placeholder password of the test
-	File: /tests/backup_restore_ldap.yml:22-23
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
-Check: CKV_SECRET_6: "Base64 High Entropy String"
-	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
-	Suppress comment:  placeholder password of the test
-	File: /tests/backup_restore_mariadb.yml:24-25
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
-Check: CKV_SECRET_6: "Base64 High Entropy String"
-	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
-	Suppress comment:  placeholder password of the test
-	File: /tests/backup_restore_vsftpd.yml:25-26
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
-Check: CKV_SECRET_6: "Base64 High Entropy String"
-	SKIPPED for resource: 94061e871acbe40751f98731c4fcb777fd557840
-	Suppress comment:  placeholder password of the test
-	File: /tests/restore_after_deploy.yml:33-34
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
-Check: CKV_SECRET_6: "Base64 High Entropy String"
-	SKIPPED for resource: 67d00f4eac7232a5890f8d7d4f27815ba18ef71c
-	Suppress comment:  placeholder password of the test
-	File: /tests/task_fixes.yml:491-492
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/secrets-policies/secrets-policy-index/git-secrets-6
 ansible scan results:
 
 Passed checks: 12, Failed checks: 0, Skipped checks: 3
@@ -2585,24 +2580,24 @@ Check: CKV2_ANSIBLE_5: "Ensure that SSL validation isn't disabled with dnf"
 	File: /tasks/kolab/options.yml:6-19
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-5
 Check: CKV2_ANSIBLE_5: "Ensure that SSL validation isn't disabled with dnf"
-	PASSED for resource: tasks.ansible.builtin.dnf.Install the rebuilt packages of {{ kolab_package.name }}
-	File: /tasks/kolab/rebuild_kolab_package.yml:76-86
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-5
-Check: CKV2_ANSIBLE_5: "Ensure that SSL validation isn't disabled with dnf"
 	PASSED for resource: tasks.ansible.builtin.dnf.Install the PHP 7.4 packages of the web applications
 	File: /tasks/os/packages.yml:461-508
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-5
+Check: CKV2_ANSIBLE_5: "Ensure that SSL validation isn't disabled with dnf"
+	PASSED for resource: tasks.ansible.builtin.dnf.Install the rebuilt packages of {{ kolab_package.name }}
+	File: /tasks/kolab/rebuild_kolab_package.yml:76-86
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-5
 Check: CKV2_ANSIBLE_6: "Ensure that certificate validation isn't disabled with dnf"
 	PASSED for resource: tasks.ansible.builtin.dnf.Install the optional packages of Kolab
 	File: /tasks/kolab/options.yml:6-19
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-6
 Check: CKV2_ANSIBLE_6: "Ensure that certificate validation isn't disabled with dnf"
-	PASSED for resource: tasks.ansible.builtin.dnf.Install the rebuilt packages of {{ kolab_package.name }}
-	File: /tasks/kolab/rebuild_kolab_package.yml:76-86
-	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-6
-Check: CKV2_ANSIBLE_6: "Ensure that certificate validation isn't disabled with dnf"
 	PASSED for resource: tasks.ansible.builtin.dnf.Install the PHP 7.4 packages of the web applications
 	File: /tasks/os/packages.yml:461-508
+	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-6
+Check: CKV2_ANSIBLE_6: "Ensure that certificate validation isn't disabled with dnf"
+	PASSED for resource: tasks.ansible.builtin.dnf.Install the rebuilt packages of {{ kolab_package.name }}
+	File: /tasks/kolab/rebuild_kolab_package.yml:76-86
 	Guide: https://docs.prismacloud.io/en/enterprise-edition/policy-reference/ansible-policies/ansible-networking-policies/ansible-2-6
 Check: CKV2_ANSIBLE_1: "Ensure that HTTPS url is used with uri"
 	PASSED for resource: tasks.ansible.builtin.uri.Authenticate against the Kolab API
