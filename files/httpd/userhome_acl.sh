@@ -1,4 +1,4 @@
-# shellcheck shell=sh
+#!/bin/sh
 # Installed as /etc/profile.d/userhome_acl.sh and read by the login shell of
 # every user. The home directory of a new user is made at the first login by
 # oddjob (pam_oddjob_mkhomedir, umask 0077) and has the public_html directory
