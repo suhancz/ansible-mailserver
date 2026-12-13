@@ -48,6 +48,22 @@ jobs:
             ip6table_nat; do
             sudo modprobe "${module}" || true
           done
+      - name: Unload the AppArmor profile of wg-quick on the runner
+        shell: bash
+        timeout-minutes: 2
+        # The profile of Ubuntu's wireguard-tools also confines wg-quick in the
+        # container and only allows Ubuntu's paths. The servers run AlmaLinux
+        # with SELinux and have no such profile. The runner is discarded after
+        # the job.
+        run: |
+          profile=/etc/apparmor.d/wg-quick
+          echo 'before:'
+          sudo aa-status | grep -i 'wg-quick' || echo 'no wg-quick profile loaded'
+          if [ -e "${profile}" ]; then
+            sudo apparmor_parser -R "${profile}"
+          fi
+          echo 'after:'
+          sudo aa-status | grep -i 'wg-quick' || echo 'no wg-quick profile loaded'
       - name: Test the VPN routing
         id: vpn
         shell: bash
