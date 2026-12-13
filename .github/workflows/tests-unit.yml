@@ -142,7 +142,7 @@ jobs:
           - name: task-fixes
             title: Behavior of the fixed mail, Kolab and LDAP tasks
             script: |
-              microdnf -y install python3.12 python3.12-pip cronie gawk
+              microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
               python3.12 -m pip install --upgrade pip ansible-core
               export MAILSERVER_TEST_CONTAINER=1
               ansible-playbook -v -i localhost, -c local \
@@ -208,15 +208,10 @@ jobs:
           - name: rendered-lint
             title: Linters on the rendered templates
             script: |
-              microdnf -y install python3.12 python3.12-pip tar gzip
+              microdnf -y install python3.12 python3.12-pip
               python3.12 -m pip install --upgrade pip ansible-core \
                 shellcheck-py shfmt-py
               export PATH="$PATH:/usr/local/bin"
-              set -o pipefail
-              # The Alpine build is static; the glibc build needs a newer glibc
-              # than AlmaLinux 8 has
-              curl -sSfL "https://github.com/dotenv-linter/dotenv-linter/releases/latest/download/dotenv-linter-alpine-x86_64.tar.gz" |
-                tar xz -C /usr/local/bin dotenv-linter
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/rendered_lint.yml

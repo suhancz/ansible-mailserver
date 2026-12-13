@@ -16,11 +16,6 @@
     wg_configs:
       laptop: { owner: bob }
       phone: {}
-    current_user:
-      name: bob
-      password: 'p"w\1'
-      old_imap_mail: { password: old-pw }
-      imap_dedup: true
   tasks:
     - name: Create the folder of the rendered files
       ansible.builtin.file:
@@ -43,9 +38,3 @@
         mode: u=rwx,go=rx
       vars:
         dyndns_item: phone
-
-    - name: Render the environment file of the IMAP sync
-      ansible.builtin.template:
-        src: "{{ role_dir }}/templates/systemd/imapsync.env.j2"
-        dest: "{{ rendered_dir }}/imapsync.env"
-        mode: u=rw,go=r

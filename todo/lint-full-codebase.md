@@ -8,6 +8,6 @@
 - [ ] Black (1): format `templates/dyndns/dynamic_dns_client.py.j2` without changing the rendered Python behavior.
 - [ ] isort (1): put standard-library imports before `requests` in the same Python template.
 - [ ] Pylint (28): address line length, docstrings, naming, import order, resolver callback arguments, and duplicate helpers in `tests/test_check_links.py` and `tests/test_split_lint_log.py`.
-- [ ] ShellCheck (1): address quoting and Jinja-related diagnostics in `templates/dyndns/dynamic_dns_client.sh.j2`; the same command included both NAT templates but reported no findings in them.
+- [ ] in progress: ShellCheck (1): address quoting and Jinja-related diagnostics in `templates/dyndns/dynamic_dns_client.sh.j2`; the same command included both NAT templates but reported no findings in them. The Jinja tags stand in comments and end in `+%}`, the password is passed as base64, the URLs and credentials are quoted, and one inline `SC1083` disable stays at the host name placeholder (no file-wide exception). The rendered files are linted by the quick test `rendered-lint` (`tests/rendered_lint.yml`); the item closes when a CI run of it passes for both renderings of the client. The IMAP environment file template is gone (the passwords are files now), so `dotenv-linter` is not used and needs no exception.
 - [ ] SQLFluff (2): configure the dialect for `files/mariadb/powerdnsdb_schema.sql` and rerun to see actual lint findings.
 - [ ] ansible-lint (4): diagnose the lock wait and rerun; this run did not produce rule findings.

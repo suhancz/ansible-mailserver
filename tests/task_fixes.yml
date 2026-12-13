@@ -432,7 +432,7 @@
             path: /usr/bin/imapsync
             state: absent
 
-    - name: The IMAP units hold no password and the password file is private
+    - name: The IMAP units hold no password and the password files are private
       vars:
         mailserver_domain: example.org
         current_user:
@@ -444,7 +444,6 @@
             host: imap.example.net
             password: old-pw
             sync: true
-        env_template: "{{ role_dir }}/templates/systemd/imapsync.env.j2"
         sync_service_template: "{{ role_dir }}/templates/systemd/imapsync.service.j2"
         sync_timer_template: "{{ role_dir }}/templates/systemd/imapsync.timer.j2"
         dedup_service_template: "{{ role_dir }}/templates/systemd/imapdedup.service.j2"
@@ -455,6 +454,22 @@
             path: /etc/systemd/system
             state: directory
             mode: u=rwx,go=rx
+        # The password files belong to the user of the units; an environment
+        # file of an earlier run must be removed
+        - name: Create the user alice
+          ansible.builtin.user:
+            name: alice
+            create_home: false
+        - name: Create the directory of the IMAP sync
+          ansible.builtin.file:
+            path: /etc/imapsync
+            state: directory
+            mode: u=rwx,go=
+        - name: Write the old environment file of alice
+          ansible.builtin.copy:
+            dest: /etc/imapsync/alice.env
+            content: "IMAP_PASSWORD=x\n"
+            mode: u=rw,go=
         - name: Install the files of the IMAP sync the first time
           ansible.builtin.include_tasks: fixes_extract.yml
           vars:
@@ -462,37 +477,52 @@
             fx_out: imapsync_units.yml
             fx_specs:
               - Create the directories of the IMAP sync
-              - "Install the environment file of the IMAP sync::sub=systemd/imapsync.env.j2=>{{ env_template }}::reg=env_run"
+              - "Install the password files of the IMAP sync::reg=pass_run"
               - "Install the service of the IMAP sync::sub=systemd/imapsync.service.j2=>{{ sync_service_template }}::reg=svc_run"
               - "Install the timer of the IMAP sync::sub=systemd/imapsync.timer.j2=>{{ sync_timer_template }}"
               - "Install the service of the IMAP de-duplication::sub=systemd/imapdedup.service.j2=>{{ dedup_service_template }}"
               - "Install the timer of the IMAP de-duplication::sub=systemd/imapdedup.timer.j2=>{{ dedup_timer_template }}"
-        - name: Look at the password file and its directory
+              - Remove the old environment file of the IMAP sync
+        - name: Look at the password files and their directories
           ansible.builtin.stat:
             path: "{{ item }}"
           loop:
-            - /etc/imapsync/alice.env
+            - /etc/imapsync/alice/old.pass
+            - /etc/imapsync/alice/new.pass
+            - /etc/imapsync/alice
             - /etc/imapsync
+            - /etc/imapsync/alice.env
           register: imapsync_modes
         - name: Check the password file and the units
           vars:
-            env_lines: "{{ lookup('ansible.builtin.file', '/etc/imapsync/alice.env').splitlines() }}"
+            old_pass: "{{ lookup('ansible.builtin.file', '/etc/imapsync/alice/old.pass') }}"
+            new_pass: "{{ lookup('ansible.builtin.file', '/etc/imapsync/alice/new.pass') }}"
             sync_service: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapsync-alice.service') }}"
             sync_timer: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapsync-alice.timer') }}"
             dedup_service: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapdedup-alice.service') }}"
             dedup_timer: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapdedup-alice.timer') }}"
-            escaped: >-
-              a=b$c{{ backslash }}"d{{ backslash }}{{ backslash }}e
           ansible.builtin.assert:
             that:
-              - imapsync_modes.results[0].stat.mode == '0600'
-              - imapsync_modes.results[1].stat.mode == '0700'
+              # The files are the user's, read only, in a directory of the user
+              - imapsync_modes.results[0].stat.mode == '0400'
+              - imapsync_modes.results[1].stat.mode == '0400'
+              - imapsync_modes.results[2].stat.mode == '0700'
+              - imapsync_modes.results[3].stat.mode == '0711'
+              - imapsync_modes.results[0].stat.pw_name == 'alice'
+              - imapsync_modes.results[1].stat.pw_name == 'alice'
+              - imapsync_modes.results[2].stat.pw_name == 'alice'
+              - not imapsync_modes.results[4].stat.exists
+              # The password is in the file as it is (with a quote, a
+              # backslash and a dollar), and a line break follows it
               # checkov:skip=CKV_SECRET_6: placeholder password of the test
-              - '''IMAPSYNC_PASSWORD1="old-pw"'' in env_lines'
-              - '(''IMAPSYNC_PASSWORD2="'' ~ escaped ~ ''"'') in env_lines'
-              - '(''IMAP_PASSWORD="'' ~ escaped ~ ''"'') in env_lines'
+              - old_pass == current_user.old_imap_mail.password
+              - new_pass == current_user.password
+              - imapsync_modes.results[0].stat.size == (current_user.old_imap_mail.password | length) + 1
+              - imapsync_modes.results[1].stat.size == (current_user.password | length) + 1
               - "'OnFailure=mailserver-notify-failure@%n.service' in sync_service"
-              - "'EnvironmentFile=/etc/imapsync/alice.env' in sync_service"
+              - "'EnvironmentFile' not in sync_service"
+              - "'--passfile1 /etc/imapsync/alice/old.pass' in sync_service"
+              - "'--passfile2 /etc/imapsync/alice/new.pass' in sync_service"
               - "'User=alice' in sync_service"
               - "'--user2 alice@example.org' in sync_service"
               - "'ExecStartPost=+/usr/bin/touch /var/lib/imapsync/alice.done' in sync_service"
@@ -502,7 +532,11 @@
               - "'OnCalendar=daily' in sync_timer"
               - "'OnFailure=mailserver-notify-failure@%n.service' in dedup_service"
               - "'-u alice@example.org' in dedup_service"
-              - '''-w "$$IMAP_PASSWORD"'' in dedup_service'
+              - "'EnvironmentFile' not in dedup_service"
+              - "'IMAP_PASSWORD' not in dedup_service"
+              - "' -w ' not in dedup_service"
+              - "'IMAPDEDUP_PASSWORD=' in dedup_service"
+              - "'/etc/imapsync/alice/new.pass' in dedup_service"
               - "'a=b' not in dedup_service"
               - "'Persistent=true' in dedup_timer"
             quiet: true
@@ -511,7 +545,7 @@
         - name: Check that the second run changed nothing
           ansible.builtin.assert:
             that:
-              - env_run is not changed
+              - pass_run is not changed
               - svc_run is not changed
             quiet: true
 
