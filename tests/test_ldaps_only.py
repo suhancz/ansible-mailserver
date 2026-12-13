@@ -178,9 +178,9 @@ class LdapsOnlyTest(unittest.TestCase):
         """All the LDAP modules of the Kolab user tasks use ldaps://."""
         text = (ROOT / "tasks/kolab/add_kolab_user.yml").read_text(encoding="utf-8")
         self.assertEqual(
-            5, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
+            6, text.count('server_uri: "ldaps://{{ mailserver_domain }}/"')
         )
-        self.assertEqual(5, text.count("server_uri:"))
+        self.assertEqual(6, text.count("server_uri:"))
 
     def test_the_postfix_tables_use_ldaps_and_check_the_certificate(self):
         """The Postfix LDAP tables use ldaps:// and check the CA."""

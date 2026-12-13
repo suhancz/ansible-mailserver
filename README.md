@@ -101,6 +101,8 @@ The role installs Unidecode on the target for the Python that runs the Ansible m
 The conversion itself is done by the script [files/misc/ascii_name.py](files/misc/ascii_name.py), which runs on the target and not on the Ansible controller.
 The result has to be a username that every Linux tool takes and that is also a DNS label (`[a-z]([a-z0-9-]{0,29}[a-z0-9])?`: lowercase letters, digits and hyphens, starting with a letter, not ending in a hyphen, at most 31 characters, the limit of `utmp` and systemd; `useradd` of EL8 stops at 32), because the username is the login name and part of the DynDNS and certificate names of the VPN clients of the user; otherwise the run stops with a message and you can set `name` explicitly. The names of the VPN clients (`vpn` list) must be DNS labels too (`[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?`).
 
+The user and group numbers (`uidNumber`, `gidNumber`) of an LDAP user come from the local account of the same name if there is one (so the ownership of the files stays after a migration). A user without a local account gets the next free number for the user and for its group: above every number from `mailserver_uid_min` to `mailserver_uid_max` (default 1000 to 60000, the range of `login.defs`) that an LDAP entry, a local account or a local group uses, so that the number of a deleted account is not used again. The password of such a user is the `password` of the entry in `users`. The numbers of an entry that exists are never changed; only missing numbers are added.
+
 ## Email addresses and display names
 
 Every user has a primary address (`primary_address`, by default `name@mailserver_domain`) and any number of aliases. Mail to an alias is delivered to the primary mailbox.

@@ -64,17 +64,81 @@
     ldap_user_attributes: >-
       {{ ldap_user_attributes | combine({'mailAlternateAddress':
       user.old_imap_mail.user}) }}
-- name: Provision a missing LDAP user from the local account
+# The POSIX numbers of the user. A user that has a local account keeps the
+# numbers of that account (the migration of a server keeps the ownership of the
+# files). A user without one gets the next free number for the user and for its
+# group (a private group): above every number in the range from
+# mailserver_uid_min to mailserver_uid_max (the range of login.defs) that a
+# directory entry, a local account or a local group uses, so that the number of
+# a deleted account is not used again. An entry that Kolab made has no numbers,
+# which the posixAccount class requires: only the missing numbers are added, so
+# that numbers that exist are never changed.
+- name: Check whether the user needs POSIX numbers
+  ansible.builtin.set_fact:
+    kolab_needs_numbers: >-
+      {{ kolab_user_entry.results | length == 0
+      or kolab_user_entry.results[0].uidNumber is not defined
+      or kolab_user_entry.results[0].gidNumber is not defined }}
+- name: Read the local passwd entry without consulting SSSD
+  when: kolab_needs_numbers | bool
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ user.name }}"
+    service: files
+    fail_key: false
+  register: kolab_local_passwd
+- name: Take the numbers of the local account
+  when: kolab_needs_numbers | bool
+  ansible.builtin.set_fact:
+    kolab_local_fields: >-
+      {{ kolab_local_passwd.ansible_facts.getent_passwd[user.name] |
+      default([], true) }}
+- name: Read all local accounts without consulting SSSD
+  when: (kolab_needs_numbers | bool) and kolab_local_fields | length == 0
+  ansible.builtin.getent:
+    database: passwd
+    service: files
+  register: kolab_all_passwd
+- name: Read all local groups without consulting SSSD
+  when: (kolab_needs_numbers | bool) and kolab_local_fields | length == 0
+  ansible.builtin.getent:
+    database: group
+    service: files
+  register: kolab_all_groups
+- name: Read the numbers that the directory server uses
+  when: (kolab_needs_numbers | bool) and kolab_local_fields | length == 0
+  community.general.ldap_search:
+    dn: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    scope: children
+    filter: (|(objectClass=posixAccount)(objectClass=posixGroup))
+    attrs:
+      - uidNumber
+      - gidNumber
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: "cn=Directory Manager"
+    bind_pw: "{{ ldap_admin_password }}"
+  register: kolab_ldap_numbers
+- name: Choose the POSIX numbers
+  when: kolab_needs_numbers | bool
+  vars:
+    kolab_new_number: >-
+      {{ kolab_ldap_numbers.results |
+      mailserver_next_id(kolab_all_passwd.ansible_facts.getent_passwd,
+      kolab_all_groups.ansible_facts.getent_group, mailserver_uid_min | int,
+      mailserver_uid_max | int) }}
+  ansible.builtin.set_fact:
+    kolab_posix_numbers: >-
+      {{ {'uidNumber': kolab_local_fields[1], 'gidNumber': kolab_local_fields[2]}
+      if kolab_local_fields | length > 0 else
+      {'uidNumber': kolab_new_number | string,
+      'gidNumber': kolab_new_number | string} }}
+- name: Provision a missing LDAP user
   when: (kolab_user_entry.results | length) == 0
   block:
-    - name: Read the local passwd entry without consulting SSSD
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ user.name }}"
-        service: files
     # The command keeps the hash out of the host facts, which the getent
     # module would fill
     - name: Read the local password hash without consulting SSSD
+      when: kolab_local_fields | length > 0
       ansible.builtin.command:
         argv:
           - getent
@@ -86,17 +150,23 @@
       changed_when: false
       check_mode: false
       no_log: true
-    - name: Create new LDAP entry with the local POSIX identity
+    # The password of the local account if there is one and it is not locked,
+    # else the password of the user list (the same salt every run, so the hash
+    # does not change)
+    - name: Create the new LDAP entry
       vars:
-        kolab_passwd_fields: "{{ ansible_facts.getent_passwd[user.name] }}"
-        kolab_shadow_hash: "{{ kolab_local_shadow.stdout.split(':')[1] }}"
-        kolab_create_attributes: >-
-          {{ {'uidNumber': kolab_passwd_fields[1],
-          'gidNumber': kolab_passwd_fields[2]} }}
+        kolab_shadow_hash: >-
+          {{ (kolab_local_shadow.stdout | default('')).split(':')[1] |
+          default('') }}
+        kolab_new_hash: >-
+          {{ user.password | password_hash('sha512', ((inventory_hostname ~ ':'
+          ~ user.name) | hash('sha256'))[:16])
+          if user.password | default('', true) | length > 0 else '' }}
         kolab_create_password: >-
           {{ {'userPassword': '{crypt}' ~ kolab_shadow_hash}
           if kolab_shadow_hash and kolab_shadow_hash[0] not in ['!', '*']
-          else {} }}
+          else ({'userPassword': '{crypt}' ~ kolab_new_hash}
+          if kolab_new_hash else {}) }}
       community.general.ldap_entry:
         dn: >-
           uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
@@ -106,39 +176,25 @@
         bind_pw: "{{ ldap_admin_password }}"
         attributes: >-
           {{ ldap_user_attributes |
-          combine(kolab_create_attributes, kolab_create_password) }}
+          combine(kolab_posix_numbers, kolab_create_password) }}
       no_log: true
-# An entry that Kolab created has no POSIX numbers, which the posixAccount
-# class requires. Only the missing numbers are added, from the local account,
-# so that numbers that exist are never changed.
 - name: Add the POSIX numbers that the LDAP entry lacks
   when:
     - (kolab_user_entry.results | length) > 0
-    - >-
-      kolab_user_entry.results[0].uidNumber is not defined or
-      kolab_user_entry.results[0].gidNumber is not defined
-  block:
-    - name: Read the local passwd entry for the POSIX numbers
-      ansible.builtin.getent:
-        database: passwd
-        key: "{{ user.name }}"
-        service: files
-    - name: Add the missing POSIX numbers to the LDAP entry
-      vars:
-        kolab_passwd_fields: "{{ ansible_facts.getent_passwd[user.name] }}"
-        kolab_missing_numbers: >-
-          {{ {'uidNumber': kolab_passwd_fields[1],
-          'gidNumber': kolab_passwd_fields[2]} | dict2items |
-          rejectattr('key', 'in', kolab_user_entry.results[0].keys() | list) |
-          items2dict }}
-      community.general.ldap_attrs:
-        dn: "{{ kolab_user_entry.results[0].dn }}"
-        server_uri: "ldaps://{{ mailserver_domain }}/"
-        bind_dn: "cn=Directory Manager"
-        bind_pw: "{{ ldap_admin_password }}"
-        attributes: "{{ kolab_missing_numbers }}"
-        state: present
-      no_log: true
+    - kolab_needs_numbers | bool
+  vars:
+    kolab_missing_numbers: >-
+      {{ kolab_posix_numbers | dict2items |
+      rejectattr('key', 'in', kolab_user_entry.results[0].keys() | list) |
+      items2dict }}
+  community.general.ldap_attrs:
+    dn: "{{ kolab_user_entry.results[0].dn }}"
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: "cn=Directory Manager"
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes: "{{ kolab_missing_numbers }}"
+    state: present
+  no_log: true
 # Exact: a changed name replaces the value (state present would add a second
 # value to a single-valued attribute and fail), and an address that is not in
 # the list any more is removed. The object classes are only added, so that the

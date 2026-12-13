@@ -670,6 +670,8 @@
         default_surname: Test
         kolab_user_email_aliases:
           - ldaptest@example.org
+        kolab_user_entry:
+          results: []
         user:
           name: ldaptest
       block:
@@ -680,9 +682,12 @@
             fx_out: kolab_user.yml
             fx_specs:
               - Set user attributes
+              - Check whether the user needs POSIX numbers
               - Read the local passwd entry without consulting SSSD
+              - Take the numbers of the local account
+              - Choose the POSIX numbers
               - Read the local password hash without consulting SSSD
-              - "Create new LDAP entry with the local POSIX identity::debug=attributes::reg=created_entry"
+              - "Create the new LDAP entry::debug=attributes::reg=created_entry"
         - name: Check the entry of a user with a password
           ansible.builtin.assert:
             that:
@@ -717,13 +722,65 @@
             fx_out: kolab_filter.yml
             fx_specs:
               - "Find the user by uid::debug=filter::reg=rendered_filter"
-              - "Update LDAP entry::debug=dn::reg=update_dn"
+              - "Update the attributes of the LDAP entry::debug=dn::reg=update_dn"
         - name: Check the escaped filter and the DN of the update
           ansible.builtin.assert:
             that:
               - >-
                 rendered_filter.msg == '(uid=a\\2ab\\28c\\29\\5cd)'
               - update_dn.msg == 'uid=x,ou=people,dc=example,dc=org'
+            quiet: true
+
+    # The directory server is not asked: its numbers are the variable below.
+    # The local accounts and groups of the container are real, and none of them
+    # has a number above 30000, so the next number is the one above the highest
+    # number of the directory
+    - name: A missing LDAP user without a local account gets new numbers
+      vars:
+        mailserver_domain: example.org
+        default_surname: Test
+        mailserver_uid_min: 1000
+        mailserver_uid_max: 60000
+        kolab_user_email_aliases:
+          - ldapnew@example.org
+        kolab_user_entry:
+          results: []
+        kolab_ldap_numbers:
+          results:
+            - dn: uid=a,ou=people,dc=example,dc=org
+              uidNumber: "30000"
+              gidNumber: "30001"
+            - dn: uid=dyndns,ou=people,dc=example,dc=org
+              uidNumber: "60053"
+              gidNumber: "60053"
+            - dn: cn=ftp,ou=groups,dc=example,dc=org
+              gidNumber: "60054"
+        user:
+          name: ldapnew
+          password: Placeholder-pw-1
+      block:
+        - name: Run the tasks that provision a new user
+          ansible.builtin.include_tasks: fixes_extract.yml
+          vars:
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_new_user.yml
+            fx_specs:
+              - Set user attributes
+              - Check whether the user needs POSIX numbers
+              - Read the local passwd entry without consulting SSSD
+              - Take the numbers of the local account
+              - Read all local accounts without consulting SSSD
+              - Read all local groups without consulting SSSD
+              - Choose the POSIX numbers
+              - Read the local password hash without consulting SSSD
+              - "Create the new LDAP entry::debug=attributes::reg=created_entry"
+        - name: Check the numbers, the group and the password of the new entry
+          ansible.builtin.assert:
+            that:
+              - created_entry.msg.uidNumber == '30002'
+              - created_entry.msg.gidNumber == '30002'
+              - created_entry.msg.uid == 'ldapnew'
+              - created_entry.msg.userPassword.startswith('{crypt}$6$')
             quiet: true
 
     - name: The Kolab API login fails on anything but a clean OK

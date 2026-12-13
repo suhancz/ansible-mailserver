@@ -64,6 +64,49 @@ def mailserver_vpn_clients(users):
     return clients
 
 
+def _numbers(values):
+    """Return the whole numbers in a value or a list of values."""
+    if values is None:
+        return []
+    if not isinstance(values, (list, tuple)):
+        values = [values]
+    numbers = []
+    for value in values:
+        try:
+            numbers.append(int(value))
+        except (TypeError, ValueError):
+            continue
+    return numbers
+
+
+def mailserver_next_id(
+    ldap_entries, local_passwd, local_groups, minimum=1000, maximum=60000
+):
+    """Return the next number for a new user and its group.
+
+    The number is above every user and group number in the range that the
+    directory entries (dicts with uidNumber and gidNumber), the local passwd
+    table and the local group table (getent: name to a list of fields) use, so
+    that the number of a deleted account is not used again; the first one is
+    the minimum. The ranges are the ones of login.defs (UID_MIN and UID_MAX).
+    """
+    taken = []
+    for entry in ldap_entries or []:
+        taken += _numbers(entry.get("uidNumber")) + _numbers(entry.get("gidNumber"))
+    for fields in (local_passwd or {}).values():
+        taken += _numbers(fields[1:3]) if fields else []
+    for fields in (local_groups or {}).values():
+        taken += _numbers(fields[1:2]) if fields else []
+    in_range = [number for number in taken if minimum <= number <= maximum]
+    number = max(in_range) + 1 if in_range else minimum
+    if number > maximum:
+        raise ValueError(
+            f"No free user number: every number from {minimum} to {maximum} "
+            "is used or lies below one that is used"
+        )
+    return number
+
+
 class FilterModule:  # pylint: disable=too-few-public-methods
     """Ansible filter plugin."""
 
@@ -74,4 +117,5 @@ class FilterModule:  # pylint: disable=too-few-public-methods
             "mailserver_installed_from": mailserver_installed_from,
             "mailserver_duplicates": mailserver_duplicates,
             "mailserver_vpn_clients": mailserver_vpn_clients,
+            "mailserver_next_id": mailserver_next_id,
         }

@@ -118,6 +118,53 @@ class VpnClientsTest(unittest.TestCase):
         )
 
 
+class NextIdTest(unittest.TestCase):
+    """Tests of the number for a new user."""
+
+    def setUp(self):
+        """Load the filter."""
+        self.module = load_filter()
+
+    def test_nothing_taken_gives_the_minimum(self):
+        """The first number is the minimum of the range."""
+        self.assertEqual(1000, self.module.mailserver_next_id([], {}, {}))
+        self.assertEqual(1000, self.module.mailserver_next_id(None, None, None))
+
+    def test_the_number_is_above_every_taken_one(self):
+        """Users and groups of the directory and of the local tables count."""
+        entries = [
+            {"dn": "uid=a", "uidNumber": "1001", "gidNumber": "1001"},
+            {"dn": "cn=g", "gidNumber": "1010"},
+            {"dn": "cn=none"},
+        ]
+        passwd = {"b": ["x", "1003", "1012", "B", "/home/b", "/bin/bash"], "c": None}
+        groups = {"b": ["x", "1012", ""], "wheel": ["x", "10", "a"]}
+        self.assertEqual(1013, self.module.mailserver_next_id(entries, passwd, groups))
+
+    def test_numbers_out_of_the_range_are_ignored(self):
+        """System accounts, nobody and the fixed numbers of the role stay out."""
+        entries = [
+            {"uidNumber": "60053", "gidNumber": "60053"},
+            {"gidNumber": "60054"},
+            {"uidNumber": "65534"},
+        ]
+        passwd = {"root": ["x", "0", "0"], "svc": ["x", "201", "201"]}
+        self.assertEqual(1000, self.module.mailserver_next_id(entries, passwd, {}))
+
+    def test_values_may_be_lists_or_text(self):
+        """The directory returns a text, or a list when there are several."""
+        entries = [{"uidNumber": ["1005", "1002"], "gidNumber": "x"}]
+        self.assertEqual(1006, self.module.mailserver_next_id(entries, {}, {}))
+
+    def test_another_range(self):
+        """A minimum and a maximum other than the defaults are used."""
+        self.assertEqual(5000, self.module.mailserver_next_id([], {}, {}, minimum=5000))
+        with self.assertRaises(ValueError):
+            self.module.mailserver_next_id(
+                [{"uidNumber": "2000"}], {}, {}, minimum=1000, maximum=2000
+            )
+
+
 class InstalledFromTest(unittest.TestCase):
     """Tests of the packages with a matching release."""
 
@@ -154,11 +201,12 @@ class InstalledFromTest(unittest.TestCase):
         )
 
     def test_the_plugin_names_its_filters(self):
-        """The four filters are registered."""
+        """The five filters are registered."""
         self.assertEqual(
             [
                 "mailserver_duplicates",
                 "mailserver_installed_from",
+                "mailserver_next_id",
                 "mailserver_userhost_domains",
                 "mailserver_vpn_clients",
             ],
