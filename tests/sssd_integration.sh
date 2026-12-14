@@ -23,7 +23,7 @@ repo=/roles/ansible_mailserver
 domain=example.test
 base='dc=example,dc=test'
 export DM_PASSWORD='Dm-test-password-1'
-# The directory server checks the new passwords of the users (at least 12
+# The directory server checks the new passwords of the users (at least 8
 # characters, three kinds of characters, no part of the name of the user), so
 # no password holds the name of its user
 admin_password='Ops-lab-secret-1'

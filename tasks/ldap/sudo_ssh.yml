@@ -79,7 +79,7 @@
           'Type or value exists' not in
           (ldap_suffix_aci_result.details | default('') | string)
     # The users change their own password (the ACI above), so the directory
-    # server checks the syntax of every new password: at least 12 characters,
+    # server checks the syntax of every new password: at least 8 characters,
     # at least three kinds of characters, and no part of the name of the user.
     # The Directory Manager is not checked.
     - name: Set the password policy of the directory server
@@ -87,7 +87,7 @@
         dn: cn=config
         attributes:
           passwordCheckSyntax: "on"
-          passwordMinLength: "12"
+          passwordMinLength: "8"
         state: exact
 # sshd asks SSSD for the keys of the user; the keys in ~/.ssh/authorized_keys
 # still work. AlmaLinux 8 does not ship /etc/ssh/sshd_config.d (the openssh
