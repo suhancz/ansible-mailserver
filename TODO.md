@@ -6,8 +6,9 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 79, in progress 25, to do 85 (189 in total)
-- Categories: done 1, in progress 9, not started 1
+- Items: done 80, in progress 42, to do 135 (257 in total)
+- Categories: done 1, in progress 13, not started 4 (18 files in `todo/` with marks, listed by priority below)
+- 2026-12-14: every mark of the 18 category files was counted again from the files, and the categories are ordered by importance and urgency. No mark changed: nothing was proven by CI or on a server since the last count. The totals grew from 189 because six category files had no line in this index (lint-full-codebase, network-admin, dns-security, fail2ban, task-review-handoff, kolab-gpg), and because `todo/role.md` (3 more items in progress), `todo/ci.md`, `todo/tests.md`, `todo/tls.md` and `todo/migration.md` had grown since their last count.
 - 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the role line was recounted from `todo/role.md` (1 done, 5 in progress, 3 to do, with the VPN item; it said 3 in progress before, the file had 4); the other category lines and the totals above were not recounted.
 - 2026-12-09: nothing was recounted for the commits of 2026-12-09 (see Current state); the new open points are findings or open decisions below, not counted items, and `todo/ci.md` and the other category files do not list these commits and jobs yet.
 - 2026-12-13: the VPN item of `todo/role.md` is closed on CI proof, so that file now has 2 done, 4 in progress and 3 to do; the totals above were not recounted.
@@ -47,41 +48,71 @@ The dated record of verified and closed work is in [closed work](todo/closed.md)
 
 ## Categories
 
+All counts below were made again on 2026-12-14. Order: importance first, then urgency (what blocks the merge or keeps CI red comes before what waits for a server).
+
+Priority 1, top of the owner and the blocker of the merge:
+
 State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-01):
 [kolab-native: use Kolab-native features instead of custom code](todo/kolab-native.md)
 
-State in progress, done 4, in progress 0, to do 17:
-[tests: a CI test per change, area tests](todo/tests.md)
-
-State in progress, done 15, in progress 12, to do 14 (recounted 2026-12-08):
+State in progress, done 10, in progress 17, to do 11 (CI is red on the head, so this is the most urgent):
 [ci: CI first, test containers, timeouts](todo/ci.md)
 
-State done, done 9, in progress 0, to do 0:
-[recent CI and lint follow-ups](todo/recent-ci.md)
+State in progress, done 4, in progress 0, to do 19:
+[tests: a CI test per change, area tests](todo/tests.md)
+
+State in progress, done 7, in progress 8, to do 8 (owner, 2026-11-30: backups come first):
+[backups: Kolab backup and restore](todo/backups.md)
+
+Priority 2, features that are written but not shown to work:
+
+State in progress, done 2, in progress 7, to do 3:
+[role: items from the start](todo/role.md)
+
+State in progress, done 0, in progress 7, to do 3:
+[fail2ban: jails, logins through PAM and SSSD, DynDNS login](todo/fail2ban.md)
+
+State in progress, done 0, in progress 1, to do 13:
+[tls: TLS only and LDAPS](todo/tls.md)
+
+State in progress, done 4, in progress 0, to do 5:
+[dns-security: DNS and security task review](todo/dns-security.md)
+
+Priority 3, lint and review work that keeps CI green:
 
 State in progress, done 23, in progress 0, to do 9:
 [lint: Super-Linter, wording, pins, Trivy, modules, executables](todo/lint.md)
 
-State in progress, done 7, in progress 8, to do 8:
-[backups: Kolab backup and restore](todo/backups.md)
-
-State in progress, done 3, in progress 1, to do 7:
-[release: release 3.0 and the merge](todo/release.md)
+State in progress, done 0, in progress 1, to do 6:
+[lint of the full codebase: Codespell, Black, isort, Pylint, ShellCheck, SQLFluff, ansible-lint](todo/lint-full-codebase.md)
 
 State not started, done 0, in progress 0, to do 9:
+[task review handoff: files of the task review that are left](todo/task-review-handoff.md)
+
+Priority 4, long-term items (finish before the merge, owner):
+
+State in progress, done 4, in progress 0, to do 13:
+[addresses: address scheme and username leftovers](todo/addresses.md)
+
+State not started, done 0, in progress 0, to do 13:
 [migration: Horde to Kolab in place, redirects](todo/migration.md)
 
-State in progress, done 4, in progress 0, to do 12:
-[addresses: address scheme and username leftovers](todo/addresses.md)
+State not started, done 0, in progress 0, to do 7:
+[network-admin: DynDNS names, PowerAdmin, WireGuard GUI and LDAP source](todo/network-admin.md)
+
+State not started, done 0, in progress 0, to do 1:
+[kolab-gpg: GPG support in the Kolab webmail](todo/kolab-gpg.md)
+
+Priority 5, merge and housekeeping (last):
+
+State in progress, done 4, in progress 0, to do 9:
+[release: release 3.0 and the merge](todo/release.md)
 
 State in progress, done 13, in progress 0, to do 1:
 [instructions: instruction cleanup and agent files](todo/instructions.md)
 
-State in progress, done 1, in progress 5, to do 3 (recounted 2026-12-08):
-[role: items from the start](todo/role.md)
-
-State in progress, done 0, in progress 1, to do 7 (added 2026-12-09, not recounted):
-[tls: TLS only and LDAPS](todo/tls.md)
+State done, done 9, in progress 0, to do 0:
+[recent CI and lint follow-ups](todo/recent-ci.md)
 
 ## Decisions of the owner
 
