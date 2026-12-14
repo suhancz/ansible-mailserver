@@ -53,7 +53,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   notify: Restart vsftpd
 - name: Configure VSFTPD
   ansible.builtin.lineinfile:
@@ -64,7 +64,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { key: "anonymous_enable", value: "NO" }
     - { key: "local_enable", value: "YES" }
@@ -115,8 +115,8 @@
   when: getenforce.stdout | default('Disabled') != 'Disabled'
   ansible.posix.seboolean:
     name: ftpd_full_access
-    state: yes
-    persistent: yes
+    state: true
+    persistent: true
 # The root of the chroot is not writable and not owned by the user. It is not
 # recursive: a recursive change would set the owner and the mode of everything
 # below it on every run, and the next task would change it back.
@@ -128,18 +128,18 @@
     group: nobody
     mode: a-w
   loop: "{{ users }}"
-  no_log: yes
+  no_log: true
   tags:
     - users
 - name: Create user FTP directories
   ansible.builtin.file:
     path: "/home/{{ item.name }}/ftp/files"
     state: directory
-    recurse: yes
+    recurse: true
     owner: "{{ item.name }}"
     group: "{{ item.name }}"
     mode: u=rwX
   loop: "{{ users }}"
-  no_log: yes
+  no_log: true
   tags:
     - users

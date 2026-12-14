@@ -32,8 +32,8 @@
     - name: Set SELinux booleans
       ansible.posix.seboolean:
         name: "{{ item }}"
-        state: yes
-        persistent: yes
+        state: true
+        persistent: true
       loop:
         - httpd_can_network_connect
         - httpd_execmem
@@ -57,7 +57,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - src: "httpd/domain.conf.j2"
       dest: >-
@@ -78,7 +78,7 @@
     src: httpd/options-ssl-apache.conf
     dest: /etc/letsencrypt/options-ssl-apache.conf
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   notify: Restart httpd
@@ -91,7 +91,7 @@
     src: httpd/userdir.conf
     dest: /etc/httpd/conf.d/userdir.conf
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   notify: Restart httpd
@@ -174,5 +174,5 @@
     owner: root
     group: root
     mode: u=rw,og=r
-    backup: yes
+    backup: true
   notify: Restart httpd

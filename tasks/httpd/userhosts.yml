@@ -65,15 +65,15 @@
         mode: u=rw,og=r
         owner: root
         group: root
-        backup: yes
+        backup: true
       notify: Restart httpd
     # The helper runs inside Apache: it connects to LDAPS and looks into the
     # home directories
     - name: Let Apache connect to LDAP and read the home directories
       ansible.posix.seboolean:
         name: "{{ item }}"
-        state: yes
-        persistent: yes
+        state: true
+        persistent: true
       loop:
         - httpd_can_connect_ldap
         - httpd_enable_homedirs
