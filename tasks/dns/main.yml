@@ -21,21 +21,21 @@
 - name: Make sure PowerDNS is running
   ansible.builtin.systemd_service:
     name: pdns
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
   when: public_dns | bool
 - name: Make sure PowerDNS recursor is running
   ansible.builtin.systemd_service:
     name: pdns-recursor
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
 - name: Make sure DNSDist is running
   ansible.builtin.systemd_service:
     name: dnsdist
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
   when: public_dns | bool
 - name: Wait until the DNS services are up and configured

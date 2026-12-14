@@ -6,7 +6,7 @@
     owner: pdns-recursor
     group: pdns-recursor
     mode: ug=rw,o=r
-    backup: yes
+    backup: true
   when: public_dns | bool
 # - name: Create LUA config
 #   ansible.builtin.copy:
@@ -15,7 +15,7 @@
 #     dest: /etc/pdns-recursor/recursorconf.lua
 #     owner: pdns-recursor
 #     group: pdns-recursor
-#     backup: yes
+#     backup: true
 #   when: public_dns | bool
 - name: Configure PowerDNS recursor
   ansible.builtin.include_tasks: dns/pdns_recursor_config.yml
@@ -35,7 +35,7 @@
     line: "{{ item.address }} poweradmin.vpn.{{ mailserver_domain }}"
     regexp: "{{ item.regexp }}"
     path: /etc/hosts
-    backup: yes
+    backup: true
     # /etc/hosts is a bind mount in a container and cannot be replaced
     unsafe_writes: "{{ mailserver_container | default(false) | bool }}"
   loop:
@@ -56,9 +56,9 @@
     # or absent in the sysctl file.
     state: present
     # not required. Use this option to ignore errors about unknown keys.
-    ignoreerrors: no
+    ignoreerrors: false
     # not required. If C(yes), performs a I(/sbin/sysctl -p) if the
     # C(sysctl_file) is updated. If C(no), does not reload I(sysctl) even if the
     # C(sysctl_file) is updated.
-    reload: yes
-    sysctl_set: yes
+    reload: true
+    sysctl_set: true

@@ -8,7 +8,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - src: "httpd/clientip.conf.j2"
       dest: "/etc/httpd/conf.d/004-clientip.{{ mailserver_domain }}.conf"
@@ -47,7 +47,7 @@
       - DELETE FROM perm_items WHERE id = 2 AND name = 'Dynamic'
   register: dyndns_old_users_removed
   changed_when: dyndns_old_users_removed.rowcount | sum > 0
-  no_log: yes
+  no_log: true
 - name: Check if DynDNS .htaccess exists
   tags:
     - dyndns
@@ -66,7 +66,7 @@
       ansible.builtin.copy:
         src: /var/www/poweradmin/install/htaccess.dist
         dest: /var/www/poweradmin/.htaccess
-        remote_src: yes
+        remote_src: true
         owner: apache
         group: apache
         mode: ug=rw,o=r
@@ -86,7 +86,7 @@
 - name: List the DNS zones
   when: public_dns | bool
   ansible.builtin.command: pdnsutil list-all-zones
-  become: yes
+  become: true
   become_user: pdns
   register: dyndns_all_zones
   changed_when: false
@@ -96,7 +96,7 @@
 - name: List the primary DNS zones
   when: public_dns | bool
   ansible.builtin.command: pdnsutil list-all-zones primary
-  become: yes
+  become: true
   become_user: pdns
   register: dyndns_primary_zones
   changed_when: false
@@ -113,7 +113,7 @@
       {{ (dyndns_all_zones | default({})).stdout_lines | default([]) }}
   ansible.builtin.command: >-
     pdnsutil create-zone {{ dyndns_zone }} ns.{{ mailserver_domain }}
-  become: yes
+  become: true
   become_user: pdns
   loop: "{{ users }}"
   loop_control:
@@ -137,7 +137,7 @@
       {{ (dyndns_all_zones | default({})).stdout_lines | default([]) }}
   ansible.builtin.command: >-
     pdnsutil --force create-zone {{ dyndns_zone }} ns.{{ mailserver_domain }}
-  become: yes
+  become: true
   become_user: pdns
   loop: "{{ users }}"
   loop_control:
@@ -156,7 +156,7 @@
     dyndns_primary_list: >-
       {{ (dyndns_primary_zones | default({})).stdout_lines | default([]) }}
   ansible.builtin.command: pdnsutil set-kind {{ dyndns_zone }} primary
-  become: yes
+  become: true
   become_user: pdns
   loop: "{{ users }}"
   loop_control:

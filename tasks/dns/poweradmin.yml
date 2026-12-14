@@ -103,7 +103,7 @@
           https://github.com/poweradmin/poweradmin/archive/v{{ poweradmin_version
           }}.tar.gz
         dest: /var/www/poweradmin
-        remote_src: yes
+        remote_src: true
         extra_opts:
           - --strip-components=1
         creates: /var/www/poweradmin/config/settings.defaults.php
@@ -116,7 +116,7 @@
         state: directory
         owner: apache
         group: apache
-        recurse: yes
+        recurse: true
     - name: Generate PowerAdmin session key
       tags:
         - dyndns
@@ -127,7 +127,7 @@
           '/tmp/ansible-mailserver-install.poweradmin_session_key
           chars=ascii_lowercase,ascii_uppercase,digits,@,#,$,%,^,*,(,),_,-,!
           length=46')) }}
-      no_log: yes
+      no_log: true
     - name: Generate the password of the PowerAdmin database user
       tags:
         - dyndns
@@ -137,7 +137,7 @@
           {{ poweradmin_db_password | default(lookup('password',
           '/tmp/ansible-mailserver-install.poweradmin_db_password
           chars=ascii_lowercase,ascii_uppercase,digits length=40')) }}
-      no_log: yes
+      no_log: true
     # The user of the PowerDNS database that earlier runs made; the DynDNS tasks
     # use it to remove the users of the old DynDNS login
     - name: "Add PowerAdmin user"
@@ -154,7 +154,7 @@
         host: localhost
         login_user: root
         login_password: "{{ mysql_root_password }}"
-      no_log: yes
+      no_log: true
       notify: Warn on passwords
     - name: Add the database user of PowerAdmin
       tags:
@@ -167,7 +167,7 @@
         host: localhost
         login_user: root
         login_password: "{{ mysql_root_password }}"
-      no_log: yes
+      no_log: true
     - name: Check if the PowerAdmin database exists
       tags:
         - dyndns
@@ -177,7 +177,7 @@
         state: present
         login_user: root
         login_password: "{{ mysql_root_password }}"
-      no_log: yes
+      no_log: true
       register: poweradmin_database
     - name: Create the tables of PowerAdmin
       when: poweradmin_database.changed
@@ -190,7 +190,7 @@
         login_user: root
         login_password: "{{ mysql_root_password }}"
         target: /var/www/poweradmin/sql/poweradmin-mysql-db-structure.sql
-      no_log: yes
+      no_log: true
     # The login of the admin of PowerAdmin (the template with the id 1 is the
     # Administrator template that the schema holds). The web interface is
     # behind the LDAP login of Apache as well.
@@ -214,7 +214,7 @@
             mailserver_domain }}', 'Administrator with full rights.', 1, 1, 0,
             'sql')
       changed_when: false
-      no_log: yes
+      no_log: true
     # The config holds the database password, the API key and the session key,
     # so it is not readable by others
     - name: Render PowerAdmin config
@@ -227,8 +227,8 @@
         mode: u=rw,g=r,o=
         owner: root
         group: apache
-        backup: yes
-      no_log: yes
+        backup: true
+      no_log: true
     - name: Remove install directory
       tags:
         - poweradmin

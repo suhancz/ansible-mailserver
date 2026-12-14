@@ -5,14 +5,14 @@
 # there.
 - name: Fetch already existing DNS zones
   ansible.builtin.command: "pdnsutil list-all-zones"
-  become: yes
+  become: true
   become_user: pdns
   register: all_dns_zones
   changed_when: false
   check_mode: false
 - name: Fetch the primary DNS zones
   ansible.builtin.command: "pdnsutil list-all-zones primary"
-  become: yes
+  become: true
   become_user: pdns
   register: primary_dns_zones
   changed_when: false
@@ -20,7 +20,7 @@
 - name: Create DNS zones
   ansible.builtin.command: >-
     pdnsutil create-zone {{ item }} ns.{{ mailserver_domain }}
-  become: yes
+  become: true
   become_user: pdns
   loop: >-
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
@@ -37,7 +37,7 @@
 - name: Recreate DNS zones
   ansible.builtin.command: >-
     pdnsutil --force create-zone {{ item }} ns.{{ mailserver_domain }}
-  become: yes
+  become: true
   become_user: pdns
   loop: >-
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
@@ -49,7 +49,7 @@
   changed_when: recreate_dns_zones.rc == 0
 - name: Make sure local zones are master zones
   ansible.builtin.command: "pdnsutil set-kind {{ item }} primary"
-  become: yes
+  become: true
   become_user: pdns
   loop: >-
     {{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] +
@@ -95,11 +95,11 @@
     - dyndns
 - name: Set up DNSSEC
   ansible.builtin.command: "pdnsutil secure-zone {{ item }}"
-  become: yes
+  become: true
   become_user: pdns
   loop: "{{ [mailserver_domain] + custom_domains }}"
   register: enable_dnssec
-  ignore_errors: yes
+  ignore_errors: true
   changed_when: enable_dnssec.rc == 0
 - name: Fail if the issue is not about DNSSEC being already enabled
   ansible.builtin.fail:
