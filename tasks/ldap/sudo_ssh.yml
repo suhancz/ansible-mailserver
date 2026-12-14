@@ -81,7 +81,15 @@
           'Type or value exists' not in
           (ldap_suffix_aci_result.details | default('') | string)
 # sshd asks SSSD for the keys of the user; the keys in ~/.ssh/authorized_keys
-# still work
+# still work. AlmaLinux 8 does not ship /etc/ssh/sshd_config.d (the openssh
+# package of AlmaLinux 9 does), so the role creates it.
+- name: Create the drop-in directory of sshd
+  ansible.builtin.file:
+    path: /etc/ssh/sshd_config.d
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
 - name: Make sure that sshd reads the drop-in directory
   ansible.builtin.lineinfile:
     path: /etc/ssh/sshd_config
