@@ -49,8 +49,8 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
 # yamllint enable rule:line-length
 # The key of Remi is imported first, so that the signature of the release
 # package is checked (the key URL has the major version of the OS, the old
@@ -99,8 +99,8 @@
 #     owner: root
 #     group: root
 #     state: present
-#     backup: yes
-#     create: yes
+#     backup: true
+#     create: true
 # yamllint enable rule:line-length
 # yamllint disable rule:line-length
 # The packages of the master repositories are signed with 0xFD380FBB (the page
@@ -178,8 +178,8 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
 - name: Set up MongoDB repository
   tags: mongodb
   ansible.builtin.blockinfile:
@@ -196,8 +196,8 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
 # yamllint enable rule:line-length
 - name: Enable PowerTools
   community.general.dnf_config_manager:
@@ -512,8 +512,8 @@
 #     - dyndns
 #   ansible.builtin.systemd_service:
 #     name: php81-php-fpm
-#     daemon_reload: yes
-#     enabled: yes
+#     daemon_reload: true
+#     enabled: true
 #     state: restarted
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
@@ -576,7 +576,7 @@
     src: /opt/mailserver/venv/bin/imapdedup
     dest: /usr/local/bin/imapdedup.py
     state: link
-    force: yes
+    force: true
 - name: Install the migration tools and keep them
   tags: ldap
   ansible.builtin.copy:
@@ -656,6 +656,6 @@
 #   ansible.builtin.copy:
 #     src: "{{ ansible_env.HOME }}/go/bin/"
 #     dest: /usr/local/bin/
-#     remote_src: yes
-#     backup: yes
+#     remote_src: true
+#     backup: true
 #   tags: ssl
