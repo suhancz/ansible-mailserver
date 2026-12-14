@@ -91,7 +91,7 @@
         group: root
     - name: Reload systemd for the IMAP units
       ansible.builtin.systemd_service:
-        daemon_reload: yes
+        daemon_reload: true
     # Earlier runs kept the passwords in this environment file of the units
     - name: Remove the old environment file of the IMAP sync
       ansible.builtin.file:
@@ -103,13 +103,13 @@
         current_user.old_imap_mail.sync
       ansible.builtin.systemd_service:
         name: "imapsync-{{ current_user.name }}.timer"
-        enabled: yes
+        enabled: true
         state: started
     - name: Enable the timer of the IMAP de-duplication
       when: current_user.imap_dedup is defined and current_user.imap_dedup
       ansible.builtin.systemd_service:
         name: "imapdedup-{{ current_user.name }}.timer"
-        enabled: yes
+        enabled: true
         state: started
     # The jobs ran from the crontab of the user before (with the passwords in
     # the crontab and in ~/.cron_secrets). They must go, or the sync would run
@@ -117,9 +117,9 @@
     - name: Remove the password variables of the IMAP sync from the crontab
       ansible.builtin.cron:
         name: "{{ item }}"
-        env: yes
+        env: true
         state: absent
-        backup: yes
+        backup: true
         user: "{{ current_user.name }}"
       loop:
         - IMAPSYNC_PASSWORD1
@@ -129,13 +129,13 @@
         # yamllint disable-line rule:line-length
         name: "Sync old IMAP account {{ current_user.old_imap_mail.user }} at {{ current_user.old_imap_mail.host }} for {{ current_user.name }}"
         state: absent
-        backup: yes
+        backup: true
         user: "{{ current_user.name }}"
     - name: Remove the IMAP de-duplication from the crontab
       ansible.builtin.cron:
         name: De-duplicate IMAP mail
         state: absent
-        backup: yes
+        backup: true
         user: "{{ current_user.name }}"
     - name: Remove the old password file of the IMAP de-duplication
       ansible.builtin.file:

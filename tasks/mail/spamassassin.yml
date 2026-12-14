@@ -37,7 +37,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   notify: Restart spamassassin
 - name: Configure SPAMAssassin milter flags
   ansible.builtin.lineinfile:
@@ -50,13 +50,13 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   notify: Restart spamass-milter
 - name: Add Postfix user to the sa-milt group
   ansible.builtin.user:
     name: postfix
     groups: sa-milt
-    append: yes
+    append: true
 - name: Configure SPAMAssassin rules
   ansible.builtin.lineinfile:
     regexp: '^{{ item.type | regex_escape }}\s+{{ item.key | regex_escape }}\s'
@@ -66,7 +66,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop: "{{ spamassassin_rules }}"
   notify: Restart spamassassin
 - name: Upload sieve config
@@ -74,7 +74,7 @@
     dest: /var/mail/SpamToJunk.sieve
     src: spamassassin/SpamToJunk.sieve
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   register: spam_sieve_upload
@@ -91,6 +91,6 @@
 - name: Enable SpamAssassin update service
   ansible.builtin.systemd_service:
     name: sa-update.timer
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started

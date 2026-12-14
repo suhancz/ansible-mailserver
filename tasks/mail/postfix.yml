@@ -2,14 +2,14 @@
 - name: Add vmail group
   ansible.builtin.group:
     name: vmail
-    system: yes
+    system: true
     gid: 2000
 - name: Add vmail user
   ansible.builtin.user:
     name: vmail
     group: vmail
-    create_home: no
-    system: yes
+    create_home: false
+    system: true
     uid: 2000
 - name: Open firewall
   ansible.builtin.include_tasks: security/firewall.yml
@@ -27,7 +27,7 @@
   ansible.builtin.user:
     name: policyd-spf
     group: policyd-spf
-    create_home: no
+    create_home: false
     shell: /bin/false
 # newaliases has no module; it runs only when the alias database is missing or
 # older than /etc/aliases
@@ -55,7 +55,7 @@
 #     src: postfix/master.cf
 #     dest: /etc/postfix/master.cf
 #     mode: u=rw,og=r
-#     backup: yes
+#     backup: true
 #     owner: root
 #     group: root
 #   notify: Restart postfix
@@ -96,7 +96,7 @@
   ansible.builtin.set_fact:
     authorized_submit_users: "{{ authorized_submit_users + [item.name] }}"
   loop: "{{ users }}"
-  no_log: yes
+  no_log: true
   tags: always
 # Where Kolab and the role both set a security rule, the stricter one is
 # kept: the checks of both are combined. Kolab's policy services
@@ -221,7 +221,7 @@
     block: |
       policyd-spf  unix  -       n       n       -       0       spawn
         user=policyd-spf argv=/usr/libexec/postfix/policyd-spf
-    backup: yes
+    backup: true
   notify: Restart postfix
 # Kolab only ships the submission listener (587). This is the same listener
 # in TLS wrapper mode for port 465, which the firewall opens above. It uses
@@ -244,7 +244,7 @@
         -o smtpd_sender_restrictions=$submission_sender_restrictions
         -o smtpd_recipient_restrictions=$submission_recipient_restrictions
         -o smtpd_data_restrictions=$submission_data_restrictions
-    backup: yes
+    backup: true
   notify: Restart postfix
 # postmap runs when a line of the text file changed or when the .db file is
 # missing: Postfix refuses to run when a hash table of the restrictions is
@@ -263,8 +263,8 @@
         owner: root
         group: root
         state: present
-        backup: yes
-        create: yes
+        backup: true
+        create: true
       loop: "{{ helo_access }}"
       register: helo_access_lines
       notify: Restart postfix
@@ -305,8 +305,8 @@
         owner: root
         group: root
         state: present
-        backup: yes
-        create: yes
+        backup: true
+        create: true
       loop: "{{ rbl_override }}"
       register: rbl_override_lines
       notify: Restart postfix
@@ -342,8 +342,8 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
   loop: >-
     {{ (postgrey_whitelist_clients + undeliverable_exceptions | default([])) |
     unique }}
@@ -357,7 +357,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   notify: Restart postgrey
 # The domains of the server are virtual (LDAP), so mydestination holds only
 # the host names
@@ -393,7 +393,7 @@
 - name: Remove the daily Postfix log report from the crontab
   ansible.builtin.cron:
     name: "Generate daily Postfix log report"
-    backup: yes
+    backup: true
     state: absent
 - name: Install the script of the daily Postfix log report
   ansible.builtin.copy:
@@ -419,6 +419,6 @@
 - name: Enable the timer of the daily Postfix log report
   ansible.builtin.systemd_service:
     name: postfix-daily-report.timer
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started

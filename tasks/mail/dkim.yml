@@ -13,7 +13,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { key: "Mode", value: "sv", comment: false }
     - key: "ReportAddress"
@@ -52,7 +52,7 @@
     owner: opendkim
     group: opendkim
     state: present
-    backup: yes
+    backup: true
   loop: "{{ [mailserver_domain] + custom_domains }}"
   notify: Restart opendkim
 - name: Configure OpenDKIM trusted hosts
@@ -64,7 +64,7 @@
     owner: opendkim
     group: opendkim
     state: present
-    backup: yes
+    backup: true
   loop: "{{ [mailserver_domain] + custom_domains }}"
   notify: Restart opendkim
 - name: Configure OpenDKIM signing table
@@ -76,7 +76,7 @@
     owner: opendkim
     group: opendkim
     state: present
-    backup: yes
+    backup: true
   loop: "{{ [mailserver_domain] + custom_domains }}"
   notify: Restart opendkim
 - name: Create OpenDKIM key directories
@@ -86,7 +86,7 @@
     mode: u=rwX,og-rwX
     owner: opendkim
     group: opendkim
-    recurse: yes
+    recurse: true
   loop: "{{ [''] + [mailserver_domain] + custom_domains }}"
 - name: Create OpenDKIM keys
   ansible.builtin.command: >-
@@ -102,12 +102,12 @@
     path: /etc/opendkim
     owner: opendkim
     group: opendkim
-    recurse: yes
+    recurse: true
 - name: Add Postfix user to the OpenDKIM group
   ansible.builtin.user:
     name: postfix
     groups: opendkim
-    append: yes
+    append: true
 - name: Check DKIM TXT records
   ansible.builtin.include_tasks: dns/propagate_dkim_txt_records.yml
   vars:
