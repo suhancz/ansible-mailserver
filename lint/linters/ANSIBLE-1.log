@@ -1,9 +1,18 @@
 command: ansible-lint -c /github/workspace/.github/linters/.ansible-lint.yml # ''
-exit: 0
+exit: 2
 
 === stdout ===
+risky-shell-pipe: Shells that use pipes should set the pipefail option.
+tests/backup_restore_vsftpd.yml:123 Task/Handler: Look at the directory and the newest archive
+
+risky-file-permissions: File permissions unset or incorrect.
+tests/wireguard_qr.yml:69 Task/Handler: Make the old client config old
+
 
 === stderr ===
 /usr/local/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 304: 'Not Modified'>
   _warnings.warn(self.warn_message, ResourceWarning)
+WARNING  Listing 2 violation(s) that are fatal
+::error file=tests/backup_restore_vsftpd.yml,line=123,severity=MEDIUM,title=risky-shell-pipe::Shells that use pipes should set the pipefail option.
+::error file=tests/wireguard_qr.yml,line=69,severity=VERY_HIGH,title=risky-file-permissions::File permissions unset or incorrect.
 
