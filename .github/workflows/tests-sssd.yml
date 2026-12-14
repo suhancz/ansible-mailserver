@@ -42,6 +42,7 @@ jobs:
         timeout-minutes: 5
         run: |
           docker run -d --name testhost --privileged --cgroupns=host \
+            --shm-size=2g \
             -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
             -v "$PWD:/roles/ansible_mailserver:ro" \
             quay.io/almalinuxorg/8-init:latest

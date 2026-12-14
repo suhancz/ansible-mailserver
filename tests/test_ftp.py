@@ -123,9 +123,9 @@ class FtpTest(unittest.TestCase):
 
     def test_tcp_wrappers_are_off(self):
         """The vsftpd of EL8 has no TCP wrappers and refuses tcp_wrappers=YES."""
-        text = FTP.read_text(encoding="utf-8")
-        self.assertIn('key: "tcp_wrappers", value: "NO"', text)
-        self.assertNotIn('"tcp_wrappers", value: "YES"', text)
+        ftp_text = FTP.read_text(encoding="utf-8")
+        self.assertIn('key: "tcp_wrappers", value: "NO"', ftp_text)
+        self.assertNotIn('"tcp_wrappers", value: "YES"', ftp_text)
 
 
 if __name__ == "__main__":

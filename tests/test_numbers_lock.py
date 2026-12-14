@@ -17,6 +17,8 @@ class NumbersLockTest(unittest.TestCase):
 
     def setUp(self):
         """Use a lock path in a temporary directory."""
+        # The cleanup removes the directory, so no with block
+        # pylint: disable-next=consider-using-with
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.lock = pathlib.Path(self.directory.name) / "numbers.lock"

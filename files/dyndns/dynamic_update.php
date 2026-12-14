@@ -1,4 +1,4 @@
-<?php
+<?php // phpcs:disable PSR1.Files.SideEffects
 
 /**
  * Dynamic DNS update endpoint of the mailserver role (dyndns2 style).
