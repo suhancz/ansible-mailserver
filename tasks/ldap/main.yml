@@ -130,7 +130,7 @@
     line: "{{ openldap_item }}"
     regex: "^{{ openldap_item | split(' ') | first }} "
     state: present
-    backup: yes
+    backup: true
   loop:
     - "BASE    dc={{ mailserver_domain | split('.') | join(',dc=') }}"
     - "URI     ldaps://{{ mailserver_domain }}"
@@ -146,7 +146,7 @@
     regexp: "^TLS_CACERTDIR"
     line: "TLS_CACERTDIR /etc/dirsrv/slapd-{{ mailserver_hostname }}"
     state: "{{ 'absent' if (production | default(false) | bool) else 'present' }}"
-    backup: yes
+    backup: true
 # The regexp names the database as well as enable-cache: the first word alone
 # is the same on every line, so every item matched every line and only the
 # last line of the file was set (four times, on every run).
@@ -157,7 +157,7 @@
     line: "enable-cache\t\t{{ nscd_item.database }}\t\t{{ nscd_item.value }}"
     regex: "^enable-cache\\s+{{ nscd_item.database }}\\s"
     state: present
-    backup: yes
+    backup: true
   loop:
     - database: passwd
       value: "no"
@@ -178,15 +178,15 @@
     line: "sudoers: files sss"
     regex: "^sudoers: .*"
     state: present
-    backup: yes
+    backup: true
 - name: Configure nsswitch.conf
   ansible.builtin.lineinfile:
     path: /etc/nsswitch.conf
     line: '\1 sss'
     regex: "^({{ nsswitch_item }}: .*(?<! sss)$)"
-    backrefs: yes
+    backrefs: true
     state: present
-    backup: yes
+    backup: true
   loop:
     - passwd
     - group
@@ -201,7 +201,7 @@
     line: "{{ system_auth_item }}"
     insertbefore: "^{{ system_auth_item | split(' ') | first }} "
     state: present
-    backup: yes
+    backup: true
   loop:
     - "auth sufficient pam_sss.so forward_pass"
     - >-
@@ -219,7 +219,7 @@
     line: "session optional pam_sss.so"
     # insertbefore: "session optional pam_permit.so"
     state: present
-    backup: yes
+    backup: true
   notify: Restart sssd
 - name: Configure /etc/pam.d/su
   ansible.builtin.lineinfile:
@@ -227,7 +227,7 @@
     insertafter: "^{{ su_item | split(' ') | first }}\\s*sufficient"
     line: "{{ su_item }}"
     state: present
-    backup: yes
+    backup: true
   loop:
     - "auth sufficient   pam_sss.so      forward_pass"
     - >-
@@ -243,7 +243,7 @@
     insertafter: "^#%PAM-.*"
     line: "auth           sufficient      pam_sss.so"
     state: present
-    backup: yes
+    backup: true
   notify: Restart sssd
 
 # yamllint disable rule:line-length
