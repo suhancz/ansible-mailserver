@@ -22,11 +22,26 @@
       - >-
         (targetattr = "*")(version 3.0; acl "Admin full access over TLS for
         {{ mailserver_admin_user }}"; allow (all) userdn =
-        "ldap:///{{ ldap_admin_dn }}" and authmethod = "ssl";)
+        "ldap:///{{ ldap_admin_dn }}" and ssf >= "128";)
       - >-
         (targetattr = "*")(version 3.0; acl "Admin full access from the host
         for {{ mailserver_admin_user }}"; allow (all) userdn =
         "ldap:///{{ ldap_admin_dn }}" and ip = "127.0.0.1";)
+      - >-
+        (targetattr = "sshPublicKey")(version 3.0; acl "Users edit their own
+        SSH keys"; allow (write) userdn = "ldap:///self" and ssf >= "128";)
+      - >-
+        (targetattr = "userPassword")(version 3.0; acl "Users change their own
+        password"; allow (write) userdn = "ldap:///self" and ssf >= "128";)
+    # The first versions of the three ACIs above asked for authmethod = "ssl".
+    # In the directory server that means a login with a TLS client
+    # certificate, which no user has, so the ACIs never applied. They are
+    # removed where an earlier run added them.
+    ldap_suffix_acis_obsolete:
+      - >-
+        (targetattr = "*")(version 3.0; acl "Admin full access over TLS for
+        {{ mailserver_admin_user }}"; allow (all) userdn =
+        "ldap:///{{ ldap_admin_dn }}" and authmethod = "ssl";)
       - >-
         (targetattr = "sshPublicKey")(version 3.0; acl "Users edit their own
         SSH keys"; allow (write) userdn = "ldap:///self" and authmethod =
@@ -80,6 +95,16 @@
         - >-
           'Type or value exists' not in
           (ldap_suffix_aci_result.details | default('') | string)
+    - name: Remove the ACIs that asked for a TLS client certificate
+      community.general.ldap_attrs:
+        dn: "{{ ldap_suffix }}"
+        attributes:
+          aci: "{{ aci_item }}"
+        state: absent
+      loop: "{{ ldap_suffix_acis_obsolete }}"
+      loop_control:
+        loop_var: aci_item
+        label: "{{ aci_item | truncate(60) }}"
 # sshd asks SSSD for the keys of the user; the keys in ~/.ssh/authorized_keys
 # still work. AlmaLinux 8 does not ship /etc/ssh/sshd_config.d (the openssh
 # package of AlmaLinux 9 does), so the role creates it.

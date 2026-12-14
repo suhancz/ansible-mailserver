@@ -144,7 +144,8 @@
             admin_acis | select('search',
             'userdn = .ldap:///uid=admin,ou=people,dc=mail,dc=example,dc=org.')
             | list | length == 2
-          - "admin_acis | select('search', 'authmethod = .ssl.') | list | length == 1"
+          - "admin_acis | select('search', 'ssf >= .128.') | list | length == 1"
+          - "not (admin_acis | select('search', 'authmethod') | list)"
           - "admin_acis | select('search', 'ip = .127[.]0[.]0[.]1.') | list | length == 1"
         quiet: true
     - name: The users may write only their own SSH key over TLS
@@ -155,7 +156,8 @@
           - "not (ssh_acis[0] is search('targetattr = .[*].'))"
           - "ssh_acis[0] is search('allow [(]write[)]')"
           - '''userdn = '' ~ chr_quote ~ ''ldap:///self'' ~ chr_quote in ssh_acis[0] | replace(''"'', chr_quote)'
-          - "ssh_acis[0] is search('authmethod = .ssl.')"
+          - "ssh_acis[0] is search('ssf >= .128.')"
+          - "'authmethod' not in ssh_acis[0]"
           - "'userPassword' not in ssh_ldif"
         quiet: true
       vars:
@@ -170,7 +172,8 @@
           - "'sshPublicKey' not in password_ldif"
           - "password_acis[0] is search('allow [(]write[)]')"
           - "password_acis[0] is search('userdn = .ldap:///self.')"
-          - "password_acis[0] is search('authmethod = .ssl.')"
+          - "password_acis[0] is search('ssf >= .128.')"
+          - "'authmethod' not in password_acis[0]"
           - "('dn: ' ~ base_dn) in password_ldif.splitlines()"
         quiet: true
 
