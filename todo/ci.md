@@ -50,7 +50,7 @@ Standing rules for every test of this repository. The canonical text goes into t
 
 1. A test is never redundant: a behavior that one pipeline tests is not tested again in another.
 2. A test name says what it checks, in plain words, not which error it fixed.
-3. A test made for a one-time investigation is removed when the investigation is over.
+3. Everything that a one-time investigation created (a probe, a workflow, a log entry, a throwaway script, a branch) is eliminated after the user concludes the investigation, once the result is written down. The user decides when it is over, not the agent.
 4. A distinct, clearly named test stays in the repository after a merge or release.
 
 Done:
