@@ -140,6 +140,11 @@
             dedup_service: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapdedup-alice.service') }}"
             dedup_timer: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapdedup-alice.timer') }}"
           ansible.builtin.assert:
+            fail_msg: >-
+              {% for r in imapsync_modes.results %}{{ r.item }}:
+              exists={{ r.stat.exists }} owner={{ r.stat.pw_name | default('-') }}
+              group={{ r.stat.gr_name | default('-') }}
+              mode={{ r.stat.mode | default('-') }}; {% endfor %}
             that:
               # The files are the user's, read only, in a directory of the user
               - imapsync_modes.results[0].stat.mode == '0400'

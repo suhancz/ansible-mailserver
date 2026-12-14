@@ -14,5 +14,5 @@
   register: kolab_api_auth
   failed_when: >-
     (kolab_api_auth.status | default(-1) | int) != 200 or
-    kolab_api_auth.json is not mapping or
+    kolab_api_auth.get('json') is not mapping or
     (kolab_api_auth.json.status | default('')) != 'OK'

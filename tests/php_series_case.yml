@@ -10,5 +10,8 @@
   ansible.builtin.assert:
     that:
       - kolab_php_series == case.expect
-    fail_msg: "Wrong series for the case {{ case.name }}"
+    fail_msg: >-
+      Wrong series for the case {{ case.name }}: got
+      {{ kolab_php_series | to_json }} ({{ kolab_php_series | type_debug }}),
+      expected {{ case.expect | to_json }}, probe {{ kolab_php_probe | to_json }}
     quiet: true
