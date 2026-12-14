@@ -114,6 +114,11 @@
         dest: "{{ qr_dir }}/wg0.conf"
         content: "[Interface]\nPrivateKey = changed\n"
         mode: u=rw,go=r
+    - name: Make the changed client config newer than the PNG
+      ansible.builtin.file:
+        path: "{{ qr_dir }}/wg0.conf"
+        state: touch
+        mode: u=rw,go=r
         modification_time: "203001010000.00"
         modification_time_format: "%Y%m%d%H%M.%S"
     - name: Run case 3
