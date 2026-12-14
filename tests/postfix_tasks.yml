@@ -225,13 +225,18 @@
           ansible.builtin.stat:
             path: /var/vmail
           register: vmail_new
+        - name: Look at the owner numbers and the account
+          ansible.builtin.shell: ls -ldn /var/vmail; getent passwd vmail; id vmail
+          register: vmail_diag
+          changed_when: false
+          failed_when: false
         - name: Check the new directory
           ansible.builtin.assert:
             that:
               - vmail_new.stat.isdir
               - vmail_new.stat.pw_name == 'vmail'
               - vmail_new.stat.mode == '0755'
-            fail_msg: "Found {{ vmail_new.stat | to_json }}"
+            fail_msg: "Found {{ vmail_diag.stdout }} {{ vmail_diag.stderr }}"
             quiet: true
         - name: Put a file of root into the mail directory
           ansible.builtin.copy:

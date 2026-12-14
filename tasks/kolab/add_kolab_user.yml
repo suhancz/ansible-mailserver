@@ -12,8 +12,9 @@
       join(',dc=') }}
     scope: onelevel
     filter: >-
-      (uid={{ user.name | replace('\\', '\\5c') | replace('*', '\\2a') |
-      replace('(', '\\28') | replace(')', '\\29') }})
+      (uid={{ user.name | replace('%c' | format(92), '%c5c' | format(92)) |
+      replace('*', '%c2a' | format(92)) | replace('(', '%c28' | format(92)) |
+      replace(')', '%c29' | format(92)) }})
     attrs:
       - uid
       - uidNumber

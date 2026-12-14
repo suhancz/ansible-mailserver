@@ -13,7 +13,7 @@
       ~ '\s+(.*?)\s*$' -%}
       {%- set dot_pattern = '(?!)' if record.type == 'TXT' else '\.$' -%}
       {%- set values = zone_lines | select('match', line_pattern)
-      | map('regex_replace', line_pattern, '\\1') | list
+      | map('regex_replace', line_pattern, '%c1' | format(92)) | list
       + [record.content | string] -%}
       {%- set normalized = values
       | map('regex_replace', '"\s+"', '')

@@ -9,7 +9,7 @@
           wireguard_config_line.split('=', 1)[1] | trim}) }}
       when:
         - current_wireguard_section | default('') == 'server'
-        - wireguard_config_line is match('^\\s*PrivateKey\\s*=')
+        - wireguard_config_line is match('^ *PrivateKey *=')
 
     - name: Save the preceding peer before opening the next one
       ansible.builtin.set_fact:
@@ -41,7 +41,7 @@
         wg_comment_fields: "{{ wireguard_config_line.split() }}"
       when:
         - current_wireguard_section | default('') == 'client'
-        - wireguard_config_line is match('^\\s*#.*\\sowned by\\s+\\S+\\s*$')
+        - wireguard_config_line is match('^ *#.* owned by +[^ ]+ *$')
         - wg_comment_fields | length >= 6
 
     - name: Read peer preshared key
@@ -51,7 +51,7 @@
           wireguard_config_line.split('=', 1)[1] | trim}) }}
       when:
         - current_wireguard_section | default('') == 'client'
-        - wireguard_config_line is match('^\\s*PresharedKey\\s*=')
+        - wireguard_config_line is match('^ *PresharedKey *=')
 
     - name: Save the final complete peer
       ansible.builtin.set_fact:

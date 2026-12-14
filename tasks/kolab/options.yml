@@ -171,7 +171,7 @@
 - name: Create the missing configuration of those plugins
   ansible.builtin.copy:
     src: "{{ item.path }}"
-    dest: "{{ item.path | regex_replace('\\.dist$', '') }}"
+    dest: "{{ item.path | regex_replace('[.]dist$', '') }}"
     remote_src: true
     owner: root
     group: root
@@ -192,7 +192,7 @@
     block: |
       $config['plugins'] = array_values(array_unique(array_merge(
           $config['plugins'],
-          [{{ kolab_rc_enable | map('regex_replace', '^(.*)$', "'\\1'") | join(', ') }}]
+          [{{ kolab_rc_enable | map('regex_replace', '^(.*)$', ("'%c1'" | format(92))) | join(', ') }}]
       )));
     backup: true
   notify:

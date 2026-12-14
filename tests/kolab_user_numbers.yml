@@ -91,7 +91,8 @@
           ansible.builtin.assert:
             that:
               - >-
-                rendered_filter.msg == '(uid=a\\2ab\\28c\\29\\5cd)'
+                rendered_filter.msg ==
+                ('(uid=a%c2ab%c28c%c29%c5cd)' | format(92, 92, 92, 92))
               - update_dn.msg == 'uid=x,ou=people,dc=example,dc=org'
             fail_msg: >-
               Filter {{ rendered_filter.msg | to_json }}, DN

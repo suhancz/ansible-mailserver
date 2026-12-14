@@ -14,7 +14,8 @@
     ftp_group_dn: "cn=ftp,ou=Groups,{{ ftp_base_dn }}"
     ftp_members: >-
       {{ users | map(attribute='name') |
-      map('regex_replace', '^(.*)$', 'uid=\\1,ou=people,' ~ ftp_base_dn) |
+      map('regex_replace', '^(.*)$',
+      ('uid=%c1,ou=people,' | format(92)) ~ ftp_base_dn) |
       list }}
   module_defaults:
     community.general.ldap_entry: &ldap_connection
