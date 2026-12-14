@@ -83,6 +83,32 @@ schema_has() {
 }
 sudo_lists() { sudo -l -U carol 2>&1 | grep -q -- "$1"; }
 sudo_lists_not() { ! sudo -l -U carol 2>&1 | grep -q -- "$1"; }
+# What the sudo checks need, printed when the first one fails: the answer of
+# sudo, the user in SSSD, the sudo lines of nsswitch.conf and sssd.conf, the
+# rules in LDAP, and the logs of the sudo responder and of the domain
+sudo_diagnostics() {
+	echo '    sudo diagnostics:'
+	echo '    --- sudo -l -U carol'
+	sudo -l -U carol 2>&1 | sed 's/^/    /' || true
+	echo '    --- id carol'
+	id carol 2>&1 | sed 's/^/    /' || true
+	echo '    --- nsswitch.conf and sssd.conf (sudo lines)'
+	grep -E '^(passwd|sudoers):' /etc/nsswitch.conf | sed 's/^/    /' || true
+	grep -Ei '^(services|sudo_provider|ldap_sudo|ldap_uri|entry_cache)' \
+		/etc/sssd/sssd.conf | sed 's/^/    /' || true
+	echo '    --- sudo rules in LDAP'
+	dm_search -b "ou=SUDOers,${base}" '(objectClass=sudoRole)' \
+		cn sudoUser sudoHost sudoCommand sudoOption 2>&1 | sed 's/^/    /' || true
+	echo '    --- sudo library, sudo and SSSD versions'
+	ls /usr/lib64/libsss_sudo.so* 2>&1 | sed 's/^/    /' || true
+	sudo -V 2>&1 | head -n 3 | sed 's/^/    /' || true
+	rpm -q sssd libsss_sudo 2>&1 | sed 's/^/    /' || true
+	echo '    --- sssd_sudo.log (last 40 lines)'
+	tail -n 40 /var/log/sssd/sssd_sudo.log 2>&1 | sed 's/^/    /' || true
+	echo '    --- lines about sudo in the log of the domain (last 40)'
+	grep -hi sudo /var/log/sssd/sssd_*.log 2>/dev/null | tail -n 40 |
+		sed 's/^/    /' || true
+}
 key_count() {
 	[ "$(sss_ssh_authorizedkeys carol 2>/dev/null | grep -c '^ssh-ed25519')" \
 		-eq "$1" ]
@@ -191,6 +217,7 @@ check 'The search for sudoUser is exact: CAROL finds nothing' \
 must sss_cache -R
 check 'sudo lists the first command of the rule of carol' \
 	wait_for 15 sudo_lists '/usr/bin/id'
+sudo_lists '/usr/bin/id' || sudo_diagnostics
 check 'sudo lists the second command of the rule of carol' \
 	sudo_lists '/usr/bin/whoami'
 check 'The option !authenticate becomes NOPASSWD' sudo_lists 'NOPASSWD'

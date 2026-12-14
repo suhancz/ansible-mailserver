@@ -96,6 +96,27 @@ group_lists() {
 }
 sudo_lists() { sudo -l -U "$1" 2>&1 | grep -q -- "$2"; }
 sudo_lists_not() { ! sudo -l -U "$1" 2>&1 | grep -q -- "$2"; }
+# Printed when the first sudo check fails: the answer of sudo for the user, the
+# groups of the user, the rule in LDAP and the logs of SSSD about sudo
+sudo_diagnostics() {
+	echo "    sudo diagnostics for $1:"
+	echo '    --- sudo -l -U'
+	sudo -l -U "$1" 2>&1 | sed 's/^/    /' || true
+	echo '    --- id'
+	id "$1" 2>&1 | sed 's/^/    /' || true
+	echo '    --- sudo lines of nsswitch.conf and sssd.conf'
+	grep -E '^sudoers:' /etc/nsswitch.conf | sed 's/^/    /' || true
+	grep -Ei '^(services|sudo_provider|ldap_sudo|ldap_group)' \
+		/etc/sssd/sssd.conf | sed 's/^/    /' || true
+	echo '    --- sudo rules in LDAP'
+	dm_search -b "ou=SUDOers,${base}" '(objectClass=sudoRole)' \
+		cn sudoUser sudoHost sudoCommand 2>&1 | sed 's/^/    /' || true
+	echo '    --- sssd_sudo.log (last 40 lines)'
+	tail -n 40 /var/log/sssd/sssd_sudo.log 2>&1 | sed 's/^/    /' || true
+	echo '    --- lines about sudo in the SSSD logs (last 40)'
+	grep -hi sudo /var/log/sssd/sssd_*.log 2>/dev/null | tail -n 40 |
+		sed 's/^/    /' || true
+}
 
 step 'Add the users and the groups'
 ldif_file groups_ou <<EOF
@@ -174,6 +195,7 @@ check 'The group engineering keeps its number' \
 step 'Check the sudo rule of a group with nested members'
 check 'The rule for the group engineering applies to erin' \
 	wait_for 15 sudo_lists erin '/usr/bin/hostname'
+sudo_lists erin '/usr/bin/hostname' || sudo_diagnostics erin
 check 'The rule for the group engineering applies to frank' \
 	sudo_lists frank '/usr/bin/hostname'
 check 'The rule for the group engineering does not apply to grace' \
