@@ -142,15 +142,70 @@ jobs:
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
                 tests/native_modules.yml
-          - name: task-fixes
-            title: Behavior of the fixed mail, Kolab and LDAP tasks
+          - name: mail-filter-files
+            title: OpenDKIM, OpenDMARC and SpamAssassin files
             script: |
               microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
               python3.12 -m pip install --upgrade pip ansible-core
               export MAILSERVER_TEST_CONTAINER=1
               ansible-playbook -v -i localhost, -c local \
                 -e ansible_python_interpreter=/usr/bin/python3.12 \
-                tests/task_fixes.yml
+                tests/mail_filter_files.yml
+          - name: mail-aliases
+            title: Mail alias line of a user
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/mail_aliases.yml
+          - name: imap-sync-setup
+            title: IMAP sync units, password files and first sync
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/imap_sync_setup.yml
+          - name: kolab-user-numbers
+            title: Numbers and password of an LDAP user
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              export ANSIBLE_FILTER_PLUGINS="$PWD/filter_plugins"
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/kolab_user_numbers.yml
+          - name: kolab-api-login
+            title: Failing login to the Kolab API
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/kolab_api_login.yml
+          - name: php-series-and-packages
+            title: PHP series and rebuilt packages
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/php_series_and_packages.yml
+          - name: migration-extract
+            title: Extract of the users for the migration
+            script: |
+              microdnf -y install python3.12 python3.12-pip cronie gawk shadow-utils
+              python3.12 -m pip install --upgrade pip ansible-core
+              export MAILSERVER_TEST_CONTAINER=1
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                tests/migration_extract.yml
           - name: postfix-tasks
             title: Idempotent Postfix tasks
             script: |
