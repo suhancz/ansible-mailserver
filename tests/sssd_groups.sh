@@ -186,6 +186,9 @@ sudoHost: ALL
 sudoCommand: /usr/bin/hostname
 EOF
 must dm_add -f /tmp/sudo_engineering.ldif
+# SSSD finds a rule that is added after its start only at its smart refresh (15
+# minutes by default), so SSSD is restarted to download the rule
+must systemctl restart sssd
 must sss_cache -E
 must sss_cache -R
 check 'SSSD resolves the user erin' wait_for 30 getent passwd erin

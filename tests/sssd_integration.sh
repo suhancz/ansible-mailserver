@@ -23,16 +23,19 @@ repo=/roles/ansible_mailserver
 domain=example.test
 base='dc=example,dc=test'
 export DM_PASSWORD='Dm-test-password-1'
-admin_password='Admin-test-password-1'
-admin_new_password='Admin-test-password-2'
-alice_password='Alice-test-password-1'
-alice_new_password='Alice-test-password-2'
-alice_pam_password='Alice-pam-Pw-3-9xZ!'
-alice_reset_password='Alice-reset-Pw-4-7qW!'
-alice_modify_password='Alice-reset-Pw-5-3kL!'
-bob_password='Bob-test-password-1'
-bob_reset_password='Bob-test-password-2'
-bob_second_reset_password='Bob-test-password-3'
+# The directory server checks the new passwords of the users (at least 12
+# characters, three kinds of characters, no part of the name of the user), so
+# no password holds the name of its user
+admin_password='Ops-lab-secret-1'
+admin_new_password='Ops-lab-secret-2'
+alice_password='Ann-lab-secret-1'
+alice_new_password='Ann-lab-secret-2'
+alice_pam_password='Ann-pam-Pw-3-9xZ!'
+alice_reset_password='Ann-reset-Pw-4-7qW!'
+alice_modify_password='Ann-reset-Pw-5-3kL!'
+bob_password='Ben-lab-secret-1'
+bob_reset_password='Ben-lab-secret-2'
+bob_second_reset_password='Ben-lab-secret-3'
 failures=0
 
 step() { printf '\n##### %s\n' "$*"; }

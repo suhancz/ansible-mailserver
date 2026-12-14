@@ -242,6 +242,10 @@ check 'The search for sudoUser is exact: carol finds the rule' \
 check 'The search for sudoUser is exact: CAROL finds nothing' \
 	must_fail bash -c "$(declare -f dm_search); DM_PASSWORD='${DM_PASSWORD}'; \
 		dm_search -b 'ou=SUDOers,${base}' '(sudoUser=CAROL)' cn | grep -q '^cn:'"
+# SSSD downloads the rules at its start and then at its smart refresh (every 15
+# minutes by default); sss_cache -R only marks the rules that it already has as
+# expired. The rules above are new, so SSSD is restarted to fetch them.
+must systemctl restart sssd
 must sss_cache -R
 check 'sudo lists the first command of the rule of carol' \
 	wait_for 15 sudo_lists '/usr/bin/id'
