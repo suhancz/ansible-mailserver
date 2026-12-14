@@ -124,11 +124,18 @@ bind_as() {
 # su (login) or passwd (with a new password) through PAM: the user, the
 # current password and, to change it, the new password
 pam_passwd() { python3.12 "${repo}/tests/sssd_passwd.py" "$@"; }
+# ldapsearch prints userPassword as base64 (userPassword:: ...), so the value
+# is decoded before it is compared
 stored_hashed() {
-	local stored
-	stored="$(ldapsearch -x -LLL -H ldap://127.0.0.1 \
+	local line stored
+	line="$(ldapsearch -x -LLL -o ldif-wrap=no -H ldap://127.0.0.1 \
 		-D 'cn=Directory Manager' -w "${DM_PASSWORD}" -b "${base}" \
 		"(uid=$1)" userPassword | grep -i '^userPassword' | head -n 1)"
+	if [[ "${line}" == userPassword::\ * ]]; then
+		stored="$(printf '%s' "${line#userPassword:: }" | base64 -d | tr -d '\0')"
+	else
+		stored="${line}"
+	fi
 	[[ "${stored}" == *'{'*'}'* ]] && [[ "${stored}" != *"$2"* ]]
 }
 user_ldif() {

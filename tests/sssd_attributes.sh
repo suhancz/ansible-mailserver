@@ -108,6 +108,34 @@ sudo_diagnostics() {
 	echo '    --- lines about sudo in the log of the domain (last 40)'
 	grep -hi sudo /var/log/sssd/sssd_*.log 2>/dev/null | tail -n 40 |
 		sed 's/^/    /' || true
+	echo '    --- the admin, whose rule works'
+	sudo -l -U admin 2>&1 | sed 's/^/    /' || true
+	echo '    --- all attributes of the rules of admin and carol'
+	dm_search -b "ou=SUDOers,${base}" '(|(cn=admin)(cn=carol))' '*' '+' 2>&1 |
+		sed 's/^/    /' || true
+	echo '    --- carol again with the debug level 9 of SSSD'
+	{ sssctl debug-level 9 || sss_debuglevel 9; } 2>&1 | sed 's/^/    /' || true
+	sleep 2
+	sss_cache -R
+	sudo -l -U carol 2>&1 | sed 's/^/    /' || true
+	echo '    --- sssd_sudo.log (last 60 lines)'
+	tail -n 60 /var/log/sssd/sssd_sudo.log 2>&1 | sed 's/^/    /' || true
+	echo '    --- lines about sudo in the log of the domain (last 60)'
+	grep -hi sudo /var/log/sssd/sssd_*.log 2>/dev/null | tail -n 60 |
+		sed 's/^/    /' || true
+	echo '    --- a copy of the rule of carol with sudoRunAsUser and'
+	echo '    --- sudoRunAsGroup ALL, like the rule of the admin'
+	printf '%s\n' "dn: cn=carol-diag,ou=SUDOers,${base}" \
+		'objectClass: top' 'objectClass: sudoRole' 'cn: carol-diag' \
+		'sudoUser: carol' 'sudoHost: ALL' 'sudoCommand: /usr/bin/diag-runas' \
+		'sudoRunAsUser: ALL' 'sudoRunAsGroup: ALL' >/tmp/sudo_carol_diag.ldif
+	dm_add -f /tmp/sudo_carol_diag.ldif 2>&1 | sed 's/^/    /' || true
+	sss_cache -R
+	sleep 2
+	sudo -l -U carol 2>&1 | sed 's/^/    /' || true
+	ldapdelete -x -H ldap://127.0.0.1 -D 'cn=Directory Manager' \
+		-w "${DM_PASSWORD}" "cn=carol-diag,ou=SUDOers,${base}" || true
+	sss_cache -R
 }
 key_count() {
 	[ "$(sss_ssh_authorizedkeys carol 2>/dev/null | grep -c '^ssh-ed25519')" \

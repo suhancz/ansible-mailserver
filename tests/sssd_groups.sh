@@ -116,6 +116,35 @@ sudo_diagnostics() {
 	echo '    --- lines about sudo in the SSSD logs (last 40)'
 	grep -hi sudo /var/log/sssd/sssd_*.log 2>/dev/null | tail -n 40 |
 		sed 's/^/    /' || true
+	echo '    --- the admin, whose rule works'
+	sudo -l -U admin 2>&1 | sed 's/^/    /' || true
+	echo '    --- all attributes of the rules of admin and engineering'
+	dm_search -b "ou=SUDOers,${base}" '(|(cn=admin)(cn=engineering))' '*' '+' \
+		2>&1 | sed 's/^/    /' || true
+	echo "    --- $1 again with the debug level 9 of SSSD"
+	{ sssctl debug-level 9 || sss_debuglevel 9; } 2>&1 | sed 's/^/    /' || true
+	sleep 2
+	sss_cache -R
+	sudo -l -U "$1" 2>&1 | sed 's/^/    /' || true
+	echo '    --- sssd_sudo.log (last 60 lines)'
+	tail -n 60 /var/log/sssd/sssd_sudo.log 2>&1 | sed 's/^/    /' || true
+	echo '    --- lines about sudo in the SSSD logs (last 60)'
+	grep -hi sudo /var/log/sssd/sssd_*.log 2>/dev/null | tail -n 60 |
+		sed 's/^/    /' || true
+	echo '    --- a copy of the rule of engineering with sudoRunAsUser and'
+	echo '    --- sudoRunAsGroup ALL, like the rule of the admin'
+	printf '%s\n' "dn: cn=engineering-diag,ou=SUDOers,${base}" \
+		'objectClass: top' 'objectClass: sudoRole' 'cn: engineering-diag' \
+		'sudoUser: %engineering' 'sudoHost: ALL' \
+		'sudoCommand: /usr/bin/diag-runas' \
+		'sudoRunAsUser: ALL' 'sudoRunAsGroup: ALL' >/tmp/sudo_engineering_diag.ldif
+	dm_add -f /tmp/sudo_engineering_diag.ldif 2>&1 | sed 's/^/    /' || true
+	sss_cache -R
+	sleep 2
+	sudo -l -U "$1" 2>&1 | sed 's/^/    /' || true
+	ldapdelete -x -H ldap://127.0.0.1 -D 'cn=Directory Manager' \
+		-w "${DM_PASSWORD}" "cn=engineering-diag,ou=SUDOers,${base}" || true
+	sss_cache -R
 }
 
 step 'Add the users and the groups'
