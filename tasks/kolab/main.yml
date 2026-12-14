@@ -24,7 +24,7 @@
     owner: root
     group: root
     mode: u=rw,og=r
-    backup: yes
+    backup: true
   with_items:
     - regexp: "ServerTokens"
       line: "ServerTokens ProductOnly"
@@ -152,7 +152,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   loop:
     - key: "ldap_base"
       value: "dc=%2,dc=%1"
@@ -230,7 +230,7 @@
   ansible.builtin.copy:
     src: "{{ item.path }}"
     dest: "{{ item.path | replace('.cf', '_3.cf') }}"
-    remote_src: yes
+    remote_src: true
     owner: root
     group: root
     mode: u=rw,go=r
@@ -246,7 +246,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   notify: Restart postfix
 - name: "Set search base in {{ item.path }}"
   when: item.path is not regex(".*_3\.cf$")
@@ -257,7 +257,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   loop: "{{ postfix_ldap_cf_files.files }}"
   notify: Restart postfix
 # The domain restriction of mydestination_3.cf pointing at itself would make
@@ -271,7 +271,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   loop: "{{ postfix_ldap_cf_files.files }}"
   notify: Restart postfix
 - name: Remove the self-referencing domain line from mydestination_3.cf
@@ -279,7 +279,7 @@
     dest: /etc/postfix/ldap/mydestination_3.cf
     regexp: "^domain = "
     state: absent
-    backup: yes
+    backup: true
   notify: Restart postfix
 # Forwarding-only users and the catchall address need four more LDAP tables.
 # They are copies of the virtual alias tables with another filter. These tasks
@@ -354,7 +354,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   loop:
     - key: "transport_maps"
       value: "ldap:/etc/postfix/ldap/transport_maps.cf, \
@@ -385,8 +385,8 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
-    create: yes
+    backup: true
+    create: true
   loop: "{{ custom_domains }}"
   notify: Restart postfix
 # The role mailboxes that go to the admin account. The first ones were here
@@ -413,8 +413,8 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
-    create: yes
+    backup: true
+    create: true
   loop: "{{ mailserver_role_aliases }}"
   notify: Restart postfix
   tags:
@@ -496,7 +496,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   loop:
     - People
     - Groups
@@ -511,7 +511,7 @@
     group: root
     mode: u=rw,go=r
     backup: true
-    create: yes
+    create: true
   notify: Restart kolab
 - name: Enable freebusy for all domains
   community.general.ini_file:
@@ -523,7 +523,7 @@
     group: root
     mode: u=rw,go=r
     backup: true
-    create: yes
+    create: true
   loop:
     - 'directory "kolab-people"'
     - 'directory "kolab-resources"'
@@ -538,7 +538,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   loop:
     - People
     - Groups
@@ -572,7 +572,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - en_US
     - de_DE
@@ -591,7 +591,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - src: "httpd/kolab.conf.j2"
       dest: "/etc/httpd/conf.d/993-kolab.{{ mailserver_domain }}.conf"
@@ -688,8 +688,8 @@
     - ldap
   ansible.builtin.systemd_service:
     name: "{{ kolab_service }}"
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
   loop:
     - kolabd
@@ -744,8 +744,8 @@
     - name: Enable and start the auth services
       ansible.builtin.systemd_service:
         name: "{{ auth_service_item }}"
-        daemon_reload: yes
-        enabled: yes
+        daemon_reload: true
+        enabled: true
         state: started
       loop:
         - sssd

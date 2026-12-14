@@ -8,7 +8,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/kolab-optional.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    skip_broken: yes
+    skip_broken: true
     state: latest # noqa package-latest I do prefer fresh stuff ;)
   notify:
     - Restart httpd
@@ -44,7 +44,7 @@
     regexp: "^\\$config\\['{{ item.key }}'\\]"
     insertbefore: '^\?>'
     line: "$config['{{ item.key }}'] = {{ item.value }};"
-    backup: yes
+    backup: true
   loop:
     - key: enable_spellcheck
       value: "true"
@@ -76,8 +76,8 @@
     - name: Start MongoDB before Manticore
       ansible.builtin.systemd_service:
         name: mongod
-        daemon_reload: yes
-        enabled: yes
+        daemon_reload: true
+        enabled: true
         state: started
     # Without this, Manticore may start before MongoDB after a reboot
     - name: Create the drop-in directory of Manticore
@@ -92,7 +92,7 @@
         src: systemd/manticore-mongod.conf
         dest: /etc/systemd/system/manticore.service.d/mongod.conf
         mode: u=rw,og=r
-        backup: yes
+        backup: true
         owner: root
         group: root
     - name: Run the Manticore step of setup-kolab
@@ -109,8 +109,8 @@
     - name: Enable and start Manticore
       ansible.builtin.systemd_service:
         name: manticore
-        daemon_reload: yes
-        enabled: yes
+        daemon_reload: true
+        enabled: true
         state: started
 
 # Roundcube plugins of Kolab. The Kolab packages install the plugins, but the

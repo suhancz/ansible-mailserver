@@ -44,12 +44,12 @@ userhost_reserved_labels:
   - admin
   - root
   - localhost
-public_dns: no
+public_dns: false
 # The commit of PowerAdmin whose addons/dynamic_dns_client.py is the Python
 # DynDNS client (tasks/dns/dyndns.yml); its DEFAULTS are not in a release yet
 dyndns_client_ref: ede6556c6b1d25c6b2f7c5484aef3a9038f65048
-reset: no
-forgotten_mariadb_root_password: no
+reset: false
+forgotten_mariadb_root_password: false
 # PowerDNS Recursor (tasks/dns/pdns_recursor_config.yml). recursor_config is the
 # default configuration in the YAML format of Recursor 5 and later. Set
 # recursor_config_extra to change or add settings: it is merged over
@@ -326,42 +326,42 @@ default_dns_records:
     content: "{{ ansible_default_ipv6.address | default('') }}"
   - type: "PTR"
     content: "{{ ansible_default_ipv4.address }}"
-    append: yes
+    append: true
   - name: "mail"
     type: "PTR"
     content: "{{ ansible_default_ipv4.address }}"
-    append: yes
+    append: true
   - name: "mail2"
     type: "PTR"
     content: "{{ ansible_default_ipv4.address }}"
-    append: yes
+    append: true
   - name: "smtp"
     type: "PTR"
     content: "{{ ansible_default_ipv4.address }}"
-    append: yes
+    append: true
   - type: "PTR"
     content: "{{ ansible_default_ipv6.address | default('') }}"
-    append: yes
+    append: true
   - name: "mail"
     type: "PTR"
     content: "{{ ansible_default_ipv6.address | default('') }}"
-    append: yes
+    append: true
   - name: "mail2"
     type: "PTR"
     content: "{{ ansible_default_ipv6.address | default('') }}"
-    append: yes
+    append: true
   - name: "smtp"
     type: "PTR"
     content: "{{ ansible_default_ipv6.address | default('') }}"
-    append: yes
+    append: true
   - name: "{{ mailserver_hostname }}"
     type: "PTR"
     content: "{{ ansible_default_ipv4.address }}"
-    append: yes
+    append: true
   - name: "{{ mailserver_hostname }}"
     type: "PTR"
     content: "{{ ansible_default_ipv6.address | default('') }}"
-    append: yes
+    append: true
 # The records that have an address (27 with IPv6, 16 without)
 default_dns_records_to_add: >-
   {{ default_dns_records | rejectattr('content', 'equalto', '') | list }}
@@ -383,7 +383,7 @@ httpd_pam_deny_users:
 # route only the VPN pools and the extra routes, wireguard_extra_routes for
 # more routes (for example the LAN of the server), or wireguard.allowed_ips
 # to replace the whole list.
-wireguard_internet: yes
+wireguard_internet: true
 wireguard_extra_routes: []
 wireguard_private_ranges:
   - 10.0.0.0/8
@@ -420,7 +420,7 @@ wireguard:
   #   # - "{{ ansible_default_ipv6.address }}"
   listen_port: 25472
   keepalive: 42
-family_mode: yes
+family_mode: true
 default_surname: Doe
 # The range of the user and group numbers (uidNumber, gidNumber) that the role
 # gives to a user without a local account. These are the defaults of UID_MIN and
