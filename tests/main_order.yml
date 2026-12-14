@@ -20,7 +20,7 @@
     main_text: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/main.yml') }}"
     kolab_text: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/kolab/main.yml') }}"
     main_imports: >-
-      {{ main_text | regex_findall('^  ansible[.]builtin[.]import_tasks: ([a-z_/]+[.]yml)', multiline=True) }}
+      {{ main_text | regex_findall('^  ansible[.]builtin[.]import_tasks: ([a-z0-9_/]+[.]yml)', multiline=True) }}
     expected_imports:
       - misc/normalize_users.yml
       - misc/generate_addresses.yml
