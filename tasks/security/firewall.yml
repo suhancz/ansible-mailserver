@@ -2,8 +2,8 @@
 - name: Ensure firewall is enabled
   ansible.builtin.systemd_service:
     name: firewalld
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
   # In a container the runtime publishes the ports, there is no firewalld
   when: not (mailserver_container | default(false) | bool)
@@ -19,9 +19,9 @@
     (mailserver_firewall_port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$')
   ansible.posix.firewalld:
     port: "{{ mailserver_firewall_port }}"
-    permanent: yes
+    permanent: true
     state: enabled
-    immediate: yes
+    immediate: true
 # yamllint disable-line rule:line-length
 - name: "Open firewall for the service {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   when: >-
@@ -29,6 +29,6 @@
     (mailserver_firewall_port | string) is not match('^[0-9]+(-[0-9]+)?/(tcp|udp)$')
   ansible.posix.firewalld:
     service: "{{ mailserver_firewall_port }}"
-    permanent: yes
+    permanent: true
     state: enabled
-    immediate: yes
+    immediate: true

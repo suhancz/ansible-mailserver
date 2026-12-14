@@ -12,7 +12,7 @@
 - name: Remove the AIDE check from the crontab
   ansible.builtin.cron:
     name: AIDE scheduled database checkup
-    backup: yes
+    backup: true
     user: root
     state: absent
 - name: Install the units of the AIDE check
@@ -28,8 +28,8 @@
 - name: Enable the timer of the AIDE check
   ansible.builtin.systemd_service:
     name: aide-check.timer
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
 # The update of the database is in tasks/security/aide_update.yml: it runs at
 # the end of the play, after the role has changed the files that AIDE watches

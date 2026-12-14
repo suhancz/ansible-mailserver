@@ -39,7 +39,7 @@
       else ansible_env.HOME }}/.profile
     regexp: "^{{ item }}="
     state: absent
-    backup: no
+    backup: false
   loop:
     - EXEC_PROPAGATION_TIMEOUT
     - PDNS_API_URL
@@ -283,7 +283,7 @@
     etype: "{{ item.etype }}"
     permissions: "{{ item.permissions }}"
     state: present
-    recursive: yes
+    recursive: true
   loop:
     - path: "/etc/letsencrypt/live"
       entity: "apache"
@@ -298,7 +298,7 @@
     path: /etc/letsencrypt/dh.pem
     size: 4096
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
 # The renewal ran from the crontab of root before. The three environment
@@ -307,9 +307,9 @@
 - name: Remove the certificate renewal variables from the crontab
   ansible.builtin.cron:
     name: "{{ item }}"
-    env: yes
+    env: true
     state: absent
-    backup: yes
+    backup: true
   loop:
     - EXEC_PROPAGATION_TIMEOUT
     - PDNS_API_URL
@@ -318,7 +318,7 @@
   ansible.builtin.cron:
     name: certificate-auto-renewal
     state: absent
-    backup: yes
+    backup: true
 # The API key is in this file, so only root may read it
 - name: Install the environment file of the certificate renewal
   ansible.builtin.template:
@@ -327,7 +327,7 @@
     mode: u=rw,go=
     owner: root
     group: root
-  no_log: yes
+  no_log: true
 - name: Install the service of the certificate renewal
   ansible.builtin.template:
     src: systemd/certificate-renewal.service.j2
@@ -349,8 +349,8 @@
 - name: Enable the timers of the certificate renewal and issue
   ansible.builtin.systemd_service:
     name: "{{ item }}"
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
   loop:
     - certificate-renewal.timer
