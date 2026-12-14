@@ -142,10 +142,10 @@
     - name: The LDAP setup runs in the Kolab tasks after setup-kolab and the handlers
       ansible.builtin.assert:
         that:
-          - "kolab_text.count('ldap/main.yml') == 1"
-          - "kolab_text.index('setup-kolab') < kolab_text.index('ldap/main.yml')"
-          - "kolab_text.index('meta: flush_handlers') < kolab_text.index('ldap/main.yml')"
-          - "kolab_text.index('name: Enable and start the Kolab services') < kolab_text.index('ldap/main.yml')"
+          - "kolab_text.count('import_tasks: ldap/main.yml') == 1"
+          - "kolab_text.index('setup-kolab') < kolab_text.index('import_tasks: ldap/main.yml')"
+          - "kolab_text.index('meta: flush_handlers') < kolab_text.index('import_tasks: ldap/main.yml')"
+          - "kolab_text.index('name: Enable and start the Kolab services') < kolab_text.index('import_tasks: ldap/main.yml')"
           - "kolab_text.index('name: Configure LDAP') < kolab_text.index('name: Enable SSSD with mkhomedir')"
           - >-
             (kolab_text | from_yaml | selectattr('name', 'equalto',
