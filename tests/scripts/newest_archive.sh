@@ -21,4 +21,5 @@ if [[ -z ${newest} ]]; then
 	exit 1
 fi
 
-printf '%s\n' "${newest}"
+# No trailing newline: the play uses the output as a path
+printf '%s' "${newest}"
