@@ -108,6 +108,12 @@
       ansible.builtin.include_role:
         name: ansible_mailserver
         tasks_from: backups/restore.yml
+    - name: Show what the restore took from the archive
+      ansible.builtin.debug:
+        msg:
+          include: "{{ backup_restore_include['vsftpd'] | default('undefined') }}"
+          found: "{{ restore_found | default('undefined') }}"
+          members: "{{ restore_members.stdout_lines | default('undefined') }}"
     - name: Look for the restored file
       ansible.builtin.stat:
         path: /home/bob/ftp/files/hello.txt
