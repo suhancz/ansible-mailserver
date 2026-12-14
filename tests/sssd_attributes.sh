@@ -100,7 +100,8 @@ sudo_diagnostics() {
 	dm_search -b "ou=SUDOers,${base}" '(objectClass=sudoRole)' \
 		cn sudoUser sudoHost sudoCommand sudoOption 2>&1 | sed 's/^/    /' || true
 	echo '    --- sudo library, sudo and SSSD versions'
-	ls /usr/lib64/libsss_sudo.so* 2>&1 | sed 's/^/    /' || true
+	find /usr/lib64 -maxdepth 1 -name 'libsss_sudo.so*' 2>&1 |
+		sed 's/^/    /' || true
 	sudo -V 2>&1 | head -n 3 | sed 's/^/    /' || true
 	rpm -q sssd libsss_sudo 2>&1 | sed 's/^/    /' || true
 	echo '    --- sssd_sudo.log (last 40 lines)'
