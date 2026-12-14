@@ -72,7 +72,7 @@
               smtpd_tls_loglevel = 0
               mydestination = old.example, $mydomain
         - name: Run the settings task the first time
-          ansible.builtin.include_tasks: fixes_extract.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
             fx_source: tasks/mail/postfix.yml
             fx_out: settings.yml
@@ -95,7 +95,7 @@
               - "'mydestination = old.example, $mydomain' in lines"
             quiet: true
         - name: Run the settings task the second time
-          ansible.builtin.include_tasks: fixes_extract.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
             fx_source: tasks/mail/postfix.yml
             fx_out: settings.yml
@@ -110,7 +110,7 @@
     - name: The mydestination setting has one line and is idempotent
       block:
         - name: Run the destination task the first time
-          ansible.builtin.include_tasks: fixes_extract.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
             fx_source: tasks/mail/postfix.yml
             fx_out: destination.yml
@@ -127,7 +127,7 @@
                 ['mydestination = $myhostname, localhost.$mydomain, localhost']
             quiet: true
         - name: Run the destination task the second time
-          ansible.builtin.include_tasks: fixes_extract.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
             fx_source: tasks/mail/postfix.yml
             fx_out: destination.yml
@@ -155,7 +155,7 @@
             - /etc/aliases
             - /etc/aliases.db
         - name: Run the tasks without an aliases file
-          ansible.builtin.include_tasks: fixes_extract.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
             fx_source: tasks/mail/postfix.yml
             fx_out: aliases.yml
@@ -203,7 +203,7 @@
             path: /var/vmail
             state: absent
         - name: Create the vmail group and user
-          ansible.builtin.include_tasks: fixes_extract.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
             fx_source: tasks/mail/postfix.yml
             fx_out: vmail_user.yml
@@ -211,7 +211,7 @@
               - Add vmail group
               - Add vmail user
         - name: Pull the mail directory tasks out of the file
-          ansible.builtin.include_tasks: fixes_extract.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
             fx_run: false
             fx_source: tasks/mail/postfix.yml
