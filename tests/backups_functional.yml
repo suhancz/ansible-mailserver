@@ -182,10 +182,11 @@
       loop_control:
         label: "{{ item.item.name }}"
     - name: Find the newest archive of every service
-      # yamllint disable-line rule:line-length
-      ansible.builtin.shell: "set -o pipefail; ls -t /backup/{{ item.name }}/*{{ '.full' if item.incremental | default(false) else '' }}.tar.bz2 | head -n 1" # noqa command-instead-of-module
-      args:
-        executable: /bin/bash
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/scripts/newest_archive.sh
+          /backup/{{ item.name }}
+          {{ '.full.tar.bz2' if item.incremental | default(false) else '.tar.bz2' }}
       changed_when: false
       loop: "{{ tarball_services }}"
       loop_control:

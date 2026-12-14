@@ -121,12 +121,10 @@
     # The message of a failed check is in the summary at the top of the log,
     # the debug output above is deep in the full log
     - name: Look at the directory and the newest archive
-      ansible.builtin.shell: |
-        ls -laR /home/bob/ftp
-        archives=$(ls -t /backup/vsftpd/*.tar.bz2)
-        tar -tvf "${archives%%$'\n'*}"
-      args:
-        executable: /bin/bash
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/scripts/vsftpd_diag.sh
+          /home/bob/ftp /backup/vsftpd
       register: vsftpd_diag
       changed_when: false
       failed_when: false
