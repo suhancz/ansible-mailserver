@@ -210,7 +210,7 @@
           - "firewall_text.count('ansible.posix.firewalld:') == 2"
           - "'    service: ' in firewall_text"
           - "'    port: ' in firewall_text"
-          - "firewall_text.count('immediate: yes') == 2"
+          - "firewall_text.count('immediate: true') == 2"
         quiet: true
     - name: Check the pattern that the firewall uses for ports
       ansible.builtin.assert:
@@ -237,7 +237,7 @@
           - "'poll: 0' in mariadb_text"
           - "'ansible.builtin.wait_for' in mariadb_text"
           - "'mode: u=rw,go=' in mariadb_text"
-          - "'backup: yes' not in mariadb_text[mariadb_text.index('Generate MariaDB root password reset SQL'):mariadb_text.index('Force-reset the MariaDB root password')]"
+          - "'backup: true' not in mariadb_text[mariadb_text.index('Generate MariaDB root password reset SQL'):mariadb_text.index('Force-reset the MariaDB root password')]"
           - "'state: absent' in mariadb_text[mariadb_text.index('Remove the MariaDB root password reset SQL'):mariadb_text.index('Read MariaDB PID')]"
           - "'mariadb_socket_plugin.changed' in mariadb_text"
         quiet: true
@@ -249,7 +249,7 @@
           - "'/opt/mailserver/sql' in schema_text"
           - "'mode: u=rw,go=' in schema_text"
           - "'mode: u=rw,go=' in data_text"
-          - "'backup: yes' not in data_text"
+          - "'backup: true' not in data_text"
           - "'state: absent' in data_text"
         quiet: true
 
@@ -297,7 +297,7 @@
           - "'is not none' in ldap_login_text"
           - "'mariadb_ldap_users | default' in ldap_login_text"
           - "'mariadb_ldap_login_users | length > 0' in ldap_login_text"
-          - "ldap_login_text.count('no_log: yes') >= 3"
+          - "ldap_login_text.count('no_log: true') >= 3"
         quiet: true
     - name: Check the order of the tasks of the LDAP login
       ansible.builtin.assert:
