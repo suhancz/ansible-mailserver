@@ -107,7 +107,8 @@ no_record() { [ -z "$(record_contents "$1" "$2" "$3")" ]; }
 
 # The login: the password of a user in LDAP, set by the directory manager
 set_password() {
-	ldappasswd -x -H ldap://127.0.0.1 -D 'cn=Directory Manager' \
+	LDAPTLS_REQCERT=never ldappasswd -x -H ldap://127.0.0.1 -ZZ \
+		-D 'cn=Directory Manager' \
 		-w "${dm_password}" -s "$2" "uid=$1,ou=people,${base}"
 }
 # One request to the endpoint: the user, the password and the path with the
