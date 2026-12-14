@@ -15,7 +15,6 @@ on: # yamllint disable-line rule:truthy
     branches: [feature/kolab]
     paths:
       - tests/envfile_unquoted.sh
-      - tests/loadcredential_probe.sh
       - .github/workflows/envfile-unquoted.yml
   workflow_dispatch:
 
@@ -55,8 +54,6 @@ jobs:
             echo "systemd state: ${state}"
             echo '=== Test: environment file without quotes ==='
             docker exec sd bash /repo/tests/envfile_unquoted.sh
-            echo '=== Probe: LoadCredential ==='
-            docker exec sd bash /repo/tests/loadcredential_probe.sh
           } 2>&1 | tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}

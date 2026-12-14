@@ -44,6 +44,31 @@ Except where a result is named, no run and no CI result was read for these commi
 - [ ] Update the checklist items of the `tests.yml` split and the converge test below with the `acme` and `pdns-recursor` jobs; the readme behaviour docs for the timers and the DNS names are not updated.
 - [x] Tooling note: the connector returns about 25 KB of a file, so a long JSON log shows only its first events; a push of about 100 KB did not go through, so large commits are split. The connector writes files without the executable mode, so bot commits follow every push. Logs are masked (`tests/mask_log.sh`) and converted to JSON (`tests/publish_ci_log.sh`), as the output of the scripts is reported, not independently verified.
 
+## Test rules (owner, 2026-12-14)
+
+Standing rules for every test of this repository. The canonical text goes into the `ai-agent-config` repository as a release for all agents.
+
+1. A test is never redundant: a behavior that one pipeline tests is not tested again in another.
+2. A test name says what it checks, in plain words, not which error it fixed.
+3. A test made for a one-time investigation is removed when the investigation is over.
+4. A distinct, clearly named test stays in the repository after a merge or release.
+
+Done:
+
+- Removed `.github/workflows/kolab16-submission-probe.yml` (a one-time look at the contents of the Kolab 16 packages) and its case in `tests/test_ci_log_layout.py`.
+- Removed `tests/loadcredential_probe.sh` (a one-time question: does systemd 239 know `LoadCredential=`? it does not; the answer is in `tasks/mail/imapsync.yml` and `TODO.md`) and its step and trigger in `.github/workflows/envfile-unquoted.yml`.
+- `tests/test_numbers_lock.py`, the filter tests and the cases of this session test one behavior each.
+
+To do:
+
+- `tests/task_fixes.yml` is named after the fixes it was written for and holds unrelated areas. Split it by functionality, one file for each: the OpenDKIM, OpenDMARC and SpamAssassin files (`mail_filter_files.yml`); the mail aliases, the IMAP sync units, the password files, the cron entries and the first sync (`mail_aliases_and_imapsync.yml`); the numbers and the password of an LDAP user (`kolab_user_numbers.yml`); the Kolab API login (`kolab_api_login.yml`); the PHP series and the package check (`php_series_and_packages.yml`); the migration extract (`migration_extract.yml`). Rename the helpers the same way: `fixes_extract.yml` to `extract_tasks.yml` (also used by `tests/postfix_tasks.yml`), `fixes_auth_case.yml` to `kolab_api_login_case.yml`, `fixes_series_case.yml` to `php_series_case.yml`. Update the job in `.github/workflows/tests-unit.yml` and the comments that name these files. No tool of the MCP server moves a file, so this needs a `git mv` or a rewrite of each file.
+- `tests/task_review.yml` has the same problem ("the fixes that the review found"): vhosts, DNSDist, certificate names, DynDNS updaters. Split and name it by functionality.
+- Check the overlap of `tests/task_review.yml` and `tests/wireguard_addresses.yml`: both run `tasks/security/lego_names.yml`. Keep each check of the certificate names in one of them.
+
+In progress:
+
+- `.github/workflows/probe.yml` with `tests/probes/kolab_fresh_install.sh` is a probe for the fresh Kolab install work on `feature/kolab`. Remove both when that work is done; the owner decides when.
+
 ## CI first
 
 - [x] Red Super-Linter findings fixed at their cause (green on 3dbf835): Pylint `C0415`, shfmt, codespell, Prettier (bot commit 652bb7a), Trivy (`.trivyignore`)

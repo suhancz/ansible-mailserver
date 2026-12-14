@@ -27,7 +27,6 @@ MOVES = {
     "test-vpn-routing.log": "vpn/routing.log",
     "probe-summary.log": "probes/summary.log",
     "probe-kolab_fresh_install.log": "probes/kolab_fresh_install.log",
-    "probe-kolab16-submission.log": "probes/kolab16-submission.log",
     "kolab-patches.log": "probes/kolab-patches.log",
 }
 
