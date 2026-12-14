@@ -77,7 +77,18 @@ run_play() {
 	tail -n 40 "/tmp/play-dyndns-$1.log"
 	return "${rc}"
 }
-recap_unchanged() { grep -Eq 'changed=0 +unreachable=0 +failed=0' "/tmp/play-dyndns-$1.log"; }
+# A second run must change nothing; when it does, name the tasks that did
+recap_unchanged() {
+	local log="/tmp/play-dyndns-$1.log"
+	if grep -Eq 'changed=0 +unreachable=0 +failed=0' "${log}"; then
+		return 0
+	fi
+	echo "Tasks of run $1 that reported a change:"
+	awk '/^TASK \[/ { task = $0 } /^changed: / { print task; print "    " $0 }' "${log}"
+	echo "Recap of run $1:"
+	grep -E 'ok=[0-9]+ +changed=' "${log}"
+	return 1
+}
 
 # The API of PowerDNS
 pdns() { curl -sS -H "X-API-Key: ${PDNS_API_KEY}" "$@"; }

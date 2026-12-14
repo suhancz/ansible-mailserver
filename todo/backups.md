@@ -11,6 +11,14 @@ Owner items of 2026-11-30 (corrected the same day), in this order:
 
 Owner note (2026-11-30): `tasks/mariadb/fill_mariadb_data.yml` stays in the role even when no task calls it after the PostfixAdmin removal, because it may still be useful for the backup restore (it renders `mariadb/<db>.sql.j2` and imports it into a database as that database's user). Whether the restore should use it is not decided and not an item yet.
 
+Owner items of 2026-12-15 (usable backups come first; the 2.x to 3.x migration in [migration](migration.md) is a one-time use of them):
+
+- [ ] Every service has a working backup, a working restore and, where data moves between versions, a migration path: IMAP mail, calendars, tasks, contacts and notes (Cyrus data and the Kolab database in MariaDB), LDAP, MariaDB, Postfix, OpenDKIM, OpenDMARC, SSL, PowerDNS, WireGuard, vsftpd and the Kolab configs. Each has a CI test that restores it and checks the data, not only the archive; the open mailbox and database restore items below stay open until then.
+- [ ] Backup-only, restore-only and upgrade-only runs of the role, selected by tags and not by editing the playbook. `backup_before_deploy.yml` and `restore.yml` are tagged `always` today, so every run (also `--tags dns`) takes services offline and may restore; they must run only for their own tags or for a full deploy.
+- [ ] Tags per operation (`backup`, `restore`, `upgrade`) and per component (`backup_imap`, `backup_calendar`, `backup_contacts`, `backup_tasks`, `backup_ldap`, `backup_mariadb`, and one per service of the backup list), so that `--tags backup,imap` or `--tags restore,ldap` touches only that component; the restore of one component must not stop or restore the others.
+- [ ] Tests for the tag runs: a backup-only run changes no configuration and leaves the services running; a restore-only run needs only the `*_backup_path` variables; an unrelated tag run (for example `dns`) neither backs up, stops nor restores anything; `tests/main_order.yml` and `test_task_tags.py` cover the new tags.
+- [ ] Document the tag runs and the restore variables in the README and `docs/backups.md`.
+
 Older items:
 
 - [x] each service creates its directory (`ExecStartPre=/usr/bin/mkdir -p /backup/<name>`); test starts without directories; passed on bd51374

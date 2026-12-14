@@ -6,7 +6,8 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 80, in progress 42, to do 135 (257 in total)
+- Items: done 80, in progress 42, to do 145 (267 in total)
+- 2026-12-15: ten items were added and counted: five in `todo/backups.md` (to do 8 to 13) and five in `todo/migration.md` (to do 13 to 18); the totals above include them. No other mark changed.
 - Categories: done 1, in progress 13, not started 4 (18 files in `todo/` with marks, listed by priority below)
 - 2026-12-14: every mark of the 18 category files was counted again from the files, and the categories are ordered by importance and urgency. No mark changed: nothing was proven by CI or on a server since the last count. The totals grew from 189 because six category files had no line in this index (lint-full-codebase, network-admin, dns-security, fail2ban, task-review-handoff, kolab-gpg), and because `todo/role.md` (3 more items in progress), `todo/ci.md`, `todo/tests.md`, `todo/tls.md` and `todo/migration.md` had grown since their last count.
 - 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the role line was recounted from `todo/role.md` (1 done, 5 in progress, 3 to do, with the VPN item; it said 3 in progress before, the file had 4); the other category lines and the totals above were not recounted.
@@ -61,7 +62,7 @@ State in progress, done 10, in progress 17, to do 11 (CI is red on the head, so 
 State in progress, done 4, in progress 0, to do 19:
 [tests: a CI test per change, area tests](todo/tests.md)
 
-State in progress, done 7, in progress 8, to do 8 (owner, 2026-11-30: backups come first):
+State in progress, done 7, in progress 8, to do 13 (owner, 2026-11-30: backups come first; 2026-12-15: usable backups and tag runs before the migration):
 [backups: Kolab backup and restore](todo/backups.md)
 
 Priority 2, features that are written but not shown to work:
@@ -94,8 +95,8 @@ Priority 4, long-term items (finish before the merge, owner):
 State in progress, done 4, in progress 0, to do 13:
 [addresses: address scheme and username leftovers](todo/addresses.md)
 
-State not started, done 0, in progress 0, to do 13:
-[migration: Horde to Kolab in place, redirects](todo/migration.md)
+State not started, done 0, in progress 0, to do 18:
+[migration: in-place 2.x to 3.x upgrade, Horde to Kolab, redirects](todo/migration.md)
 
 State not started, done 0, in progress 0, to do 7:
 [network-admin: DynDNS names, PowerAdmin, WireGuard GUI and LDAP source](todo/network-admin.md)
@@ -129,6 +130,8 @@ State done, done 9, in progress 0, to do 0:
 - 2026-11-30: the `AGENTS.md` item in the instructions category is closed without proof for the files not yet read for plain-text mentions of `TODO.md` and `todo/` ([instructions](todo/instructions.md), detail in [the detail file](todo/instructions-agents-md.md))
 - 2026-11-30: the redirect configs of the old PostfixAdmin address keep the old filenames, `templates/httpd/postfixadmin.conf.j2` and `postfixadmin-le-ssl.conf.j2` ([role](todo/role.md))
 - 2026-11-30: backups come first, in this order: confirm backup and restore on the current `main` for everything through Ansible, with test cases in the preferred OS containers, released from `main` as 2.7.0; merge the relevant parts into `feature/kolab` and check them here; then Horde and Dovecot backups must be compatible with the Kolab and Cyrus restore or be convertible, also checked here ([backups](todo/backups.md))
+- 2026-12-15: usable backups come first; the migration is a one-time use of them. Backup-only, restore-only and upgrade-only runs are selected by tags, per operation and per component, and unrelated tag runs neither back up, stop nor restore anything ([backups](todo/backups.md))
+- 2026-12-15: upgrade a 2.x machine (2.7.2) to 3.x in place on the same host and migrate everything (mail, calendars, tasks, contacts, notes); the cleanup of the legacy Maildirs follows only after a verification of the IMAP content and the functionality, and the final archive is kept 30 days by default, configurable ([migration](todo/migration.md))
 - 2026-11-30: redirects and links to old services exist only on a server where the old service existed before, not on new deployments; this holds for every migration in the repository, with a detection fact and a test on a clean host and an old host ([migration](todo/migration.md), first case in [role](todo/role.md))
 - 2026-11-30: `tasks/mariadb/fill_mariadb_data.yml` stays in the role even without a caller after the PostfixAdmin removal, because it may be useful for the backup restore ([backups](todo/backups.md), [role](todo/role.md))
 - 2026-11-30: everything PostfixAdmin is removed except the conditional redirect, including the `postfix-mysql` package, and the removal item is closed without server proof ([role](todo/role.md))
@@ -161,6 +164,7 @@ Each is an item in its category file, except the last three, which are from 2026
 - display name of administrator aliases that do not look like names, for example `info@` ([addresses](todo/addresses.md))
 - whether `.yamllint` should follow Prettier ([lint](todo/lint.md))
 - when to drop the `/var/vmail` archive from the `postfix` backup ([backups](todo/backups.md))
+- 2.x to 3.x upgrade: the deployed 2.x version, the account and alias mapping and whether the password hashes can be reused; the local mail import method and the Horde export path; how Kolab holds notes, wiki pages, shares and filters; the rollback storage, the cutover window and the retention of the database dumps ([migration](todo/migration.md))
 - when to move from `ansible.mysql` to `ansible.mariadb` ([lint](todo/lint.md))
 - information needed from the owner: whether the server has a volume or filesystem with snapshots ([backups](todo/backups.md)), and whether the Cyrillic and Greek name tables suit the family's names ([addresses](todo/addresses.md))
 - how the `Dockerfile` can follow the rule to never pin `ansible-core` while the role runs on the Python 3.6 of AlmaLinux 8 ([ci](todo/ci.md))

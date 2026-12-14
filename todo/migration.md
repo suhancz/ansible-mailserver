@@ -6,6 +6,22 @@ Add an opt-in migration. Export locally before removing Horde or Dovecot; keep r
 
 Rule (owner, 2026-11-30): redirects and links to old services exist only on a server where that old service existed before. A new deployment gets none. Every migration in this repository follows it: detect the old service on the target server (its install directory or its deployed config), set a fact, and make the redirect, its Apache config and its DNS records depend on that fact; each one needs a test that runs the detection on a clean host and on a host with the old service. Checked on 2026-11-30 by reading the code (nothing was run): the only migration redirect is the one of the old PostfixAdmin address, which now follows the rule (see [role](role.md)). Read: all files of `tasks/dns/`, `defaults/main.yml` (`default_dns_records`), `templates/pdns-recursor/basic.rpz.j2`, `tasks/wireguard/main.yml`, `tasks/main.yml`, `tasks/httpd/main.yml`, `tasks/httpd/webdav.yml`, `tasks/security/fail2ban.yml`, `tasks/kolab/main.yml`, `kolab_auth.yml` and `build_ldap_aliases.yml`, and in `templates/httpd/` the files `domain-le-ssl`, `wildcard-le-ssl`, `kolab`, `kolab-le-ssl`, `postfixadmin`, `postfixadmin-le-ssl`, `webdav`, `webdav-le-ssl`, `vpn-le-ssl`, `dyndns-le-ssl`, `clientip-le-ssl`, `poweradmin` and `poweradmin-le-ssl`. Result: no file creates a record, a hosts entry, an rpz entry, an alias or a redirect for an old service unconditionally; the only `postfixadmin` mentions left outside the conditional tasks were comments, which removal step 2 (06727e6) deleted. The remaining redirects in these files are not migration redirects: the HTTP to HTTPS redirects of every vhost, the catch-all redirect in `wildcard-le-ssl.conf.j2`, the DynDNS and client-IP endpoint redirects, and the `autodiscover` alias in `kolab-le-ssl.conf.j2`. Every zone also gets a wildcard `*` CNAME to the zone name, so any old hostname resolves on every server; that is not a migration record, and a new deployment answers such names with the catch-all vhost. `tasks/kolab/main.yml` sets mail aliases (`abuse`, `postmaster`, `vpn` and others) and domain aliases for custom domains; these are current features, not old-service aliases. The Horde redirects below are not built yet and must follow the rule when they are. Not read: `templates/httpd/vpn.conf.j2`, `dyndns.conf.j2` and `clientip.conf.j2` (small HTTP to HTTPS redirects of the same kind as the ones read), `tasks/kolab/add_kolab_user.yml` (read earlier, not for redirects), and the tasks outside `dns`, `httpd`, `kolab`, `security/fail2ban.yml` and `wireguard`.
 
+## In-place 2.x → 3.x upgrade
+
+Owner decisions (2026-12-15): upgrade the 2.x machine (2.7.2: Horde, Dovecot, PostfixAdmin) to 3.x (Kolab, Cyrus, LDAP) on the same host; migrate everything (mail, calendars, tasks, contacts, notes). The migration is a one-time use; the backups are the lasting need: see [backups](backups.md) for the usable backup, restore and tag work, which comes first. Remote imapsync stays optional and separate.
+
+- [ ] Inventory the deployed 2.x version, services, endpoints and disk space; rehearse on a copy before touching production.
+- [ ] Before cutover, verify a recoverable off-host backup of legacy Maildirs, Horde and PostfixAdmin databases and configs, and other service data. Hold or defer mail delivery during cutover and run a final delta before switching.
+- [ ] Provide `upgrade` runs with component tags next to the backup-only and restore-only runs of [backups](backups.md).
+- [ ] Gate cleanup on per-user IMAP content reconciliation (folder mapping, message identity and multiplicity, dates and flags), authenticated TLS list/select/fetch, SMTP delivery into Cyrus, and verification of migrated groupware. Failed or stale verification blocks cleanup.
+- [ ] Legacy Maildir deletion is a separate opt-in step after the final archive is verified restorable. Archive retention defaults to 30 days after cleanup, configurable. Cover the full upgrade and a failed-verification cleanup attempt in CI.
+
+Open questions:
+
+- Deployed 2.x version, account and alias mapping, password-hash compatibility; the authentication method for the migration if hashes cannot be reused.
+- Local mail import method and Horde export path; how Kolab represents notes, wiki pages, shared collections and their permissions; which legacy filters can be activated safely.
+- Rollback storage, cutover window, and retention of the database dumps (separate from the Maildir archive).
+
 ## Data migration
 
 - [ ] Dump the Horde database before removal.
