@@ -21,15 +21,16 @@ export PATH="${PATH}:/usr/local/bin"
 export LDAPTLS_REQCERT=never
 export DM_PASSWORD='Dm-test-password-1'
 export PDNS_API_KEY=ci-dyndns-key
-export DYNDNS_GENERIC_PASSWORD='Generic-dyndns-Pw-1'
+export DYNDNS_GENERIC_PASSWORD='Generic-zone-Pw-1-5nD!'
 repo=/roles/ansible_mailserver
 domain=example.test
 base='dc=example,dc=test'
 dm_password="${DM_PASSWORD}"
 api=http://127.0.0.1:8081/api/v1/servers/localhost
 site="dyndns.${domain}"
-alice_password='Alice-dyndns-Pw-1'
-bob_password='Bob-dyndns-Pw-1'
+# The directory server refuses a password that holds the name of its user
+alice_password='Ann-zone-Pw-1-4tR!'
+bob_password='Ben-zone-Pw-1-8mK!'
 generic_password="${DYNDNS_GENERIC_PASSWORD}"
 generic_zone="dyndns.${domain}"
 alice_zone="alice.dyndns.${domain}"
