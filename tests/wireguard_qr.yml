@@ -66,8 +66,13 @@
         dest: "{{ qr_dir }}/wg0.conf"
         content: "[Interface]\nPrivateKey = test\n"
         mode: u=rw,go=r
+    - name: Make the old client config old
+      ansible.builtin.file:
+        path: "{{ qr_dir }}/wg0.conf"
+        state: touch
         modification_time: "202001010000.00"
         modification_time_format: "%Y%m%d%H%M.%S"
+        access_time: preserve
 
     - name: Case 1, the PNG is created
       ansible.builtin.include_tasks: "{{ qr_task_file }}"

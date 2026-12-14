@@ -92,6 +92,10 @@
     pam_vhosts:
       - webdav-le-ssl
       - vpn-le-ssl
+    pam_provider_vhosts:
+      - webdav-le-ssl
+      - vpn-le-ssl
+      - dyndns-le-ssl
     httpd_templates:
       - clientip-le-ssl
       - clientip
@@ -147,7 +151,8 @@
           item ~ '.conf.j2') | lower }}
       ansible.builtin.assert:
         that:
-          - "(item in pam_vhosts) == ('authbasicprovider pam' in vhost_text)"
+          - "(item in pam_provider_vhosts) == ('authbasicprovider pam' in vhost_text)"
+          - "(item == 'dyndns-le-ssl') == ('authpamservice httpd-dyndns' in vhost_text)"
           - "(item in pam_vhosts) == ('authpamservice httpd-sssd' in vhost_text)"
           - "'addexternalauth' not in vhost_text"
           - "'authexternal' not in vhost_text"

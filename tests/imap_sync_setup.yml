@@ -114,8 +114,8 @@
             fx_source: tasks/mail/imapsync.yml
             fx_out: imapsync_units.yml
             fx_specs:
-              - Create the directories of the IMAP sync
-              - "Install the password files of the IMAP sync::reg=pass_run"
+              - "Create the directories of the IMAP sync::keep=owner,group"
+              - "Install the password files of the IMAP sync::keep=owner,group::reg=pass_run"
               - "Install the service of the IMAP sync::sub=systemd/imapsync.service.j2=>{{ sync_service_template }}::reg=svc_run"
               - "Install the timer of the IMAP sync::sub=systemd/imapsync.timer.j2=>{{ sync_timer_template }}"
               - "Install the service of the IMAP de-duplication::sub=systemd/imapdedup.service.j2=>{{ dedup_service_template }}"

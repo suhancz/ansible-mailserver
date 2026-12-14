@@ -20,7 +20,7 @@
     main_text: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/main.yml') }}"
     kolab_text: "{{ lookup('ansible.builtin.file', root_dir ~ '/tasks/kolab/main.yml') }}"
     main_imports: >-
-      {{ main_text | regex_findall('^  ansible[.]builtin[.]import_tasks: (\\S+)', multiline=True) }}
+      {{ main_text | regex_findall('^  ansible[.]builtin[.]import_tasks: ([^ ]+)', multiline=True) }}
     expected_imports:
       - misc/normalize_users.yml
       - misc/generate_addresses.yml
@@ -58,6 +58,7 @@
           - "(main_text | from_yaml) | length > 30"
           - "(kolab_text | from_yaml) | length > 30"
           - "main_imports | length == expected_imports | length"
+        fail_msg: "The imports of tasks/main.yml are {{ main_imports }}"
         quiet: true
     - name: The tasks/main.yml file includes the task files in the expected order
       ansible.builtin.assert:

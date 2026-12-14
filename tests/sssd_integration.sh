@@ -65,8 +65,10 @@ wait_for() {
 	done
 	"$@"
 }
+# The directory server of the test has a self-signed certificate, so the LDAP
+# modules of the role (ldaps://) must not verify it, like the helpers below.
 run_play() {
-	ansible-playbook -i localhost, -c local \
+	LDAPTLS_REQCERT=never ansible-playbook -i localhost, -c local \
 		-e ansible_python_interpreter=/usr/bin/python3.12 \
 		-e "role_tasks_file=$1" "${repo}/tests/sssd_integration.yml" \
 		>"/tmp/play-$2.log" 2>&1
