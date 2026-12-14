@@ -45,7 +45,7 @@
         owner: root
         group: root
         mode: u=rw,go=r
-        backup: yes
+        backup: true
     - name: Look for the loaded PAM plugin
       ansible.mysql.mysql_query:
         query: "SELECT PLUGIN_NAME FROM information_schema.PLUGINS WHERE PLUGIN_NAME = 'pam'"
@@ -53,7 +53,7 @@
         login_password: "{{ mysql_root_password }}"
       register: mariadb_pam_plugin_loaded
       changed_when: false
-      no_log: yes
+      no_log: true
     # INSTALL SONAME is stored in the mysql.plugin table, so the plugin is
     # loaded again after every start of MariaDB
     - name: Load the PAM plugin
@@ -62,7 +62,7 @@
         query: "INSTALL SONAME 'auth_pam'"
         login_user: root
         login_password: "{{ mysql_root_password }}"
-      no_log: yes
+      no_log: true
     # An account is made only for a name that the system knows (LDAP through
     # SSSD or a local user), so that a user who is not in LDAP yet does not
     # stop the run
@@ -88,7 +88,7 @@
       loop: "{{ mariadb_ldap_login_entries.results }}"
       loop_control:
         label: "{{ item.item.name }}"
-      no_log: yes
+      no_log: true
     # A container has no getenforce: no stdout counts as SELinux off
     - name: Warn about SELinux and the MariaDB PAM plugin
       when: getenforce.stdout | default('Disabled') == 'Enforcing'

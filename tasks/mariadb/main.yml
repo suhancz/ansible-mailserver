@@ -17,8 +17,8 @@
 - name: Make sure MariaDB is running
   ansible.builtin.systemd_service:
     name: mariadb
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: started
   tags:
     - kolab
@@ -43,7 +43,7 @@
         name: root
         password: "{{ mysql_root_password }}"
         host: localhost
-      no_log: yes
+      no_log: true
   rescue:
     - name: Make sure MySQL root password is right
       block:
@@ -54,14 +54,14 @@
             host: localhost
             login_user: root
             login_password: "{{ mysql_root_password }}"
-          no_log: yes
+          no_log: true
       rescue:
         - name: Stop MariaDB
           when: mariadb_reset_requested | bool
           ansible.builtin.systemd_service:
             name: mariadb
-            daemon_reload: yes
-            enabled: yes
+            daemon_reload: true
+            enabled: true
             state: stopped
         # A server in the background that no task waits for: an asynchronous
         # command (poll 0) instead of a shell with an ampersand
@@ -91,7 +91,7 @@
             mode: u=rw,go=
             owner: root
             group: root
-          no_log: yes
+          no_log: true
         - name: Force-reset the MariaDB root password
           when: mariadb_reset_requested | bool
           ansible.mysql.mysql_db:
@@ -100,7 +100,7 @@
             login_user: root
             target: >-
               /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
-          no_log: yes
+          no_log: true
         - name: Remove the MariaDB root password reset SQL
           when: mariadb_reset_requested | bool
           ansible.builtin.file:
@@ -126,8 +126,8 @@
           when: mariadb_reset_requested | bool
           ansible.builtin.systemd_service:
             name: mariadb
-            daemon_reload: yes
-            enabled: yes
+            daemon_reload: true
+            enabled: true
             state: restarted
 - name: Delete anonymous MySQL server user for ansible_fqdn
   ansible.mysql.mysql_user:
@@ -136,14 +136,14 @@
     state: absent
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Delete anonymous MySQL server user for localhost
   ansible.mysql.mysql_user:
     name: ""
     state: absent
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Secure the MySQL root user for IPV6 localhost (::1)
   ansible.mysql.mysql_user:
     name: root
@@ -151,7 +151,7 @@
     host: "::1"
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Secure the MySQL root user for IPV4 localhost (127.0.0.1)
   ansible.mysql.mysql_user:
     name: root
@@ -159,7 +159,7 @@
     host: 127.0.0.1
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 # This task looped over localhost, the fqdn and the custom domains, but it
 # never used the loop variable: it did the same thing for every item
 - name: Ensure the MySQL root password for localhost
@@ -169,7 +169,7 @@
     host: localhost
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 # TODO: check this task. plugin_auth_string is the authentication string of a
 # plugin, the plugin itself is set with plugin, and "plugin: unix_socket" would
 # replace the password of root@localhost, which the task above sets again on
@@ -181,7 +181,7 @@
     plugin_auth_string: unix_socket
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
   tags:
     - kolab
 - name: Remove the MySQL test database
@@ -190,7 +190,7 @@
     state: absent
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Set up MariaBackup DB privileges
   ansible.mysql.mysql_user:
     name: mariabackup
@@ -199,4 +199,4 @@
     host: localhost
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true

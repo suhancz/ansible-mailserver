@@ -16,7 +16,7 @@
     mode: u=rw,go=
     owner: root
     group: root
-  no_log: yes
+  no_log: true
 # yamllint disable-line rule:line-length
 - name: "Fill {{ mariadb_database.db }} DB" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.mysql.mysql_db:
@@ -25,7 +25,7 @@
     login_user: "{{ mariadb_database.user }}"
     login_password: "{{ mariadb_database.password }}"
     target: "/opt/mailserver/sql/{{ mariadb_database.db }}_data.sql"
-  no_log: yes
+  no_log: true
 # yamllint disable-line rule:line-length
 - name: "Remove the {{ mariadb_database.db }} data file" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.file:
