@@ -174,7 +174,7 @@ ssh_as() {
 step 'Install the packages'
 must dnf -y -q module enable 389-ds
 must dnf -y -q install 389-ds-base openldap-clients sssd sssd-ldap sssd-tools \
-	sudo openssh-server openssh-clients authselect git passwd util-linux \
+	sudo openssh-server openssh-clients authselect git passwd util-linux hostname \
 	python3.12 python3.12-pip
 must python3.12 -m pip install --quiet --upgrade pip ansible-core pexpect
 must ansible-galaxy collection install -r "${repo}/collections/requirements.yml"
@@ -308,7 +308,7 @@ check 'Alice cannot change the password of bob' \
 	must_fail passwd_as alice "${alice_new_password}" bob 'Not-allowed-1' -ZZ
 check 'Bob still binds with his password' bind_as bob "${bob_password}"
 check 'The admin resets the password of bob' \
-	passwd_as admin "${admin_password}" bob "${bob_reset_password}"
+	passwd_as admin "${admin_password}" bob "${bob_reset_password}" -ZZ
 check 'Bob binds with the password set by the admin' \
 	bind_as bob "${bob_reset_password}"
 check 'Bob cannot bind with his old password' \
@@ -399,7 +399,7 @@ check 'su refuses the password before the reset' \
 check 'Alice changes the reset password herself with passwd' \
 	pam_passwd alice "${alice_reset_password}" "${alice_pam_password}"
 check 'The admin resets the password of bob from the host' \
-	passwd_as admin "${admin_password}" bob "${bob_second_reset_password}"
+	passwd_as admin "${admin_password}" bob "${bob_second_reset_password}" -ZZ
 check 'Bob binds with the second reset password' \
 	bind_as bob "${bob_second_reset_password}"
 check 'The admin sets a password with ldapmodify over StartTLS' \
