@@ -261,15 +261,15 @@
           - renewals | length == 7
           - issues | length == 6
           - >-
-            renewals | select('search', 'systemctl reload') | list | length == 1
+            renewals | select('search', 'certificate-reload') | list | length == 1
           - >-
             renewals | select('search', 'certificate-deliver') | list |
             length == 6
           - >-
-            renewals | select('search', 'systemctl reload') | first
+            renewals | select('search', 'certificate-reload') | first
             is search('[*][.]suhan[.]cz')
           - >-
-            renewals | select('search', 'systemctl reload') | first
+            renewals | select('search', 'certificate-reload') | first
             is not search('bob')
           - >-
             issues | select('search', 'vpn-bob-phone[|]/etc/wireguard/clients/bob-phone/certificates[|]bob-phone[.]vpn[.]suhan[.]cz')

@@ -36,6 +36,6 @@
           {{ os_main_text.split('- name: Check SELinux status')[1].split('# yamllint')[0] }}
       ansible.builtin.assert:
         that:
-          - selinux_task is search('changed_when: false')
-          - os_main_text is not search('changed_when: getenforce[.]rc == 0')
+          - "selinux_task is search('changed_when: false')"
+          - "os_main_text is not search('changed_when: getenforce[.]rc == 0')"
         quiet: true

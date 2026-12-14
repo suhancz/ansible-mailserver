@@ -23,7 +23,7 @@
     - name: The main task file uses the QR code task file and no longer the always changed task
       ansible.builtin.assert:
         that:
-          - main_text is search('include_tasks: wireguard/qr_code[.]yml')
+          - "main_text is search('include_tasks: wireguard/qr_code[.]yml')"
           - main_text is not search('generate_vpn_qr_codes')
           - main_text is not search('rc == 0')
         quiet: true

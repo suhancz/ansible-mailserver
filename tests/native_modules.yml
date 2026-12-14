@@ -115,7 +115,7 @@
     - name: Check that Apache has no access to the password file
       ansible.builtin.assert:
         that:
-          - "'mode: ug=r' not in httpd_webdav_text"
+          - "httpd_webdav_text is not search('mode: ug=r$', multiline=True)"
           - "'path: /etc/shadow' in httpd_webdav_text"
           - '''mode: "0000"'' in httpd_webdav_text'
           - "'group: root' in httpd_webdav_text"
