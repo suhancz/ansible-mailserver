@@ -2,56 +2,56 @@
  "source": "unit/main-order.log",
  "meta": {
   "result of all tests": "failure",
-  "tested commit": "47f97e1c8ed82dd8adba7df034e4bcf04688e654",
+  "tested commit": "7963c1be895a617c7fe402bee2bd1ad752dcd03f",
   "branch": "feature/kolab",
-  "event": "pull_request",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/49196651375"
+  "event": "push",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/49260281665"
  },
  "summary": {
   "failed": true,
   "failed_tasks": [
-   "The files are valid and the imports are found"
+   "The tasks/main.yml file includes the task files in the expected order"
   ],
   "failures": [
    {
-    "line": 131,
+    "line": 134,
     "section": "Full log (masked)",
     "kind": "fatal",
     "host": "localhost",
     "what": "FAILED",
-    "task": "The files are valid and the imports are found",
-    "msg": "Assertion failed",
-    "text": "fatal: [localhost]: FAILED! => {\"assertion\": \"main_imports | length == expected_imports | length\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"Assertion failed\"}"
+    "task": "The tasks/main.yml file includes the task files in the expected order",
+    "msg": "The imports of tasks/main.yml are ['misc/normalize_users.yml\\n', 'misc/generate_addresses.yml\\n', 'backups/backup_before_deploy.yml\\n', 'os/main.yml\\n', 'mariadb/main.yml\\n', 'dns/main.yml\\n', 'security/ssl.yml\\n', 'kolab/main.yml\\n', 'kolab/options.yml\\n', 'misc/ftp.yml\\n', 'httpd/main.yml\\n', 'mail/spamassassin.yml\\n', 'security/antivirus.yml\\n', 'misc/redis.yml\\n', 'mail/postfix.yml\\n', 'mail/dkim.yml\\n', 'mail/dmarc.yml\\n', 'misc/mongodb.yml\\n', 'httpd/webdav.yml\\n', 'httpd/userhosts.yml\\n', 'mariadb/ldap_login.yml\\n', 'wireguard/main.yml\\n', 'httpd/force_https.yml\\n', 'dns/poweradmin_check.yml\\n', 'backups/main.yml\\n', 'security/fail2ban.yml\\n', 'backups/restore.yml\\n', 'security/aide_update.yml\\n', 'mail/imapsync_first_run.yml\\n']",
+    "text": "fatal: [localhost]: FAILED! => {\"assertion\": \"main_imports == expected_imports\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"The imports of tasks/main.yml are ['misc/normalize_users.yml\\\\n', 'misc/generate_addresses.yml\\\\n', 'backups/backup_before_deploy.yml\\\\n', 'os/main.yml\\\\n', 'mariadb/main.yml\\\\n', 'dns/main.yml\\\\n', 'security/ssl.yml\\\\n', 'kolab/main.yml\\\\n', 'kolab/options.yml\\\\n', 'misc/ftp.yml\\\\n', 'httpd/main.yml\\\\n', 'mail/spamassassin.yml\\\\n', 'security/antivirus.yml\\\\n', 'misc/"
    },
    {
-    "line": 134,
+    "line": 137,
     "section": "Full log (masked)",
     "kind": "recap",
     "host": "localhost",
-    "ok": 0,
+    "ok": 1,
     "changed": 0,
     "unreachable": 0,
     "failed": 1,
     "skipped": 0,
     "rescued": 0,
     "ignored": 0,
-    "text": "localhost                  : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   "
+    "text": "localhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   "
    },
    {
-    "line": 123,
+    "line": 126,
     "section": "Full log (masked)",
     "kind": "error",
-    "task": "The files are valid and the imports are found",
-    "text": "[ERROR]: Task failed: Action failed: Assertion failed"
+    "task": "The tasks/main.yml file includes the task files in the expected order",
+    "text": "[ERROR]: Task failed: Action failed: The imports of tasks/main.yml are ['misc/normalize_users.yml\\n', 'misc/generate_addresses.yml\\n', 'backups/backup_before_deploy.yml\\n', 'os/main.yml\\n', 'mariadb/main.yml\\n', 'dns/main.yml\\n', 'security/ssl.yml\\n', 'kolab/main.yml\\n', 'kolab/options.yml\\n', 'misc/ftp.yml\\n', 'httpd/main.yml\\n', 'mail/spamassassin.yml\\n', 'security/antivirus.yml\\n', 'misc/redis.yml\\n', 'mail/postfix.yml\\n', 'mail/dkim.yml\\n', 'mail/dmarc.yml\\n', 'misc/mongodb.yml\\n', 'httpd/we"
    }
   ],
   "events": {
-   "task": 1,
+   "task": 2,
    "error": 1,
    "fatal": 1,
    "recap": 1
   },
-  "lines": 135,
+  "lines": 138,
   "dropped_sections": [
    "Excerpt: failures and recap"
   ],
@@ -66,35 +66,42 @@
    "text": "TASK [The files are valid and the imports are found] ***************************"
   },
   {
-   "line": 123,
+   "line": 125,
    "section": "Full log (masked)",
-   "kind": "error",
-   "task": "The files are valid and the imports are found",
-   "text": "[ERROR]: Task failed: Action failed: Assertion failed"
+   "kind": "task",
+   "name": "The tasks/main.yml file includes the task files in the expected order",
+   "text": "TASK [The tasks/main.yml file includes the task files in the expected order] ***"
   },
   {
-   "line": 131,
+   "line": 126,
    "section": "Full log (masked)",
-   "kind": "fatal",
-   "host": "localhost",
-   "what": "FAILED",
-   "task": "The files are valid and the imports are found",
-   "msg": "Assertion failed",
-   "text": "fatal: [localhost]: FAILED! => {\"assertion\": \"main_imports | length == expected_imports | length\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"Assertion failed\"}"
+   "kind": "error",
+   "task": "The tasks/main.yml file includes the task files in the expected order",
+   "text": "[ERROR]: Task failed: Action failed: The imports of tasks/main.yml are ['misc/normalize_users.yml\\n', 'misc/generate_addresses.yml\\n', 'backups/backup_before_deploy.yml\\n', 'os/main.yml\\n', 'mariadb/main.yml\\n', 'dns/main.yml\\n', 'security/ssl.yml\\n', 'kolab/main.yml\\n', 'kolab/options.yml\\n', 'misc/ftp.yml\\n', 'httpd/main.yml\\n', 'mail/spamassassin.yml\\n', 'security/antivirus.yml\\n', 'misc/redis.yml\\n', 'mail/postfix.yml\\n', 'mail/dkim.yml\\n', 'mail/dmarc.yml\\n', 'misc/mongodb.yml\\n', 'httpd/we"
   },
   {
    "line": 134,
    "section": "Full log (masked)",
+   "kind": "fatal",
+   "host": "localhost",
+   "what": "FAILED",
+   "task": "The tasks/main.yml file includes the task files in the expected order",
+   "msg": "The imports of tasks/main.yml are ['misc/normalize_users.yml\\n', 'misc/generate_addresses.yml\\n', 'backups/backup_before_deploy.yml\\n', 'os/main.yml\\n', 'mariadb/main.yml\\n', 'dns/main.yml\\n', 'security/ssl.yml\\n', 'kolab/main.yml\\n', 'kolab/options.yml\\n', 'misc/ftp.yml\\n', 'httpd/main.yml\\n', 'mail/spamassassin.yml\\n', 'security/antivirus.yml\\n', 'misc/redis.yml\\n', 'mail/postfix.yml\\n', 'mail/dkim.yml\\n', 'mail/dmarc.yml\\n', 'misc/mongodb.yml\\n', 'httpd/webdav.yml\\n', 'httpd/userhosts.yml\\n', 'mariadb/ldap_login.yml\\n', 'wireguard/main.yml\\n', 'httpd/force_https.yml\\n', 'dns/poweradmin_check.yml\\n', 'backups/main.yml\\n', 'security/fail2ban.yml\\n', 'backups/restore.yml\\n', 'security/aide_update.yml\\n', 'mail/imapsync_first_run.yml\\n']",
+   "text": "fatal: [localhost]: FAILED! => {\"assertion\": \"main_imports == expected_imports\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"The imports of tasks/main.yml are ['misc/normalize_users.yml\\\\n', 'misc/generate_addresses.yml\\\\n', 'backups/backup_before_deploy.yml\\\\n', 'os/main.yml\\\\n', 'mariadb/main.yml\\\\n', 'dns/main.yml\\\\n', 'security/ssl.yml\\\\n', 'kolab/main.yml\\\\n', 'kolab/options.yml\\\\n', 'misc/ftp.yml\\\\n', 'httpd/main.yml\\\\n', 'mail/spamassassin.yml\\\\n', 'security/antivirus.yml\\\\n', 'misc/"
+  },
+  {
+   "line": 137,
+   "section": "Full log (masked)",
    "kind": "recap",
    "host": "localhost",
-   "ok": 0,
+   "ok": 1,
    "changed": 0,
    "unreachable": 0,
    "failed": 1,
    "skipped": 0,
    "rescued": 0,
    "ignored": 0,
-   "text": "localhost                  : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   "
+   "text": "localhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   "
   }
  ],
  "sections": [
@@ -104,9 +111,9 @@
     "Unable to find image 'almalinux:8-minimal' locally",
     "8-minimal: Pulling from library/almalinux",
     "360c60938947: Pulling fs layer",
+    "360c60938947: Download complete",
     "3bbe8ed04247: Download complete",
     "e111c916f40e: Download complete",
-    "360c60938947: Download complete",
     "360c60938947: Pull complete",
     "Digest: sha256:771e3223b49005328247f22e21f41164dab2f5c3f80ba06f6f970cfd0fb3691a",
     "Status: Downloaded newer image for almalinux:8-minimal",
@@ -182,26 +189,26 @@
     "  Obtaining dependency information for pycparser from https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl.metadata",
     "  Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)",
     "Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 62.0 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 88.4 MB/s eta 0:00:00",
     "Downloading ansible_core-2.21.7-py3-none-any.whl (2.4 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 156.1 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 120.9 MB/s eta 0:00:00",
     "Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 59.5 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 66.3 MB/s eta 0:00:00",
     "Downloading pyyaml-6.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (849 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 33.7 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 849.2/849.2 kB 113.5 MB/s eta 0:00:00",
     "Downloading resolvelib-1.2.1-py3-none-any.whl (18 kB)",
     "Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl (4.9 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 140.6 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 107.5 MB/s eta 0:00:00",
     "Downloading packaging-26.4-py3-none-any.whl (140 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 60.1 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 69.4 MB/s eta 0:00:00",
     "Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 83.4 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 99.5 MB/s eta 0:00:00",
     "Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)",
     "Downloading pycparser-3.12-py3-none-any.whl (62 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 30.1 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 34.8 MB/s eta 0:00:00",
     "Installing collected packages: resolvelib, PyYAML, pycparser, pip, packaging, MarkupSafe, jinja2, cffi, cryptography, ansible-core",
-    "Successfully installed MarkupSafe-3.0.4 PyYAML-6.0.4 ansible-core-2.21.7 cffi-2.1.1 cryptography-51.0.1 jinja2-3.1.6 packaging-26.4 pip-26.3.1 pycparser-3.12 resolvelib-1.2.1",
     "WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv",
+    "Successfully installed MarkupSafe-3.0.4 PyYAML-6.0.4 ansible-core-2.21.7 cffi-2.1.1 cryptography-51.0.1 jinja2-3.1.6 packaging-26.4 pip-26.3.1 pycparser-3.12 resolvelib-1.2.1",
     "+ ansible-playbook -v -i localhost, -c local -e ansible_python_interpreter=/usr/bin/python3.12 tests/main_order.yml",
     "/usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.",
     "  from cryptography.hazmat.primitives.asymmetric.dsa import (",
@@ -210,18 +217,21 @@
     "PLAY [Inclusion order of the task files] ***************************************",
     "",
     "TASK [The files are valid and the imports are found] ***************************",
-    "[ERROR]: Task failed: Action failed: Assertion failed",
-    "Origin: /roles/ansible_mailserver/tests/main_order.yml:55:7",
+    "ok: [localhost] => {\"changed\": false, \"msg\": \"All assertions passed\"}",
     "",
-    "53       - mail/imapsync_first_run.yml",
-    "54   tasks:",
-    "55     - name: The files are valid and the imports are found",
+    "TASK [The tasks/main.yml file includes the task files in the expected order] ***",
+    "[ERROR]: Task failed: Action failed: The imports of tasks/main.yml are ['misc/normalize_users.yml\\n', 'misc/generate_addresses.yml\\n', 'backups/backup_before_deploy.yml\\n', 'os/main.yml\\n', 'mariadb/main.yml\\n', 'dns/main.yml\\n', 'security/ssl.yml\\n', 'kolab/main.yml\\n', 'kolab/options.yml\\n', 'misc/ftp.yml\\n', 'httpd/main.yml\\n', 'mail/spamassassin.yml\\n', 'security/antivirus.yml\\n', 'misc/redis.yml\\n', 'mail/postfix.yml\\n', 'mail/dkim.yml\\n', 'mail/dmarc.yml\\n', 'misc/mongodb.yml\\n', 'httpd/webdav.yml\\n', 'httpd/userhosts.yml\\n', 'mariadb/ldap_login.yml\\n', 'wireguard/main.yml\\n', 'httpd/force_https.yml\\n', 'dns/poweradmin_check.yml\\n', 'backups/main.yml\\n', 'security/fail2ban.yml\\n', 'backups/restore.yml\\n', 'security/aide_update.yml\\n', 'mail/imapsync_first_run.yml\\n']",
+    "Origin: /roles/ansible_mailserver/tests/main_order.yml:63:7",
+    "",
+    "61         fail_msg: \"The imports of tasks/main.yml are {{ main_imports }}\"",
+    "62         quiet: true",
+    "63     - name: The tasks/main.yml file includes the task files in the expected order",
     "         ^ column 7",
     "",
-    "fatal: [localhost]: FAILED! => {\"assertion\": \"main_imports | length == expected_imports | length\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"Assertion failed\"}",
+    "fatal: [localhost]: FAILED! => {\"assertion\": \"main_imports == expected_imports\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"The imports of tasks/main.yml are ['misc/normalize_users.yml\\\\n', 'misc/generate_addresses.yml\\\\n', 'backups/backup_before_deploy.yml\\\\n', 'os/main.yml\\\\n', 'mariadb/main.yml\\\\n', 'dns/main.yml\\\\n', 'security/ssl.yml\\\\n', 'kolab/main.yml\\\\n', 'kolab/options.yml\\\\n', 'misc/ftp.yml\\\\n', 'httpd/main.yml\\\\n', 'mail/spamassassin.yml\\\\n', 'security/antivirus.yml\\\\n', 'misc/redis.yml\\\\n', 'mail/postfix.yml\\\\n', 'mail/dkim.yml\\\\n', 'mail/dmarc.yml\\\\n', 'misc/mongodb.yml\\\\n', 'httpd/webdav.yml\\\\n', 'httpd/userhosts.yml\\\\n', 'mariadb/ldap_login.yml\\\\n', 'wireguard/main.yml\\\\n', 'httpd/force_https.yml\\\\n', 'dns/poweradmin_check.yml\\\\n', 'backups/main.yml\\\\n', 'security/fail2ban.yml\\\\n', 'backups/restore.yml\\\\n', 'security/aide_update.yml\\\\n', 'mail/imapsync_first_run.yml\\\\n']\"}",
     "",
     "PLAY RECAP *********************************************************************",
-    "localhost                  : ok=0    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   ",
+    "localhost                  : ok=1    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   ",
     ""
    ]
   }
