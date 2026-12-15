@@ -82,6 +82,18 @@ Mailserver suite on RPM-based distros
     ftp_passive_min_port: 40000 # first passive port of the FTP server
     ftp_passive_max_port: 50000 # last passive port of the FTP server
     userhost_reserved_labels: # labels that never become a user web site (<user>.<domain>); the role adds the label of the host name; default: www, mail, smtp, imap, pop, ftp, ns, ns1, ns2, kolab, autodiscover, autoconfig, mta-sts, webdav, poweradmin, postfixadmin, vpn, dyndns, admin, root, localhost
+    authorized_submit_users: # system users that may submit mail with Postfix `sendmail`, written to the Postfix setting `authorized_submit_users` together with the mail users; default: root, www-data, apache
+    dkim_selector: 20220222 # DKIM selector: names the OpenDKIM keys and the DNS TXT record `<selector>._domainkey.<domain>`
+    helo_access: # list of key/value entries of the Postfix map /etc/postfix/helo_access, read by `check_helo_access`; default: two hosts with the value OK
+      - key: mail.example.com
+        value: OK
+    rbl_override: # list of key/value entries of the Postfix map /etc/postfix/rbl_override, read by `check_client_access`, to accept clients that DNS blocklists list; default: verifier.port25.com with the value OK
+      - key: verifier.port25.com
+        value: OK
+    postgrey_whitelist_clients: # list of client domains that Postgrey does not delay, written together with `undeliverable_exceptions`; default: facebook.com, bounce.twitter.com, blogger.com, email.medium.com
+    spamassassin_rules: # list of SpamAssassin rules (`type`, `key`, `value`, for example type `score`), see defaults/main.yml for the default list
+    dyndns_client_ref: ede6556c6b1d25c6b2f7c5484aef3a9038f65048 # commit of PowerAdmin whose addons/dynamic_dns_client.py is installed as the DynDNS client
+    userhost_ldap_password: # password of the read-only LDAP account of the user web sites; default: made once and kept in /tmp/ansible-mailserver-install.userhost_ldap_password (32 characters)
     family_mode: yes # boolean if users would be identified only by given name (assuming the surname is identical)
     default_surname: Doe # used in family mode so adding users via the role don't need surname to be added
     mailserver_no_log: true # set to false only with test data: shows the output of the tasks that derive the usernames
