@@ -17,7 +17,7 @@ Owner items of 2026-12-15 (usable backups come first; the 2.x to 3.x migration i
 - [ ] Backup-only, restore-only and upgrade-only runs of the role, selected by tags and not by editing the playbook. `backup_before_deploy.yml` and `restore.yml` are tagged `always` today, so every run (also `--tags dns`) takes services offline and may restore; they must run only for their own tags or for a full deploy.
 - [ ] Tags per operation (`backup`, `restore`, `upgrade`) and per component (`backup_imap`, `backup_calendar`, `backup_contacts`, `backup_tasks`, `backup_ldap`, `backup_mariadb`, and one per service of the backup list), so that `--tags backup,imap` or `--tags restore,ldap` touches only that component; the restore of one component must not stop or restore the others.
 - [ ] Tests for the tag runs: a backup-only run changes no configuration and leaves the services running; a restore-only run needs only the `*_backup_path` variables; an unrelated tag run (for example `dns`) neither backs up, stops nor restores anything; `tests/main_order.yml` and `test_task_tags.py` cover the new tags.
-- [ ] Document the tag runs and the restore variables in the README and `docs/backups.md`.
+- [ ] Document the tag runs and the restore variables in the readme and `docs/backups.md`.
 
 Older items:
 
