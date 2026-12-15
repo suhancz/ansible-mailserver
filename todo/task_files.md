@@ -2,14 +2,14 @@
 
 [Index](../TODO.md) | [CI](ci.md)
 
-State of 2026-12-10, `feature/kolab` at cb4e6d9d1. One row per file of `tasks/` (94 files). The column says what the notes of `todo/ci.md` name for the file; it does not say that the file is free of mistakes.
+State of 2026-12-10, `feature/kolab` at cb4e6d9d1. One row per file of `tasks/` (96 files; two rows added 2026-12-15). The column says what the notes of `todo/ci.md` name for the file; it does not say that the file is free of mistakes.
 
 - Read: the file was read for the review of commands that have a module. Only files named in the notes are listed as read. The earlier count `37 of 56` named no files, so it cannot be rebuilt; files read before 2026-12-09 and not named show as Not named.
 - Changed or Written: a commit touched the file; that is not a read of the whole file for the review.
 - Run by: a test runs the real file with test data.
 - Not named: no note names the file. Read these next.
 
-Counts: 25 Read, 17 Changed, Written or Run by, 52 Not named.
+Counts: 25 Read, 17 Changed, Written or Run by, 54 Not named.
 
 | File                                                   | State                                                                         |
 | ------------------------------------------------------ | ----------------------------------------------------------------------------- |
@@ -47,6 +47,7 @@ Counts: 25 Read, 17 Changed, Written or Run by, 52 Not named.
 | `tasks/httpd/force_https.yml`                          | Changed (HTTPS gate, 646152d2)                                                |
 | `tasks/httpd/main.yml`                                 | Read 2026-12-09                                                               |
 | `tasks/httpd/render_http_vhosts.yml`                   | Not named                                                                     |
+| `tasks/httpd/userhosts.yml`                            | Not named (file added after the table of 2026-12-10)                          |
 | `tasks/httpd/webdav.yml`                               | Read 2026-12-09; changed bf2ff424                                             |
 | `tasks/kolab/add_kolab_user.yml`                       | Not named                                                                     |
 | `tasks/kolab/build_ldap_aliases.yml`                   | Not named                                                                     |
@@ -64,6 +65,7 @@ Counts: 25 Read, 17 Changed, Written or Run by, 52 Not named.
 | `tasks/ldap/schema.yml`                                | Not named                                                                     |
 | `tasks/ldap/sudo_ssh.yml`                              | Not named                                                                     |
 | `tasks/ldap/tls_clients.yml`                           | Not named                                                                     |
+| `tasks/ldap/userhost_account.yml`                      | Not named (file added after the table of 2026-12-10)                          |
 | `tasks/ldap/wheel.yml`                                 | Not named                                                                     |
 | `tasks/mail/dkim.yml`                                  | Read 2026-12-09                                                               |
 | `tasks/mail/dmarc.yml`                                 | Read 2026-12-09                                                               |
