@@ -63,8 +63,11 @@ jobs:
           done
           bash tests/ci_log_layout.sh publish-files
           # One-shot: remove the old flat logs of the branch root and the
-          # logs of the retired job task-fixes
+          # logs of the retired job task-fixes and the retired probe
+          # kolab16-submission
           CI_LOG_CLEAN='test-*.json test-*.log
-            unit/task-fixes.json unit/task-fixes.log' \
+            unit/task-fixes.json unit/task-fixes.log
+            probes/kolab16-submission.json
+            probes/kolab16-submission.log' \
             bash tests/publish_ci_log.sh publish-files \
             "CI results of ${COMMIT_SHA}"
