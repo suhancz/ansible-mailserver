@@ -129,16 +129,37 @@
           {{ item.item.1.type }} {{ item.item.1.name }}
           {{ item.item.1.extra }}:
           {{ item.stdout_lines | default([]) |
-          select('search', 'status:|flags:') | list }}
+          select('search', 'status:|flags:|EDE') | list }}
           {{ item.stderr | default('') }}
       loop: "{{ dns_hops.results }}"
       loop_control:
         label: >-
           {{ item.item.0.server }}:{{ item.item.0.port }}
           {{ item.item.1.type }} {{ item.item.1.name }}
+    # The recursor answers SERVFAIL for a zone that the authoritative server
+    # answers (CI run 49672182849). Its trace logs every step of a resolution,
+    # so one question is asked again with the trace on, and the trace is off
+    # again before the journals are read.
+    - name: Trace one question in the recursor
+      ansible.builtin.shell:
+        cmd: |
+          set -o pipefail
+          rec_control trace-regex '.*' || true
+          dig +time=3 +tries=1 +noall +comments @127.0.0.1 -p 5301 \
+            SOA {{ mailserver_domain }} || true
+          sleep 1
+          rec_control trace-regex || true
+          rec_control dump-throttlemap - 2>&1 | tail -n 20 || true
+        executable: /bin/bash
+      register: dns_trace
+      changed_when: false
+      failed_when: false
+    - name: Show the status of the traced question
+      ansible.builtin.debug:
+        msg: "{{ dns_trace.stdout_lines | default([]) }}"
     - name: Read the journals of the DNS services
       ansible.builtin.command: >-
-        journalctl --no-pager -n 60 -u dnsdist -u pdns-recursor -u pdns
+        journalctl --no-pager -n 150 -u dnsdist -u pdns-recursor -u pdns
       register: dns_journal
       changed_when: false
       failed_when: false

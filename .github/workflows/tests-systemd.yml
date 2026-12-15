@@ -15,8 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     # A test takes 2 to 4 minutes. Every step has its own limit, so that a
     # hung step fails alone, the log is still published and names the step.
-    # The limit of the job is the sum of the limits and a margin.
-    timeout-minutes: 15
+    # The limit of the job is the sum of the limits and a margin. The
+    # install step has 20 minutes: on 2026-12-15 the BaseOS download of dnf
+    # alone took 5.5 minutes and the 10 minutes ran out in restore-after-deploy.
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -81,7 +83,7 @@ jobs:
           } 2>&1 | tee result/full.log
       - name: Install the packages in the container
         shell: bash
-        timeout-minutes: 10
+        timeout-minutes: 20
         # Nothing is pinned: the latest ansible-core needs python3.12, which
         # AlmaLinux 8 provides. The prepare command of the matrix entry
         # installs the real servers that the test needs.
