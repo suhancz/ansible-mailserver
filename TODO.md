@@ -218,6 +218,7 @@ Secrets and security:
 Leftovers and checks:
 
 - `mail/spamassassin.yml` assumes Dovecot-era paths and tools (`/var/vmail`, `--username=vmail`, `/var/mail/SpamToJunk.sieve`, `sievec`); belongs to the Cyrus sieve item in [role](todo/role.md)
+- review needed (2026-12-15): `templates/dovecot/report-spam.sieve.j2` is not used by any task, test or document. It was a Dovecot sieve script (`vnd.dovecot.report`) that reports a message to `spam-report@<domain>` when a user files it in the Spam folder. Nothing replaces it: only the alias `spam-report` exists (`tasks/kolab/main.yml`). Decide with the Cyrus sieve item in [role](todo/role.md) whether Cyrus reports or learns from messages that users file as spam; delete the file after that
 - dead code: the commented `dsconf` blocks in `ldap/main.yml` and a `TODO` in `kolab/add_kolab_user.yml`; the PostfixAdmin install task and the commented SQL block in `mail/postfix.yml` were removed on 2026-11-30 (see [role](todo/role.md)); the large commented ACME block in `tasks/security/ssl.yml` (read 2026-12-08)
 - order: Kolab runs before `mail/postfix.yml`, so `postconf -e` may overwrite what Kolab set in `main.cf`; check on a server
 - `kolab/add_kolab_user.yml` still writes `mail` and `alias` from `user.name` and `user.aliases`, not from the generated addresses (open item in [addresses](todo/addresses.md))
