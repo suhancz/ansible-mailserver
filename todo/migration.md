@@ -25,6 +25,7 @@ Open questions:
 ## Data migration
 
 - [ ] Dump the Horde database before removal.
+- [ ] Migrate the email aliases of the 2.x machine too (owner, 2026-12-15): export every alias and its target from the 2.x system before the upgrade, import them into the 3.x mail setup, and show that each old alias delivers to the same recipients afterwards (a test with sample aliases, and a comparison of the exported list with the imported one). Open: where 2.x keeps its aliases (read on `main`; the PostfixAdmin install and its Postfix SQL maps are deleted on this branch), where 3.x keeps them (see [addresses](addresses.md) and `tasks/kolab/build_ldap_aliases.yml`), and how aliases of several domains, catch-all aliases and aliases that point to a remote address map over. Not started.
 - [ ] Preserve Dovecot Maildirs. Import with IMAP APPEND, retaining dates and flags and mapping folder names, separators and special-use folders.
 - [ ] Back up CalDAV calendars and tasks and CardDAV contacts per user; import into iRony and verify counts.
 - [ ] Back up notes, wiki pages and Ingo/Sieve filters. Verify migrated filters separately before activating them in Cyrus.

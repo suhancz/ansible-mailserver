@@ -6,7 +6,8 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 80, in progress 43, to do 145 (268 in total)
+- Items: done 80, in progress 43, to do 146 (269 in total)
+- 2026-12-15 (afternoon): one item was added and counted in `todo/migration.md` (migrate the email aliases of 2.x): to do 145 to 146. No other mark changed.
 - 2026-12-15: the reality check item (in `Current state`, in progress) was added and counted: in progress 42 to 43. No other mark changed; the category files were not recounted.
 - 2026-12-15: ten items were added and counted: five in `todo/backups.md` (to do 8 to 13) and five in `todo/migration.md` (to do 13 to 18); the totals above include them. No other mark changed.
 - Categories: done 1, in progress 13, not started 4 (18 files in `todo/` with marks, listed by priority below)
