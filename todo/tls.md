@@ -6,9 +6,7 @@ Owner rule of 2026-12-09: where a service supports the Let's Encrypt certificate
 
 ## To do (owner, 2026-12-09: add to the list, do later)
 
-- [ ] vsftpd certificate chain: `tasks/misc/ftp.yml` sets `rsa_cert_file` to `/etc/letsencrypt/live/<domain>/cert.pem`, which is the leaf certificate only (the renewal template shows the chain in `/etc/letsencrypt/certificates/<domain>.pem`, which Postfix and Cyrus use); switch it to the file with the chain; check the FTPS login with a strict client
-- [ ] Postfix: set `smtpd_tls_auth_only = yes` in `tasks/mail/postfix.yml` so that SASL logins need TLS also on port 25; port 465 (wrapper mode, `encrypt`) is already TLS only; the submission listener of Kolab is not in the repository and was not read
-- [ ] Postfix: set `smtp_tls_security_level = may` for outgoing mail (TLS when the other side offers it); port 25 stays opportunistic, because a mandatory TLS would refuse mail from servers without TLS
+- [ ] vsftpd certificate chain: `tasks/misc/ftp.yml` sets `rsa_cert_file` to `/etc/letsencrypt/live/<domain>/fullchain.pem` (read 2026-12-15; it was `cert.pem`, the leaf only); still open: check the FTPS login with a strict client and that the file exists on a server (the key comes from `/etc/letsencrypt/certificates/<domain>.key`)
 - [ ] Cyrus IMAP: test `allowplaintext: no` and `tls_required: 1` in a container before the role sets them; `cyradm` and other Kolab tools may log in without TLS (cyradm cannot do STARTTLS); the `imapd.conf` that Kolab ships was not read, so it is not known whether `allowplaintext` is already off
 - [ ] firewall: find where the role opens the IMAP, POP3 and LDAP ports (`imap`, `pop3`, `ldap` and the like; not found in `tasks/mail/postfix.yml`, `tasks/misc/ftp.yml`, `tasks/kolab/main.yml`; `tasks/os/` and the Cyrus tasks were not read) and close the plain ports (143, 110, 389) to the outside, keeping 993, 995 and 636
 - [ ] MariaDB: Kolab connects to `127.0.0.1` over TCP (`--mysqlhost=127.0.0.1`); `require_secure_transport` would need a server certificate and TLS settings in Kolab and Roundcube; low value on the loopback address; first check that `bind-address` is the loopback address
