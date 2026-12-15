@@ -70,7 +70,7 @@ wait_for() {
 	"$@"
 }
 run_play() {
-	ansible-playbook -i localhost, -c local \
+	ansible-playbook -v -i localhost, -c local \
 		-e ansible_python_interpreter=/usr/bin/python3.12 \
 		"${repo}/tests/dyndns_integration.yml" >"/tmp/play-dyndns-$1.log" 2>&1
 	local rc=$?
@@ -299,6 +299,14 @@ check 'Alice logs in through the PAM service of WebDAV (httpd-sssd)' \
 	pamcheck_code alice "${alice_password}" 200
 check 'The generic account is refused by the PAM service of WebDAV' \
 	pamcheck_code dyndns "${generic_password}" 401
+# root is not in LDAP and the service has only pam_sss, so even the Linux
+# password of root must not log in
+root_refused() {
+	echo 'root:RootTest-9f3k2' | chpasswd &&
+		pamcheck_code root 'RootTest-9f3k2' 401
+}
+check 'root is refused by the PAM service of WebDAV with its Linux password' \
+	root_refused
 check 'tasks/ldap/main.yml sets access_provider' \
 	grep -qF 'option: "access_provider"' "${repo}/tasks/ldap/main.yml"
 check 'tasks/ldap/main.yml sets the access filter of the test' \

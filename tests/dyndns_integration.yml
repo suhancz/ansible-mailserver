@@ -63,6 +63,7 @@
         subject_alt_name:
           - "DNS:dyndns.{{ mailserver_domain }}"
       register: test_csr
+      changed_when: false
     - name: Create the self-signed test certificate
       community.crypto.x509_certificate:
         path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"

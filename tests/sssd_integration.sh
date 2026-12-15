@@ -71,7 +71,7 @@ wait_for() {
 # The directory server of the test has a self-signed certificate, so the LDAP
 # modules of the role (ldaps://) must not verify it, like the helpers below.
 run_play() {
-	LDAPTLS_REQCERT=never ansible-playbook -i localhost, -c local \
+	LDAPTLS_REQCERT=never ansible-playbook -v -i localhost, -c local \
 		-e ansible_python_interpreter=/usr/bin/python3.12 \
 		-e "role_tasks_file=$1" "${repo}/tests/sssd_integration.yml" \
 		>"/tmp/play-$2.log" 2>&1
@@ -79,7 +79,18 @@ run_play() {
 	tail -n 40 "/tmp/play-$2.log"
 	return "${rc}"
 }
-recap_unchanged() { grep -Eq 'changed=0 +unreachable=0 +failed=0' "/tmp/play-$1.log"; }
+# A second run must change nothing; when it does, name the tasks that did
+recap_unchanged() {
+	local log="/tmp/play-$1.log"
+	if grep -Eq 'changed=0 +unreachable=0 +failed=0' "${log}"; then
+		return 0
+	fi
+	echo "Tasks of run $1 that reported a change:"
+	awk '/^TASK \[/ { task = $0 } /^changed: / { print task; print "    " $0 }' "${log}"
+	echo "Recap of run $1:"
+	grep -E 'ok=[0-9]+ +changed=' "${log}"
+	return 1
+}
 dm() {
 	ldapadd -x -H ldap://127.0.0.1 -D 'cn=Directory Manager' \
 		-w "${DM_PASSWORD}"
