@@ -7,7 +7,7 @@
 Goal: users get `givenname.surname@domain`; family domains `givenname@surname-domain`; optional preferred username (for example `sha@suhan.cz`); administrator can add any alias; optional display name. Display name per address: if the local part contains a word of the first name or surname (plain Latin comparison), the official full name in Unicode (`Akos Balla` for `akos@...`), else the nickname (`suhanc` for `sha@...`). Nickname: optional `display_name`, else explicit `name` as written, else official name. User-level `display_name` is the primary address's.
 
 - [x] `mail_domains` (domain, style, optional family surname) and generation of `primary_address`, `generated_aliases`, `all_addresses`, `address_display_names`, `display_name` in `tasks/misc/generate_addresses.yml`; CI-tested with the owner's example; in `README.md`
-- [ ] write to LDAP: `mail` = primary, `alias` = all (`tasks/kolab/add_kolab_user.yml`, `tasks/ldap/convert_user_to_ldif.yml`); `displayName` already from `display_name`
+- [ ] write to LDAP: `mail` = primary, `alias` = all (`tasks/kolab/add_kolab_user.yml`; `tasks/ldap/convert_user_to_ldif.yml` no longer exists, read 2026-12-15); `displayName` already from `display_name`
 - [ ] Roundcube: one identity per address with its display name from `address_display_names` (LDAP holds one display name); check how Kolab Roundcube plugins build identities from the LDAP `alias` attribute
 - [ ] Postfix: map every alias to the primary address (`tasks/mail/user_mail_alias.yml`); stop the wildcard `@custom-domain` mapping to the main domain when `mail_domains` is set
 - [ ] Kolab recipient policy `primary_mail` per domain style (users created in the web admin) instead of global `family_mode`
