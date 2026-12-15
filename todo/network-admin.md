@@ -4,7 +4,7 @@
 
 ## VPN routing status update
 
-2026-12-08, `b3045a8a`: the non-blocking `vpn-routing` CI job was pushed; no CI result has been checked and the existing VPN routing item remains in progress. This supersedes the fixed route lists described in the role status: generated internet routes now exclude both private ranges and `wireguard_endpoint_ips` so the tunnel endpoint stays reachable outside the tunnel. Set that variable to the actual public endpoint addresses if the server is behind NAT.
+2026-12-08, `b3045a8a`: the non-blocking `vpn-routing` CI job was pushed. Status 2026-12-15: the VPN routing item was closed on 2026-12-13 on CI proof (run 49147650565 on `80039a9fa`, `vpn-routing` 0 checks failed, see [role](role.md)); firewalld, a DNS answer through the server and a run on a server are not shown. This supersedes the fixed route lists described in the role status: generated internet routes now exclude both private ranges and `wireguard_endpoint_ips` so the tunnel endpoint stays reachable outside the tunnel. Set that variable to the actual public endpoint addresses if the server is behind NAT.
 
 The job renders the role templates and is designed to check two peers reaching each other and the server over IPv4 and IPv6, IPv4 egress through NAT to a simulated internet host, direct client LAN access, endpoint reachability outside the tunnel, and removal of the forwarding rules. UDP echo on port 53 checks transport only, not DNS resolution. IPv6 internet egress and firewalld are not covered. Review the first CI run before marking routing verified.
 
