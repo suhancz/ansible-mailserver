@@ -1,4 +1,60 @@
 ---
+# setup-kolab stops when SELinux is configured to enforce a policy (it reads
+# /etc/selinux/config and the current mode), and the Kolab guide says that the
+# web admin and Cyrus IMAP with the Kolab SASL daemon need SELinux not to
+# enforce. So the config file is set to permissive and the running system is
+# switched too, before the setup. Upstream: Kolab T978 and T992; the return to
+# enforcing is GitHub issue #75 and todo/selinux.md.
+# kolab_selinux_permissive: false skips these tasks.
+# The config file decides, so a container (no getenforce, but the file) takes
+# the same path. A file that says disabled is left alone.
+- name: Look for the SELinux config file
+  tags: users
+  when: kolab_selinux_permissive | default(true) | bool
+  ansible.builtin.stat:
+    path: /etc/selinux/config
+  register: kolab_selinux_config
+- name: Set SELinux to permissive in its config file
+  tags: users
+  when:
+    - kolab_selinux_permissive | default(true) | bool
+    - kolab_selinux_config.stat.exists
+  ansible.builtin.replace:
+    path: /etc/selinux/config
+    regexp: '^(\s*SELINUX\s*=\s*)enforcing\s*$'
+    replace: '\1permissive'
+# Not the result of tasks/os/main.yml: the mode is read again here, because
+# it may have changed since. A container has no getenforce (no stdout).
+- name: Read the running SELinux mode before the Kolab setup
+  tags: users
+  when: kolab_selinux_permissive | default(true) | bool
+  ansible.builtin.command: getenforce
+  changed_when: false
+  failed_when: false
+  register: kolab_selinux_running
+- name: Switch the running SELinux to permissive
+  tags: users
+  when:
+    - kolab_selinux_permissive | default(true) | bool
+    - kolab_selinux_running.stdout | default('') == 'Enforcing'
+  ansible.builtin.command: setenforce 0
+  changed_when: true
+# The other files of the role read this result (tasks/os/main.yml).
+- name: Read the SELinux status again
+  tags: users
+  when:
+    - kolab_selinux_permissive | default(true) | bool
+    - kolab_selinux_running.stdout | default('') == 'Enforcing'
+  ansible.builtin.command: getenforce
+  changed_when: false
+  register: getenforce
+- name: Check that SELinux does not enforce before the Kolab setup
+  tags: users
+  when: kolab_selinux_permissive | default(true) | bool
+  ansible.builtin.assert:
+    that: getenforce.stdout | default('Disabled') != 'Enforcing'
+    fail_msg: SELinux still enforces a policy, so setup-kolab would stop.
+    quiet: true
 - name: Setup kolab
   tags: users
   # noqa yaml[line-length]
