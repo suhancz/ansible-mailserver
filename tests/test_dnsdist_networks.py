@@ -1,0 +1,75 @@
+"""Tests of the networks that DNSDist treats as internal.
+
+DNSDist sends the sources of dnsdist_internal_networks to the recursor; every
+other source is public and reaches only the authoritative server. The default
+list holds the local and private ranges, so the internet is public. In the
+container test Pebble (the ACME server) sits at 172.30.0.2, a private address,
+so tests/extra_vars.yml leaves 172.16.0.0/12 out: Pebble then asks as a public
+source, like Let's Encrypt.
+
+The tests read the files; nothing runs. Run: python3 -m unittest discover -s
+tests -v (PyYAML is needed).
+"""
+
+import ipaddress
+import pathlib
+import re
+import unittest
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def load(relative):
+    """The YAML of a file of the repository."""
+    path = ROOT / relative
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def covers(networks, address):
+    """True when one of the networks holds the address."""
+    ip = ipaddress.ip_address(address)
+    return any(ip in ipaddress.ip_network(net) for net in networks)
+
+
+class DnsdistNetworksTest(unittest.TestCase):
+    """The default list, the list of the container test and the template."""
+
+    def test_the_default_list_is_the_private_ranges(self):
+        """Private and local sources are internal, the internet is not."""
+        networks = load("defaults/main.yml")["dnsdist_internal_networks"]
+        for address in (
+            "127.0.0.1",
+            "10.1.2.3",
+            "172.30.0.2",
+            "192.168.1.1",
+            "169.254.1.1",
+            "::1",
+            "fd00::1",
+            "fe80::1",
+        ):
+            self.assertTrue(covers(networks, address), address)
+        for address in ("8.8.8.8", "198.51.100.7", "2001:db8::7", "2606:4700::1"):
+            self.assertFalse(covers(networks, address), address)
+
+    def test_pebble_is_public_in_the_container_test(self):
+        """Pebble asks as a public source; the LAN sources of the views test do not."""
+        text = (ROOT / "tests/container_deploy.sh").read_text(encoding="utf-8")
+        pebble = re.search(r"^pebble_ip=(\S+)", text, re.MULTILINE).group(1)
+        networks = load("tests/extra_vars.yml")["dnsdist_internal_networks"]
+        self.assertFalse(covers(networks, pebble), pebble)
+        for address in ("127.0.0.1", "10.99.0.7", "::1", "fd99::7"):
+            self.assertTrue(covers(networks, address), address)
+        for address in ("198.51.100.7", "2001:db8::7"):
+            self.assertFalse(covers(networks, address), address)
+
+    def test_the_template_has_no_fixed_list(self):
+        """The template reads the variable and has no list of its own."""
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        self.assertIn("dnsdist_internal_networks", text)
+        self.assertNotIn("172.16.0.0/12", text)
+
+
+if __name__ == "__main__":
+    unittest.main()

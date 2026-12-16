@@ -165,6 +165,15 @@ diagnose_acme() (
 		echo 'testhost: IPv6 addresses and routes'
 		docker exec "${name}" ip -6 addr show scope global 2>&1
 		docker exec "${name}" ip -6 route 2>&1
+		echo 'testhost: TXT of the challenge names from pdns, the recursor and DNSDist'
+		for challenge in "_acme-challenge.${domain}" "_acme-challenge.vpn.${domain}" "_acme-challenge.dyndns.${domain}"; do
+			for endpoint in 127.0.0.1:5300 127.0.0.1:5301 "${host_ip}:53"; do
+				echo "${challenge} at ${endpoint}"
+				docker exec "${name}" dig "@${endpoint%:*}" -p "${endpoint##*:}" \
+					+time=3 +tries=1 +noall +comments +answer TXT "${challenge}" 2>&1 |
+					grep -E 'status:|TXT|timed out'
+			done
+		done
 		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
 			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
@@ -333,8 +342,9 @@ reject() {
 
 # The views of one address family: a LAN source gets the VPN name from the
 # recursor (the ra flag), an outside source gets the public zone from the
-# authoritative server (the aa flag, no ra), is refused the VPN name and gets no
-# recursion for another domain
+# authoritative server (the aa flag, no ra), is refused the VPN name and its
+# zone address, reads what an ACME server reads (the challenge name, SOA, NS
+# and CAA of the VPN zone) and gets no recursion for another domain
 check_view_set() {
 	local lan="$1" outside="$2" server="$3" out
 	out="$(dig_view "${lan}" "${server}" "${vpn_host}" A)"
@@ -353,6 +363,23 @@ check_view_set() {
 	show_view "outside ${outside} asks for the VPN name" "${out}"
 	expect "outside ${outside} is refused the VPN name" "${out}" \
 		'status: REFUSED'
+	out="$(dig_view "${outside}" "${server}" "${vpn_zone}" A)"
+	show_view "outside ${outside} asks for the address of the VPN zone" "${out}"
+	expect "outside ${outside} is refused the address of the VPN zone" "${out}" \
+		'status: REFUSED'
+	# What a public ACME server reads for a certificate of a VPN name
+	out="$(dig_view "${outside}" "${server}" "_acme-challenge.${vpn_zone}" TXT)"
+	show_view "outside ${outside} asks for the challenge name of the VPN zone" "${out}"
+	expect "outside ${outside} reads the challenge name of the VPN zone" "${out}" \
+		'views-test'
+	expect "outside ${outside} gets it from the authoritative server" "${out}" \
+		'flags:[a-z ]* aa[ ;]'
+	for type in SOA NS CAA; do
+		out="$(dig_view "${outside}" "${server}" "${vpn_zone}" "${type}")"
+		show_view "outside ${outside} asks for the ${type} of the VPN zone" "${out}"
+		expect "outside ${outside} may read the ${type} of the VPN zone" "${out}" \
+			'status: NOERROR'
+	done
 	out="$(dig_view "${outside}" "${server}" example.com A)"
 	show_view "outside ${outside} asks for another domain" "${out}"
 	expect "outside ${outside} gets no recursion" "${out}" 'status: REFUSED'
@@ -374,6 +401,8 @@ check_dns_views() {
 		"pdnsutil list-zone '${vpn_zone}' >/dev/null 2>&1 || pdnsutil create-zone '${vpn_zone}' 'ns.${domain}.'"
 	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" "${vpn_host}." \
 		A 3600 "${vpn_ip}"
+	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" \
+		"_acme-challenge.${vpn_zone}." TXT 60 '"views-test"'
 	printf '%s\n' '127.0.0.1 5300' '127.0.0.1 5301' "${host_ip} 53" |
 		while read -r addr port; do
 			out="$(docker exec "${name}" dig "@${addr}" -p "${port}" +time=5 \

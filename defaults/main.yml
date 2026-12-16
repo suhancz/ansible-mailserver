@@ -97,6 +97,25 @@ recursor_config:
 #         - name: example.com
 #           reason: zone of this server, forwarded to the local pdns
 recursor_config_extra: {}
+# The sources that DNSDist (templates/dnsdist/dnsdist.conf.j2) treats as
+# internal: the recursor answers them and they may read the VPN names. Every
+# other source is public, like the internet: it reaches only the authoritative
+# server, gets no recursion and is refused every name below vpn.<domain>,
+# except the challenge names _acme-challenge.* and the SOA, NS, DNSKEY and CAA
+# records of vpn.<domain> itself, which an ACME server reads. The template adds
+# the address of the server and, with WireGuard, both VPN pools. The default
+# is the local and private ranges, so the internet is public. The container
+# test drops 172.16.0.0/12, so that Pebble (172.30.0.2) is a public source
+# like Let's Encrypt (tests/extra_vars.yml).
+dnsdist_internal_networks:
+  - 127.0.0.0/8
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 169.254.0.0/16
+  - ::1/128
+  - fc00::/7
+  - fe80::/10
 helo_access:
   - key: "optimus-webapi-prod-2.localdomain"
     value: "OK"

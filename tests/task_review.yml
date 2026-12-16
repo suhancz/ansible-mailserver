@@ -136,6 +136,7 @@
           address: ""
         wg_server_ipv4: 10.42.42.1
         wg_server_ipv6: "fd00::10:42:1"
+        dnsdist_internal_networks: [127.0.0.0/8]
         conf: >-
           {{ lookup('ansible.builtin.template', role_dir ~
           '/templates/dnsdist/dnsdist.conf.j2') }}
@@ -153,6 +154,53 @@
           - >-
             'a.root-servers.net' not in
             conf.splitlines() | select('search', '^newServer') | join(' ')
+        quiet: true
+    - name: Check the networks and the ACME rules of the DNSDist configuration
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        ansible_default_ipv6:
+          address: ""
+        wg_server_ipv4: 10.42.42.1
+        wg_server_ipv6: "fd00::10:42:1"
+        role_defaults: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/defaults/main.yml')
+          | from_yaml }}
+        dnsdist_internal_networks: >-
+          {{ role_defaults.dnsdist_internal_networks }}
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dnsdist/dnsdist.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - "'internal_nets:addMask(\\'172.16.0.0/12\\')' in conf"
+          - "'internal_nets:addMask(\\'10.0.0.0/8\\')' in conf"
+          - "'internal_nets:addMask(\\'192.0.2.10/32\\')' in conf"
+          - >-
+            conf.splitlines() | select('search', 'RegexRule') | list |
+            length == 1
+          - conf.index('RegexRule') < conf.index('DNSRCode.REFUSED')
+          - conf.index('QNameRule') < conf.index('DNSRCode.REFUSED')
+          - "'DNSQType.A)' not in conf"
+          - "'DNSQType.AAAA)' not in conf"
+          - "'DNSQType.ANY)' not in conf"
+        quiet: true
+    - name: Check that DNSDist takes its internal networks from the variable
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        ansible_default_ipv6:
+          address: ""
+        dnsdist_internal_networks: [127.0.0.0/8, 192.168.0.0/16]
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dnsdist/dnsdist.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - "'internal_nets:addMask(\\'192.168.0.0/16\\')' in conf"
+          - "'internal_nets:addMask(\\'192.0.2.10/32\\')' in conf"
+          - "'internal_nets:addMask(\\'10.0.0.0/8\\')' not in conf"
+          - "'internal_nets:addMask(\\'172.16.0.0/12\\')' not in conf"
         quiet: true
     - name: Build the certificates for three clients
       vars:
