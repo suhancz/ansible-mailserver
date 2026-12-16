@@ -70,6 +70,23 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn("dnsdist_internal_networks", text)
         self.assertNotIn("172.16.0.0/12", text)
 
+    def test_regex_rules_are_posix_expressions(self):
+        """An inline flag like (?i) stops DNSDist from starting.
+
+        RegexRule reads a POSIX extended expression, matches without regard to
+        case and sees the query name without its final dot.
+        """
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        patterns = re.findall(r"RegexRule\('([^']*)'\)", text)
+        self.assertTrue(patterns)
+        for pattern in patterns:
+            self.assertNotIn("(?", pattern)
+        challenge = re.compile(patterns[0])
+        self.assertTrue(challenge.search("_acme-challenge.vpn.example.test"))
+        self.assertTrue(challenge.search("_acme-challenge.host.vpn.example.test"))
+        self.assertFalse(challenge.search("host._acme-challenge.vpn.example.test"))
+        self.assertFalse(challenge.search("x_acme-challenge.vpn.example.test"))
+
 
 if __name__ == "__main__":
     unittest.main()
