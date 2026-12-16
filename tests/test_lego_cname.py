@@ -17,6 +17,8 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SETTING = "LEGO_DISABLE_CNAME_SUPPORT"
+IN_YAML = re.compile("'" + SETTING + "':\\s*'(\\w+)'")
+IN_ENV = re.compile("^" + SETTING + "=(\\w+)$", re.MULTILINE)
 
 
 def read(relative):
@@ -48,11 +50,7 @@ class LegoCnameTest(unittest.TestCase):
         for relative in ("tasks/security/ssl.yml", "templates/systemd/lego.env.j2"):
             with self.subTest(file=relative):
                 text = read(relative)
-                values = re.findall(
-                    r"'" + SETTING + r"':\s*'(\w+)'", text
-                ) + re.findall(
-                    r"^" + SETTING + r"=(\w+)$", text, flags=re.MULTILINE
-                )
+                values = IN_YAML.findall(text) + IN_ENV.findall(text)
                 self.assertEqual(values, ["true"])
 
 
