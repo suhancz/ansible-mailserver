@@ -370,8 +370,11 @@ check_view_set() {
 	# What a public ACME server reads for a certificate of a VPN name
 	out="$(dig_view "${outside}" "${server}" "_acme-challenge.${vpn_zone}" TXT)"
 	show_view "outside ${outside} asks for the challenge name of the VPN zone" "${out}"
+	# The zone may hold a CNAME for the challenge name (the answer then is the
+	# CNAME, as in the CI log) or the TXT of this test; both come from the
+	# authoritative server, which is what the check is about.
 	expect "outside ${outside} reads the challenge name of the VPN zone" "${out}" \
-		'views-test'
+		'views-test|IN[[:space:]]+CNAME'
 	expect "outside ${outside} gets it from the authoritative server" "${out}" \
 		'flags:[a-z ]* aa[ ;]'
 	for type in SOA NS CAA; do

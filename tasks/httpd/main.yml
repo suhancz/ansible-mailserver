@@ -136,8 +136,24 @@
   ansible.builtin.getent:
     database: passwd
     key: "{{ item }}"
+    fail_key: false
   loop: "{{ users | map(attribute='name') | list }}"
   register: user_passwd_entries
+# The lookup above does not fail on an unknown user, because its message does
+# not name the user. This task fails with the name instead.
+- name: Check that the system knows every user
+  tags:
+    - ssl
+    - users
+  ansible.builtin.assert:
+    that: item.ansible_facts.getent_passwd[item.item] is not none
+    fail_msg: >-
+      The user {{ item.item }} is not in the passwd database (files or
+      SSSD), so its home directory is unknown
+    quiet: true
+  loop: "{{ user_passwd_entries.results }}"
+  loop_control:
+    label: "{{ item.item }}"
 # Read-only: the users get the certificates to read, and nobody may write the
 # real files of the server through the mount. An already mounted BindFS is
 # mounted again with the new options (the module falls back to umount and
