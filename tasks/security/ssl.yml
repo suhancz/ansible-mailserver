@@ -84,11 +84,16 @@
 # (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
 # They are not set on a server. The renewal service gets them from lego.env.
 # The PowerDNS API key is in the environment, so the fact is not logged.
+# LEGO_DISABLE_CNAME_SUPPORT: every zone has a wildcard CNAME to its own name
+# (tasks/dns/create_default_cname_records.yml), so _acme-challenge.<zone> would
+# be a CNAME and lego would write the TXT record at the zone, not at the
+# challenge name. The role delegates no challenge by CNAME.
 - name: Define the environment of lego
   no_log: true
   ansible.builtin.set_fact:
     lego_environment: >-
       {{ {'EXEC_PROPAGATION_TIMEOUT': '4242',
+      'LEGO_DISABLE_CNAME_SUPPORT': 'true',
       'PDNS_API_URL': 'http://127.0.0.1:8081/',
       'PDNS_API_KEY': powerdns_api_key}
       | combine(({'LEGO_CA_CERTIFICATES': lego_ca_certificates}
