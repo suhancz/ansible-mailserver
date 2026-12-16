@@ -78,6 +78,18 @@ recursor_config:
     source_address:
       - 0.0.0.0
       - "::"
+# DNSSEC of the forwarded zones: the recursor validates by default. A zone that
+# it forwards to the local pdns but that has a signed parent without a
+# delegation (the VPN and DynDNS zones may be like that), or a recursor that
+# cannot reach the root, answers SERVFAIL with the extended error 12 (NSEC
+# Missing). Not seen on a real server yet (todo/release.md). If it happens, add
+# a negative trust anchor for the zone (recursor 5.1.0 and later); the container
+# test does this for the TLD of its test names in tests/extra_vars.yml:
+#   recursor_config_extra:
+#     dnssec:
+#       negative_trustanchors:
+#         - name: example.com
+#           reason: zone of this server, forwarded to the local pdns
 recursor_config_extra: {}
 helo_access:
   - key: "optimus-webapi-prod-2.localdomain"

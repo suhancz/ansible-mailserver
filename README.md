@@ -78,7 +78,7 @@ Mailserver suite on RPM-based distros
     wireguard_internet: yes # boolean if the clients route the Internet (without the private ranges) through the VPN; no routes only the VPN pools and the extra routes; ignored when `wireguard.allowed_ips` is set
     wireguard_extra_routes: [] # more routes of the clients, for example the LAN of the server
     wireguard_endpoint_ips: # public addresses of the server that stay outside the tunnel; default: the addresses of this server, set it when the server is behind a NAT
-    recursor_config_extra: {} # settings of PowerDNS Recursor (YAML format of version 5 and later) that are merged over the defaults of the role, dictionaries key by key, lists are replaced
+    recursor_config_extra: {} # settings of PowerDNS Recursor (YAML format of version 5 and later) that are merged over the defaults of the role, dictionaries key by key, lists are replaced; if a forwarded zone answers `SERVFAIL` with the extended error 12 (NSEC Missing), add a negative trust anchor with `dnssec: {negative_trustanchors: [{name: example.com, reason: why}]}` (see the comment in `defaults/main.yml`)
     ftp_passive_min_port: 40000 # first passive port of the FTP server
     ftp_passive_max_port: 50000 # last passive port of the FTP server
     userhost_reserved_labels: # labels that never become a user web site (<user>.<domain>); the role adds the label of the host name; default: www, mail, smtp, imap, pop, ftp, ns, ns1, ns2, kolab, autodiscover, autoconfig, mta-sts, webdav, poweradmin, postfixadmin, vpn, dyndns, admin, root, localhost

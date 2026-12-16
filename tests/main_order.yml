@@ -26,6 +26,7 @@
       - misc/generate_addresses.yml
       - backups/backup_before_deploy.yml
       - os/main.yml
+      - security/fail2ban_early.yml
       - mariadb/main.yml
       - dns/main.yml
       - security/ssl.yml
@@ -74,6 +75,13 @@
           - "main_imports.index('backups/backup_before_deploy.yml') < main_imports.index('os/main.yml')"
           - "main_text.index('name: Gather facts') < main_text.index('misc/normalize_users.yml')"
           - "main_text.index('ldap_admin_password:') < main_text.index('backups/backup_before_deploy.yml')"
+        quiet: true
+    - name: Fail2ban starts right after the OS, before any service is opened
+      ansible.builtin.assert:
+        that:
+          - "main_imports.index('os/main.yml') < main_imports.index('security/fail2ban_early.yml')"
+          - "main_imports.index('security/fail2ban_early.yml') < main_imports.index('mariadb/main.yml')"
+          - "main_imports.index('security/fail2ban_early.yml') < main_imports.index('dns/main.yml')"
         quiet: true
     - name: The DNS and MariaDB come before the certificates, the certificates before Kolab
       ansible.builtin.assert:

@@ -176,3 +176,26 @@
     mode: u=rw,og=r
     backup: true
   notify: Restart httpd
+# Apache is not started here: its virtual hosts come from the later task
+# files. The jails follow its logs when they exist (a server that ran before),
+# the others are enabled at the end of the role.
+- name: Enable the fail2ban jails of Apache
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: httpd
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: apache-auth, dir: /var/log/httpd, pattern: "*error_log" }
+      - { jail: apache-badbots, dir: /var/log/httpd, pattern: "*access_log" }
+      - { jail: apache-noscript, dir: /var/log/httpd, pattern: "*error_log" }
+      - { jail: apache-overflows, dir: /var/log/httpd, pattern: "*error_log" }
+      - { jail: apache-nohome, dir: /var/log/httpd, pattern: "*error_log" }
+      - { jail: apache-botsearch, dir: /var/log/httpd, pattern: "*error_log" }
+      - {
+          jail: apache-fakegooglebot,
+          dir: /var/log/httpd,
+          pattern: "*access_log",
+        }
+      - { jail: apache-modsecurity, dir: /var/log/httpd, pattern: "*error_log" }
+      - { jail: apache-shellshock, dir: /var/log/httpd, pattern: "*error_log" }
+      - { jail: php-url-fopen, dir: /var/log/httpd, pattern: "*access_log" }

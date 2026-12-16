@@ -1,7 +1,12 @@
 [Unit]
 Description=Only vsftpd may receive on the FTP passive ports
+# The rules are loaded before vsftpd starts, so that the passive ports are
+# never open to another process. vsftpd requires this unit (RequiredBy below):
+# if the rules cannot be loaded, vsftpd does not start. Wants=, not Requires=,
+# for firewalld: stopping firewalld must not remove these rules.
 After=firewalld.service
 Wants=firewalld.service
+Before=vsftpd.service
 
 [Service]
 Type=oneshot
@@ -11,3 +16,4 @@ ExecStop=-/usr/sbin/nft delete table inet ftp_passive
 
 [Install]
 WantedBy=multi-user.target
+RequiredBy=vsftpd.service

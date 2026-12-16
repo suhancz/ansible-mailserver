@@ -200,3 +200,11 @@
     login_user: root
     login_password: "{{ mysql_root_password }}"
   no_log: true
+# MariaDB runs and is secured here; its jail follows the error log
+- name: Enable the fail2ban jail of MariaDB
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: mariadb
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: mysqld-auth, dir: /var/log/mariadb, pattern: mariadb.log }

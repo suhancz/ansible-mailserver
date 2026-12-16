@@ -17,12 +17,6 @@
     daemon_reload: true
     enabled: true
     state: restarted
-- name: Restart dnsdist
-  ansible.builtin.systemd_service:
-    name: dnsdist
-    daemon_reload: true
-    enabled: true
-    state: restarted
 - name: Restart the directory server
   ansible.builtin.systemd_service:
     name: "dirsrv@{{ mailserver_hostname }}"
@@ -100,6 +94,12 @@
     daemon_reload: true
     enabled: true
     state: restarted
+# The three DNS handlers stay in this order: handlers run in the order of this
+# file, not of the notifications. The authoritative server first, then the
+# recursor that forwards the zones to it, then DNSDist in front of both. In
+# CI run 49672182849 DNSDist and the recursor restarted before the
+# authoritative server and the recursor answered SERVFAIL; that order is
+# probably not the whole cause, but it is the wrong one.
 - name: Restart pdns
   ansible.builtin.systemd_service:
     name: pdns
@@ -109,6 +109,12 @@
 - name: Restart pdns-recursor
   ansible.builtin.systemd_service:
     name: pdns-recursor
+    daemon_reload: true
+    enabled: true
+    state: restarted
+- name: Restart dnsdist
+  ansible.builtin.systemd_service:
+    name: dnsdist
     daemon_reload: true
     enabled: true
     state: restarted
@@ -173,15 +179,17 @@
     daemon_reload: true
     enabled: true
     state: restarted
-- name: Restart vsftpd
-  ansible.builtin.systemd_service:
-    name: vsftpd
-    daemon_reload: true
-    enabled: true
-    state: restarted
+# The rules for the passive ports first, then vsftpd (vsftpd.service requires
+# this unit, see templates/systemd/ftp-passive-firewall.service.j2)
 - name: Restart ftp-passive-firewall
   ansible.builtin.systemd_service:
     name: ftp-passive-firewall
+    daemon_reload: true
+    enabled: true
+    state: restarted
+- name: Restart vsftpd
+  ansible.builtin.systemd_service:
+    name: vsftpd
     daemon_reload: true
     enabled: true
     state: restarted

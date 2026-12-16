@@ -1,22 +1,8 @@
 ---
-# The VPN pools are the addresses that are assigned to the VPN clients (and
-# the server). WireGuard drops a packet whose source address is outside the
-# AllowedIPs of the peer that sent it, so only an authenticated client can
-# have an address of a pool, and a failed login from there is never banned.
-- name: Set the fail2ban ignore list
-  community.general.ini_file:
-    path: /etc/fail2ban/jail.d/ansible-mailserver.local
-    section: DEFAULT
-    option: ignoreip
-    value: >-
-      127.0.0.1/8, ::1, {{ wireguard.ipv4_pool }}, {{ wireguard.ipv6_pool }}
-    backup: true
-    mode: u=rw,og=r
-    owner: root
-    group: root
-  notify: Restart fail2ban
-
-# Jails of the services that are reachable from outside: SSH, the web server
+# The ignore list (the VPN pools) and the jails of SSH are set earlier, in
+# tasks/security/fail2ban_early.yml, right after the OS packages.
+#
+# Jails of the services that are reachable from outside: the web server
 # (Apache and PHP), the mail server (Postfix and the Cyrus IMAP server with its
 # Sieve service) and FTP. mysqld-auth, mongodb-auth and pam-generic cover
 # services that listen on the local host only, and log failures from there.
@@ -32,8 +18,6 @@
     owner: root
     group: root
   loop:
-    - sshd
-    - selinux-ssh
     - apache-auth
     - apache-badbots
     - apache-noscript

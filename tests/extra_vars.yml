@@ -43,4 +43,13 @@ production: false
 # the zones of the test domains and DNSDist on port 53 for Pebble, and the
 # role sets them up only with public_dns "yes".
 public_dns: "yes"
+# The test names are under the TLD test, which the container cannot prove
+# unsigned (no route to the root), so the recursor answers SERVFAIL with EDE 12
+# (NSEC Missing). A negative trust anchor for test stops its validation there
+# (todo/ci.md; whether a real server needs one is open, todo/release.md).
+recursor_config_extra:
+  dnssec:
+    negative_trustanchors:
+      - name: test
+        reason: test names of the container deployment
 default_surname: Example

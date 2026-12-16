@@ -38,6 +38,7 @@ EXPECTED_MAIN_TAGS = {
     "misc/generate_addresses.yml": {"always"},
     "backups/backup_before_deploy.yml": {"always"},
     "os/main.yml": {"os"},
+    "security/fail2ban_early.yml": {"fail2ban", "security"},
     "mariadb/main.yml": {"mariadb"},
     "dns/main.yml": {"dns", "poweradmin", "dyndns"},
     "security/ssl.yml": {"ssl", "security"},

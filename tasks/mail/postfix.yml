@@ -413,3 +413,17 @@
     daemon_reload: true
     enabled: true
     state: started
+# Postfix is not started here (the milters of DKIM and DMARC and the rest of
+# the mail set-up come later); the jails are enabled when the mail log exists,
+# the others at the end of the role
+- name: Enable the fail2ban jails of Postfix
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: postfix
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: postfix, dir: /var/log, pattern: maillog }
+      - { jail: postfix-rbl, dir: /var/log, pattern: maillog }
+      - { jail: postfix-sasl, dir: /var/log, pattern: maillog }
+      - { jail: sendmail-auth, dir: /var/log, pattern: maillog }
+      - { jail: sendmail-reject, dir: /var/log, pattern: maillog }

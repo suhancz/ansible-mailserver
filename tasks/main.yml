@@ -48,6 +48,14 @@
 - name: Configure OS
   ansible.builtin.import_tasks: os/main.yml
   tags: os
+# Right after the OS packages: the SSH jails and the ignore list, so that the
+# services below are watched from the moment they are opened (the other jails
+# are at the end, tasks/security/fail2ban.yml)
+- name: Start fail2ban with the jails of SSH
+  ansible.builtin.import_tasks: security/fail2ban_early.yml
+  tags:
+    - fail2ban
+    - security
 - name: Configure MariaDB
   ansible.builtin.import_tasks: mariadb/main.yml
   tags: mariadb

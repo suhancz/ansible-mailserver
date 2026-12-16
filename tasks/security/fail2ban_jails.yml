@@ -1,0 +1,50 @@
+---
+# The fail2ban jails of one service, enabled right after the task file of the
+# service has configured it (include_tasks with these variables):
+#   fail2ban_unit: the service of the jails
+#   fail2ban_start: true starts and enables the service first; only for a
+#     service that is completely configured at this point, because a service
+#     that starts half configured is reachable half configured
+#   fail2ban_logs: a list of jail, dir and pattern; the jail is enabled only
+#     when a log file of the pattern exists in the directory. fail2ban does not
+#     start when a jail has no log file, and a log appears only after the
+#     service has run. A jail that is not enabled here is enabled at the end of
+#     the role by tasks/security/fail2ban.yml, where every log is expected.
+# The ignore list and the first jails are set by fail2ban_early.yml.
+- name: Start and enable the service of the jails
+  ansible.builtin.systemd_service:
+    name: "{{ fail2ban_unit }}"
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: fail2ban_start | default(false) | bool
+- name: Look for the logs of the jails
+  ansible.builtin.find:
+    paths: "{{ item.dir }}"
+    patterns: "{{ item.pattern }}"
+    file_type: file
+  register: fail2ban_log_files
+  loop: "{{ fail2ban_logs }}"
+  loop_control:
+    label: "{{ item.jail }}"
+- name: Enable the jails that have a log
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: "{{ item.item.jail }}"
+    option: enabled
+    value: "true"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  when: item.matched | default(0) > 0
+  register: fail2ban_jails_enabled
+  loop: "{{ fail2ban_log_files.results }}"
+  loop_control:
+    label: "{{ item.item.jail }}"
+# A handler would run at the end of the play, when the jails are needed now
+- name: Load the new jails # noqa no-handler
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    state: restarted
+  when: fail2ban_jails_enabled is changed

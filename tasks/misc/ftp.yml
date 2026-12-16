@@ -143,3 +143,13 @@
   no_log: true
   tags:
     - users
+# vsftpd is completely configured here (the login goes through SSSD, the
+# certificate exists, the passive ports are narrowed): it starts now, with the
+# jail on its log
+- name: Start vsftpd and enable its fail2ban jail
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: vsftpd
+    fail2ban_start: true
+    fail2ban_logs:
+      - { jail: vsftpd, dir: /var/log, pattern: vsftpd.log }
