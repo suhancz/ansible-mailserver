@@ -73,7 +73,8 @@ jobs:
               -v "$PWD:/roles/ansible_mailserver:ro" \
               quay.io/almalinuxorg/8-init:latest
             for _ in $(seq 1 60); do
-              state="$(docker exec testhost systemctl is-system-running || true)"
+              state="$(docker exec testhost systemctl is-system-running \
+                || true)"
               case "$state" in
                 running | degraded) break ;;
               esac
@@ -122,10 +123,12 @@ jobs:
             echo
             echo '=== dirsrv units ==='
             docker exec testhost systemctl status 'dirsrv@*' --no-pager || true
-            docker exec testhost journalctl -u 'dirsrv@*' --no-pager -n 100 || true
+            docker exec testhost journalctl -u 'dirsrv@*' --no-pager \
+              -n 100 || true
             echo
             echo '=== dirsrv error logs ==='
-            docker exec testhost bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
+            docker exec testhost bash -c \
+              'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
