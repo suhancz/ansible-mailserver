@@ -303,7 +303,7 @@ jobs:
         run: |
           mkdir -p result
           docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
-            -w /roles/ansible_mailserver almalinux:8-minimal \
+            -w /roles/ansible_mailserver quay.io/almalinuxorg/8-minimal:8 \
             bash -euxc "${TEST_PREFIX}${TEST_SCRIPT}" 2>&1 |
             tee result/full.log
       - name: Mask and collect the log for the report
