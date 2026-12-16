@@ -156,6 +156,11 @@ jobs:
             echo
             echo '=== PowerDNS (last 50 lines) ==='
             docker logs --tail 50 pdns || true
+            echo
+            # Every failure of the whole journal, recovered ones included
+            docker exec testhost journalctl --no-pager -o cat |
+              bash tests/print_failures.sh \
+                'failures of the whole journal of the container' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}

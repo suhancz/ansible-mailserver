@@ -129,6 +129,11 @@ jobs:
             echo '=== dirsrv error logs ==='
             docker exec testhost bash -c \
               'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
+            echo
+            # Every failure of the whole journal, recovered ones included
+            docker exec testhost journalctl --no-pager -o cat |
+              bash tests/print_failures.sh \
+                'failures of the whole journal of the container' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}

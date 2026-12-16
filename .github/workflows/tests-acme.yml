@@ -77,6 +77,13 @@ jobs:
             echo '=== mailserver-converge.service (last 300 lines) ==='
             docker exec testhost journalctl -u mailserver-converge \
               --no-pager -n 300 || true
+            echo
+            # Every failure of the whole run, recovered ones included (the
+            # last 300 lines above do not reach back to them)
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -o cat |
+              bash tests/print_failures.sh \
+                'failures of the converge run, recovered ones included' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}

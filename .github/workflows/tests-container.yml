@@ -136,6 +136,13 @@ jobs:
             docker exec testhost journalctl -u mailserver-converge \
               --no-pager -n 300 || true
             echo
+            # Every failure of the whole run, recovered ones included (the
+            # last 300 lines above do not reach back to them)
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -o cat |
+              bash tests/print_failures.sh \
+                'failures of the converge run, recovered ones included' || true
+            echo
             echo '=== journal of the container (last 100 lines) ==='
             docker exec testhost journalctl --no-pager -n 100 || true
           } >> result/full.log 2>&1

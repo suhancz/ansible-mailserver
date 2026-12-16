@@ -170,6 +170,11 @@ jobs:
             echo '=== dirsrv units ==='
             docker exec testhost systemctl status 'dirsrv@*' --no-pager || true
             docker exec testhost journalctl -u 'dirsrv@*' --no-pager -n 100 || true
+            echo
+            # Every failure of the whole journal, recovered ones included
+            docker exec testhost journalctl --no-pager -o cat |
+              bash tests/print_failures.sh \
+                'failures of the whole journal of the target' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
