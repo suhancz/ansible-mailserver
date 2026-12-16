@@ -10,9 +10,28 @@
     --fqdn={{ mailserver_hostname }}.{{ mailserver_domain }}
     --domain={{ mailserver_domain }}
   register: kolab_setup
-  failed_when: kolab_setup.rc != 0 and "existing" not in kolab_setup.stderr
+  failed_when: false
   changed_when: kolab_setup.rc == 0
   no_log: true
+
+# The command line holds the passwords, so no_log hides its result. A failure
+# is shown here with both passwords replaced, then raised.
+- name: Show why the setup of kolab failed
+  tags: users
+  when: kolab_setup.rc != 0 and "existing" not in kolab_setup.stderr
+  vars:
+    kolab_setup_secrets:
+      - "{{ mysql_root_password }}"
+      - "{{ ldap_admin_password }}"
+  ansible.builtin.fail:
+    msg: >-
+      setup-kolab exited with code {{ kolab_setup.rc }}.
+      stderr: {{ kolab_setup.stderr_lines[-20:] | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***') }}
+      stdout: {{ kolab_setup.stdout_lines[-20:] | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***') }}
 
 # Disable version info. The regexp matches the directive at the start of a
 # line, with or without the comment mark, not any line that has the word in it.
