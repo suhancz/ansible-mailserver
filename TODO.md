@@ -67,6 +67,9 @@ Priority 1, top of the owner and the blocker of the merge:
 State in progress, done 0, in progress 1, to do 5 (top priority, owner, 2026-12-01):
 [kolab-native: use Kolab-native features instead of custom code](todo/kolab-native.md)
 
+State in progress, done 0, in progress 1, to do 10 (high priority, owner, 2026-12-16; blocks the `container` job, written not run):
+[selinux: permissive for Kolab and the measures that SELinux no longer covers](todo/selinux.md)
+
 State in progress, done 10, in progress 18, to do 12 (CI is red on the head, so this is the most urgent):
 [ci: CI first, test containers, timeouts](todo/ci.md)
 
