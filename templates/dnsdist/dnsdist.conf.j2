@@ -46,10 +46,10 @@ vpn_names:add('vpn.{{ mailserver_domain }}.')
 -- names with the DNS-01 challenge, so it reads the TXT records at the names
 -- that start with the challenge label below the VPN zone, and the SOA, NS,
 -- DNSKEY and CAA records of the zone itself (CAA is checked for every name,
--- DNSKEY when the zone is signed). Addresses stay refused. RegexRule reads a
--- POSIX extended expression, matches without regard to case and sees the name
--- without its final dot; an inline flag like (?i) is a syntax error that stops
--- DNSDist from starting.
+-- DNSKEY when the zone is signed). Addresses stay refused. The regular
+-- expression below is a POSIX extended one, matches without regard to case and
+-- sees the name without its final dot; an inline flag like (?i) is a syntax
+-- error that stops DNSDist from starting.
 acme_apex_types = OrRule({QTypeRule(DNSQType.SOA), QTypeRule(DNSQType.NS), QTypeRule(DNSQType.DNSKEY), QTypeRule(DNSQType.CAA)})
 addAction(AndRule({NotRule(NetmaskGroupRule(internal_nets)), SuffixMatchNodeRule(vpn_names), RegexRule('^_acme-challenge[.]')}), PoolAction('auth'))
 addAction(AndRule({NotRule(NetmaskGroupRule(internal_nets)), QNameRule('vpn.{{ mailserver_domain }}.'), acme_apex_types}), PoolAction('auth'))
