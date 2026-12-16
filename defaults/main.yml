@@ -55,11 +55,17 @@ forgotten_mariadb_root_password: false
 # recursor_config_extra to change or add settings: it is merged over
 # recursor_config (dictionaries key by key, lists are replaced), so name only
 # what differs. recursor_zones are the zones that the recursor forwards to the
-# authoritative server on port 5300.
+# authoritative server on port 5300: the mail domain, the custom domains and
+# the zones vpn. and dyndns. of the mail domain. Those two are zones of their
+# own with a delegation in the parent zone (tasks/dns/dns_records.yml), so
+# without an entry of their own the recursor may follow that delegation instead
+# of asking the local server (todo/ci.md). Only internal clients reach the
+# recursor, DNSDist refuses the VPN names for every other source.
 recursor_conf_path: /etc/pdns-recursor/recursor.conf
 recursor_conf_owner: pdns-recursor
 recursor_zones: >-
-  {{ ([mailserver_domain] + (custom_domains | default([]))) | unique }}
+  {{ ([mailserver_domain] + (custom_domains | default([])) +
+  ['vpn.' ~ mailserver_domain, 'dyndns.' ~ mailserver_domain]) | unique }}
 recursor_config:
   recursor:
     include_dir: /etc/pdns-recursor/recursor.d

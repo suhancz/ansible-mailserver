@@ -320,9 +320,9 @@
 - name: Add the VPN DNS records
   ansible.builtin.import_tasks: wireguard/dns_records.yml
   when: public_dns | bool
-# The recursor forwards the whole mail domain, and so vpn.<domain>, to the
-# authoritative server (recursor_zones in defaults/main.yml), so no forward
-# zone is added for the VPN names here.
+# The recursor forwards vpn.<domain> to the authoritative server (it is one
+# of the recursor_zones in defaults/main.yml), so no forward zone is added for
+# the VPN names here.
 - name: Deploy WireGuard SystemD config path watcher
   tags: wireguard
   ansible.builtin.copy:

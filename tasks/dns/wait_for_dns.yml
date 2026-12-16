@@ -129,32 +129,48 @@
           {{ item.item.1.type }} {{ item.item.1.name }}
           {{ item.item.1.extra }}:
           {{ item.stdout_lines | default([]) |
-          select('search', 'status:|flags:|EDE') | list }}
+          select('search', 'status:|flags:|E[D]E') | list }}
           {{ item.stderr | default('') }}
       loop: "{{ dns_hops.results }}"
       loop_control:
         label: >-
           {{ item.item.0.server }}:{{ item.item.0.port }}
           {{ item.item.1.type }} {{ item.item.1.name }}
-    # The recursor answers SERVFAIL for a zone that the authoritative server
-    # answers (CI run 49672182849). Its trace logs every step of a resolution,
-    # so one question is asked again with the trace on, and the trace is off
-    # again before the journals are read.
-    - name: Trace one question in the recursor
+    # The recursor answers SERVFAIL for names below vpn. and dyndns. that the
+    # authoritative server answers (CI runs 49679562096 and 49688861276; the
+    # error is "No Reachable Authority" for the delegation of dyndns). Its
+    # trace logs every step of a resolution, so the two failing questions are
+    # asked again with the trace on, the trace is off again, and its lines are
+    # read from the journal here, because the journals below are cut at 150
+    # lines. The delegation records and the address of the name server show
+    # where the recursor would go.
+    - name: Trace the failing questions in the recursor
       ansible.builtin.shell:
         cmd: |
           set -o pipefail
           rec_control trace-regex '.*' || true
           dig +time=3 +tries=1 +noall +comments @127.0.0.1 -p 5301 \
-            SOA {{ mailserver_domain }} || true
+            NS _acme-challenge.dyndns.{{ mailserver_domain }} || true
+          dig +time=3 +tries=1 +noall +comments @127.0.0.1 -p 5301 \
+            NS _acme-challenge.vpn.{{ mailserver_domain }} || true
           sleep 1
           rec_control trace-regex || true
+          echo '; trace lines of the recursor follow'
+          journalctl --no-pager --since '-60 seconds' -u pdns-recursor |
+            tail -n 150 || true
+          echo '; delegations and the name server in the authoritative server'
+          dig +norecurse +noall +answer +authority @127.0.0.1 -p 5300 \
+            NS dyndns.{{ mailserver_domain }} || true
+          dig +norecurse +noall +answer +authority @127.0.0.1 -p 5300 \
+            NS vpn.{{ mailserver_domain }} || true
+          dig +norecurse +noall +answer +authority @127.0.0.1 -p 5300 \
+            A ns.{{ mailserver_domain }} || true
           rec_control dump-throttlemap - 2>&1 | tail -n 20 || true
         executable: /bin/bash
       register: dns_trace
       changed_when: false
       failed_when: false
-    - name: Show the status of the traced question
+    - name: Show the trace of the failing questions
       ansible.builtin.debug:
         msg: "{{ dns_trace.stdout_lines | default([]) }}"
     - name: Read the journals of the DNS services

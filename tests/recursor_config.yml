@@ -38,7 +38,8 @@
           - default_text.startswith('---\n')
           - >-
             default_parsed.recursor.forward_zones | map(attribute='zone') |
-            list == ['example.test', 'example.org']
+            list == ['example.test', 'example.org', 'vpn.example.test',
+            'dyndns.example.test']
           - >-
             default_parsed.recursor.forward_zones |
             map(attribute='forwarders') | map('first') | unique | list ==
@@ -77,7 +78,8 @@
           - extra_parsed.recursor.setuid == 'pdns-recursor'
           - >-
             extra_parsed.recursor.forward_zones | map(attribute='zone') |
-            list == ['example.test', 'example.org']
+            list == ['example.test', 'example.org', 'vpn.example.test',
+            'dyndns.example.test']
           - extra_parsed.incoming.listen == ['127.0.0.1:5399']
           - extra_parsed.outgoing.source_address == ['0.0.0.0', '::']
         fail_msg: "The merged configuration is wrong: {{ extra_text }}"

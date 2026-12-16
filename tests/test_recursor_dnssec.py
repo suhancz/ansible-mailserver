@@ -3,8 +3,8 @@
 The recursor validates by default and forwards the zones of this server to
 the local pdns. In the container job the test names under the TLD test could
 not be proven unsigned (no route to the root), so the recursor and DNSDist
-answered SERVFAIL with EDE 12 (NSEC Missing). The container test sets a
-negative trust anchor for test in tests/extra_vars.yml; the role does not set
+answered SERVFAIL with extended error 12 (NSEC Missing). The container test
+sets a negative trust anchor for test in tests/extra_vars.yml; the role does not set
 one, because it is not known whether a real server needs it (todo/release.md).
 Other options are tested later (todo/ci.md).
 
