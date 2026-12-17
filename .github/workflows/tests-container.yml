@@ -146,6 +146,10 @@ jobs:
             echo '=== journal of the container (last 100 lines) ==='
             docker exec testhost journalctl --no-pager -n 100 || true
           } >> result/full.log 2>&1
+          # The whole log of certificate-reload (the output of a failed task
+          # is cut in the journal), published as its own JSON file
+          docker exec testhost cat /var/log/certificate-reload.log \
+            > result/certificate-reload.raw 2>&1 || true
       - name: Mask and collect the log for the report
         if: ${{ always() }}
         shell: bash
@@ -172,10 +176,18 @@ jobs:
             echo '=== Full log (masked) ==='
             cat result/masked.log
           } > "result/test-${TEST_NAME}.log"
+          touch result/certificate-reload.raw
+          if ! bash tests/mask_log.sh < result/certificate-reload.raw \
+            > "result/test-${TEST_NAME}-certificate-reload.log"; then
+            echo 'masking failed, log withheld' \
+              > "result/test-${TEST_NAME}-certificate-reload.log"
+          fi
       - name: Upload the masked log
         if: ${{ always() }}
         uses: actions/upload-artifact@main
         with:
           name: test-container-result
-          path: result/test-container.log
+          path: |
+            result/test-container.log
+            result/test-container-certificate-reload.log
           if-no-files-found: error

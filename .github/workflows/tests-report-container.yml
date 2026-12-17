@@ -65,6 +65,14 @@ jobs:
             echo
             cat result/test-container.log
           } > publish-files/test-container.log
+          if [ -f result/test-container-certificate-reload.log ]; then
+            {
+              echo "tested commit: ${COMMIT_SHA}"
+              echo "run: ${RUN_URL}"
+              echo
+              cat result/test-container-certificate-reload.log
+            } > publish-files/test-container-certificate-reload.log
+          fi
           bash tests/ci_log_layout.sh publish-files
           bash tests/publish_ci_log.sh publish-files \
             "Container deployment log of ${COMMIT_SHA}"

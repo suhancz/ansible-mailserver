@@ -6,14 +6,16 @@
 # LEGO_CERT_KEY_PATH; without them the files of the first name of the main
 # certificate are used.
 # - The directory server keeps its certificate in its own NSS database. The
-#   instance is stopped, gets the key, the certificate and the CA of Let's
-#   Encrypt, and starts again. The database is copied first and put back if the
-#   import fails, because a server with TLS on and without a certificate does
-#   not start.
+#   instance is stopped, gets the key, the certificate and the CA certificates
+#   of the issuer file (each one on its own, the intermediate and the root, if
+#   the file has both), and starts again. The database is copied first and put
+#   back if the import fails, because a server with TLS on and without a
+#   certificate does not start.
 # - Apache, Postfix, Cyrus IMAP and Kolab read the files: a unit that supports
 #   it reloads, the others restart. A unit that does not exist or does not run
 #   is skipped.
-# The exit code is 1 if a step failed, so that the renewal reports it.
+# The exit code is 1 if a step failed, so that the renewal reports it. All
+# messages are also kept in /var/log/certificate-reload.log.
 # shellcheck disable=SC2154
 set -u
 # shellcheck source=/dev/null
@@ -26,6 +28,12 @@ issuer="${cert%.crt}.issuer.crt"
 instance="${directory_instance:-}"
 instance_dir="/etc/dirsrv/slapd-${instance}"
 failed=0
+
+# The output of a failed Ansible task is cut in the CI log, so everything on
+# stderr is also kept in a file that can be read in full
+log=/var/log/certificate-reload.log
+exec 2> >(tee -a "${log}" >&2)
+echo "--- certificate-reload: $(date -u '+%F %T') UTC, certificate ${cert}, instance '${instance}'" >&2
 
 backup_nss() {
 	local file
@@ -47,12 +55,49 @@ run_step() {
 	return "${status}"
 }
 
+describe_certificate() {
+	echo "--- certificate: $1" >&2
+	openssl x509 -noout -subject -issuer -dates -in "$1" >&2 || true
+}
+
+# The nicknames that an earlier run gave to the certificates of the issuer file
+issuer_nicknames() {
+	certutil -L -d "sql:${instance_dir}" 2>/dev/null |
+		awk '/^Lets-Encrypt-issuer/ {print $1}'
+}
+
+# The issuer file of lego has the intermediate and may have more certificates.
+# Every one is imported on its own, so that the chain of the server certificate
+# can be built from the database.
+import_issuers() {
+	local index=0 file nickname
+	awk -v dir="${chain}" '/-----BEGIN CERTIFICATE-----/ {n++} n {print > (dir "/issuer-" n ".pem")}' "${issuer}" || return 1
+	for file in "${chain}"/issuer-*.pem; do
+		if [ ! -e "${file}" ]; then
+			echo "No certificate in ${issuer}" >&2
+			return 1
+		fi
+		index=$((index + 1))
+		nickname=Lets-Encrypt-issuer
+		if [ "${index}" -gt 1 ]; then
+			nickname="Lets-Encrypt-issuer-${index}"
+		fi
+		describe_certificate "${file}"
+		run_step dsctl "${instance}" tls import-ca "${file}" "${nickname}" || return 1
+	done
+}
+
 import_directory_certificate() {
+	local nickname nicknames=(Lets-Encrypt-issuer)
+	mapfile -t -O 1 nicknames < <(issuer_nicknames | grep -vx 'Lets-Encrypt-issuer')
 	# dsctl asks for a confirmation on stdin before it removes a certificate;
 	# without an answer it stops with "EOF when reading a line" and removes nothing
 	printf 'Yes I am sure\n' | run_step dsctl "${instance}" tls remove-cert Server-Cert || true
-	printf 'Yes I am sure\n' | run_step dsctl "${instance}" tls remove-cert Lets-Encrypt-issuer || true
-	run_step dsctl "${instance}" tls import-ca "${issuer}" Lets-Encrypt-issuer &&
+	for nickname in "${nicknames[@]}"; do
+		printf 'Yes I am sure\n' | run_step dsctl "${instance}" tls remove-cert "${nickname}" || true
+	done
+	describe_certificate "${leaf}"
+	import_issuers &&
 		run_step dsctl "${instance}" tls import-server-key-cert "${leaf}" "${key}"
 }
 
@@ -82,16 +127,17 @@ diagnose_directory_server() {
 
 update_directory_server() {
 	backup="$(mktemp -d)"
+	chain="$(mktemp -d)"
 	leaf="$(mktemp)"
 	# The file of lego has the certificate and the chain; the server wants the
 	# certificate alone, and the CA is imported on its own
 	if ! openssl x509 -in "${cert}" -out "${leaf}"; then
 		echo "The certificate ${cert} cannot be read" >&2
-		rm -rf "${backup}" "${leaf}"
+		rm -rf "${backup}" "${chain}" "${leaf}"
 		return 1
 	fi
 	if ! backup_nss || ! systemctl stop "dirsrv@${instance}"; then
-		rm -rf "${backup}" "${leaf}"
+		rm -rf "${backup}" "${chain}" "${leaf}"
 		return 1
 	fi
 	local status=0
@@ -99,6 +145,8 @@ update_directory_server() {
 		echo "--- diagnostics: certificates and keys of the NSS database after the failed import" >&2
 		certutil -L -d "sql:${instance_dir}" >&2 || true
 		certutil -K -d "sql:${instance_dir}" -f "${instance_dir}/pwdfile.txt" >&2 || true
+		echo "--- diagnostics: verification of Server-Cert in the NSS database" >&2
+		certutil -V -n Server-Cert -u V -e -d "sql:${instance_dir}" >&2 || true
 		echo "The import failed, the old certificate database is put back" >&2
 		cp -a "${backup}/." "${instance_dir}/"
 		status=1
@@ -108,7 +156,7 @@ update_directory_server() {
 		journalctl -u "dirsrv@${instance}" -n 30 --no-pager >&2 || true
 		diagnose_directory_server
 	fi
-	rm -rf "${backup}" "${leaf}"
+	rm -rf "${backup}" "${chain}" "${leaf}"
 	return "${status}"
 }
 
@@ -116,7 +164,12 @@ reload_unit() {
 	local unit="$1"
 	if systemctl cat "${unit}.service" >/dev/null 2>&1 &&
 		systemctl is-active --quiet "${unit}"; then
-		systemctl try-reload-or-restart "${unit}" || failed=1
+		if ! systemctl try-reload-or-restart "${unit}"; then
+			failed=1
+			echo "--- ${unit} did not reload or restart" >&2
+			systemctl status "${unit}" --no-pager -l -n 15 >&2 || true
+			journalctl -u "${unit}" -n 20 --no-pager >&2 || true
+		fi
 	fi
 }
 
