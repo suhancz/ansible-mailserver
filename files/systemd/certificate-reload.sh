@@ -46,6 +46,28 @@ import_directory_certificate() {
 		dsctl "${instance}" tls import-server-key-cert "${leaf}" "${key}"
 }
 
+# What a failed start of the directory server leaves to look at: the error
+# log, the certificates and the keys of the NSS database (names and flags, no
+# secrets; the password file is only passed to certutil), the server
+# certificate and the last crash. Every command may fail; nothing here changes
+# the result.
+diagnose_directory_server() {
+	{
+		echo "--- diagnostics: error log of the directory server (last 30 lines)"
+		tail -n 30 "/var/log/dirsrv/slapd-${instance}/errors" 2>&1
+		echo "--- diagnostics: certificates of the NSS database"
+		certutil -L -d "sql:${instance_dir}" 2>&1
+		echo "--- diagnostics: keys of the NSS database"
+		certutil -K -d "sql:${instance_dir}" -f "${instance_dir}/pwdfile.txt" 2>&1
+		echo "--- diagnostics: files of the instance"
+		ls -l "${instance_dir}" 2>&1
+		echo "--- diagnostics: server certificate"
+		dsctl "${instance}" tls show-server-cert 2>&1 | head -n 25
+		echo "--- diagnostics: last crash"
+		coredumpctl --no-pager list 2>&1 | tail -n 3
+	} >&2 || true
+}
+
 update_directory_server() {
 	backup="$(mktemp -d)"
 	leaf="$(mktemp)"
@@ -69,6 +91,7 @@ update_directory_server() {
 	if ! systemctl start "dirsrv@${instance}"; then
 		status=1
 		journalctl -u "dirsrv@${instance}" -n 30 --no-pager >&2 || true
+		diagnose_directory_server
 	fi
 	rm -rf "${backup}" "${leaf}"
 	return "${status}"
