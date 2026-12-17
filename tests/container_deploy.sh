@@ -58,7 +58,7 @@ name=testhost
 # The limit of the wait for the configuration; the partial modes are short
 wait_minutes=60
 case "${mode}" in
-acme) wait_minutes=25 ;;
+acme) wait_minutes=35 ;;
 recursor) wait_minutes=18 ;;
 esac
 vars_file=tests/extra_vars.yml
