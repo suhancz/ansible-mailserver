@@ -6,13 +6,14 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 80, in progress 44, to do 149 (273 in total)
+- Items: done 80, in progress 44, to do 157 (281 in total)
+- 2026-12-18: a new category file `todo/upgrade-test.md` was added with eight items, all to do (to do 149 to 157, total 273 to 281; the file count below is 19, not started 5). It is the plan for a fresh install test and a 2.x to 3.x upgrade test in CI, the record of what was read about the 2.x URLs, and the plan to Dockerize `main` through a 2.x patch release. Nothing was run.
 - 2026-12-16 (later): three items were added and counted: in `todo/ci.md` the negative trust anchor of the container test (in progress, 43 to 44) and picking the best DNSSEC option from tests (to do, 147 to 148), and in `todo/release.md` confirming after the release whether a real server needs a negative trust anchor (to do, 148 to 149); the ci line is 10, 18, 12 and the release line 4, 0, 11.
 - 2026-12-16: one item was added and counted in `todo/release.md` (check the start order and the fail2ban jails of every service before the release is declared ready): to do 146 to 147, and the release line below is 4, 0, 10. The reality check item (in progress, in `Current state`) got a second pass and its next steps changed; no other mark changed, and no log of a run on the new commit was read yet.
 - 2026-12-15 (afternoon): one item was added and counted in `todo/migration.md` (migrate the email aliases of 2.x): to do 145 to 146. No other mark changed.
 - 2026-12-15: the reality check item (in `Current state`, in progress) was added and counted: in progress 42 to 43. No other mark changed; the category files were not recounted.
 - 2026-12-15: ten items were added and counted: five in `todo/backups.md` (to do 8 to 13) and five in `todo/migration.md` (to do 13 to 18); the totals above include them. No other mark changed.
-- Categories: done 1, in progress 13, not started 4 (18 files in `todo/` with marks, listed by priority below)
+- Categories: done 1, in progress 13, not started 5 (19 files in `todo/` with marks, listed by priority below)
 - 2026-12-14: every mark of the 18 category files was counted again from the files, and the categories are ordered by importance and urgency. No mark changed: nothing was proven by CI or on a server since the last count. The totals grew from 189 because six category files had no line in this index (lint-full-codebase, network-admin, dns-security, fail2ban, task-review-handoff, kolab-gpg), and because `todo/role.md` (3 more items in progress), `todo/ci.md`, `todo/tests.md`, `todo/tls.md` and `todo/migration.md` had grown since their last count.
 - 2026-12-08: the ci line was recounted from `todo/ci.md` (15 done, 12 in progress, 14 to do); the role line was recounted from `todo/role.md` (1 done, 5 in progress, 3 to do, with the VPN item; it said 3 in progress before, the file had 4); the other category lines and the totals above were not recounted.
 - 2026-12-09: nothing was recounted for the commits of 2026-12-09 (see Current state); the new open points are findings or open decisions below, not counted items, and `todo/ci.md` and the other category files do not list these commits and jobs yet.
@@ -112,6 +113,8 @@ State in progress, done 4, in progress 0, to do 13:
 State not started, done 0, in progress 0, to do 18:
 [migration: in-place 2.x to 3.x upgrade, Horde to Kolab, redirects](todo/migration.md)
 
+[upgrade-test: fresh install and 2.x to 3.x tests in CI, Dockerizing main (temporary)](todo/upgrade-test.md)
+
 State not started, done 0, in progress 0, to do 7:
 [network-admin: DynDNS names, PowerAdmin, WireGuard GUI and LDAP source](todo/network-admin.md)
 
@@ -145,6 +148,7 @@ State done, done 9, in progress 0, to do 0:
 - 2026-11-30: the redirect configs of the old PostfixAdmin address keep the old filenames, `templates/httpd/postfixadmin.conf.j2` and `postfixadmin-le-ssl.conf.j2` ([role](todo/role.md))
 - 2026-11-30: backups come first, in this order: confirm backup and restore on the current `main` for everything through Ansible, with test cases in the preferred OS containers, released from `main` as 2.7.0; merge the relevant parts into `feature/kolab` and check them here; then Horde and Dovecot backups must be compatible with the Kolab and Cyrus restore or be convertible, also checked here ([backups](todo/backups.md))
 - 2026-12-15: usable backups come first; the migration is a one-time use of them. Backup-only, restore-only and upgrade-only runs are selected by tags, per operation and per component, and unrelated tag runs neither back up, stop nor restore anything ([backups](todo/backups.md))
+- 2026-12-18: CI tests both a fresh Kolab install and an upgrade (a machine built with the role of `main`, then the role of `feature/kolab` applied to it); the upgrade test and its tools are deleted before the merge; any change to `main` that this needs (for example for Docker) is made as a release of `main`; packages are installed from the requirements files, not from lists copied into the Ansible tasks and the Dockerfile ([upgrade-test](todo/upgrade-test.md))
 - 2026-12-15: upgrade a 2.x machine (2.7.2) to 3.x in place on the same host and migrate everything (mail, calendars, tasks, contacts, notes); the cleanup of the legacy Maildirs follows only after a verification of the IMAP content and the functionality, and the final archive is kept 30 days by default, configurable ([migration](todo/migration.md))
 - 2026-11-30: redirects and links to old services exist only on a server where the old service existed before, not on new deployments; this holds for every migration in the repository, with a detection fact and a test on a clean host and an old host ([migration](todo/migration.md), first case in [role](todo/role.md))
 - 2026-11-30: `tasks/mariadb/fill_mariadb_data.yml` stays in the role even without a caller after the PostfixAdmin removal, because it may be useful for the backup restore ([backups](todo/backups.md), [role](todo/role.md))
