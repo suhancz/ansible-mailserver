@@ -247,8 +247,12 @@ start_container() {
 	# A crashed service leaves a core file in the container for the backtrace of
 	# diagnose_acme. The pattern is a setting of the kernel, shared with the
 	# runner, which is thrown away after the job; a failure here changes nothing.
+	# The limit of the core size of the directory server is set here and not in
+	# the role: a core file holds the memory of the server, keys included.
 	docker exec "${name}" bash -c \
 		'echo "/var/tmp/core.%e.%p" > /proc/sys/kernel/core_pattern' || true
+	docker exec "${name}" bash -c \
+		'mkdir -p /etc/systemd/system/dirsrv@.service.d && printf "[Service]\nLimitCORE=infinity\n" > /etc/systemd/system/dirsrv@.service.d/zz-test-core.conf && systemctl daemon-reload' || true
 	# The users are LDAP entries that the tags of the acme mode never make (the
 	# role makes no local accounts), but the check of the home directories in
 	# tasks/httpd/main.yml needs them. Local accounts stand in; that check runs
