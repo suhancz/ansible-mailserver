@@ -25,7 +25,7 @@ for entry in "${renewal_certificates[@]}"; do
 	/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
 		--dns.resolvers "${renewal_resolver}" --email "${renewal_email}" \
 		--dns pdns "${domains[@]}" --server "${renewal_server}" \
-		--path /etc/letsencrypt --pem renew --days 90 \
+		--path /etc/letsencrypt --key-type rsa2048 --pem renew --days 90 \
 		"${hook_args[@]}" || failed=1
 done
 exit "${failed}"

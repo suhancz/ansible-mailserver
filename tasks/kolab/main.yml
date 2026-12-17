@@ -657,6 +657,31 @@
   notify:
     - Restart kolab
 
+# The vhost of Kolab includes this file. It is also deployed by httpd/main.yml,
+# which runs later; certificate-reload reloads Apache while this file is the
+# last of the Kolab part, and a missing include makes the reload fail.
+- name: Make sure that the directory of the Let's Encrypt files exists
+  tags:
+    - kolab
+    - ssl
+  ansible.builtin.file:
+    path: /etc/letsencrypt
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+
+- name: Deploy the SSL options that the Kolab vhost includes
+  tags:
+    - kolab
+    - ssl
+  ansible.builtin.copy:
+    src: httpd/options-ssl-apache.conf
+    dest: /etc/letsencrypt/options-ssl-apache.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+
 - name: Render Kolab web config templates
   tags:
     - kolab

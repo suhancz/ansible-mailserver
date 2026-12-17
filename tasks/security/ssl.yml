@@ -133,8 +133,8 @@
       '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
       'ssl@' ~ mailserver_domain, '--dns', 'pdns']
       + (['-d'] | product(lego_names) | map('list') | flatten)
-      + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
-      'run'] }}
+      + ['--server', acme_directory, '--path', '/etc/letsencrypt',
+      '--key-type', 'rsa2048', '--pem', 'run'] }}
   environment: "{{ lego_environment }}"
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
@@ -194,8 +194,8 @@
       '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
       'ssl@' ~ mailserver_domain, '--dns', 'pdns']
       + (['-d'] | product(item.item.names) | map('list') | flatten)
-      + ['--server', acme_directory, '--path', '/etc/letsencrypt', '--pem',
-      'run'] }}
+      + ['--server', acme_directory, '--path', '/etc/letsencrypt',
+      '--key-type', 'rsa2048', '--pem', 'run'] }}
   environment: "{{ lego_environment }}"
   loop: "{{ certificates_to_issue }}"
   loop_control:

@@ -37,7 +37,7 @@ for entry in "${issue_certificates[@]}"; do
 	if /usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
 		--dns.resolvers "${renewal_resolver}" --email "${renewal_email}" \
 		--dns pdns "${domains[@]}" --server "${renewal_server}" \
-		--path /etc/letsencrypt --pem run; then
+		--path /etc/letsencrypt --key-type rsa2048 --pem run; then
 		recent=$((recent + 1))
 		/usr/local/sbin/certificate-deliver "${names[0]}" || failed=1
 	else
