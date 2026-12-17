@@ -657,6 +657,13 @@
   notify:
     - Restart kolab
 
+# The vhost of Kolab redirects the addresses of the old Horde only where Horde
+# existed before (see todo/migration.md)
+- name: Look for an earlier Horde installation
+  tags:
+    - kolab
+  ansible.builtin.import_tasks: kolab/detect_legacy_horde.yml
+
 # The vhost of Kolab includes this file. It is also deployed by httpd/main.yml,
 # which runs later; certificate-reload reloads Apache while this file is the
 # last of the Kolab part, and a missing include makes the reload fail.

@@ -48,6 +48,23 @@ ProxyTimeout 5400
 # the service at the well-known names (RFC 6764)
 RedirectMatch 301 ^/\.well-known/(caldav|carddav)$ /iRony/
 
+# Clients that look for the DAV roots on the host root (Apple's among them).
+# 307 keeps the method and the body of the request.
+RedirectMatch 307 ^/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
+
+# Short names for the web interfaces. /roundcubemail/, /kolab-webadmin/,
+# /chwala/ and /iRony/ come from the Apache configs of the Kolab packages and
+# are not set here.
+RedirectMatch 302 ^/webmail/?$ /
+RedirectMatch 302 ^/admin/?$ /kolab-webadmin/
+{% if horde_legacy | default(false) | bool %}
+
+# Addresses of the old Horde, only on a server that had Horde before: its DAV
+# endpoint and its pages go to iRony and to the webmail
+RedirectMatch 307 ^(?:/horde)?/rpc(?:\.php)?/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
+RedirectMatch 302 ^/horde(?:/.*)?$ /
+{% endif %}
+
 # Free/busy of the users (kolab-freebusy), as /freebusy/<address>.ifb
 Alias /freebusy /usr/share/kolab-freebusy/public_html/index.php
 <Directory "/usr/share/kolab-freebusy/public_html">
