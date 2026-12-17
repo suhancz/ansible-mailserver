@@ -1,0 +1,63 @@
+{
+ "source": "systemd-hardening/systemd-hardening.log",
+ "meta": {
+  "result of the test": "failure",
+  "tested commit": "cc21513fb83fcf44b59e3832f4cbdb39e4bb2fa7",
+  "branch": "feature/kolab",
+  "event": "push",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/49961280479"
+ },
+ "summary": {
+  "failed": false,
+  "failed_tasks": [],
+  "failures": [],
+  "events": {
+   "systemd_state": 1
+  },
+  "lines": 33,
+  "dropped_sections": [
+   "Excerpt: results and failures"
+  ],
+  "rescued_failures": 0
+ },
+ "events": [
+  {
+   "line": 22,
+   "section": "Full log (masked)",
+   "kind": "systemd_state",
+   "state": "running",
+   "text": "systemd state: running"
+  }
+ ],
+ "sections": [
+  {
+   "title": "Full log (masked)",
+   "lines": [
+    "Unable to find image 'quay.io/almalinuxorg/8-init:latest' locally",
+    "latest: Pulling from almalinuxorg/8-init",
+    "5e0bd5095ea2: Pulling fs layer",
+    "5e0bd5095ea2: Download complete",
+    "5e0bd5095ea2: Pull complete",
+    "Digest: sha256:15b41e7b938c647abf35cf2b6557e2a56206a6c1585658876271bfe28b18373e",
+    "Status: Downloaded newer image for quay.io/almalinuxorg/8-init:latest",
+    "d8e314c38e8fda4fa78839a25b297992516621c0512dfba88cc32aac0584a835",
+    "systemd state: running"
+   ]
+  },
+  {
+   "title": "Test: systemd sandboxing",
+   "lines": [
+    "plain: NoNewPrivs=0, /proc/sys ",
+    "FAIL: plain: /proc/sys is , not rw",
+    "-- Logs begin at Thu 2026-12-17 02:40:53 UTC, end at Thu 2026-12-17 02:41:16 UTC. --",
+    "Dec 17 02:41:16 d8e314c38e8f systemd[1]: Starting The Apache HTTP Server...",
+    "Dec 17 02:41:16 d8e314c38e8f systemd[1]: Starting Vsftpd ftp daemon...",
+    "Dec 17 02:41:16 d8e314c38e8f systemd[1]: Started Fake directory server fake.",
+    "Dec 17 02:41:16 d8e314c38e8f systemd[1]: Started Vsftpd ftp daemon.",
+    "Dec 17 02:41:16 d8e314c38e8f httpd[157]: AH00558: httpd: Could not reliably determine the server's fully qualified domain name, using 172.17.0.2. Set the 'ServerName' directive globally to suppress this message",
+    "Dec 17 02:41:16 d8e314c38e8f systemd[1]: Started The Apache HTTP Server.",
+    "Dec 17 02:41:16 d8e314c38e8f httpd[157]: Server configured, listening on: port 80"
+   ]
+  }
+ ]
+}
