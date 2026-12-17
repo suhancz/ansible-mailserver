@@ -259,6 +259,8 @@
     state: latest # noqa package-latest I do prefer fresh stuff ;)
 - name: Enable WireGuard kernel module
   tags: wireguard
+  # The kernel of a container is the one of its host: no module, no reboot
+  when: not (mailserver_container | bool)
   block:
     - name: Load the WireGuard kernel module
       community.general.modprobe:

@@ -1,8 +1,28 @@
 # Python packages of the machine that runs Ansible, for the Python 3.12 that
-# runs the modules. The Docker image and the CI jobs install them with pip
-# before Ansible runs (pip install -r files/python/requirements-controller.txt);
-# the build tools they need are in files/dnf/controller.txt. Add every package
-# with a comment on where it is used.
+# runs the modules (the role runs with ansible_python_interpreter
+# /usr/bin/python3.12 in the container). The Docker image and the CI jobs install
+# them with pip before Ansible runs (pip install -r
+# files/python/requirements-controller.txt); the build tools they need are in
+# files/dnf/controller.txt. Add every package with a comment on where it is
+# used.
 
 # Ansible itself (the playbook that runs the role, and the modules).
 ansible-core
+
+# Driver of the community.mysql modules (tasks/mariadb.yml, horde.yml,
+# postfixadmin.yml and others). The system Python has python3-mysqlclient, the
+# Python 3.12 of the modules does not.
+PyMySQL
+
+# Driver of the LDAP modules of community.general (tasks/ldap.yml). PyPI has no
+# Linux wheel, so pip builds it: gcc, python3.12-devel, openldap-devel and
+# cyrus-sasl-devel are in files/dnf/controller.txt.
+python-ldap
+
+# DNS lookups of the role (tasks/dns.yml, ssl.yml) and the filters that handle
+# network addresses.
+dnspython
+netaddr
+
+# Read by the modules and the tests that parse the task files.
+PyYAML

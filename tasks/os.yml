@@ -5,11 +5,14 @@
   register: getenforce
   tags: always
 - name: "Set hostname to {{ mailserver_hostname }}.{{ mailserver_domain }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  # The name of a container is set by the container runtime
+  when: not (mailserver_container | bool)
   ansible.builtin.command: "hostnamectl set-hostname {{ mailserver_hostname }}.{{ mailserver_domain }}"
   register: set_hostname
   changed_when: set_hostname.rc == 0
 - name: Enable IPv6
-  when: ansible_default_ipv6.address is not defined
+  # No reboot in a container: it has the IPv6 that its network gives it
+  when: ansible_default_ipv6.address is not defined and not (mailserver_container | bool)
   block:
     - name: Enable IPv6 via sysctl
       ansible.posix.sysctl:
@@ -86,6 +89,8 @@
     - ldap
     - postfixadmin
 - name: Enable ip_conntrack
+  # The kernel modules belong to the host of a container
+  when: not (mailserver_container | bool)
   community.general.modprobe:
     name: ip_conntrack
     state: present

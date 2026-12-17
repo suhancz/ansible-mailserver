@@ -30,6 +30,7 @@
   loop: "{{ users }}"
   no_log: true
 - name: Load kernel modules
+  when: not (mailserver_container | bool)
   community.general.modprobe:
     name: "{{ item }}"
   loop:
