@@ -1,0 +1,27 @@
+---
+# Variables of the 2.x role (main) for the upgrade test. TEMPORARY: deleted
+# before the merge of PR #65 (todo/upgrade-test.md). The names are those of the
+# README of main; the passwords are placeholders of the test.
+mailserver_hostname: testhost
+mailserver_domain: example.test
+mailserver_admin_user: alice
+users:
+  - name: alice
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
+    password: DummyPass-alice-1 # gitleaks:allow
+    aliases:
+      - shop@example.test
+  - name: agnes
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
+    password: DummyPass-agnes-1 # gitleaks:allow
+custom_domains:
+  - alt-one.test
+undeliverable_exceptions:
+  - example.test
+  - alt-one.test
+production: false
+public_dns: "yes"
+# The 2.x role sets the directory of Let's Encrypt with set_fact; an extra var
+# wins over it. Pebble is the ACME server of the test; lego trusts its CA
+# through LEGO_CA_CERTIFICATES in the environment of ansible-playbook.
+acme_directory: https://pebble:14000/dir

@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 80, in progress 44, to do 157 (281 in total)
+- Items: done 80, in progress 45, to do 156 (281 in total)
 - 2026-12-18: a new category file `todo/upgrade-test.md` was added with eight items, all to do (to do 149 to 157, total 273 to 281; the file count below is 19, not started 5). It is the plan for a fresh install test and a 2.x to 3.x upgrade test in CI, the record of what was read about the 2.x URLs, and the plan to Dockerize `main` through a 2.x patch release. Nothing was run.
 - 2026-12-16 (later): three items were added and counted: in `todo/ci.md` the negative trust anchor of the container test (in progress, 43 to 44) and picking the best DNSSEC option from tests (to do, 147 to 148), and in `todo/release.md` confirming after the release whether a real server needs a negative trust anchor (to do, 148 to 149); the ci line is 10, 18, 12 and the release line 4, 0, 11.
 - 2026-12-16: one item was added and counted in `todo/release.md` (check the start order and the fail2ban jails of every service before the release is declared ready): to do 146 to 147, and the release line below is 4, 0, 10. The reality check item (in progress, in `Current state`) got a second pass and its next steps changed; no other mark changed, and no log of a run on the new commit was read yet.
