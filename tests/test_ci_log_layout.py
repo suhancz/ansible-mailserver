@@ -24,6 +24,7 @@ MOVES = {
     "test-pdns-recursor.log": "pdns-recursor/pdns-recursor.log",
     "test-postfix-config.log": "postfix-config/postfix-config.log",
     "test-manticore-dropin.log": "manticore-dropin/manticore-dropin.log",
+    "test-systemd-hardening.log": "systemd-hardening/systemd-hardening.log",
     "test-vpn-routing.log": "vpn/routing.log",
     "probe-summary.log": "probes/summary.log",
     "probe-kolab_fresh_install.log": "probes/kolab_fresh_install.log",

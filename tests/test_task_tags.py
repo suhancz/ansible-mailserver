@@ -53,6 +53,7 @@ EXPECTED_MAIN_TAGS = {
         "wireguard",
         "webdav",
     },
+    "systemd/hardening.yml": {"httpd", "ftp", "ldap", "security"},
     "mail/spamassassin.yml": {"spamassassin", "mail"},
     "security/antivirus.yml": {"antivirus", "security"},
     "misc/redis.yml": {"redis"},

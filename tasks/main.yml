@@ -97,6 +97,15 @@
     - poweradmin
     - wireguard
     - webdav
+# SELinux is permissive for Kolab: the sandboxing of systemd for Apache, vsftpd
+# and the directory server (todo/selinux.md)
+- name: Sandbox the services that SELinux no longer confines
+  ansible.builtin.import_tasks: systemd/hardening.yml
+  tags:
+    - httpd
+    - ftp
+    - ldap
+    - security
 - name: Set up SPAMAssassin
   ansible.builtin.import_tasks: mail/spamassassin.yml
   tags:
