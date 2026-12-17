@@ -1,7 +1,7 @@
 ---
 - name: Determine ACME directory
   ansible.builtin.set_fact:
-    acme_directory: "https://acme-{{ 'staging-' if production is not defined or not production else '' }}v02.api.letsencrypt.org/directory"
+    acme_directory: "{{ acme_directory | default('https://acme-' ~ ('staging-' if production is not defined or not production else '') ~ 'v02.api.letsencrypt.org/directory') }}"
 - name: Create Certbot config directories
   ansible.builtin.file:
     state: directory
@@ -116,6 +116,9 @@
     EXEC_PROPAGATION_TIMEOUT: 4242
     PDNS_API_URL: http://127.0.0.1:8081/
     PDNS_API_KEY: "{{ powerdns_api_key }}"
+    # The CA of a test ACME server such as Pebble; empty for Let's Encrypt
+    LEGO_CA_CERTIFICATES: "{{ lego_ca_certificates | default('') }}"
+    LEGO_CA_SERVER_NAME: "{{ lego_ca_server_name | default('') }}"
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
 - name: Create symlink to the full certificate chain
