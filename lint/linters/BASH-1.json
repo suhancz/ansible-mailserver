@@ -2,9 +2,9 @@
   "name": "BASH-1",
   "group": "BASH",
   "tool": "shellcheck",
-  "command": "shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/files/systemd/certificate-issue.sh /github/workspace/files/systemd/certificate-renewal.sh",
-  "exit": "0",
-  "passed": true,
-  "stdout": "",
+  "command": "shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/tests/probes/php_matrix.sh",
+  "exit": "1",
+  "passed": false,
+  "stdout": "\nIn /github/workspace/tests/probes/php_matrix.sh line 142:\n\t\trpms=\"$(ls \"${top}\"/RPMS/*/*.rpm | grep -v -e debuginfo -e debugsource)\"\n                        ^-- SC2010 (warning): Don't use ls | grep. Use a glob or a for loop with a condition to allow non-alphanumeric filenames.\n\n\nIn /github/workspace/tests/probes/php_matrix.sh line 154:\n\tphp -r '\n               ^-- SC2016 (info): Expressions don't expand in single quotes, use double quotes for that.\n\nFor more information:\n  https://www.shellcheck.net/wiki/SC2010 -- Don't use ls | grep. Use a glob o...\n  https://www.shellcheck.net/wiki/SC2016 -- Expressions don't expand in singl...\n",
   "stderr": ""
 }
