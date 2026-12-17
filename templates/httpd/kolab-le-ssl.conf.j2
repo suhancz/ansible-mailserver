@@ -2,7 +2,7 @@
 SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
   ServerName kolab.{{ mailserver_domain }}
-  ServerAlias {{ (['autodiscover.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'kolab.') | list) + (custom_domains | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain]) | join(' ') }}
+  ServerAlias {{ (['autodiscover.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'kolab.') | list) + (custom_domains | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain] + ((['horde.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'horde.') | list)) if horde_legacy | default(false) | bool else [])) | join(' ') }}
 
 DocumentRoot /usr/share/roundcubemail/public_html/
 
@@ -59,10 +59,18 @@ RedirectMatch 302 ^/webmail/?$ /
 RedirectMatch 302 ^/admin/?$ /kolab-webadmin/
 {% if horde_legacy | default(false) | bool %}
 
-# Addresses of the old Horde, only on a server that had Horde before: its DAV
-# endpoint and its pages go to iRony and to the webmail
-RedirectMatch 307 ^(?:/horde)?/rpc(?:\.php)?/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
-RedirectMatch 302 ^/horde(?:/.*)?$ /
+# The old Horde was served at the root of horde.<domain> (DocumentRoot
+# /usr/share/horde, rpc.php and rpc/ for DAV and ActiveSync). The name is an
+# alias of this vhost on a server that had Horde before, and its addresses go
+# to iRony and to the Roundcube modules.
+<If "%{HTTP_HOST} =~ m#^horde\.#i">
+    RedirectMatch 307 ^/rpc(?:\.php)?/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
+    RedirectMatch 302 ^/kronolith(?:/.*)?$ /?_task=calendar
+    RedirectMatch 302 ^/nag(?:/.*)?$ /?_task=tasks
+    RedirectMatch 302 ^/mnemo(?:/.*)?$ /?_task=notes
+    RedirectMatch 302 ^/turba(?:/.*)?$ /?_task=addressbook
+    RedirectMatch 302 ^/(?:imp|ingo|horde)(?:/.*)?$ /
+</If>
 {% endif %}
 
 # Free/busy of the users (kolab-freebusy), as /freebusy/<address>.ifb
