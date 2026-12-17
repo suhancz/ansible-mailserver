@@ -214,8 +214,9 @@ web() (
 	web_request irony /iRony/
 	web_request activesync /Microsoft-Server-ActiveSync
 	web_request chwala /chwala/
-	web_request freebusy /freebusy/
+	web_request freebusy /freebusy/probe@${domain}.ifb
 	web_request caldav /.well-known/caldav
+	web_request carddav /.well-known/carddav
 	true
 )
 
@@ -241,7 +242,7 @@ result_row() {
 	local key value row=''
 	for key in resolve php rebuilt stage-ext_call stage-setup_kolab \
 		web-roundcube web-webadmin web-irony web-activesync web-chwala \
-		web-freebusy web-caldav; do
+		web-freebusy web-caldav web-carddav; do
 		value="$(cat "${notes}/${key}" 2>/dev/null || echo '-')"
 		row="${row} ${key}=${value}"
 	done
