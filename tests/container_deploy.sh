@@ -174,6 +174,12 @@ diagnose_acme() (
 					grep -E 'status:|TXT|timed out'
 			done
 		done
+		echo 'testhost: crashes (coredumpctl) and core files of the directory server'
+		docker exec "${name}" bash -c \
+			'coredumpctl --no-pager list 2>&1 | tail -n 3; ls -l /var/tmp/core.* 2>&1'
+		echo 'testhost: backtrace of the newest core file of ns-slapd (gdb)'
+		docker exec "${name}" bash -c \
+			'core=$(ls -t /var/tmp/core.ns-slapd.* 2>/dev/null | head -n 1); [ -n "${core}" ] || { echo "no core file of ns-slapd"; exit 0; }; dnf -y -q install gdb 2>&1 | tail -n 3; dnf -y -q debuginfo-install 389-ds-base nss 2>&1 | tail -n 3; gdb -batch -ex "thread apply all bt 25" /usr/sbin/ns-slapd "${core}" 2>&1 | tail -n 80' 2>&1
 		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
 			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
@@ -229,7 +235,7 @@ start_container() {
 		--network "${acme_net}" --ip "${host_ip}" \
 		${ip6_args[@]+"${ip6_args[@]}"} \
 		--add-host "pebble:${pebble_ip}" \
-		--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
+		--cgroupns=host --shm-size=2g --ulimit core=-1 --stop-signal=SIGRTMIN+3 \
 		--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 		-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 		-v "${PWD}/config:/config:ro" \
@@ -238,6 +244,11 @@ start_container() {
 		"${volume_args[@]}" "${image}"
 	docker cp "${ca_file}" "${name}:${pebble_ca}"
 	docker start "${name}"
+	# A crashed service leaves a core file in the container for the backtrace of
+	# diagnose_acme. The pattern is a setting of the kernel, shared with the
+	# runner, which is thrown away after the job; a failure here changes nothing.
+	docker exec "${name}" bash -c \
+		'echo "/var/tmp/core.%e.%p" > /proc/sys/kernel/core_pattern' || true
 	# The users are LDAP entries that the tags of the acme mode never make (the
 	# role makes no local accounts), but the check of the home directories in
 	# tasks/httpd/main.yml needs them. Local accounts stand in; that check runs

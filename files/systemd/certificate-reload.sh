@@ -65,6 +65,8 @@ diagnose_directory_server() {
 		dsctl "${instance}" tls show-server-cert 2>&1 | head -n 25
 		echo "--- diagnostics: last crash"
 		coredumpctl --no-pager list 2>&1 | tail -n 3
+		echo "--- diagnostics: details of the last crash (coredumpctl info)"
+		coredumpctl --no-pager info -1 2>&1 | head -n 40
 	} >&2 || true
 }
 
