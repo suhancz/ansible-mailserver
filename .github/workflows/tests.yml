@@ -37,8 +37,9 @@ jobs:
         # contains no secrets.
         env:
           TEST_SCRIPT: |
-            microdnf -y install python3.12 python3.12-pip
-            python3.12 -m pip install --upgrade pip ansible-core
+            microdnf -y install $(grep -v -e '^#' -e '^$' files/dnf/controller.txt)
+            python3.12 -m pip install --upgrade pip
+            python3.12 -m pip install -r files/python/requirements-controller.txt
             ansible-playbook -v -i case_backups, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
               tests/backup_templates.yml
@@ -130,9 +131,10 @@ jobs:
         env:
           TEST_SCRIPT: |
             export ANSIBLE_ROLES_PATH=/roles
-            dnf -y install python3.12 python3.12-pip tar bzip2 findutils
+            dnf -y install $(grep -v -e '^#' -e '^$' files/dnf/controller.txt)
             ${{ matrix.prepare }}
-            python3.12 -m pip install --upgrade pip ansible-core
+            python3.12 -m pip install --upgrade pip
+            python3.12 -m pip install -r files/python/requirements-controller.txt
             ansible-playbook -v -i case_container, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
               ${{ matrix.playbook }}

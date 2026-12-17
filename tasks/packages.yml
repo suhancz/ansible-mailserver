@@ -268,8 +268,9 @@
   rescue:
     - name: Install UEK packages
       ansible.builtin.dnf:
-        name:
-          - kmod-wireguard
+        name: >-
+          {{ lookup('ansible.builtin.file', 'dnf/wireguard-kernel.txt').splitlines() |
+          select('match', '[A-Za-z0-9]') | list }}
         enablerepo: ol8_baseos_latest
         state: latest # noqa package-latest I do prefer fresh stuff ;)
     - name: Reboot to pick up changes
