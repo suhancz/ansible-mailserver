@@ -33,7 +33,6 @@ RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \
     && rm -rf /tmp/install
 
 COPY . /opt/ansible/roles/ansible_mailserver
-COPY docker/playbook.yml /opt/ansible/playbook.yml
 COPY docker/mailserver-converge.sh /usr/local/sbin/mailserver-converge
 COPY docker/mailserver-converge.service /etc/systemd/system/mailserver-converge.service
 

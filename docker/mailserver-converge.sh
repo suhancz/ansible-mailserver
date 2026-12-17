@@ -95,12 +95,24 @@ fi
 
 # The modules run with the Python 3.12 of the image (files/dnf/controller.txt
 # and files/python/requirements-controller.txt)
+# The playbook is written here and not kept as a file of the repository: a
+# playbook next to the role makes ansible-lint look for the role in the folder
+# of the playbook
+playbook=/run/mailserver-playbook.yml
+cat >"${playbook}" <<'EOF'
+---
+- name: Install the mail server with the role
+  hosts: all
+  gather_facts: true
+  roles:
+    - ansible_mailserver
+EOF
 export ANSIBLE_ROLES_PATH=/opt/ansible/roles
 export ANSIBLE_FORCE_COLOR=0
 ansible-playbook -i localhost, -c local \
 	-e ansible_python_interpreter=/usr/bin/python3.12 \
 	-e mailserver_container=true \
-	"${args[@]}" /opt/ansible/playbook.yml
+	"${args[@]}" "${playbook}"
 
 echo "${current}" >"${marker}"
 hide_input
