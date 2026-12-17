@@ -59,10 +59,18 @@ RedirectMatch 302 ^/webmail/?$ /
 RedirectMatch 302 ^/admin/?$ /kolab-webadmin/
 {% if horde_legacy | default(false) | bool %}
 
-# The old Horde was served at the root of horde.<domain> (DocumentRoot
-# /usr/share/horde, rpc.php and rpc/ for DAV and ActiveSync). The name is an
-# alias of this vhost on a server that had Horde before, and its addresses go
-# to iRony and to the Roundcube modules.
+# The old Horde had two kinds of addresses. Its package config
+# (php-horde-horde.conf) aliased /horde to /usr/share/horde on every vhost, and
+# its own vhost horde.<domain> served it at the root (DocumentRoot
+# /usr/share/horde, rpc.php and rpc/ for DAV and ActiveSync). On a server that
+# had Horde before, both go to iRony and to the Roundcube modules; the name
+# horde.<domain> is an alias of this vhost.
+RedirectMatch 307 ^/horde/rpc(?:\.php)?/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
+RedirectMatch 302 ^/horde/kronolith(?:/.*)?$ /?_task=calendar
+RedirectMatch 302 ^/horde/nag(?:/.*)?$ /?_task=tasks
+RedirectMatch 302 ^/horde/mnemo(?:/.*)?$ /?_task=notes
+RedirectMatch 302 ^/horde/turba(?:/.*)?$ /?_task=addressbook
+RedirectMatch 302 ^/horde(?:/.*)?$ /
 <If "%{HTTP_HOST} =~ m#^horde\.#i">
     RedirectMatch 307 ^/rpc(?:\.php)?/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
     RedirectMatch 302 ^/kronolith(?:/.*)?$ /?_task=calendar
