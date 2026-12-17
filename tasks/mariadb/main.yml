@@ -12,6 +12,22 @@
   register: mariadb_socket_plugin
   tags:
     - kolab
+# The applications of the role (Kolab, Roundcube, PowerDNS) reach MariaDB on
+# this host, through the socket or 127.0.0.1. SELinux is permissive where Kolab
+# is installed (tasks/kolab/main.yml), so nothing confines mysqld to its ports
+# any more: it listens on the loopback address only, and the firewall opens no
+# port for it.
+- name: Make MariaDB listen on the loopback address only
+  community.general.ini_file:
+    path: /etc/my.cnf.d/mariadb-server.cnf
+    section: mariadb
+    option: bind-address
+    value: 127.0.0.1
+    mode: u=rw,go=r
+    backup: true
+  register: mariadb_bind_address
+  tags:
+    - kolab
 # MariaDB is started, and restarted only when its configuration changed (it was
 # restarted on every run before)
 - name: Make sure MariaDB is running
@@ -23,7 +39,7 @@
   tags:
     - kolab
 - name: Restart MariaDB after a change of its configuration
-  when: mariadb_socket_plugin.changed
+  when: mariadb_socket_plugin.changed or mariadb_bind_address.changed
   ansible.builtin.systemd_service:
     name: mariadb
     state: restarted
