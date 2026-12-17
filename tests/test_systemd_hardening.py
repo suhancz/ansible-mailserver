@@ -48,6 +48,7 @@ class SystemdHardeningTest(unittest.TestCase):
     """The drop-ins exist, say what they are named for and have handlers."""
 
     def test_files_have_their_directives(self):
+        """Each file has a [Service] section and its directives."""
         for name, lines in DIRECTIVES.items():
             content = (ROOT / "files/systemd" / name).read_text(encoding="utf-8")
             self.assertIn("[Service]", content)
@@ -55,6 +56,7 @@ class SystemdHardeningTest(unittest.TestCase):
                 self.assertIn(line, content.splitlines(), name)
 
     def test_every_item_names_an_existing_file_and_its_handler(self):
+        """Every item has a known file and the handler of its unit."""
         handlers = [h["name"] for h in load("handlers/main.yml")]
         for item in drop_ins():
             self.assertIn(item["file"], DIRECTIVES)
@@ -62,18 +64,22 @@ class SystemdHardeningTest(unittest.TestCase):
             self.assertIn(item["handler"], handlers)
 
     def test_kernel_settings_for_all_three_units(self):
+        """Apache, vsftpd and the directory server get the kernel settings."""
         units = {i["unit"] for i in drop_ins() if i["file"].endswith("kernel.conf")}
         self.assertEqual(set(HANDLERS), units)
 
     def test_apache_gets_no_new_privileges_never(self):
+        """Only vsftpd and the directory server get NoNewPrivileges."""
         units = {i["unit"] for i in drop_ins() if i["file"].endswith("privileges.conf")}
         self.assertEqual({"vsftpd", "dirsrv@"}, units)
 
     def test_directories_cover_every_unit(self):
+        """The first task makes the drop-in directory of every unit."""
         task = load("tasks/systemd/hardening.yml")[0]
         self.assertEqual(set(HANDLERS), set(task["loop"]))
 
     def test_main_imports_the_file(self):
+        """tasks/main.yml imports the task file."""
         imports = [
             task.get("ansible.builtin.import_tasks") for task in load("tasks/main.yml")
         ]
