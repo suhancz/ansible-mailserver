@@ -123,7 +123,7 @@ rebuild() (
 		;;
 	esac
 	dnf -y install --setopt=strict=0 rpm-build dnf-plugins-core php-devel \
-		gcc-c++ cmake make
+		gcc-c++ cmake make swig
 	dnf -q repolist --all | awk '{print $1}' | grep 'source$' |
 		while read -r repo; do
 			dnf config-manager --set-enabled "${repo}"
