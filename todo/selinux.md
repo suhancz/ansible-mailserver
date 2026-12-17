@@ -27,8 +27,8 @@ Next steps, in order:
 1. Read the two results above and the ACME result; fix `dirsrv@` first if it fails.
 2. Confirm the ClamAV unit name and decide what it may scan.
 3. Add the web login (SSSD), MariaDB PAM and FTP login checks to CI, then consider `ProtectSystem` and `ReadWritePaths`.
-4. Finish the items below: README text, issue #72, and the CI check that a second run changes nothing.
-5. No merge to `main` and no release until every TODO item is resolved (owner).
+4. Finish the items below: the readme text, issue #72, and the CI check that a second run changes nothing.
+5. No merge to `main` and no release until every todo item is resolved (owner).
 
 ## To do
 
