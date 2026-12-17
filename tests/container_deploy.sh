@@ -174,6 +174,18 @@ diagnose_acme() (
 					grep -E 'status:|TXT|timed out'
 			done
 		done
+		echo 'testhost: directory server, journal of the last 40 lines'
+		docker exec "${name}" bash -c \
+			'inst=$(ls -d /etc/dirsrv/slapd-* 2>/dev/null | head -n 1 | sed "s,.*/slapd-,,"); journalctl -u "dirsrv@${inst}" --no-pager -n 40 2>&1'
+		echo 'testhost: directory server, unit settings and core pattern'
+		docker exec "${name}" bash -c \
+			'inst=$(ls -d /etc/dirsrv/slapd-* 2>/dev/null | head -n 1 | sed "s,.*/slapd-,,"); systemctl show "dirsrv@${inst}" -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus -p NRestarts -p LimitCORE -p NoNewPrivileges -p ProtectKernelTunables 2>&1; systemctl cat "dirsrv@${inst}" 2>&1 | grep -v "^#" | grep -v "^$"; cat /proc/sys/kernel/core_pattern'
+		echo 'testhost: Kolab PHP packages and extensions'
+		docker exec "${name}" bash -c \
+			'rpm -q libkolabxml php-kolabformat libkolab php-kolab 2>&1; dnf versionlock list 2>&1 | grep -i kolab; php -v 2>&1 | head -n 1; php -m 2>&1 | grep -i kolab; ls /var/cache/mailserver-build 2>&1; ls /var/cache/mailserver-build/rpmbuild-*/RPMS/* 2>&1; dnf module list --enabled 2>&1 | grep -i -e php -e swig'
+		echo 'testhost: error logs of Apache, Roundcube, iRony and Syncroton (last 25 lines each)'
+		docker exec "${name}" bash -c \
+			'for f in $(find /var/log/httpd /var/log/roundcubemail /var/log/iRony /var/log/syncroton /var/log/kolab-webadmin -maxdepth 1 -type f -name "*error*" -size +0 2>/dev/null); do echo "== ${f}"; tail -n 25 "${f}"; done; true'
 		echo 'testhost: crashes (coredumpctl) and core files of the directory server'
 		docker exec "${name}" bash -c \
 			'coredumpctl --no-pager list 2>&1 | tail -n 3; ls -l /var/tmp/core.* 2>&1'

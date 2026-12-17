@@ -37,13 +37,23 @@ backup_nss() {
 	done
 }
 
+# Runs one command of the import and says how it ended, so that the log shows
+# which of the commands printed the error that follows it
+run_step() {
+	local status=0
+	echo "--- step: $*" >&2
+	"$@" || status=$?
+	echo "--- step: exit ${status}" >&2
+	return "${status}"
+}
+
 import_directory_certificate() {
 	# dsctl asks for a confirmation on stdin before it removes a certificate;
 	# without an answer it stops with "EOF when reading a line" and removes nothing
-	printf 'Yes I am sure\n' | dsctl "${instance}" tls remove-cert Server-Cert || true
-	printf 'Yes I am sure\n' | dsctl "${instance}" tls remove-cert Lets-Encrypt-issuer || true
-	dsctl "${instance}" tls import-ca "${issuer}" Lets-Encrypt-issuer &&
-		dsctl "${instance}" tls import-server-key-cert "${leaf}" "${key}"
+	printf 'Yes I am sure\n' | run_step dsctl "${instance}" tls remove-cert Server-Cert || true
+	printf 'Yes I am sure\n' | run_step dsctl "${instance}" tls remove-cert Lets-Encrypt-issuer || true
+	run_step dsctl "${instance}" tls import-ca "${issuer}" Lets-Encrypt-issuer &&
+		run_step dsctl "${instance}" tls import-server-key-cert "${leaf}" "${key}"
 }
 
 # What a failed start of the directory server leaves to look at: the error
@@ -86,6 +96,9 @@ update_directory_server() {
 	fi
 	local status=0
 	if ! import_directory_certificate; then
+		echo "--- diagnostics: certificates and keys of the NSS database after the failed import" >&2
+		certutil -L -d "sql:${instance_dir}" >&2 || true
+		certutil -K -d "sql:${instance_dir}" -f "${instance_dir}/pwdfile.txt" >&2 || true
 		echo "The import failed, the old certificate database is put back" >&2
 		cp -a "${backup}/." "${instance_dir}/"
 		status=1
