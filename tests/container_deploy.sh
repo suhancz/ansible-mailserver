@@ -238,6 +238,14 @@ start_container() {
 		"${volume_args[@]}" "${image}"
 	docker cp "${ca_file}" "${name}:${pebble_ca}"
 	docker start "${name}"
+	# The users are LDAP entries that the tags of the acme mode never make (the
+	# role makes no local accounts), but the check of the home directories in
+	# tasks/httpd/main.yml needs them. Local accounts stand in; that check runs
+	# after the DNS part, minutes after this.
+	if [ "${mode}" = acme ]; then
+		docker exec "${name}" useradd -m alice
+		docker exec "${name}" useradd -m agnes
+	fi
 }
 
 # The IPv6 addresses and routes of the test container, for the log. It only

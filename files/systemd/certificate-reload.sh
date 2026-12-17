@@ -38,8 +38,10 @@ backup_nss() {
 }
 
 import_directory_certificate() {
-	dsctl "${instance}" tls remove-cert Server-Cert || true
-	dsctl "${instance}" tls remove-cert Lets-Encrypt-issuer || true
+	# dsctl asks for a confirmation on stdin before it removes a certificate;
+	# without an answer it stops with "EOF when reading a line" and removes nothing
+	printf 'Yes I am sure\n' | dsctl "${instance}" tls remove-cert Server-Cert || true
+	printf 'Yes I am sure\n' | dsctl "${instance}" tls remove-cert Lets-Encrypt-issuer || true
 	dsctl "${instance}" tls import-ca "${issuer}" Lets-Encrypt-issuer &&
 		dsctl "${instance}" tls import-server-key-cert "${leaf}" "${key}"
 }
@@ -64,7 +66,10 @@ update_directory_server() {
 		cp -a "${backup}/." "${instance_dir}/"
 		status=1
 	fi
-	systemctl start "dirsrv@${instance}" || status=1
+	if ! systemctl start "dirsrv@${instance}"; then
+		status=1
+		journalctl -u "dirsrv@${instance}" -n 30 --no-pager >&2 || true
+	fi
 	rm -rf "${backup}" "${leaf}"
 	return "${status}"
 }
