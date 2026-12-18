@@ -109,6 +109,10 @@ cat >"${playbook}" <<'EOF'
 EOF
 export ANSIBLE_ROLES_PATH=/opt/ansible/roles
 export ANSIBLE_FORCE_COLOR=0
+# The time of every task and a list of the slowest ones at the end of the run
+# (callback profile_tasks of ansible.posix), for the log of the CI
+export ANSIBLE_CALLBACKS_ENABLED=ansible.posix.profile_tasks
+export PROFILE_TASKS_TASK_OUTPUT_LIMIT=50
 ansible-playbook -i localhost, -c local \
 	-e ansible_python_interpreter=/usr/bin/python3.12 \
 	-e mailserver_container=true \
