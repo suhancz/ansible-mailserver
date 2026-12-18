@@ -6,7 +6,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 3, in progress 7, to do 11 (21 in total)
+- Items: done 4, in progress 5, to do 12 (21 in total)
 - Categories: done 0, in progress 2, not started 0
 - 2026-12-18: first version of this index (handover).
 - 2026-12-18 (later): the first CI results of `90573062d` were read. The full
@@ -17,7 +17,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 Categories, by priority:
 
-done 3, in progress 4, to do 2 (in progress)
+done 4, in progress 2, to do 3 (in progress)
 - [CI and tests](todo/ci.md)
 
 done 0, in progress 3, to do 9 (in progress)
@@ -30,14 +30,13 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
 ## Current state
 
 - Branch `feature/release-2.8`, last code commit `c93604e6a` (full build workflow); the commit that carries this index follows it. `VERSION` is not changed; nothing is released.
-- `90573062d` (CI read on `ci-results`): lint failed (markdownlint MD013 in
-  `TODO.md` and `todo/release.md`); the full build failed at `Install
-  packages` (PowerDNS key 0xFD380FBB). Both fixes are in the commit after it,
-  not run.
-- `tests.yml` of this branch has no published result yet; its `systemd/` and
-  `unit/` logs on `ci-results` are from `feature/kolab`.
-- The role gets past `getenforce` now (`libselinux-utils`) and runs 30 tasks in
-  the container before the PowerDNS key failure.
+- Lint passes on `16257961e` and `576452c27`.
+- The full build gets further with each fix: PowerDNS key (fixed), `phpunit7`
+  in the PHP 7.4 list (fixed), then `Install EL7 packages` failed because the
+  EPEL 7 repository moved to the archive; the new baseurl is not run. Details
+  in [ci](todo/ci.md).
+- `tests.yml` of this branch: run 1319 is green in the GitHub app, its log is
+  not read.
 - Pushes go to `feature/*` only; `main` is not allowed.
 
 ## Open decisions
