@@ -63,6 +63,9 @@ jobs:
         env:
           VALIDATE_ALL_CODEBASE: false
           DEFAULT_BRANCH: main
+          # The package lists hold package names (php-horde-Horde-Pdf), not
+          # text; textlint asks for "PDF" and its exclude option is not applied
+          FILTER_REGEX_EXCLUDE: .*/files/dnf/.*
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANSIBLE_DIRECTORY: .
           # Save the log, the output of every linter and the summary in the
