@@ -9,7 +9,7 @@
 # checkov:skip=CKV_DOCKER_3: systemd runs as PID 1 and needs root; the services of the role drop their privileges themselves
 # The base image is the current AlmaLinux 8 init image on purpose (see the Checkov skips above)
 # hadolint ignore=DL3007
-FROM quay.io/almalinuxorg/8-init:latest
+FROM ghcr.io/almalinux/8-init:latest
 
 ENV container=docker
 
