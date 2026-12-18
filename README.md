@@ -79,6 +79,18 @@ once a week and incremental ones on the other days (see section 7 of the
 guide). A plain-language explanation of the whole flow, with the switches and
 the things to know, is in [docs/backups.md](docs/backups.md).
 
+Container
+---------
+
+The `Dockerfile` builds an image that runs the role when the container starts;
+see [docs/container.md](docs/container.md).
+
+Work status
+-----------
+
+Open work of the release is in [TODO.md](TODO.md). It is removed before the
+merge.
+
 Example Playbook
 ----------------
 
