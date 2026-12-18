@@ -30,13 +30,13 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
 - name: Set up Remi repository
   tags: horde
   ansible.builtin.dnf:
     name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
-    disable_gpg_check: yes
+    disable_gpg_check: true
 # - name: Enable RPM Fusion
 #   tags: horde
 #   ansible.builtin.dnf:
@@ -47,7 +47,9 @@
 # - name: Set up Cheese repository
 #   tags: horde
 #   ansible.builtin.dnf:
-#     name: "http://www.nosuchhost.net/~cheese/fedora/packages/epel-{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/cheese-release-8-1.el8.noarch.rpm"
+#     name: "http://www.nosuchhost.net/~cheese/fedora/packages/\
+#       epel-{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/\
+#       cheese-release-8-1.el8.noarch.rpm"
 #     disable_gpg_check: yes
 # The packages of the master repositories are signed with 0xFD380FBB, not with
 # the older 0xCBC8B383 that the repository files listed (the full build failed
@@ -122,8 +124,8 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
 - name: Set up MongoDB repository
   tags: mongodb
   ansible.builtin.blockinfile:
@@ -139,8 +141,8 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
 - name: Enable PowerTools
   ansible.builtin.command: dnf config-manager --set-enable powertools
   register: enable_powertools
@@ -157,7 +159,10 @@
   register: dnf_repolist
   changed_when: dnf_repolist.rc == 0
 - name: Enable the COPR repositories
-  when: "{{ ('copr:copr.fedorainfracloud.org:' ~ (item | split(' ') | first | replace('@', 'group_') | replace('/', ':'))) not in dnf_repolist.stdout }}" # noqa no-jinja-when this logic starts with a varable concatenation, no other way I found to do such
+  when: >-
+    ('copr:copr.fedorainfracloud.org:' ~
+    (item | split(' ') | first | replace('@', 'group_') | replace('/', ':')))
+    not in dnf_repolist.stdout
   ansible.builtin.command: "dnf copr enable -y {{ item }}"
   tags:
     - ldap
@@ -240,8 +245,8 @@
   tags: horde
   ansible.builtin.systemd_service:
     name: php74-php-fpm
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Enable WireGuard kernel module
   tags: wireguard
