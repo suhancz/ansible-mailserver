@@ -1,0 +1,10 @@
+[Unit]
+Description=AIDE database check
+After=network.target
+OnFailure=mailserver-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/aide --check
+Nice=19
+IOSchedulingClass=idle

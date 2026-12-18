@@ -1,0 +1,14 @@
+[Unit]
+Description=De-duplicate the IMAP mail of {{ current_user.name }}
+Wants=network-online.target
+After=network-online.target
+OnFailure=mailserver-notify-failure@%n.service
+
+[Service]
+Type=oneshot
+User={{ current_user.name }}
+# imapdedup reads IMAPDEDUP_PASSWORD when it has no -w; a password after -w
+# would show in ps. $$ gives the shell a literal $ (systemd uses it itself)
+ExecStart=/usr/bin/bash -c 'IMAPDEDUP_PASSWORD="$$(head -n 1 /etc/imapsync/{{ current_user.name }}/new.pass)" exec /usr/local/bin/imapdedup -s mail.{{ mailserver_domain }} -u {{ current_user.name }}@{{ mailserver_domain }} -c -r -m INBOX'
+Nice=19
+IOSchedulingClass=idle

@@ -95,7 +95,9 @@
     name: ip_conntrack
     state: present
   tags: wireguard
-- name: Comment the old cron mailto of root (the timers mail their output themselves)
+- name: Install the mail of the failure of a unit
+  ansible.builtin.import_tasks: failure_notification.yml
+- name: Comment the old cron mailto of root (the timers mail their failure themselves)
   ansible.builtin.include_tasks: cron_comment.yml
   vars:
     cron_comment_user: root

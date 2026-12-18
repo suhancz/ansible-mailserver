@@ -111,7 +111,7 @@
     - { key: "PDNS_API_URL", value: http://127.0.0.1:8081/ }
     - { key: "PDNS_API_KEY", value: "{{ powerdns_api_key }}" }
 - name: Generate LetsEncrypt certificates
-  ansible.builtin.command: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }} --path /etc/letsencrypt --pem run --must-staple"
+  ansible.builtin.command: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }} --path /etc/letsencrypt --pem run"
   environment:
     EXEC_PROPAGATION_TIMEOUT: 4242
     PDNS_API_URL: http://127.0.0.1:8081/
@@ -163,22 +163,62 @@
 #     owner: root
 #     group: root
 #     backup: yes
-- name: Auto-renew certificates with a systemd timer
-  ansible.builtin.include_tasks: timer.yml
+# The renewal ran from the crontab of root before. The three environment
+# variables and the job are commented out, or lego would run twice a month.
+- name: Comment the certificate renewal in the crontab
+  ansible.builtin.include_tasks: cron_comment.yml
   vars:
-    timer_name: certificate-auto-renewal
-    timer_description: Renew the certificates
-    timer_calendar: monthly
-    timer_env:
-      EXEC_PROPAGATION_TIMEOUT: 4242
-      PDNS_API_URL: http://127.0.0.1:8081/
-      PDNS_API_KEY: "{{ powerdns_api_key }}"
-    timer_cron_match:
+    cron_comment_user: root
+    cron_comment_match:
       - EXEC_PROPAGATION_TIMEOUT=
       - PDNS_API_URL=
       - PDNS_API_KEY=
       - /usr/bin/lego
       - /usr/local/bin/lego
+- name: Install the script of the certificate renewal
+  ansible.builtin.copy:
+    src: systemd/certificate-renewal.sh
+    dest: /usr/local/sbin/certificate-renewal
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+- name: Install the configuration of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.conf.j2
+    dest: /etc/letsencrypt/certificate-renewal.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+# The API key is in this file, so only root may read it
+- name: Install the environment file of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/lego.env.j2
+    dest: /etc/letsencrypt/lego.env
+    mode: u=rw,go=
+    owner: root
+    group: root
+  no_log: true
+- name: Install the service of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.service.j2
+    dest: /etc/systemd/system/certificate-renewal.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the timer of the certificate renewal
+  ansible.builtin.copy:
+    src: systemd/certificate-renewal.timer
+    dest: /etc/systemd/system/certificate-renewal.timer
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Enable the timer of the certificate renewal
+  ansible.builtin.systemd_service:
+    name: certificate-renewal.timer
+    daemon_reload: true
+    enabled: true
+    state: started
+# The renewal command of the old cron job, for the record:
     # job: certbot renew --quiet && systemctl reload postfix dovecot httpd
     # job: "/usr/local/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew --days 90 --must-staple --renew-hook=\"/usr/bin/systemctl reload httpd postfix dovecot\""
-    timer_command: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew --days 90 --must-staple --renew-hook=\"/usr/bin/systemctl reload httpd postfix dovecot\""
+    # job: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew --days 90 --must-staple --renew-hook=\"/usr/bin/systemctl reload httpd postfix dovecot\""
