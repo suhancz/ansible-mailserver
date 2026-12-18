@@ -240,6 +240,27 @@
   ansible.builtin.command: dnf module enable php:remi-7.4 -y
   register: enable_php74_module
   changed_when: enable_php74_module.rc == 0
+# TEMPORARY (remove before the release, see todo/ci.md): a dry run of the PHP
+# 7.4 list that names every package dnf cannot install, in one run.
+- name: Diagnose the PHP 7.4 package list
+  tags: horde
+  ansible.builtin.command: # noqa command-instead-of-module a dry run with --skip-broken
+    argv: >-
+      {{ ['dnf', 'install', '--assumeno', '--skip-broken',
+      '--enablerepo=remi'] +
+      lookup('ansible.builtin.file', 'dnf/php74.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+  register: php74_dry_run
+  changed_when: false
+  failed_when: false
+- name: Show the packages of the PHP 7.4 list that cannot be installed
+  tags: horde
+  ansible.builtin.debug:
+    msg: "PHP74 {{ item }}"
+  loop: >-
+    {{ (php74_dry_run.stdout_lines + php74_dry_run.stderr_lines) |
+    select('search', 'No match|Problem|nothing provides|requires|Skipping|conflicts|is skipped') |
+    reject('search', 'filtered out by modular filtering') | list }}
 - name: Install PHP 7.4 packages
   tags: horde
   ansible.builtin.dnf:

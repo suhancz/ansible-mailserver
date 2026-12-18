@@ -28,7 +28,10 @@ Results are read from the branch `ci-results` (masked JSON logs).
   needs `php-phpspec-prophecy`, which needs PHP 8.2 or newer, and the module
   `php:remi-7.4` filters that out. Nothing in the role uses `phpunit7`; it and
   `php-horde-Horde-Test` are removed from `files/dnf/php74.txt`, not run. Other
-  packages of the list may fail the same way.
+  packages of the list may fail the same way. A temporary dry run (tasks
+  `Diagnose the PHP 7.4 package list` and `Show the packages ... cannot be
+  installed` in `tasks/packages.yml`, lines with `PHP74` in the log) names every
+  package dnf cannot install in one run; remove both tasks before the release.
 - [ ] in progress: `tests.yml` on `feature/release-2.8`. No log of this branch
   is read; the `systemd/` and `unit/` logs on `ci-results` are from
   `feature/kolab` (b7e555534). Done when logs of this branch pass.
