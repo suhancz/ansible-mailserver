@@ -44,8 +44,16 @@ Results are read from the branch `ci-results` (masked JSON logs).
   archived). Nothing in the role uses its packages (`wiredtiger`,
   `wiredtiger-devel`, `getmail`; PostfixAdmin uses fetchmail, MongoDB comes
   from its own repository), so the task, the repository entry and
-  `files/dnf/el7.txt` are removed, not run. The dry-run tasks were removed
-  too. Done when the full build passes on `feature/release-2.8`.
+  `files/dnf/el7.txt` are removed (`8a5809890`).
+  That run (deploy log pasted by the owner, 17 minutes) passed 41 tasks, among
+  them `Install packages`, `Install PHP 7.4 packages` and `Install PEAR
+  packages`, and failed at `Download as-is executables`: the URL
+  `quentinsf/IMAPdedup/raw/master/imapdedup.py` answers 404 because the script
+  moved to `src/imapdedup/imapdedup.py`. The URL is fixed in
+  `tasks/packages.yml`, not run; `feature/kolab` has the same URL. The task
+  `Set up Remi repository` took about 10 of the 17 minutes in that run (the
+  earlier run took 30 seconds): a slow mirror or the remirepo host, to watch.
+  Done when the full build passes on `feature/release-2.8`.
 - [ ] in progress: `tests.yml` on `feature/release-2.8`: run 1319 on
   `16257961e` is green in the GitHub app (2m 53s); its log is not read. Done
   when the log of this branch is read and passes.
