@@ -6,7 +6,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 3, in progress 6, to do 11 (20 in total)
+- Items: done 3, in progress 7, to do 11 (21 in total)
 - Categories: done 0, in progress 2, not started 0
 - 2026-12-18: first version of this index (handover).
 - 2026-12-18 (later): the first CI results of `90573062d` were read. The full
@@ -17,7 +17,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 Categories, by priority:
 
-done 3, in progress 3, to do 2 (in progress)
+done 3, in progress 4, to do 2 (in progress)
 - [CI and tests](todo/ci.md)
 
 done 0, in progress 3, to do 9 (in progress)

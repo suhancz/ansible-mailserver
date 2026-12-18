@@ -23,6 +23,12 @@ Results are read from the branch `ci-results` (masked JSON logs).
   not installed"; the same finding as on `feature/kolab`). Fixed in
   `tasks/packages.yml` (the key of the six repository entries and an `rpm_key`
   task), not run. Done when the full build passes on `feature/release-2.8`.
+- [ ] in progress: full build, second run (`16257961e`, run 50194724253): `Install
+  packages` passed; the role stopped at `Install PHP 7.4 packages`: `phpunit7`
+  needs `php-phpspec-prophecy`, which needs PHP 8.2 or newer, and the module
+  `php:remi-7.4` filters that out. Nothing in the role uses `phpunit7`; it and
+  `php-horde-Horde-Test` are removed from `files/dnf/php74.txt`, not run. Other
+  packages of the list may fail the same way.
 - [ ] in progress: `tests.yml` on `feature/release-2.8`. No log of this branch
   is read; the `systemd/` and `unit/` logs on `ci-results` are from
   `feature/kolab` (b7e555534). Done when logs of this branch pass.
