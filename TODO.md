@@ -33,7 +33,7 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
 - Lint passes on `16257961e` and `576452c27`.
 - The full build gets further with each fix: PowerDNS key (fixed), `phpunit7`
   in the PHP 7.4 list (fixed), then `Install EL7 packages` failed because the
-  EPEL 7 repository moved to the archive; the new baseurl is not run. Details
+  EPEL 7 repository is archived; the task is removed (unused), not run. Details
   in [ci](todo/ci.md).
 - `tests.yml` of this branch: run 1319 is green in the GitHub app, its log is
   not read.

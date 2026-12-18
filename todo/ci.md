@@ -27,9 +27,11 @@ Results are read from the branch `ci-results` (masked JSON logs).
   `Install packages` and `Install PHP 7.4 packages` (a dry run of the whole
   list found nothing else) and failed at `Install EL7 packages`: the
   repository `epel-el7` at `dl.fedoraproject.org/pub/epel/7` is gone (EPEL 7 is
-  archived). The baseurl is now `archives.fedoraproject.org/pub/archive/epel/7/
-  x86_64/`, not run. The dry-run tasks were removed again. Done when the full
-  build passes on `feature/release-2.8`.
+  archived). Nothing in the role uses its packages (`wiredtiger`,
+  `wiredtiger-devel`, `getmail`; PostfixAdmin uses fetchmail, MongoDB comes
+  from its own repository), so the task, the repository entry and
+  `files/dnf/el7.txt` are removed, not run. The dry-run tasks were removed
+  too. Done when the full build passes on `feature/release-2.8`.
 - [ ] in progress: `tests.yml` on `feature/release-2.8`: run 1319 on
   `16257961e` is green in the GitHub app (2m 53s); its log is not read. Done
   when the log of this branch is read and passes.

@@ -49,22 +49,6 @@
 #   ansible.builtin.dnf:
 #     name: "http://www.nosuchhost.net/~cheese/fedora/packages/epel-{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/cheese-release-8-1.el8.noarch.rpm"
 #     disable_gpg_check: yes
-- name: Set up Extra Packages for Enterprise Linux 7 repository
-  ansible.builtin.blockinfile:
-    path: /etc/yum.repos.d/epel-el7.repo
-    marker: "# {mark} ANSIBLE MANAGED BLOCK Extra Packages for Enterprise Linux 7 repository"
-    block: |
-      [epel-el7]
-      name=Extra Packages for Enterprise Linux 7 - x86_64
-      baseurl=https://archives.fedoraproject.org/pub/archive/epel/7/x86_64/
-      enabled=0
-      gpgcheck=0
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    state: present
-    backup: yes
-    create: yes
 # The packages of the master repositories are signed with 0xFD380FBB, not with
 # the older 0xCBC8B383 that the repository files listed (the full build failed
 # with "Public key ... is not installed"). ansible.builtin.package does not
@@ -259,13 +243,6 @@
     daemon_reload: yes
     enabled: yes
     state: restarted
-- name: Install EL7 packages
-  ansible.builtin.dnf:
-    name: >-
-      {{ lookup('ansible.builtin.file', 'dnf/el7.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
-    enablerepo: epel-el7
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
 - name: Enable WireGuard kernel module
   tags: wireguard
   # The kernel of a container is the one of its host: no module, no reboot
