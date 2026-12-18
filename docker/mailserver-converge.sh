@@ -87,6 +87,11 @@ if [ -n "${tags}" ]; then
 	export ANSIBLE_RUN_TAGS="${tags}"
 fi
 
+# The time of every task and a list of the slowest ones at the end of the run
+# (callback profile_tasks of ansible.posix), for the log of the CI
+export ANSIBLE_CALLBACKS_ENABLED=ansible.posix.profile_tasks
+export PROFILE_TASKS_TASK_OUTPUT_LIMIT=50
+
 # The tooling and the packages are in the image (install.sh --tooling-only and
 # --packages-only at build time)
 bash /opt/ansible/roles/ansible_mailserver/install.sh \
