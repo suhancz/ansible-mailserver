@@ -112,11 +112,11 @@ spamassassin_rules:
   - { type: "score", key: "NO_DOMAIN_IN_TO", value: "3.0" }
 default_dns_records:
   - { type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { name: "{{ mailserver_hostname }}", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "{{ mailserver_hostname }}", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { name: "{{ mailserver_hostname }}", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { name: "ns", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "ns", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { name: "ns", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { type: "MX", content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
   - { type: "TXT", content: "v=spf1 mx ~all" }
   - { name: "mail", type: "MX", content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
@@ -125,19 +125,19 @@ default_dns_records:
   - { name: "mail", type: "A", content: "{{ ansible_default_ipv4.address }}" }
   - { name: "mail2", type: "A", content: "{{ ansible_default_ipv4.address }}" }
   - { name: "smtp", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "mail", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
-  - { name: "mail2", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
-  - { name: "smtp", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { name: "mail", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
+  - { name: "mail2", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
+  - { name: "smtp", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
   - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
   - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
   - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
-  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
-  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
-  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
+  - { type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
+  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
+  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
+  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
   - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
+  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
 httpd_pam_deny_users:
   - root
 wireguard:
