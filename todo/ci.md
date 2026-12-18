@@ -54,9 +54,9 @@ Results are read from the branch `ci-results` (masked JSON logs).
   packages`, and failed at `Download as-is executables`: the URL
   `quentinsf/IMAPdedup/raw/master/imapdedup.py` answers 404 because the script
   moved to `src/imapdedup/imapdedup.py`. Instead of the URL,
-  the role installs `imapdedup==1.5` from PyPI into the virtual environment
-  `/opt/mailserver/venv` (python3.12; version 1.5 needs Python 3.10 or newer,
-  the system has 3.6), as `feature/kolab` already does: tasks in
+  the role installs `imapdedup` (not pinned, like `feature/kolab`) from PyPI
+  into the virtual environment `/opt/mailserver/venv` (python3.12; the
+  current version needs Python 3.10 or newer, the system has 3.6), as `feature/kolab` already does: tasks in
   `tasks/packages.yml`, list in `files/python/requirements-imapdedup.txt`,
   `python3.12` and `python3.12-pip` in `files/dnf/base.txt`, links
   `/usr/local/bin/imapdedup` and `imapdedup.py` (the cron job keeps the old
