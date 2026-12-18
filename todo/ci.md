@@ -16,7 +16,11 @@ Results are read from the branch `ci-results` (masked JSON logs).
   MongoDB, COPR) must run at image build time, for example the package tasks
   by tag; the layer is rebuilt when a list or `tasks/packages.yml` changes;
   keep one scheduled job without the cache so the fresh-server path stays
-  tested. Do it after the first green full build, when the time of the whole
+  tested. Part 1 is written, not run: `full-build.yml` builds with `docker buildx
+  build` and the `type=gha` cache (scope `image`), which reuses the tooling
+  layer of the `Dockerfile` (the DNF, pip and collection installs). Part 2,
+  the package layer, is open: it needs the role's package tasks at image build
+  time. Do it after the first green full build, when the time of the whole
   run is known.
 - [x] Lint passes on `feature/release-2.8`: `16257961e` and `576452c27` (read
   in `lint.json`). The run on `90573062d` had failed in markdownlint (MD013, a
@@ -49,8 +53,12 @@ Results are read from the branch `ci-results` (masked JSON logs).
   them `Install packages`, `Install PHP 7.4 packages` and `Install PEAR
   packages`, and failed at `Download as-is executables`: the URL
   `quentinsf/IMAPdedup/raw/master/imapdedup.py` answers 404 because the script
-  moved to `src/imapdedup/imapdedup.py`. The URL is fixed in
-  `tasks/packages.yml`, not run; `feature/kolab` has the same URL. The task
+  moved to `src/imapdedup/imapdedup.py`. Instead of the URL,
+  the role installs `imapdedup==1.5` from PyPI with pip 3.12 (task `Install the
+  Python packages` in `tasks/packages.yml`, list in
+  `files/python/requirements-mailserver.txt`, `python3.12-pip` in
+  `files/dnf/base.txt`; version 1.5 needs Python 3.10 or newer, so not the
+  system pip 3.6); the cron job runs `/usr/local/bin/imapdedup`. Not run. The task
   `Set up Remi repository` took about 10 of the 17 minutes in that run (the
   earlier run took 30 seconds): a slow mirror or the remirepo host, to watch.
   Done when the full build passes on `feature/release-2.8`.

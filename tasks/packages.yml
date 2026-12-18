@@ -282,16 +282,14 @@
 #     dest: /usr/local/bin/
 #     remote_src: yes
 #     backup: yes
-- name: Download as-is executables
+- name: Install the Python packages
   tags: imapsync
-  ansible.builtin.get_url:
-    url: "{{ item.url }}"
-    dest: "{{ item.dest }}"
-    mode: u=rwx,go=rx
-    force: yes
-    backup: yes
-  loop:
-    - { url: "https://github.com/quentinsf/IMAPdedup/raw/master/src/imapdedup/imapdedup.py", dest: "/usr/local/bin/imapdedup.py" }
+  ansible.builtin.pip:
+    name: >-
+      {{ lookup('ansible.builtin.file', 'python/requirements-mailserver.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    executable: /usr/bin/pip3.12
+    state: present
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
   tags:
