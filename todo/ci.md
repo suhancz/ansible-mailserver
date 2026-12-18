@@ -61,7 +61,14 @@ Results are read from the branch `ci-results` (masked JSON logs).
   `python3.12` and `python3.12-pip` in `files/dnf/base.txt`, links
   `/usr/local/bin/imapdedup` and `imapdedup.py` (the cron job keeps the old
   name). The same paths keep the upgrade to 3.0 free of file-to-link
-  conflicts. Not run. The task
+  conflicts. Run on `02871e244` (deploy log pasted by the owner, 392 s of role
+  time): the venv, the requirements file and both links worked (`changed`),
+  the role ran 30 tasks and failed at `Create OS users` for the second user:
+  `groups: "{{ 'wheel' if item.name == mailserver_admin_user }}"` has no
+  else branch, and ansible-core 2.19 and newer refuse the undefined result
+  ("Type 'Undefined' is unsupported for variable storage"). Fixed with
+  `else omit` in `tasks/os.yml`; the same missing else in the comment prefix
+  of `dovecot.yml`, `dmarc.yml` and `dkim.yml` got `else ''`. Not run. The task
   `Set up Remi repository` took about 10 of the 17 minutes in that run (the
   earlier run took 30 seconds): a slow mirror or the remirepo host, to watch.
   Done when the full build passes on `feature/release-2.8`.
