@@ -1,11 +1,15 @@
 ---
+# In a container the runtime publishes the ports, there is no firewalld (and
+# its Python library is not for the Python of Ansible)
 - name: Ensure firewall is enabled
+  when: not (mailserver_container | bool)
   ansible.builtin.systemd_service:
     name: firewalld
     daemon_reload: yes
     enabled: yes
     state: started
 - name: "Open Firewall for {{ port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: not (mailserver_container | bool)
   block:
     - name: "Open firewall for numeric port {{ port }}"
       ansible.posix.firewalld:
