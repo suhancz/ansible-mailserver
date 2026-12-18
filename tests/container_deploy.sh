@@ -1,0 +1,147 @@
+#!/bin/bash
+# Full build of the 2.x role in a container: deploys the role in the image of
+# the Dockerfile with Pebble as the ACME server, and checks the services after
+# the configuration. Never run this on a real server. Run it from the root of
+# the repository, with Docker, after building the image:
+#   docker build -t ansible-mailserver:ci . && bash tests/container_deploy.sh
+#
+# The certificates come from Pebble, the ACME test server of Let's Encrypt, in
+# a second container on a Docker network with fixed addresses: the test
+# domains cannot pass the validation of a real ACME server. Pebble validates
+# the dns-01 challenge against the PowerDNS of the test container (-dnsserver)
+# and lego trusts the Pebble CA (lego_ca_certificates). The CA file is copied
+# into the container before it starts.
+#
+# Lines that start with "##### " are events of the log (tests/ci_log_to_json.py).
+# A line "##### name: FAILED ..." is a failed check; it is also in the summary
+# at the top of the JSON file of the log.
+set -Eeuo pipefail
+
+image=ansible-mailserver:ci
+name=testhost
+wait_minutes=60
+vars_file=tests/extra_vars.yml
+host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
+domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
+host="${host}.${domain}"
+
+pebble_image=ghcr.io/letsencrypt/pebble:latest
+acme_net=ci-acme
+acme_subnet=172.30.0.0/24
+pebble_ip=172.30.0.2
+host_ip=172.30.0.10
+pebble_ca=/etc/pebble.minica.pem
+extra_vars="{\"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
+ca_file="$(mktemp)"
+failed=0
+
+# The services that have to run after the configuration
+services=(mariadb postfix dovecot httpd)
+
+check_failed() {
+	echo "##### $1: FAILED $2"
+	failed=1
+}
+
+# What the test container looks like when something failed
+diagnose() (
+	trap - ERR
+	set +e
+	{
+		echo 'testhost: mailserver-converge (last 60 lines)'
+		docker exec "${name}" journalctl -u mailserver-converge --no-pager -n 60 -o cat 2>&1
+		echo 'testhost: failed units'
+		docker exec "${name}" systemctl --failed --no-pager 2>&1
+		echo 'testhost: sockets'
+		docker exec "${name}" ss -ltn 2>&1
+		echo 'pebble: log (last 40 lines)'
+		docker logs --tail 40 pebble 2>&1
+		echo 'testhost: CA file and name of pebble'
+		docker exec "${name}" ls -l "${pebble_ca}" 2>&1
+		docker exec "${name}" getent hosts pebble 2>&1
+	} 2>&1 | cut -c1-480 | sed 's/^/##### diagnose: /'
+)
+trap diagnose ERR
+
+docker network create --subnet "${acme_subnet}" "${acme_net}"
+docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
+	-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
+	-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
+curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
+	"https://${pebble_ip}:14000/dir"
+docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
+chmod 0644 "${ca_file}"
+
+mkdir -p config
+cp "${vars_file}" config/extra_vars.yml
+
+# The container is created, gets the CA file and then starts, so the file is
+# there when lego runs
+docker create --name "${name}" --hostname "${host}" --privileged \
+	--network "${acme_net}" --ip "${host_ip}" \
+	--add-host "pebble:${pebble_ip}" \
+	--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
+	--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
+	-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+	-v "${PWD}/config:/config:ro" \
+	-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
+	"${image}"
+docker cp "${ca_file}" "${name}:${pebble_ca}"
+docker start "${name}"
+echo "##### deploy: started, waiting up to ${wait_minutes} minutes"
+
+# mailserver-converge.service is a oneshot unit: activating while the role
+# runs, active when it succeeded, failed when it did not
+deadline=$((SECONDS + wait_minutes * 60))
+state=unknown
+started="${SECONDS}"
+while [ "${SECONDS}" -lt "${deadline}" ]; do
+	state="$(docker exec "${name}" systemctl is-active mailserver-converge \
+		2>/dev/null || true)"
+	task="$(docker exec "${name}" journalctl -u mailserver-converge --no-pager \
+		-n 400 -o cat 2>/dev/null | grep -E '^(TASK|RUNNING HANDLER)' |
+		tail -n 1 | cut -c1-200 || true)"
+	echo "##### progress: $((SECONDS - started)) s, ${state}, task: ${task:-none yet}"
+	case "${state}" in
+	active | failed) break ;;
+	esac
+	sleep 30
+done
+if [ "${state}" != active ]; then
+	check_failed deploy "mailserver-converge is ${state}"
+	diagnose
+	exit 1
+fi
+echo '##### deploy: the role ran through'
+
+# The services are enabled and running
+for unit in "${services[@]}"; do
+	if docker exec "${name}" systemctl is-active --quiet "${unit}"; then
+		echo "##### service ${unit}: ok"
+	else
+		check_failed "service-${unit}" "${unit} is not active"
+	fi
+done
+
+# The mail ports answer
+for port in 25 587 993; do
+	if docker exec "${name}" bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}"; then
+		echo "##### port ${port}: ok"
+	else
+		check_failed "port-${port}" "nothing listens on ${port}"
+	fi
+done
+
+# The certificate of Pebble is installed for the host name
+if docker exec "${name}" bash -c \
+	"ls /etc/letsencrypt/live/*/fullchain.pem >/dev/null 2>&1"; then
+	echo '##### certificate: ok'
+else
+	check_failed certificate 'no certificate in /etc/letsencrypt/live'
+fi
+
+if [ "${failed}" -ne 0 ]; then
+	diagnose
+	exit 1
+fi
+echo '##### full build: ok'
