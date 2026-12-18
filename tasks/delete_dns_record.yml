@@ -1,8 +1,15 @@
 ---
+# PowerDNS 5 takes only absolute names in pdnsutil, see add_dns_record.yml
+- name: 'Make the name of the record absolute' # noqa name[template] the name of the record is only in the fact
+  ansible.builtin.set_fact:
+    record_name: >-
+      {{ record.zone if (record.name | default('') | string | trim) in ['', '@', "''"]
+      else ((record.name | string).rstrip('.') if (record.name | string).endswith('.')
+      else (record.name | string) ~ '.' ~ record.zone) }}
 - name: 'Quote and escape record content "{{ record.content }}"' # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.set_fact:
     record_content: '"{{ record.content }}"'
-- name: 'Delete DNS record {{ record.name }}.{{ record.zone }} {{ record.type }}' # noqa name[template] we need to be informative, even if we deviate from the standards
-  ansible.builtin.command: "pdnsutil delete-rrset {{ record.zone }} {{ record.name }} {{ record.type }}"
+- name: 'Delete DNS record {{ record_name }} {{ record.type }}' # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.command: "pdnsutil delete-rrset {{ record.zone }} {{ record_name }} {{ record.type }}"
   register: delete_rrset
   changed_when: delete_rrset.rc == 0
