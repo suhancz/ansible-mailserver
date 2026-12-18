@@ -54,6 +54,6 @@
       ansible.builtin.cron:
         name: De-duplicate IMAP mail
         special_time: daily
-        job: "/usr/bin/bash -c 'export IMAP_PASSWORD=\"$(grep ^IMAP_PASSWORD= ~{{ current_user.name }}/.cron_secrets|cut -d= -f2)\"; /usr/local/bin/imapdedup -s mail.{{ mailserver_domain }} -u {{ current_user.name }}@{{ mailserver_domain }} -w ${IMAP_PASSWORD} -c -r -m INBOX'"
+        job: "/usr/bin/bash -c 'export IMAP_PASSWORD=\"$(grep ^IMAP_PASSWORD= ~{{ current_user.name }}/.cron_secrets|cut -d= -f2)\"; /usr/local/bin/imapdedup.py -s mail.{{ mailserver_domain }} -u {{ current_user.name }}@{{ mailserver_domain }} -w ${IMAP_PASSWORD} -c -r -m INBOX'"
         backup: yes
         user: "{{ current_user.name }}"

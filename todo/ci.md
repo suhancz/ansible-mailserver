@@ -54,11 +54,14 @@ Results are read from the branch `ci-results` (masked JSON logs).
   packages`, and failed at `Download as-is executables`: the URL
   `quentinsf/IMAPdedup/raw/master/imapdedup.py` answers 404 because the script
   moved to `src/imapdedup/imapdedup.py`. Instead of the URL,
-  the role installs `imapdedup==1.5` from PyPI with pip 3.12 (task `Install the
-  Python packages` in `tasks/packages.yml`, list in
-  `files/python/requirements-mailserver.txt`, `python3.12-pip` in
-  `files/dnf/base.txt`; version 1.5 needs Python 3.10 or newer, so not the
-  system pip 3.6); the cron job runs `/usr/local/bin/imapdedup`. Not run. The task
+  the role installs `imapdedup==1.5` from PyPI into the virtual environment
+  `/opt/mailserver/venv` (python3.12; version 1.5 needs Python 3.10 or newer,
+  the system has 3.6), as `feature/kolab` already does: tasks in
+  `tasks/packages.yml`, list in `files/python/requirements-imapdedup.txt`,
+  `python3.12` and `python3.12-pip` in `files/dnf/base.txt`, links
+  `/usr/local/bin/imapdedup` and `imapdedup.py` (the cron job keeps the old
+  name). The same paths keep the upgrade to 3.0 free of file-to-link
+  conflicts. Not run. The task
   `Set up Remi repository` took about 10 of the 17 minutes in that run (the
   earlier run took 30 seconds): a slow mirror or the remirepo host, to watch.
   Done when the full build passes on `feature/release-2.8`.

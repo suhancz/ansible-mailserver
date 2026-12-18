@@ -282,14 +282,46 @@
 #     dest: /usr/local/bin/
 #     remote_src: yes
 #     backup: yes
-- name: Install the Python packages
+# imapdedup needs Python 3.10 or newer, the system has 3.6: it runs from a
+# virtual environment of the python3.12 package (files/dnf/base.txt). The
+# paths are the ones of feature/kolab, so that an upgrade finds them.
+- name: Create the directories of the mailserver tools
+  tags: imapsync
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+  loop:
+    - /opt/mailserver
+    - /opt/mailserver/requirements
+- name: Install the requirements file of the IMAP de-duplication
+  tags: imapsync
+  ansible.builtin.copy:
+    src: python/requirements-imapdedup.txt
+    dest: /opt/mailserver/requirements/requirements-imapdedup.txt
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the Python packages of the IMAP de-duplication
   tags: imapsync
   ansible.builtin.pip:
-    name: >-
-      {{ lookup('ansible.builtin.file', 'python/requirements-mailserver.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
-    executable: /usr/bin/pip3.12
+    requirements: /opt/mailserver/requirements/requirements-imapdedup.txt
+    virtualenv: /opt/mailserver/venv
+    virtualenv_command: python3.12 -m venv
     state: present
+    extra_args: --upgrade
+- name: Link the imapdedup command into /usr/local/bin
+  tags: imapsync
+  ansible.builtin.file:
+    src: /opt/mailserver/venv/bin/imapdedup
+    dest: "/usr/local/bin/{{ item }}"
+    state: link
+    force: yes
+  loop:
+    - imapdedup
+    - imapdedup.py
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
   tags:
