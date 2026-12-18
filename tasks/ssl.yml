@@ -97,7 +97,10 @@
 #   when: letsencrypt_challenge.challenge_data is defined and public_dns == "yes"
 - name: Ensure LEGO environment variables for root
   ansible.builtin.lineinfile:
-    path: "{{ ansible_env.HOME }}/.profile"
+    # ansible_env has no HOME in a container (the converge runs as a service)
+    path: >-
+      {{ '/root' if (mailserver_container | default(false) | bool)
+      else ansible_env.HOME }}/.profile
     regexp: "{{ item.key }}"
     line: "{{ item.key }}={{ item.value }}"
     insertafter: EOF
