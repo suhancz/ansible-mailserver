@@ -87,22 +87,11 @@ if [ -n "${tags}" ]; then
 	export ANSIBLE_RUN_TAGS="${tags}"
 fi
 
-# The first run of a container from the image: the packages of the image have
-# installed the units and created the data directories of the services, but
-# nothing is configured, so there is nothing to back up before the deploy
-# (install.sh --packages-only creates the marker at the build)
-image_marker=/etc/mailserver-image-unconfigured
-extra=()
-if [ -f "${image_marker}" ]; then
-	extra+=(-e '{"mailserver_backup_before_deploy": false}')
-fi
-
 # The tooling and the packages are in the image (install.sh --tooling-only and
 # --packages-only at build time)
 bash /opt/ansible/roles/ansible_mailserver/install.sh \
-	--container --skip-tooling ${extra[@]+"${extra[@]}"} \
+	--container --skip-tooling \
 	--config "${config_dir}" --secrets-file "${secrets_file}"
 
-rm -f "${image_marker}"
 echo "${current}" >"${marker}"
 hide_input

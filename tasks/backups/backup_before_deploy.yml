@@ -7,9 +7,15 @@
   when: backup_predeploy_services is not defined
   ansible.builtin.include_vars:
     file: backup_services.yml
+# A service counts only when its path holds data or a configuration that a
+# package did not put there (files/backup-has-data.sh): the packages of a
+# container image create the directories and the units of the services, and
+# there is nothing to back up in them.
 - name: Look for the data of the services that are backed up
-  ansible.builtin.stat:
-    path: "{{ item.detect }}"
+  ansible.builtin.script:
+    cmd: "backup-has-data.sh {{ item.detect | quote }}"
+  check_mode: false
+  changed_when: false
   loop: "{{ backup_predeploy_services }}"
   loop_control:
     label: "{{ item.name }}"
@@ -25,7 +31,7 @@
   changed_when: false
   failed_when: false
   when:
-    - item.stat.exists
+    - item.stdout | trim == '1'
     - item.item.unit is defined
   loop: "{{ backup_detect.results }}"
   loop_control:
@@ -40,7 +46,7 @@
   ansible.builtin.set_fact:
     mailserver_existing_services: "{{ mailserver_existing_services + [item.item.item] }}"
   when:
-    - item.item.stat.exists
+    - item.item.stdout | trim == '1'
     - item.item.item.unit is not defined or (item.rc | default(1)) == 0
   loop: "{{ backup_unit.results }}"
   loop_control:
