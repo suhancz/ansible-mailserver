@@ -53,6 +53,9 @@
     enabled: true
     state: started
   when: public_dns | bool
+- name: Wait until the DNS services are up and configured
+  ansible.builtin.import_tasks: wait_for_dns.yml
+  when: public_dns | bool
 - name: Configure PowerAdmin
   ansible.builtin.import_tasks: poweradmin.yml
   tags:

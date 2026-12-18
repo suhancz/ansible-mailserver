@@ -113,6 +113,12 @@
     - EXEC_PROPAGATION_TIMEOUT
     - PDNS_API_URL
     - PDNS_API_KEY
+# lego asks the DNS services of this server (the PowerDNS API and DNSDist), so
+# they must be up and configured before it runs. public_dns is a boolean in
+# defaults/main.yml and the string "yes" on the command line; | bool takes both
+- name: Wait until the DNS services are up and configured
+  ansible.builtin.import_tasks: wait_for_dns.yml
+  when: public_dns | bool
 # The names of the certificate: every domain, its wildcard, and the wildcards
 # of the dyndns and vpn names of the main domain. lego gets one -d each.
 - name: Define the names of the certificate
