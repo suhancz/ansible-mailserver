@@ -43,6 +43,61 @@ check_failed() {
 	failed=1
 }
 
+# The network between Pebble and the test container, for the log: why can
+# Pebble not reach DNSDist at host_ip:53 ("no route to host"), while lego in
+# the test container does. Every command only prints; none of them can fail
+# the script. A new container on the same network asks DNSDist over UDP and
+# TCP, so that a rule that only blocks the address of Pebble can be told from
+# one that blocks everything.
+diagnose_network() {
+	echo 'network: containers and addresses'
+	docker network inspect "${acme_net}" \
+		-f '{{range .Containers}}{{.Name}}={{.IPv4Address}} {{end}}' 2>&1
+	echo 'network: bridge and neighbours of the runner'
+	ip -br addr 2>&1 | grep -E 'br-|docker'
+	ip neigh show 2>&1 | grep -E '172\.30\.0\.'
+	echo 'network: firewall rules of the runner (FORWARD, DOCKER-USER)'
+	sudo -n iptables -S FORWARD 2>&1 | head -n 20
+	sudo -n iptables -S DOCKER-USER 2>&1 | head -n 10
+	echo 'testhost: addresses, routes and neighbours'
+	docker exec "${name}" ip -4 addr show 2>&1
+	docker exec "${name}" ip -4 route 2>&1
+	docker exec "${name}" ip neigh show 2>&1
+	echo 'testhost: network units (active or not)'
+	docker exec "${name}" systemctl is-active firewalld iptables nftables \
+		NetworkManager systemd-resolved systemd-networkd 2>&1
+	echo 'testhost: firewall rules inside the container'
+	docker exec "${name}" bash -c \
+		'nft list ruleset 2>&1 | head -n 40; iptables -S 2>&1 | head -n 30'
+	echo 'testhost: sockets of port 53'
+	docker exec "${name}" bash -c \
+		'ss -lunp | grep ":53 "; ss -ltnp | grep ":53 "' 2>&1
+	echo 'testhost: resolv.conf'
+	docker exec "${name}" cat /etc/resolv.conf 2>&1
+	echo 'testhost: journal of NetworkManager and systemd-resolved (last 15 lines)'
+	docker exec "${name}" journalctl -u NetworkManager -u systemd-resolved \
+		--no-pager -n 15 2>&1
+	echo 'testhost: journal of dnsdist, pdns-recursor and pdns (last 30 lines)'
+	docker exec "${name}" journalctl -u dnsdist -u pdns-recursor -u pdns \
+		--no-pager -n 30 2>&1
+	echo 'testhost: TXT of the challenge names from pdns, the recursor and DNSDist'
+	local challenge endpoint
+	for challenge in "_acme-challenge.${domain}" "_acme-challenge.vpn.${domain}" \
+		"_acme-challenge.dyndns.${domain}"; do
+		for endpoint in 127.0.0.1:5300 127.0.0.1:5301 "${host_ip}:53"; do
+			echo "${challenge} at ${endpoint}"
+			docker exec "${name}" dig "@${endpoint%:*}" -p "${endpoint##*:}" \
+				+time=3 +tries=1 +noall +comments +answer TXT "${challenge}" 2>&1 |
+				grep -E 'status:|TXT|timed out'
+		done
+	done
+	echo 'probe: a new container on the network of Pebble asks DNSDist (UDP, TCP)'
+	docker run --rm --network "${acme_net}" --entrypoint bash "${image}" -c \
+		"dig @${host_ip} +time=3 +tries=1 +noall +comments SOA ${domain} 2>&1 | grep -E 'status:|timed out|unreachable'; dig @${host_ip} +tcp +time=3 +tries=1 +noall +comments SOA ${domain} 2>&1 | grep -E 'status:|timed out|unreachable|refused'; ip neigh show" 2>&1
+	echo 'pebble: state'
+	docker inspect pebble -f '{{.State.Status}} exit={{.State.ExitCode}}' 2>&1
+}
+
 # What the test container looks like when something failed
 diagnose() (
 	trap - ERR
@@ -59,6 +114,7 @@ diagnose() (
 		echo 'testhost: CA file and name of pebble'
 		docker exec "${name}" ls -l "${pebble_ca}" 2>&1
 		docker exec "${name}" getent hosts pebble 2>&1
+		diagnose_network
 	} 2>&1 | cut -c1-480 | sed 's/^/##### diagnose: /'
 )
 trap diagnose ERR
