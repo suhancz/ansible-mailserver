@@ -330,6 +330,12 @@ if [ "${packages_only}" = true ]; then
 	ansible-playbook -i "localhost," -c local "${packages_args[@]}" \
 		"${role_src}/install/packages.yml"
 	dnf clean all
+	# The packages have installed the units and created the data directories of
+	# the services, which the backup before the deploy takes for services that
+	# exist. The first start of a container has nothing to back up, so
+	# docker/mailserver-converge.sh skips that step while this file exists and
+	# removes it after the first successful run.
+	touch /etc/mailserver-image-unconfigured
 	exit 0
 fi
 
