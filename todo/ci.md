@@ -4,6 +4,20 @@
 
 Results are read from the branch `ci-results` (masked JSON logs).
 
+- [ ] Urgency high: cache the image layers of the full build between runs, so
+  the package installs are not repeated on every run. Today `docker build` in
+  `full-build.yml` runs on a fresh runner without a layer cache. The package
+  steps take about 2.5 of the 6 minutes of role time seen up to the EL7 task
+  (`Install packages` about 2 minutes, `Install PHP 7.4 packages` about 30
+  seconds). Option: `docker/build-push-action` with `cache-from` and
+  `cache-to` of `type=gha`, and a layer that installs the packages from the
+  requirements files (`files/dnf/*.txt`). Needs: the repository setup of the
+  role (Remi and the `php:remi-7.4` module, PowerDNS key and repositories,
+  MongoDB, COPR) must run at image build time, for example the package tasks
+  by tag; the layer is rebuilt when a list or `tasks/packages.yml` changes;
+  keep one scheduled job without the cache so the fresh-server path stays
+  tested. Do it after the first green full build, when the time of the whole
+  run is known.
 - [x] Lint passes on `feature/release-2.8`: `16257961e` and `576452c27` (read
   in `lint.json`). The run on `90573062d` had failed in markdownlint (MD013, a
   line over 400 characters in `TODO.md` and `todo/release.md`; wrapped).
