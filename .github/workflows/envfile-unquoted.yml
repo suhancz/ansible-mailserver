@@ -43,7 +43,7 @@ jobs:
           {
             docker run -d --name sd --privileged --cgroupns=host \
               -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
-              -v "$PWD:/repo:ro" quay.io/almalinuxorg/8-init:latest
+              -v "$PWD:/repo:ro" ghcr.io/almalinux/8-init:latest
             for _ in $(seq 1 60); do
               state="$(docker exec sd systemctl is-system-running || true)"
               case "$state" in

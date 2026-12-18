@@ -57,7 +57,7 @@ docker run -d --name "${name}" --hostname "${host}.${domain}" --privileged \
 	--network "${net}" --ip "${host_ip}" --add-host "pebble:${pebble_ip}" \
 	--cgroupns=host --shm-size=2g -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 	-v "${PWD}/old:/roles/ansible_mailserver:ro" \
-	quay.io/almalinuxorg/8-init:latest
+	ghcr.io/almalinux/8-init:latest
 docker cp "${ca_file}" "${name}:${pebble_ca}"
 docker cp "${vars_file}" "${name}:/root/old_vars.yml"
 docker cp tests/upgrade/record_urls.sh "${name}:/root/record_urls.sh"

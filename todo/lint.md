@@ -32,7 +32,7 @@ Items marked "closed by owner decision" were closed on 2026-11-29 without CI or 
 
 Owner decision (2026-11-27): keep `latest` and adjust the linters when a new version needs it; this holds for `ai-agent-config` too (it overrides its older pinned-image policy).
 
-- [x] workflows (actions at `@main`, Super-Linter `@latest`, `ansible-core` and `Unidecode` unpinned, zizmor `unpinned-uses` off in `.github/linters/zizmor.yml`) and collections in `collections/requirements.yml`; latest `ansible-core` needs Python 3.12, so the test containers install `python3.12` as interpreter (ran with `ansible-core` 2.21.6): the role is not tested with the EL8 platform Python 3.6; the systemd container uses `quay.io/almalinuxorg/8-init:latest`
+- [x] workflows (actions at `@main`, Super-Linter `@latest`, `ansible-core` and `Unidecode` unpinned, zizmor `unpinned-uses` off in `.github/linters/zizmor.yml`) and collections in `collections/requirements.yml`; latest `ansible-core` needs Python 3.12, so the test containers install `python3.12` as interpreter (ran with `ansible-core` 2.21.6): the role is not tested with the EL8 platform Python 3.6; the systemd container uses `ghcr.io/almalinux/8-init:latest`
 - [x] `ai-agent-config` on `latest`: PR #19 merged (29bd253): workflow `super-linter/super-linter@latest`, the linting-before-push rule and its memory; its 12 checks were green (Super-Linter, regression tests, CodeQL); the run on its `main` not read
 - [ ] look for other pins in tasks (Git checkout `version:`, package versions); newest collections may break old tasks, read the first full run
 - [ ] keep the rule for new workflows, image tags, `pip`, `npm`, collections
