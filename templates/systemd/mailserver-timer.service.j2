@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description={{ timer_description }}
+
+[Service]
+Type=oneshot
+User={{ timer_user | default('root') }}
+Environment=MAILTO={{ timer_mailto | default('hostmaster+cron@' ~ mailserver_domain) }}
+{% if timer_env | default({}) | length > 0 %}
+EnvironmentFile=/etc/mailserver-timers/{{ timer_name }}.env
+{% endif %}
+ExecStart=/usr/local/libexec/mailserver-timer-run {{ timer_name }} /usr/local/libexec/mailserver-timers/{{ timer_name }}.sh

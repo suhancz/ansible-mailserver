@@ -7,14 +7,15 @@
   notify:
     - Initialize aide database
     - Move new aide database into place
-- name: Ensure AIDE check is setup in crontab
-  ansible.builtin.cron:
-    special_time: daily
-    name: AIDE scheduled database checkup
-    backup: yes
-    user: root
-    state: present
-    job: /usr/sbin/aide --check
+- name: Ensure the AIDE check runs with a systemd timer
+  ansible.builtin.include_tasks: timer.yml
+  vars:
+    timer_name: aide-check
+    timer_description: AIDE scheduled database checkup
+    timer_calendar: daily
+    timer_command: /usr/sbin/aide --check
+    timer_cron_match:
+      - /usr/sbin/aide --check
 - name: Update AIDE database
   when: aide_db_check.stat.exists
   ansible.builtin.command: /usr/sbin/aide -u

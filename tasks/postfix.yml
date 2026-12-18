@@ -263,10 +263,12 @@
     group: vmail
     setype: mail_spool_t
     recurse: yes
-- name: Generate daily Postfix log report
-  ansible.builtin.cron:
-    name: "Generate daily Postfix log report"
-    backup: yes
-    hour: 4
-    job: "/usr/sbin/pflogsumm -d yesterday /var/log/maillog --problems-first --rej-add-from --verbose-msg-detail -q"
-    minute: 0
+- name: Generate the daily Postfix log report with a systemd timer
+  ansible.builtin.include_tasks: timer.yml
+  vars:
+    timer_name: postfix-log-report
+    timer_description: Generate daily Postfix log report
+    timer_calendar: "*-*-* 04:00:00"
+    timer_command: /usr/sbin/pflogsumm -d yesterday /var/log/maillog --problems-first --rej-add-from --verbose-msg-detail -q
+    timer_cron_match:
+      - /usr/sbin/pflogsumm

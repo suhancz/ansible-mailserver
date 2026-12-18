@@ -95,12 +95,12 @@
     name: ip_conntrack
     state: present
   tags: wireguard
-- name: Set up cron mailto
-  ansible.builtin.cron:
-    backup: yes
-    env: yes
-    name: MAILTO
-    job: "hostmaster+cron@{{ mailserver_domain }}"
+- name: Comment the old cron mailto of root (the timers mail their output themselves)
+  ansible.builtin.include_tasks: cron_comment.yml
+  vars:
+    cron_comment_user: root
+    cron_comment_match:
+      - MAILTO=
 - name: Add GO path to PATH
   ansible.builtin.lineinfile:
     path: /etc/profile.d/gopath.sh
