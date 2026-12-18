@@ -37,3 +37,10 @@ ansible-playbook -i localhost, -c local \
 	"${playbook}"
 rm -f "${playbook}"
 dnf clean all
+
+# The packages have created the data directories of the services (/etc/pdns,
+# /etc/wireguard, /var/lib/mysql ...), which the backup before the deploy takes
+# for services that exist and tries to back up and stop. The first start of a
+# container has nothing to back up, so mailserver-converge.sh skips that step
+# while this file exists and removes it after the first successful run.
+touch /etc/mailserver-image-unconfigured
