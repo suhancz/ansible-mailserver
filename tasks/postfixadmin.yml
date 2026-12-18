@@ -3,6 +3,10 @@
   ansible.builtin.uri:
     url: https://github.com/postfixadmin/postfixadmin/releases/latest
   register: postfixadmin_download_site
+  # GitHub sometimes times out in CI (TLS handshake); try again
+  retries: 5
+  delay: 10
+  until: postfixadmin_download_site is succeeded
 # The tag of the latest release is the last part of the URL it redirects to:
 # v4.0.7 now, postfixadmin-3.3.17 earlier. The tarball of a tag has one
 # top-level directory whose name depends on the tag, so the archive is
@@ -28,6 +32,10 @@
     extra_opts:
       - --strip-components=1
     creates: /var/www/postfixadmin/config.inc.php
+  register: postfixadmin_unpacked
+  retries: 5
+  delay: 10
+  until: postfixadmin_unpacked is succeeded
 - name: Set up postfixadmin permissions
   ansible.builtin.file:
     path: /var/www/postfixadmin/templates_c
