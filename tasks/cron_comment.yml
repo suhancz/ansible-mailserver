@@ -6,7 +6,7 @@
   ansible.builtin.stat:
     path: "/var/spool/cron/{{ cron_comment_user }}"
   register: legacy_crontab
-- name: "Comment the cron entries of {{ cron_comment_user }} that a timer replaced"
+- name: "Comment the cron entries that a timer replaced of {{ cron_comment_user }}"
   when: legacy_crontab.stat.exists
   ansible.builtin.replace:
     path: "/var/spool/cron/{{ cron_comment_user }}"
