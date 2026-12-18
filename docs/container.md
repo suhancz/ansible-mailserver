@@ -1,8 +1,13 @@
 # Container
 
 The `Dockerfile` builds an AlmaLinux 8 image with systemd as PID 1, Ansible and
-this role. The image holds only the tooling. The services are installed and
-configured by the role when the container starts, the same way as on a server.
+this role. The image holds the tooling and the repositories and packages of the
+role, which the package tasks of the role install at the build
+(`docker/mailserver-packages.sh`, with the lists of `files/dnf` and
+`files/python`). The services are configured and started by the role when the
+container starts, the same way as on a server; its package tasks find
+everything in place and change nothing, except that a package is upgraded when
+the repository has a newer one by then.
 
 ## Run it
 

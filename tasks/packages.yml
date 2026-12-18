@@ -241,7 +241,7 @@
   register: php74_packages
 - name: Restart php74-php-fpm
   # noqa no-handler we want results now, no time to wait for a handler
-  when: php74_packages.changed
+  when: php74_packages.changed and not (mailserver_image_build | default(false) | bool)
   tags: horde
   ansible.builtin.systemd_service:
     name: php74-php-fpm
