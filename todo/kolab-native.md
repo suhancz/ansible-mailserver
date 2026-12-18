@@ -35,7 +35,7 @@ Outside the scope of Kolab, stays: DNS (PowerDNS, dnsdist, DynDNS, PowerAdmin), 
 Likely leftovers, unchecked:
 
 - `tasks/mail/postfix.yml` still creates the `vmail` user and group and `/var/vmail`, which are Dovecot-era; Cyrus keeps its data elsewhere
-- the directory `templates/dovecot` holds only `report-spam.sieve.j2`, which no task uses (review-needed note in [the index](../TODO.md); read 2026-12-15)
+- the directory `templates/dovecot` held only `report-spam.sieve.j2`, which no task used; deleted on 2026-12-18 by owner request (what it did is recorded in [decisions and findings](../TODO-decisions-and-findings.md))
 - `tasks/misc/elasticsearch.yml` no longer exists (read 2026-12-15); `mongodb.yml` and `redis.yml` are imported by `tasks/main.yml` (tags `mongodb` and `redis`); their purpose is not read: Amavis keeps its data in Redis (comment in `tasks/main.yml`), and `files/systemd/manticore-mongod.conf` is used by `tasks/kolab/options.yml`
 
 First candidates to check: the sender restrictions, the DKIM and spam milters, and the whole-file Amavis template, because all three may overwrite what Kolab sets up itself.

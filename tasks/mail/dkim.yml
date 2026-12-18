@@ -7,7 +7,7 @@
 - name: Configure OpenDKIM
   ansible.builtin.lineinfile:
     regexp: '^\s*#?\s*{{ item.key }}\s'
-    line: "{{ '#' if item.comment }}{{ item.key }}\t{{ item.value }}"
+    line: "{{ '#' if item.comment else '' }}{{ item.key }}\t{{ item.value }}"
     path: /etc/opendkim.conf
     mode: u=rw,og=r
     owner: root
