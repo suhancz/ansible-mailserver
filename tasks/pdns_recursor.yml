@@ -6,35 +6,19 @@
     owner: pdns-recursor
     group: pdns-recursor
     mode: ug=rw,o=r
-    backup: yes
-  when: 'public_dns == "yes"'
-# - name: Create LUA config
-#   ansible.builtin.copy:
-#     content: 'rpzFile("/etc/pdns-recursor/pdns-recursor.rpz", {defpol=Policy.NoAction})'
-#     dest: /etc/pdns-recursor/recursorconf.lua
-#     owner: pdns-recursor
-#     group: pdns-recursor
-#     backup: yes
-#   when: 'public_dns == "yes"'
+    backup: true
+  when: public_dns | bool
 - name: Configure PowerDNS recursor
-  ansible.builtin.lineinfile:
-    path: /etc/pdns-recursor/recursor.conf
-    line: "{{ item.key }}={{ item.value }}"
-    regex: "^{{ item.key }}="
-    state: present
-    owner: pdns-recursor
-    group: pdns-recursor
-    backup: yes
-  loop:
-    - { key: "local-address", value: "0.0.0.0 [::]" }
-    - { key: "local-port", value: "5301" }
-    - { key: "forward-zones", value: "{{ mailserver_domain }}=127.0.0.1:5300" }
-    # - { key: "lua-config-file", value: "/etc/pdns-recursor/recursorconf.lua" }
-    - { key: "query-local-address", value: "0.0.0.0 [::]" }
-    - { key: "export-etc-hosts", value: "yes" }
-  no_log: yes
-  when: 'public_dns == "yes"'
-  notify: Restart pdns-recursor
+  ansible.builtin.include_tasks: pdns_recursor_config.yml
+  when: public_dns | bool
+# The server addresses of the VPN pools come from the numbering of the pools
+# (tasks/wireguard_pool_addresses.yml); this file runs before the WireGuard
+# tasks, so the numbering is read here too (the DNSDist template uses it). It
+# only sets facts.
+- name: Number the VPN pools
+  tags: wireguard
+  ansible.builtin.import_tasks: wireguard_pool_addresses.yml
+  when: wireguard is defined
 - name: Add VPN addresses to hosts file
   tags: wireguard
   ansible.builtin.lineinfile:
@@ -47,17 +31,6 @@
     - "{{ wireguard.ipv4_pool | split('/') | first | regex_replace('\\.0$', '.1') }}"
     - "{{ wireguard.ipv6_pool | split('/') | first | regex_replace('\\:0$', ':1') }}"
   when: wireguard is defined
-  notify: Restart pdns-recursor
-- name: Configure PowerDNS recursor to forward custom domains
-  ansible.builtin.lineinfile:
-    path: /etc/pdns-recursor/recursor.conf
-    line: "forward-zones+={{ item }}=127.0.0.1:5300"
-    regex: "^forward-zones+={{ item }}="
-    state: present
-    backup: yes
-  loop: "{{ custom_domains }}"
-  no_log: yes
-  when: 'public_dns == "yes"'
   notify: Restart pdns-recursor
 - name: Set IPv6 route size
   ansible.posix.sysctl:
