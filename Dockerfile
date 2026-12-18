@@ -1,7 +1,10 @@
-# Image of the whole mail server deployment. The image only holds the tooling:
-# systemd as PID 1, Ansible and this role. The services themselves are installed
-# and configured by the role when the container starts (docker/mailserver-converge.sh),
-# so the container is configured exactly like a server. See docs/container.md.
+# Image of the whole mail server deployment. The image holds the tooling
+# (systemd as PID 1, Ansible and this role) and the repositories and packages
+# of the role, installed at the build by the package tasks of the role from
+# the lists of files/dnf and files/python, where a server has them. The
+# services are configured and started by the role when the container starts
+# (docker/mailserver-converge.sh), the same run as on a server; its package
+# tasks find everything in place. See docs/container.md.
 # checkov:skip=CKV_DOCKER_7: the role targets the current AlmaLinux 8; the tooling it installs is not pinned either, and CI rebuilds the image on every run
 # checkov:skip=CKV_DOCKER_3: systemd runs as PID 1 and needs root; the services of the role drop their privileges themselves
 # The base image is the current AlmaLinux 8 init image on purpose (see the Checkov skips above)
@@ -31,6 +34,25 @@ RUN bash /tmp/install/install.sh --tooling-only \
 # hadolint ignore=DL3041
 RUN dnf -y install iproute \
     && dnf clean all
+
+# The repositories and the packages of the role: install.sh runs the package
+# tasks of the role (tasks/os/packages.yml) with the lists of files/dnf and
+# files/python. Only the files that these tasks need are copied, so the layer
+# stays cached (the buildx cache of the CI jobs) when the rest of the role
+# changes. tasks/main.yml is there for install.sh, which takes this directory
+# for the role when it has that file.
+COPY install.sh /tmp/role/install.sh
+COPY install/packages.yml /tmp/role/install/packages.yml
+COPY meta/main.yml /tmp/role/meta/main.yml
+COPY tasks/main.yml /tmp/role/tasks/main.yml
+COPY tasks/os /tmp/role/tasks/os
+COPY handlers/main.yml /tmp/role/handlers/main.yml
+COPY filter_plugins /tmp/role/filter_plugins
+COPY files/dnf /tmp/role/files/dnf
+COPY files/python /tmp/role/files/python
+COPY files/ldap /tmp/role/files/ldap
+RUN bash /tmp/role/install.sh --container --skip-tooling --packages-only \
+    && rm -rf /tmp/role
 
 COPY . /opt/ansible/roles/ansible_mailserver
 COPY docker/mailserver-converge.sh /usr/local/sbin/mailserver-converge

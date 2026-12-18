@@ -36,6 +36,7 @@
     enabled: true
     state: restarted
 - name: Restart httpd
+  when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
     name: httpd
     daemon_reload: true
@@ -119,6 +120,7 @@
     enabled: true
     state: restarted
 - name: Restart php-fpm
+  when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
     name: "{{ php_fpm_service }}"
     daemon_reload: true

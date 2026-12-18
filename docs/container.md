@@ -6,7 +6,7 @@ Status: this is the first version. The files are written from the role and from 
 
 ## How it works
 
-1. The image holds the tooling only, installed by `install.sh --tooling-only`. No mail software is installed at build time, and none of your variables: `config/` is excluded from the build context by `.dockerignore`.
+1. The image holds the tooling, installed by `install.sh --tooling-only`, and the repositories and packages of the role, installed by `install.sh --packages-only`: the package tasks of the role (`tasks/os/packages.yml`) run with the lists of `files/dnf` and `files/python`, so the packages are where a server has them. Nothing is configured or started at build time, and none of your variables are in the image: `config/` is excluded from the build context by `.dockerignore`.
 2. At the first start, [mailserver-converge.service](../docker/mailserver-converge.service) runs [mailserver-converge.sh](../docker/mailserver-converge.sh), which runs `install.sh --container` with your input (next point). Installing and configuring the whole suite can take a long time; follow it with the commands below.
 3. The input is the same as on a server, see [Installing the mail server](install.md#input): the role variables of the [Readme](../README.md#role-variables), given in two ways that can be mixed.
    - Variable files: all `*.yml`, `*.yaml` and `*.json` files in `/config`, loaded in alphabetical order like a directory of `group_vars`. Files encrypted with Ansible Vault work when `/config/vault-password` holds the vault password. They are loaded as variables, so they have the same precedence as the variables of a playbook or an inventory, and the role can change them (for example `users`) as it does on a server.

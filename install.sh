@@ -49,6 +49,11 @@ Options:
   --skip-tooling      do not install Python, Ansible and the collections (on
                       the target in remote mode: only Python and its packages)
   --tooling-only      install only the tooling and exit (image build)
+  --packages-only     install the repositories and the packages of the role
+                      (the DNF lists of files/dnf, the Python lists of
+                      files/python) with the package tasks of the role and
+                      exit; no input, nothing is configured (image build, after
+                      the tooling, with --skip-tooling)
   --repo URL          clone the role from URL when this script is not in a
                       checkout of it
   --ref REF           branch or tag to clone
@@ -66,6 +71,7 @@ config_dir=""
 container=false
 skip_tooling=false
 tooling_only=false
+packages_only=false
 remove_config=false
 remote=false
 host=""
@@ -145,6 +151,10 @@ while [ "$#" -gt 0 ]; do
 		tooling_only=true
 		shift
 		;;
+	--packages-only)
+		packages_only=true
+		shift
+		;;
 	--remove-config)
 		remove_config=true
 		shift
@@ -168,6 +178,7 @@ export PATH="/usr/local/bin:${PATH}"
 
 if [ "${remote}" = true ]; then
 	[ "${tooling_only}" = false ] || die '--tooling-only is for this machine, not for --host'
+	[ "${packages_only}" = false ] || die '--packages-only is for this machine, not for --host'
 	[[ "${host}" =~ ^[A-Za-z0-9._:-]+$ ]] || die "bad --host: ${host}"
 	[[ "${user}" =~ ^[A-Za-z0-9._-]+$ ]] || die "bad --user: ${user}"
 	[[ "${port}" =~ ^[0-9]+$ ]] || die "bad --port: ${port}"
@@ -302,6 +313,24 @@ if [ "${skip_tooling}" != true ]; then
 		install_collections "${role_src}/collections/requirements.yml" \
 			/usr/share/ansible/collections
 	fi
+fi
+
+# Image build: the repositories and the packages of the role, installed by the
+# package tasks that a server runs (tasks/os/packages.yml, with the lists of
+# files/dnf and files/python), so that the first start of the container finds
+# them in place. There is no input, and nothing is configured or started.
+if [ "${packages_only}" = true ]; then
+	export ANSIBLE_ROLES_PATH="${work}/roles"
+	export ANSIBLE_LOCALHOST_WARNING=False
+	export ANSIBLE_INVENTORY_UNPARSED_WARNING=False
+	packages_args=(-e "ansible_python_interpreter=${python}")
+	if [ "${container}" = true ]; then
+		packages_args+=(-e '{"mailserver_container": true}')
+	fi
+	ansible-playbook -i "localhost," -c local "${packages_args[@]}" \
+		"${role_src}/install/packages.yml"
+	dnf clean all
+	exit 0
 fi
 
 # The input
