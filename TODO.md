@@ -6,13 +6,18 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 2, in progress 7, to do 11 (20 in total)
+- Items: done 3, in progress 6, to do 11 (20 in total)
 - Categories: done 0, in progress 2, not started 0
 - 2026-12-18: first version of this index (handover).
+- 2026-12-18 (later): the first CI results of `90573062d` were read. The full
+  build ran and failed at `Install packages` (PowerDNS key); lint failed in
+  markdownlint (MD013). Both are fixed and not run. Two items closed on the
+  log: `libselinux-utils` and the `python-ldap` image build (in progress 7 to
+  6 with the lint item moved back from done: done 2 to 3).
 
 Categories, by priority:
 
-done 2, in progress 4, to do 2 (in progress)
+done 3, in progress 3, to do 2 (in progress)
 - [CI and tests](todo/ci.md)
 
 done 0, in progress 3, to do 9 (in progress)
@@ -25,9 +30,14 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
 ## Current state
 
 - Branch `feature/release-2.8`, last code commit `c93604e6a` (full build workflow); the commit that carries this index follows it. `VERSION` is not changed; nothing is released.
-- Lint is clean on `c93604e6a` (read from `ci-results`).
-- The full build and `tests.yml` of this branch have no published result yet; the `ci-results` logs of tests and container are from `feature/kolab`.
-- The first failure of the 2.x role in a container was seen in the baseline probe of `feature/kolab`: `getenforce` missing; `libselinux-utils` is added here.
+- `90573062d` (CI read on `ci-results`): lint failed (markdownlint MD013 in
+  `TODO.md` and `todo/release.md`); the full build failed at `Install
+  packages` (PowerDNS key 0xFD380FBB). Both fixes are in the commit after it,
+  not run.
+- `tests.yml` of this branch has no published result yet; its `systemd/` and
+  `unit/` logs on `ci-results` are from `feature/kolab`.
+- The role gets past `getenforce` now (`libselinux-utils`) and runs 30 tasks in
+  the container before the PowerDNS key failure.
 - Pushes go to `feature/*` only; `main` is not allowed.
 
 ## Open decisions
@@ -37,4 +47,9 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
 
 ## Resume prompt
 
-Read `TODO.md`, `todo/ci.md` and `todo/release.md`. Fetch origin and read `container/container.json` and `lint.json` on `ci-results`; use them only when their metadata names `feature/release-2.8` and the commit. Fix the first failing task of the full build on this branch, push, and repeat until it passes. Then raise `VERSION` to 2.8.0, write the changelog, finish the reality check, and tell the owner that the branch is ready. Do not push to `main`.
+Read `TODO.md`, `todo/ci.md` and `todo/release.md`. Fetch origin and read
+`container/container.json` and `lint.json` on `ci-results`; use them only when
+their metadata names `feature/release-2.8` and the commit. Fix the first
+failing task of the full build on this branch, push, and repeat until it
+passes. Then raise `VERSION` to 2.8.0, write the changelog, finish the reality
+check, and tell the owner that the branch is ready. Do not push to `main`.

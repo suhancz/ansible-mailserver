@@ -6,7 +6,14 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
 
 - [ ] in progress: the variables `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name` (c2e33b852, in the README). Done when the full build gets a certificate from Pebble with them.
 - [ ] in progress: the package lists `files/dnf/*.txt` and `files/python/requirements-controller.txt` (b32eddb40, 4c6374f74). Done when a full role run installs every package of them.
-- [ ] in progress: reality check, first part (2026-12-18). Done: `docs/container.md` was referenced by the `Dockerfile` and the converge script but did not exist, so it is written; the README links it and this index; `LEGO_CA_CERTIFICATES` and `LEGO_CA_SERVER_NAME` are removed from `PassEnvironment` of `mailserver-converge.service` (nothing read them: `tasks/ssl.yml` sets them from the role variables, which the extra vars already give). Done when the full build confirms the ports and volumes in `docs/container.md`.
+- [ ] in progress: reality check, first part (2026-12-18). Done:
+  `docs/container.md` was referenced by the `Dockerfile` and the converge
+  script but did not exist, so it is written; the README links it and this
+  index; `LEGO_CA_CERTIFICATES` and `LEGO_CA_SERVER_NAME` are removed from
+  `PassEnvironment` of `mailserver-converge.service` (nothing read them:
+  `tasks/ssl.yml` sets them from the role variables, which the extra vars
+  already give). Done when the full build confirms the ports and volumes in
+  `docs/container.md`.
 - [ ] Reality check, second part: read every task, default, var, file and template of the role for unused files and variables. Delete one only when its exact functionality is confirmed elsewhere; otherwise record it here.
 - [ ] Full build passes on `feature/release-2.8` (see [ci](ci.md)).
 - [ ] Raise `VERSION` to 2.8.0, only after the full build passes.
