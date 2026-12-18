@@ -14,9 +14,15 @@
   when: backup_predeploy_services is not defined
   ansible.builtin.include_vars:
     file: backup_services.yml
+# A service counts only when its path holds data or a configuration that a
+# package did not put there (files/backup-has-data.sh): the packages of a
+# container image create the directories of the services, and there is
+# nothing to back up in them.
 - name: Look for the data of the services that are backed up
-  ansible.builtin.stat:
-    path: "{{ item.detect }}"
+  ansible.builtin.script:
+    cmd: "backup-has-data.sh {{ item.detect | quote }}"
+  check_mode: false
+  changed_when: false
   loop: "{{ backup_predeploy_services }}"
   loop_control:
     label: "{{ item.name }}"
@@ -24,7 +30,7 @@
 - name: Note the services that exist on the machine
   ansible.builtin.set_fact:
     mailserver_existing_services: >-
-      {{ backup_detect.results | selectattr('stat.exists') |
+      {{ backup_detect.results | selectattr('stdout', 'match', '^1') |
       map(attribute='item') | list }}
     mailserver_backup_archives: {}
     mailserver_backup_created: false

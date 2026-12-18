@@ -80,13 +80,6 @@ fi
 # The order is the order of precedence: the generated passwords, the files of
 # the administrator, then the extra vars
 args=(-e "@${secrets_file}")
-# The first run of a container from the image: the packages of the image have
-# created the data directories of the services, but nothing is configured, so
-# there is nothing to back up before the deploy (docker/mailserver-packages.sh)
-image_marker=/etc/mailserver-image-unconfigured
-if [ -f "${image_marker}" ]; then
-	args+=(-e mailserver_backup_before_deploy=false)
-fi
 while IFS= read -r -d '' file; do
 	args+=(-e "@${file}")
 done < <(find "${config_dir}" -maxdepth 1 -type f \
@@ -121,6 +114,5 @@ ansible-playbook -i localhost, -c local \
 	-e mailserver_container=true \
 	"${args[@]}" "${playbook}"
 
-rm -f "${image_marker}"
 echo "${current}" >"${marker}"
 hide_input
