@@ -68,7 +68,14 @@ Results are read from the branch `ci-results` (masked JSON logs).
   else branch, and ansible-core 2.19 and newer refuse the undefined result
   ("Type 'Undefined' is unsupported for variable storage"). Fixed with
   `else omit` in `tasks/os.yml`; the same missing else in the comment prefix
-  of `dovecot.yml`, `dmarc.yml` and `dkim.yml` got `else ''`. Not run. The task
+  of `dovecot.yml`, `dmarc.yml` and `dkim.yml` got `else ''`. Run on `9f4969852` (693 s of
+  role time before the failure): `Create OS users` now
+  failed with "append is True but all of the following are missing: groups",
+  because `append: yes` stayed for the users without `groups`. Fixed as in
+  `feature/kolab`: `append` is `true` for the admin and `omit` for the others.
+  Not run. In this run `Set up Remi repository` took about 6.5 minutes again
+  (about 30 seconds in the first runs); `rpms.remirepo.net` is slow from the
+  runners, a mirror or a cache of that RPM is a candidate. The task
   `Set up Remi repository` took about 10 of the 17 minutes in that run (the
   earlier run took 30 seconds): a slow mirror or the remirepo host, to watch.
   Done when the full build passes on `feature/release-2.8`.

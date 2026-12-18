@@ -72,7 +72,7 @@
     name: "{{ item.name }}"
     password: "{{ item.password | password_hash('sha512') | default(lookup('password', '/tmp/ansible-mailserver-install.' + item.name + '_password chars=ascii_letters,digits,punctuation')) }}"
     groups: "{{ 'wheel' if item.name == mailserver_admin_user else omit }}"
-    append: yes
+    append: "{{ true if item.name == mailserver_admin_user else omit }}"
     state: present
   loop: "{{ users }}"
   register: user_info
