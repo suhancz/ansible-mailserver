@@ -30,7 +30,25 @@ def failregex():
     raise AssertionError("no failregex in the filter")
 
 
-def failed_login(remote, name="ci-nosuchuser", spaces=""):
+# The line that MongoDB writes first when the user is unknown (id 20251, from
+# a MongoDB log of 2024): it has the user but no address, so it cannot be
+# counted; the line of the failed login that follows it has the address.
+UNKNOWN_USER = (
+    '{"t":{"$date":"2024-04-30T13:54:00.634+02:00"},"s":"I", "c":"ACCESS", '
+    '"id":20251, "ctx":"conn117","msg":"Supported SASL mechanisms requested '
+    'for unknown user","attr":{"user":{"user":"ci-nosuchuser","db":"admin"}}}'
+)
+UNKNOWN_ERROR = (
+    'UserNotFound: Could not find user \\"ci-nosuchuser\\" for db \\"admin\\"'
+)
+
+
+def failed_login(
+    remote,
+    name="ci-nosuchuser",
+    spaces="",
+    error="AuthenticationFailed: SCRAM authentication failed",
+):
     """The line of a failed login (id 20249) from the remote address."""
     return (
         DATE
@@ -39,7 +57,7 @@ def failed_login(remote, name="ci-nosuchuser", spaces=""):
         + '"mechanism":"SCRAM-SHA-256",'
         + f'"principalName":"{name}","authenticationDatabase":"admin",'
         + f'"remote":"{remote}","extraInfo":{{}},'
-        + '"error":"AuthenticationFailed: SCRAM authentication failed"}}'
+        + f'"error":"{error}"}}}}'
     )
 
 
@@ -69,6 +87,23 @@ class MongodbFilterTest(unittest.TestCase):
         match = failregex().search(failed_login("192.0.2.10:1", name=name))
         self.assertIsNotNone(match)
         self.assertEqual(match.group("host"), "192.0.2.10")
+
+    def test_a_login_of_an_unknown_user_is_a_failure_with_the_address(self):
+        """The failed login of a user that does not exist counts like any other."""
+        line = failed_login("192.0.2.10:60054", error=UNKNOWN_ERROR)
+        match = failregex().search(line)
+        self.assertIsNotNone(match)
+        self.assertEqual(match.group("host"), "192.0.2.10")
+
+    def test_the_line_about_an_unknown_user_has_no_address_and_is_left(self):
+        """Only the failed login that follows it is counted, not this line."""
+        self.assertIsNone(failregex().search(UNKNOWN_USER))
+
+    def test_an_unknown_user_is_counted_once_per_attempt(self):
+        """The two lines of one attempt give one failure, not two."""
+        lines = [UNKNOWN_USER, failed_login("192.0.2.10:1", error=UNKNOWN_ERROR)]
+        hits = [line for line in lines if failregex().search(line)]
+        self.assertEqual(len(hits), 1)
 
     def test_other_lines_do_not_match(self):
         """A good login, a new connection and other messages are left."""
