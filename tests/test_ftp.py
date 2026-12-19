@@ -58,7 +58,7 @@ class FtpTest(unittest.TestCase):
     def test_only_vsftpd_receives_on_the_passive_ports(self):
         """The nftables rules accept the passive ports for vsftpd only."""
         rules = NFT.read_text(encoding="utf-8")
-        accept = 'socket cgroupv2 level 2 "system.slice/vsftpd.service"'
+        accept = 'socket cgroupv2 level {{ ftp_cgroup_level }} "{{ ftp_cgroup_path }}"'
         self.assertIn(accept, rules)
         self.assertLess(rules.index(accept), rules.index("counter drop"))
         self.assertEqual(2, rules.count("{{ ftp_passive_min_port }}-"))
@@ -67,12 +67,15 @@ class FtpTest(unittest.TestCase):
         self.assertIn("nft delete table inet ftp_passive", unit)
         self.assertNotIn("flush ruleset", rules + unit)
 
-    def test_the_nftables_tasks_skip_containers_and_validate(self):
-        """The nftables tasks skip containers and validate the rules."""
+    def test_the_nftables_tasks_need_a_known_cgroup_and_validate(self):
+        """The nftables tasks run where the cgroup depth is known, and validate."""
         tasks = text()
         self.assertIn("nftables/ftp_passive.nft.j2", tasks)
         self.assertIn("validate: /usr/sbin/nft -c -f %s", tasks)
-        self.assertEqual(3, tasks.count("when: not (mailserver_container"))
+        self.assertIn("src: /proc/1/cgroup", tasks)
+        self.assertEqual(3, tasks.count("when: ftp_cgroup_known | bool"))
+        self.assertNotIn("when: not (mailserver_container", tasks)
+        self.assertIn("ftp_cgroup_base != ''", tasks)
         handlers = HANDLERS.read_text(encoding="utf-8")
         self.assertIn("- name: Restart ftp-passive-firewall", handlers)
 

@@ -81,7 +81,7 @@ MAILSERVER_EXTRA_VARS='{"public_dns": "no"}' sudo -E ./install.sh --remove-confi
 
 ## Not the same on a server and in a container
 
-Only what the container runtime does instead: `--container` sets `mailserver_container`, so that the role skips the nftables rules of the FTP passive ports (firewalld runs in the container), the hostname, the kernel modules, the IPv6 settings, the reboot and the file integrity check. It is never detected.
+Only what the container runtime does instead: `--container` sets `mailserver_container`, so that the role skips (firewalld runs in the container; the nftables rules of the FTP passive ports need `--cgroupns=host`) the hostname, the kernel modules, the IPv6 settings, the reboot and the file integrity check. It is never detected.
 
 ## Not verified
 
