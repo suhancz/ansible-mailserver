@@ -9,9 +9,6 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   ErrorLog /var/log/httpd/webdav_error.log
   CustomLog /var/log/httpd/webdav_access.log combined
 
-  AddExternalAuth pwauth /usr/bin/pwauth
-  SetExternalAuthMethod pwauth pipe
-
   <IfModule mod_dav_fs.c>
       DAVLockDB /var/lib/dav/lockdb
   </IfModule>
@@ -20,8 +17,8 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     Options +Indexes
     AuthType Basic
     AuthName "private area"
-    AuthBasicProvider external
-    AuthExternal pwauth
+    AuthBasicProvider PAM
+    AuthPAMService httpd-auth
     Require valid-user
     Require file-owner
     AllowOverride All

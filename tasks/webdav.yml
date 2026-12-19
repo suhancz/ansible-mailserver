@@ -53,19 +53,6 @@
     owner: root
     group: root
   notify: Restart httpd
-# The WebDAV and VPN vhosts use AddExternalAuth (pwauth). The package
-# mod_authnz_external does not load its module: without this file Apache stops
-# with "Invalid command 'AddExternalAuth'" (CI run of 638365906).
-- name: Enable HTTPD external auth
-  tags: webdav
-  ansible.builtin.copy:
-    src: httpd/55-authnz_external.conf
-    dest: /etc/httpd/conf.modules.d/55-authnz_external.conf
-    mode: u=rw,og=r
-    backup: true
-    owner: root
-    group: root
-  notify: Restart httpd
 - name: Create WebDAV directory
   tags: wireguard
   ansible.builtin.file:
