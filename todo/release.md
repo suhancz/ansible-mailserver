@@ -28,7 +28,11 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   - No jail at all for the WebDAV and VPN logins (PAM through httpd) or for the DNS services.
   - Start order: only the FTP passive rules are pinned by a test (handler after vsftpd, unit After=, PartOf= vsftpd). The drop-ins `dnsdist-after-dns.conf` and `pdns-recursor-after-pdns.conf` exist, but no test pins them, and the other services are not read.
   - Changed after that (tasks/fail2ban.yml): the jails are in the order of `tasks/main.yml`; the `postfixadmin` jail (its log file is made in `postfixadmin.yml`) and the `vsftpd` jail are on, and a task makes `/var/log/vsftpd.log` first, because a missing log file stops fail2ban. `slapd` and `mongodb-auth` stay off: nothing sets a log file for them. Not yet seen in a full build: does fail2ban run with the two new jails, and does the `postfixadmin` filter match? Still no jail for the WebDAV and VPN logins and the DNS services. Open: read the order of the other services. Done when the full build shows fail2ban running with every jail and the order is read.
-- [ ] Decision: a `2.x` maintenance branch (open on `feature/kolab` too).
+- [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created
+  only after 3.x is released, from the tag of the last 2.x release; nothing is
+  done before that. The follow-up is the issue
+  [#77](https://github.com/suhancz/ansible-mailserver/issues/77). Still open
+  on `feature/kolab`.
 - [ ] Remove `TODO.md` and `todo/` before the pull request and squash to one commit.
 - [ ] Merge into `main` and publish 2.8.0 with `release.yml`. The agent may not push to `main`; the owner merges.
 - [ ] Bring `feature/kolab` up to date with the released `main`, and let its upgrade baseline deploy the released 2.8 as the old version (see `todo/upgrade-test.md` there).
