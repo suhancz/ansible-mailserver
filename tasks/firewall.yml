@@ -26,3 +26,58 @@
         state: enabled
         immediate: yes
       notify: Restart firewalld
+# In a container firewalld does not run as a rule: the runtime publishes the
+# ports. When it does run (the full build of CI: firewalld was active in the
+# test container, its default zone rejected DNS from another host with ICMP
+# host-prohibited, and Pebble got "no route to host" from DNSDist), the port or
+# service goes into the zone file instead. ansible.posix.firewalld cannot run
+# in a container (its Python library is not for the Python of Ansible);
+# community.general.xml can (lxml, files/python/requirements-controller.txt).
+# The zone file starts as a copy of the packaged public zone.
+- name: Find out whether firewalld runs in the container
+  ansible.builtin.service_facts:
+  when: mailserver_container | bool
+- name: "Open the firewall of the container for {{ port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when:
+    - mailserver_container | bool
+    - >-
+      (ansible_facts.services | default({})).get('firewalld.service', {})
+      .get('state', 'stopped') == 'running'
+  vars:
+    firewall_parts: "{{ (port | string).split('/') }}"
+    firewall_is_port: >-
+      {{ (port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$') }}
+    firewall_entry_xpath: >-
+      {{ "/zone/port[@port='" ~ firewall_parts[0] ~ "'][@protocol='" ~
+      firewall_parts[-1] ~ "']" if firewall_is_port | bool else
+      "/zone/service[@name='" ~ port ~ "']" }}
+    firewall_entry_xml: >-
+      {{ '<port port="' ~ firewall_parts[0] ~ '" protocol="' ~
+      firewall_parts[-1] ~ '"/>' if firewall_is_port | bool else
+      '<service name="' ~ port ~ '"/>' }}
+  block:
+    - name: Start from the packaged public zone
+      ansible.builtin.copy:
+        src: /usr/lib/firewalld/zones/public.xml
+        dest: /etc/firewalld/zones/public.xml
+        remote_src: true
+        force: false
+        owner: root
+        group: root
+        mode: u=rw,og=r
+    - name: Look for the entry in the zone file
+      community.general.xml:
+        path: /etc/firewalld/zones/public.xml
+        xpath: "{{ firewall_entry_xpath }}"
+        count: true
+      register: firewall_zone_entry
+    # The handler runs at the flush in tasks/wait_for_dns.yml, before lego
+    - name: Add the entry to the zone file
+      community.general.xml:
+        path: /etc/firewalld/zones/public.xml
+        xpath: /zone
+        input_type: xml
+        add_children:
+          - "{{ firewall_entry_xml }}"
+      when: firewall_zone_entry.count == 0
+      notify: Restart firewalld
