@@ -80,3 +80,8 @@
           - name: "{{ dkim_selector }}._domainkey.{{ domain_item }}"
             values: "{{ desired_dkim_record }}"
             mode: equals
+      # The wait is for the DNS provider of a real server. A container has no
+      # provider and no delegation of its test zone, and the module retries
+      # for longer than the whole deployment may take (full build of
+      # feature/release-2.8: 48 minutes on this task, then the 60 minute limit).
+      when: not (mailserver_container | default(false) | bool)
