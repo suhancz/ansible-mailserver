@@ -136,6 +136,34 @@ check_filters() {
 	done
 }
 
+# MongoDB logs a failed login as one JSON line (version 4.4 and later) with the
+# address in attr.remote; a container job has no failed MongoDB login in its
+# log, so the line of a failed login is made here (a documentation address)
+# and the filter of the jail reads it from a file in the container. The result
+# is a line that says whether the filter matches the JSON format.
+check_mongodb_sample() {
+	local line stamp
+	stamp="$(date -u +%Y-%m-%dT%H:%M:%S.000+00:00)"
+	line='{"t":{"$date":"'"${stamp}"'"},"s":"I","c":"ACCESS","id":20249,'
+	line+='"ctx":"conn187","msg":"Authentication failed","attr":{'
+	line+='"mechanism":"SCRAM-SHA-256","principalName":"ci-nosuchuser",'
+	line+='"authenticationDatabase":"admin","remote":"192.0.2.10:60054",'
+	line+='"extraInfo":{},"error":"AuthenticationFailed: SCRAM '
+	line+='authentication failed, storedKey mismatch"}}'
+	echo 'fail2ban-regex mongodb-auth on the sample line of a failed login:'
+	echo "${line}"
+	printf '%s\n' "${line}" | docker exec -i "${name}" bash -c '
+		cat > /tmp/mongod-sample.log
+		out="$(fail2ban-regex /tmp/mongod-sample.log mongodb-auth 2>&1)"
+		echo "${out}" | grep -E "^(Lines:|Failregex:|Date template|ERROR)"
+		if echo "${out}" | grep -Eq "[1-9][0-9]* matched"; then
+			echo "mongodb-auth sample: matched"
+		else
+			echo "mongodb-auth sample: NOT matched"
+		fi
+		rm -f /tmp/mongod-sample.log'
+}
+
 {
 	echo 'source address on the loopback of the container'
 	docker exec "${name}" ip addr add "${src}/32" dev lo
@@ -148,6 +176,7 @@ check_filters() {
 	sleep 5
 	collect
 	check_filters
+	check_mongodb_sample
 	echo 'fail2ban state after the logins'
 	docker exec "${name}" fail2ban-client status
 } 2>&1 | say
