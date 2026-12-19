@@ -87,9 +87,10 @@ Results are read from the branch `ci-results` (masked JSON logs).
   loads the WireGuard module. Done: the full build of `8ab649272`
   (run 50541466983, 21:57 UTC) passes with ok=1049, failed=0, the ports 25,
   587 and 993 and the certificate answer, and `wg-quick@wg0` starts.
-- [ ] in progress: `tests.yml` on `feature/release-2.8`: run 1319 on
-  `16257961e` is green in the GitHub app (2m 53s); its log is not read. Done
-  when the log of this branch is read and passes.
+- [x] Verified `tests.yml` on `feature/release-2.8`: run 50553741302 on
+  `618ca1397` reported success in all eight published suite reports. The
+  `backup-before-deploy` error was expected: the test verified that the run
+  stopped before any service was stopped (`failed=0`, `rescued=1`).
 - [x] `libselinux-utils` in `files/dnf/controller.txt` (91b955dba): the full
   build got past the first task `Check SELinux status` that failed in the
   baseline probe of `feature/kolab`.
