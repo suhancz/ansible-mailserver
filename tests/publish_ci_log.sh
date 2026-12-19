@@ -2,6 +2,10 @@
 # Add masked CI log files to a log branch without rewriting its history.
 # Usage: publish-ci-log.sh SOURCE_DIR COMMIT_MESSAGE
 # Every file under SOURCE_DIR is copied to the same relative path on the branch.
+# The header (first line) of the commit message gets the branch that the logged
+# run tested, in parentheses at its end: CI_LOG_RUN_BRANCH, or else
+# GITHUB_HEAD_REF, or else GITHUB_REF_NAME. Nothing is added when none of them
+# is set or when the header already has it.
 # Text logs (*.log) are converted to JSON (*.json) with tests/ci_log_to_json.py
 # first, so that they can be searched with jq or grep; a log that already has a
 # JSON file next to it stays as it is. CI_LOG_FORMAT=text publishes the text
@@ -22,6 +26,14 @@ branch="${CI_LOG_BRANCH:-ci-results}"
 attempts="${CI_LOG_ATTEMPTS:-3}"
 remote="${CI_LOG_REMOTE:-}"
 clean="${CI_LOG_CLEAN:-}"
+run_branch="${CI_LOG_RUN_BRANCH:-${GITHUB_HEAD_REF:-${GITHUB_REF_NAME:-}}}"
+if [ -n "$run_branch" ]; then
+	header="${message%%$'\n'*}"
+	case "$header" in
+	*"(${run_branch})"*) ;;
+	*) message="${header} (${run_branch})${message#"$header"}" ;;
+	esac
+fi
 if [ -z "$remote" ]; then
 	remote="https://x-access-token:${GITHUB_TOKEN:?GITHUB_TOKEN is not set}@github.com/${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is not set}.git"
 fi
