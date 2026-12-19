@@ -7,6 +7,20 @@
 # Sieve service) and FTP. mysqld-auth, mongodb-auth and pam-generic cover
 # services that listen on the local host only, and log failures from there.
 # The directory server (slapd) is not reachable from outside, its jail stays off.
+# The jail of MongoDB that ships with fail2ban reads mongodb.log, but the
+# packages of MongoDB write mongod.log; without this path fail2ban would not
+# start (no log file). It comes before the list of the jails.
+- name: Set the log of the MongoDB jail
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: mongodb-auth
+    option: logpath
+    value: /var/log/mongodb/mongod.log
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  notify: Restart fail2ban
 - name: Enable fail2ban jails
   community.general.ini_file:
     path: /etc/fail2ban/jail.d/ansible-mailserver.local

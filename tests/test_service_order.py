@@ -48,11 +48,14 @@ JAIL_LOGS = {
         "pam-generic": ("/var/log", "secure"),
     },
     "tasks/misc/mongodb.yml": {
-        "mongodb-auth": ("/var/log/mongodb", "mongodb.log"),
+        "mongodb-auth": ("/var/log/mongodb", "mongod.log"),
     },
 }
 
 ROUNDCUBE_LOG = "/var/log/roundcubemail/errors.log"
+# The packages of MongoDB write mongod.log; the jail of fail2ban reads
+# mongodb.log unless the role sets the path.
+MONGODB_LOG = "/var/log/mongodb/mongod.log"
 
 
 def load(relative):
@@ -253,6 +256,29 @@ class Fail2banJailTest(unittest.TestCase):
                 }
                 self.assertEqual(options["logpath"], ROUNDCUBE_LOG)
                 self.assertEqual(options["enabled"], "true")
+
+    def test_the_mongodb_jail_reads_the_log_that_mongod_writes(self):
+        """The path is set before the jail is enabled, early and at the end."""
+        for relative in ("tasks/misc/mongodb.yml", "tasks/security/fail2ban.yml"):
+            tasks = load(relative)
+            names = [task.get("name") for task in tasks]
+            with self.subTest(file=relative):
+                path = names.index("Set the log of the MongoDB jail")
+                task = tasks[path]["community.general.ini_file"]
+                self.assertEqual(task["section"], "mongodb-auth")
+                self.assertEqual(task["option"], "logpath")
+                self.assertEqual(task["value"], MONGODB_LOG)
+                enable = [
+                    index
+                    for index, item in enumerate(tasks)
+                    if item.get("name")
+                    in (
+                        "Enable the fail2ban jail of MongoDB",
+                        "Enable fail2ban jails",
+                    )
+                ]
+                self.assertEqual(len(enable), 1)
+                self.assertLess(path, enable[0])
 
     def test_the_new_jail_tasks_start_no_service(self):
         """None of the new jail tasks starts its service."""

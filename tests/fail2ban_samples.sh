@@ -118,7 +118,8 @@ check_filters() {
 		/var/log/maillog:postfix-sasl /var/log/maillog:cyrus-imap \
 		/var/log/maillog:sieve /var/log/roundcubemail/errors.log:roundcube-auth \
 		/var/log/httpd/error_log:apache-auth \
-		/var/log/httpd/dyndns_error.log:apache-auth /var/log/vsftpd.log:vsftpd; do
+		/var/log/httpd/dyndns_error.log:apache-auth /var/log/vsftpd.log:vsftpd \
+		/var/log/mongodb/mongod.log:mongodb-auth; do
 		log="${pair%%:*}"
 		filter="${pair##*:}"
 		echo "fail2ban-regex ${filter} on ${log}:"
