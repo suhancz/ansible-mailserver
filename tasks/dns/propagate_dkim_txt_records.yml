@@ -50,6 +50,43 @@
         - 5300
         - 5301
         - 53
+    # A new selector leaves the TXT record of the old one in the zone; the
+    # mail of the domain is signed with the new selector only (Selector in
+    # opendkim.conf, KeyTable and SigningTable in tasks/mail/dkim.yml), so the
+    # old records are deleted here. The DNS provider of a real server is not
+    # reached; its old record has to be removed there by hand.
+    - name: "Read the records of the zone of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+      ansible.builtin.command: pdnsutil list-zone {{ domain_item }}
+      register: dkim_zone
+      changed_when: false
+    - name: "Find the DKIM selectors of {{ domain_item }} that are not in use" # noqa name[template] we need to be informative, even if we deviate from the standards
+      ansible.builtin.set_fact:
+        old_dkim_selectors: >-
+          {{ dkim_zone.stdout_lines
+          | select('search', '\\sTXT\\s')
+          | map('regex_replace', '^(\\S+)\\s.*$', '\\1')
+          | select('match', '^[^.]+\\._domainkey\\.'
+          ~ (domain_item | regex_escape) ~ '\\.?$')
+          | map('regex_replace', '\\..*$', '')
+          | unique
+          | reject('equalto', dkim_selector | string)
+          | list }}
+    - name: "Delete the DKIM records of old selectors of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+      ansible.builtin.include_tasks: dns/delete_dns_record.yml
+      vars:
+        record:
+          zone: "{{ domain_item }}"
+          name: "{{ old_dkim_selector }}._domainkey"
+          ttl: "3600"
+          type: TXT
+          content: removed
+      loop: "{{ old_dkim_selectors }}"
+      loop_control:
+        loop_var: old_dkim_selector
+    - name: "Rectify the zone of {{ domain_item }} after the deletions" # noqa name[template] we need to be informative, even if we deviate from the standards
+      ansible.builtin.command: pdnsutil rectify-zone {{ domain_item }}
+      when: old_dkim_selectors | length > 0
+      changed_when: true
 - name: Verify the DKIM record when it differs
   when: desired_dkim_record != current_dkim_record
   block:

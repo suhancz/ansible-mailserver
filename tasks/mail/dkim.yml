@@ -55,6 +55,18 @@
     backup: true
   loop: "{{ [mailserver_domain] + custom_domains }}"
   notify: Restart opendkim
+# The key of an old selector stays on the disk, only its entry goes: OpenDKIM
+# signs with the selector of the Selector setting and the signing table
+- name: Remove the OpenDKIM key table entries of old selectors
+  ansible.builtin.lineinfile:
+    regexp: >-
+      ^(?!{{ dkim_selector | regex_escape }}\.)\S+\._domainkey\.{{
+      item | regex_escape }}\s
+    path: /etc/opendkim/KeyTable
+    state: absent
+    backup: true
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  notify: Restart opendkim
 - name: Configure OpenDKIM trusted hosts
   ansible.builtin.lineinfile:
     regexp: '^\*\.{{ item | regex_escape }}\s*$'
