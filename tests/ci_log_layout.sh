@@ -22,6 +22,10 @@ for file in "$dir"/*.log; do
 		folder=systemd
 		stem="${base#test-}"
 		;;
+	test-acme)
+		folder=container
+		stem=acme
+		;;
 	test-container | test-container-certificate-reload)
 		folder=container
 		stem="${base#test-container}"

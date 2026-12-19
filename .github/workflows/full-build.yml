@@ -121,9 +121,102 @@ jobs:
           path: result/test-container.log
           if-no-files-found: error
 
+  acme:
+    name: ACME test on AlmaLinux 8 (not blocking)
+    # Issues the certificates with lego from Pebble without the rest of the
+    # role (tests/container_deploy.sh acme: the tags os, mariadb, dns and ssl).
+    # Much shorter than the full build, so a failure of the ACME part shows
+    # early and alone, and the two runs can be compared.
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    # Not blocking: the tags may not be enough for the role to reach lego. The
+    # full build above is the test that has to pass for the release.
+    continue-on-error: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Set up Buildx for the layer cache
+        uses: docker/setup-buildx-action@v3
+      - name: Expose the cache service of GitHub Actions to the build
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Build the image
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha,scope=image \
+            --cache-to type=gha,scope=image,mode=max \
+            -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
+      - name: Issue the certificate from Pebble
+        id: acme
+        shell: bash
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh acme 2>&1 | tee result/full.log
+      - name: Add the journal of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: acme
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e 'mailserver-converge' -e 'Pebble issued' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-acme-result
+          path: result/test-acme.log
+          if-no-files-found: error
+
   report:
     name: Publish the log on the ci-results branch
-    needs: container
+    needs: [container, acme]
     # Pull requests from forks only get a read-only token
     if: >-
       ${{ !cancelled() && (github.event_name != 'pull_request' ||

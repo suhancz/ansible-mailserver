@@ -15,11 +15,33 @@
 # Lines that start with "##### " are events of the log (tests/ci_log_to_json.py).
 # A line "##### name: FAILED ..." is a failed check; it is also in the summary
 # at the top of the JSON file of the log.
+#
+# With the argument acme the script runs only the part of the role that issues
+# the certificates (the tags os, mariadb, dns and ssl, MAILSERVER_TAGS of
+# docker/mailserver-converge.sh) and checks that Pebble issued the certificate
+# (job "ACME test" of .github/workflows/full-build.yml). It is much shorter
+# than the full build, so a failure of the ACME part shows early and alone.
 set -Eeuo pipefail
+
+mode="${1:-full}"
+case "${mode}" in
+full | acme) ;;
+*)
+	echo "usage: $0 [full|acme]" >&2
+	exit 2
+	;;
+esac
 
 image=ansible-mailserver:ci
 name=testhost
+# The limit of the wait for the configuration; the acme mode is short
 wait_minutes=60
+if [ "${mode}" = acme ]; then
+	wait_minutes=35
+fi
+# The tags of the acme mode: what ssl.yml needs (packages, MariaDB for
+# PowerDNS, the DNS service, lego)
+acme_tags=os,mariadb,dns,ssl
 vars_file=tests/extra_vars.yml
 host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
 domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
@@ -133,6 +155,10 @@ cp "${vars_file}" config/extra_vars.yml
 
 # The container is created, gets the CA file and then starts, so the file is
 # there when lego runs
+tag_args=()
+if [ "${mode}" = acme ]; then
+	tag_args=(-e "MAILSERVER_TAGS=${acme_tags}")
+fi
 docker create --name "${name}" --hostname "${host}" --privileged \
 	--network "${acme_net}" --ip "${host_ip}" \
 	--add-host "pebble:${pebble_ip}" \
@@ -141,6 +167,7 @@ docker create --name "${name}" --hostname "${host}" --privileged \
 	-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 	-v "${PWD}/config:/config:ro" \
 	-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
+	${tag_args[@]+"${tag_args[@]}"} \
 	"${image}"
 docker cp "${ca_file}" "${name}:${pebble_ca}"
 docker start "${name}"
@@ -169,6 +196,21 @@ if [ "${state}" != active ]; then
 	exit 1
 fi
 echo '##### deploy: the role ran through'
+
+# The acme mode stops here: the part of the role that was run issued the
+# certificate, and Pebble is the issuer
+if [ "${mode}" = acme ]; then
+	issuer="$(docker exec "${name}" bash -c \
+		'openssl x509 -noout -issuer -in /etc/letsencrypt/live/*/fullchain.pem')"
+	echo "##### certificate: ${issuer}"
+	if ! grep -qi pebble <<<"${issuer}"; then
+		check_failed certificate "the issuer is not Pebble: ${issuer}"
+		diagnose
+		exit 1
+	fi
+	echo 'Pebble issued the certificate'
+	exit 0
+fi
 
 # The services are enabled and running
 for unit in "${services[@]}"; do
