@@ -8,12 +8,44 @@
     - "{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"
 # Only vsftpd.service may receive on the passive ports, whatever else listens
 # there (the socket of the packet is matched by its cgroup). firewalld opens the
-# range; this table can only narrow it. A container has firewalld too (its
-# zone file gets the ports, tasks/firewall.yml), but not this table: the match
-# on the cgroup of vsftpd.service depends on the cgroup namespace of the
-# container and is not tested there.
+# range; this table can only narrow it.
+# The match needs the place of the unit in the cgroup tree of the kernel: its
+# level (the number of cgroups above it) and its path. systemd puts the units
+# under its own cgroup, so both come from the cgroup of the init process. It
+# is the root of the tree on a server (init.scope is the cgroup of systemd
+# itself, not part of the base). A container that shares the cgroup namespace
+# of its host has the base of its own cgroup in front of system.slice. A
+# container with a cgroup namespace of its own sees its cgroup as the root, and
+# the real depth is not visible from inside: the table is left out there.
+- name: Read the cgroup of the init process
+  ansible.builtin.slurp:
+    src: /proc/1/cgroup
+  register: ftp_init_cgroup
+- name: Find the base of the cgroup tree of the unit
+  ansible.builtin.set_fact:
+    ftp_cgroup_base: >-
+      {{ ftp_init_cgroup.content | b64decode
+      | regex_findall('^0::/(.*)$', multiline=True) | first | default('')
+      | regex_replace('(^|/)init\.scope$', '') }}
+- name: Place vsftpd.service in the cgroup tree
+  ansible.builtin.set_fact:
+    ftp_cgroup_path: >-
+      {{ (ftp_cgroup_base ~ '/' if ftp_cgroup_base else '') ~
+      'system.slice/vsftpd.service' }}
+    ftp_cgroup_level: >-
+      {{ ftp_cgroup_base.split('/') | select | list | length + 2 }}
+    ftp_cgroup_known: >-
+      {{ ftp_cgroup_base != '' or not (mailserver_container | bool) }}
+- name: Say why the nftables rules of the FTP passive ports are left out
+  when: not (ftp_cgroup_known | bool)
+  ansible.builtin.debug:
+    msg: >-
+      The container has a cgroup namespace of its own, so the depth of
+      vsftpd.service in the cgroup tree is not known: only firewalld limits
+      the passive ports. Start the container with the cgroup namespace of the
+      host (docker run --cgroupns=host) to get the nftables rules too.
 - name: Create the directory of the nftables rules
-  when: not (mailserver_container | bool)
+  when: ftp_cgroup_known | bool
   ansible.builtin.file:
     path: /etc/nftables
     state: directory
@@ -21,7 +53,7 @@
     group: root
     mode: u=rwx,go=rx
 - name: Install the nftables rules of the FTP passive ports
-  when: not (mailserver_container | bool)
+  when: ftp_cgroup_known | bool
   ansible.builtin.template:
     src: nftables/ftp_passive.nft.j2
     dest: /etc/nftables/ftp_passive.nft
@@ -31,7 +63,7 @@
     validate: /usr/sbin/nft -c -f %s
   notify: Restart ftp-passive-firewall
 - name: Install the unit that loads the nftables rules of the FTP passive ports
-  when: not (mailserver_container | bool)
+  when: ftp_cgroup_known | bool
   ansible.builtin.template:
     src: systemd/ftp-passive-firewall.service.j2
     dest: /etc/systemd/system/ftp-passive-firewall.service
