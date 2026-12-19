@@ -38,8 +38,11 @@
 # A new selector leaves the TXT record of the old one in the zone; the mail of
 # the domain is signed with the new selector only (Selector in opendkim.conf,
 # KeyTable and SigningTable in tasks/dkim.yml), so the old records are deleted
-# here. The DNS provider of a real server is not reached; its old record has to
-# be removed there by hand.
+# here, through the API of the PowerDNS of this server, which is the
+# authoritative DNS of the domain with public_dns. Without public_dns the zone
+# is at another DNS provider; these tasks do not run, and an old record has to
+# be removed there by hand. The delegation at the registrar is not touched in
+# either case.
 - name: "Read the records of the zone of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
   ansible.builtin.uri:
@@ -118,10 +121,12 @@
       - name: "{{ dkim_selector }}._domainkey.{{ domain_item }}"
         values: "{{ desired_dkim_record }}"
         mode: equals
-  # The wait is for the DNS provider of a real server. A container has no
-  # provider and no delegation of its test zone, and the module retries for
-  # longer than the whole deployment may take (full build of 5acc9db: 48
-  # minutes on this task, then the 60 minute limit).
+  # The wait is for the record to be visible through the public delegation of
+  # the domain (the nameservers that the registrar names; with public_dns these
+  # are this server). A container has no such delegation for its test zone, and
+  # the module retries for longer than the whole deployment may take (full
+  # build of 5acc9db: 48 minutes on this task, then the 60 minute limit). Why
+  # the lookup never succeeds there is not found yet.
   when: >-
     desired_dkim_record != current_dkim_record and
     not (mailserver_container | default(false) | bool)
