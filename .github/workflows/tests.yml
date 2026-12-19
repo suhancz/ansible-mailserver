@@ -43,6 +43,12 @@ jobs:
             ansible-playbook -v -i case_backups, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
               tests/backup_templates.yml
+            export ANSIBLE_FILTER_PLUGINS=/roles/ansible_mailserver/filter_plugins
+            for playbook in tests/wireguard_addresses.yml tests/wireguard_qr.yml; do
+              ansible-playbook -v -i localhost, -c local \
+                -e ansible_python_interpreter=/usr/bin/python3.12 \
+                "$playbook"
+            done
         run: |
           mkdir -p result
           docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
