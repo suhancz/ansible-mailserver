@@ -13,13 +13,6 @@ FROM ghcr.io/almalinux/8-init:latest
 
 ENV container=docker
 
-# A mirror that is slow or limits the requests of parallel jobs must not stall
-# a DNF run for minutes: give up on a request after 15 seconds, retry twice (the
-# next mirror is tried), and download several files at once. The settings stay
-# in the image, so the run of the role at the start of the container has them.
-RUN printf '%s\n' 'timeout=15' 'retries=2' 'max_parallel_downloads=10' \
-    >> /etc/dnf/dnf.conf
-
 # The tooling comes from the install script of the role, the same as on a
 # server: the packages of the lists files/dnf/controller.txt and
 # files/python/requirements-controller.txt (Python 3.12, the build tools, the

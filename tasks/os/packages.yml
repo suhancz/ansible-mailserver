@@ -6,6 +6,24 @@
 # that use it. The same files can be read outside of Ansible (grep -v '^#'
 # files/dnf/base.txt), so a container or a CI job installs the same packages.
 ---
+# A mirror that is slow or limits the requests of parallel jobs must not stall
+# a DNF run for minutes: give up on a request after 15 seconds, retry twice (the
+# next mirror is tried), and download several files at once. This is the first
+# task, so every DNF run after it has the settings, in the image build too.
+- name: Set the DNF timeouts, retries and parallel downloads
+  tags:
+    - always
+  community.general.ini_file:
+    path: /etc/dnf/dnf.conf
+    section: main
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: u=rw,og=r
+  loop:
+    - { option: timeout, value: 15 }
+    - { option: retries, value: 2 }
+    - { option: max_parallel_downloads, value: 10 }
 - name: Install EL repositories
   tags:
     - always
