@@ -22,7 +22,12 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   at 21:57 UTC.
 - [x] Raise `VERSION` to 2.8.0, only after the full build passes: done after run 50541466983; `main` is not touched, so nothing is released.
 - [ ] in progress: write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge. A draft is in `CHANGELOG.md`: its entries come from commit messages, these notes and the file list, not from the diffs; the owner reviews it and the entries marked (to check) need a look at the code.
-- [ ] Check before release readiness (owner rule): the start order of every service and the fail2ban jails of every service. Not looked at on this branch.
+- [ ] in progress: check before release readiness (owner rule): the start order of every service and the fail2ban jails of every service. Read on 2026-12-19 (`tasks/fail2ban.yml`, `tests/test_service_order.py`), no code changed:
+  - Jails on: sshd, selinux-ssh, the apache jails (auth, badbots, noscript, overflows, nohome, botsearch, fakegooglebot, modsecurity, shellshock), php-url-fopen, horde, postfix, postfix-rbl, sendmail-auth, sendmail-reject, dovecot, sieve, postfix-sasl, mysqld-auth, pam-generic.
+  - Off in the file, as comments: vsftpd, mongodb-auth, slapd and the custom postfixadmin jail. The role installs and runs vsftpd (`tasks/ftp.yml`), so FTP logins have no jail. The postfixadmin filter is copied but its jail is off.
+  - No jail at all for the WebDAV and VPN logins (PAM through httpd) or for the DNS services.
+  - Start order: only the FTP passive rules are pinned by a test (handler after vsftpd, unit After=, PartOf= vsftpd). The drop-ins `dnsdist-after-dns.conf` and `pdns-recursor-after-pdns.conf` exist, but no test pins them, and the other services are not read.
+  - Open: decide per jail whether to turn it on (a jail whose log file is missing stops fail2ban), and read the order of the other services. Done when each service has its jail or a recorded reason, and the order is read.
 - [ ] Decision: a `2.x` maintenance branch (open on `feature/kolab` too).
 - [ ] Remove `TODO.md` and `todo/` before the pull request and squash to one commit.
 - [ ] Merge into `main` and publish 2.8.0 with `release.yml`. The agent may not push to `main`; the owner merges.
