@@ -243,6 +243,17 @@ start_container() {
 	acme) tag_args=(-e "MAILSERVER_TAGS=${acme_tags}") ;;
 	recursor) tag_args=(-e "MAILSERVER_TAGS=${recursor_tags}") ;;
 	esac
+	# The container uses the kernel of the runner, and wg-quick@wg0 of the role
+	# needs the WireGuard module there. Ubuntu's AppArmor profile of wg-quick
+	# also confines wg-quick in the container; the servers run AlmaLinux and
+	# have no such profile (the VPN routing test does the same). The runner is
+	# discarded after the job.
+	for module in wireguard nf_tables nft_nat nft_masq iptable_nat ip6table_nat; do
+		sudo modprobe "${module}" 2>/dev/null || true
+	done
+	if [ -e /etc/apparmor.d/wg-quick ]; then
+		sudo apparmor_parser -R /etc/apparmor.d/wg-quick 2>/dev/null || true
+	fi
 	docker create --name "${name}" --hostname "${host}" --privileged \
 		--network "${acme_net}" --ip "${host_ip}" \
 		${ip6_args[@]+"${ip6_args[@]}"} \
