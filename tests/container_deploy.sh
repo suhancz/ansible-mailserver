@@ -179,6 +179,7 @@ docker create --name "${name}" --hostname "${host}" --privileged \
 	--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 	-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 	-v "${PWD}/config:/config:ro" \
+	-v ci-state:/var/lib/mailserver-state \
 	-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
 	${tag_args[@]+"${tag_args[@]}"} \
 	"${image}"
@@ -245,6 +246,44 @@ for port in 25 587 993; do
 		check_failed "port-${port}" "nothing listens on ${port}"
 	fi
 done
+
+# The other ports of docs/container.md listen (on any address)
+for port in 465 143 110 995 4190 80 443 21 53; do
+	if docker exec "${name}" bash -c \
+		"for i in \$(seq 15); do ss -ltnH 'sport = :${port}' | grep -q . && exit 0; sleep 2; done; exit 1"; then
+		echo "##### port ${port}: ok"
+	else
+		check_failed "port-${port}" "nothing listens on ${port}"
+	fi
+done
+for port in 53 51820; do
+	if docker exec "${name}" bash -c \
+		"for i in \$(seq 15); do ss -lunH 'sport = :${port}' | grep -q . && exit 0; sleep 2; done; exit 1"; then
+		echo "##### port ${port}/udp: ok"
+	else
+		check_failed "port-${port}-udp" "nothing listens on ${port}/udp"
+	fi
+done
+
+# The volumes of docs/container.md: the state is on a volume and holds the
+# generated passwords; /config is not mounted any more after the run
+if docker inspect "${name}" \
+	-f '{{range .Mounts}}{{.Destination}}={{.Type}} {{end}}' |
+	grep -q '/var/lib/mailserver-state=volume'; then
+	echo '##### volume mailserver-state: ok'
+else
+	check_failed volume-state 'no volume at /var/lib/mailserver-state'
+fi
+if docker exec "${name}" test -s /var/lib/mailserver-state/secrets.yml; then
+	echo '##### secrets.yml: ok'
+else
+	check_failed secrets 'secrets.yml is missing or empty on the volume'
+fi
+if docker exec "${name}" bash -c '! grep -q " /config " /proc/mounts'; then
+	echo '##### config unmounted: ok'
+else
+	check_failed config-unmounted '/config is still mounted after the run'
+fi
 
 # The certificate of Pebble is installed for the host name
 if docker exec "${name}" bash -c \
