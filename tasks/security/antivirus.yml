@@ -31,6 +31,17 @@
   register: start_freshclam
   changed_when: start_freshclam.rc == 0
   notify: Restart clamav-freshclam
+# Like sa-update below, freshclam writes the database with a strict umask in
+# the CI container (mode 0600 or 0700 for root): clamscan, which amavisd runs
+# as the user amavis, then "can't open /var/lib/clamav/bytecode.cvd". The
+# signatures are public data.
+- name: Let amavisd read the ClamAV database
+  ansible.builtin.file:
+    path: /var/lib/clamav
+    state: directory
+    recurse: true
+    mode: u=rwX,go=rX
+  notify: Restart amavisd
 # sa-update exits with 0 when it installed new rules, with 1 when there was
 # nothing new, and with a higher code on errors
 - name: Update SPAMAssassin's signatures
