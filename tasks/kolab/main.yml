@@ -859,3 +859,52 @@
         - oddjobd
       loop_control:
         loop_var: auth_service_item
+# The jails of the services that Kolab has configured by now. fail2ban does
+# not start when a jail has no log file, so each jail is enabled only when its
+# log exists (a first deploy enables them at the end, in security/fail2ban.yml).
+# The logs are the ones that the jails read: Cyrus IMAP and the Sieve service
+# log to the mail log, PAM logs to the authpriv log.
+- name: Enable the fail2ban jails of Cyrus IMAP and Sieve
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: cyrus-imapd
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: cyrus-imap, dir: /var/log, pattern: maillog }
+      - { jail: sieve, dir: /var/log, pattern: maillog }
+- name: Enable the fail2ban jail of PAM
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: sssd
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: pam-generic, dir: /var/log, pattern: secure }
+# Roundcube is installed by now. The jail has its own log path, and the file
+# is made first (the same two tasks are at the end, in security/fail2ban.yml)
+- name: Make sure the Roundcube error log exists
+  ansible.builtin.file:
+    path: /var/log/roundcubemail/errors.log
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    owner: apache
+    group: apache
+    mode: u=rw,g=r,o=
+- name: Enable the Roundcube login jail
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: roundcube-auth
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - option: enabled
+      value: "true"
+    - option: port
+      value: http,https
+    - option: logpath
+      value: /var/log/roundcubemail/errors.log
+  notify: Restart fail2ban

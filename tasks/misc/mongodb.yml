@@ -17,3 +17,13 @@
     dest: /etc/security/limits.d/2-nproc.conf
     backup: true
   notify: Restart mongod
+# mongod is started by setup-kolab (tasks/kolab/options.yml enables it), so its
+# jail follows the log that the jail reads. MongoDB listens on the local host
+# only and logs failures from there.
+- name: Enable the fail2ban jail of MongoDB
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: mongod
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: mongodb-auth, dir: /var/log/mongodb, pattern: mongodb.log }

@@ -30,11 +30,29 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The jail files: the task file that includes security/fail2ban_jails.yml and
 # the service (unit) that the jails belong to.
 JAIL_FILES = {
-    "tasks/httpd/main.yml": "httpd",
-    "tasks/mail/postfix.yml": "postfix",
-    "tasks/mariadb/main.yml": "mariadb",
-    "tasks/misc/ftp.yml": "vsftpd",
+    "tasks/httpd/main.yml": {"httpd"},
+    "tasks/mail/postfix.yml": {"postfix"},
+    "tasks/mariadb/main.yml": {"mariadb"},
+    "tasks/misc/ftp.yml": {"vsftpd"},
+    "tasks/kolab/main.yml": {"cyrus-imapd", "sssd"},
+    "tasks/misc/mongodb.yml": {"mongod"},
 }
+
+# The jails that each task file enables early, with the log that the jail
+# reads (a jail is enabled only when this log exists, because fail2ban does
+# not start without it).
+JAIL_LOGS = {
+    "tasks/kolab/main.yml": {
+        "cyrus-imap": ("/var/log", "maillog"),
+        "sieve": ("/var/log", "maillog"),
+        "pam-generic": ("/var/log", "secure"),
+    },
+    "tasks/misc/mongodb.yml": {
+        "mongodb-auth": ("/var/log/mongodb", "mongodb.log"),
+    },
+}
+
+ROUNDCUBE_LOG = "/var/log/roundcubemail/errors.log"
 
 
 def load(relative):
@@ -185,9 +203,65 @@ class Fail2banJailTest(unittest.TestCase):
 
     def test_every_jail_file_names_its_service(self):
         """The task file gives the jails the unit of its service."""
-        for relative, unit in JAIL_FILES.items():
+        for relative, units in JAIL_FILES.items():
             with self.subTest(file=relative):
-                self.assertEqual(included_units(relative), {unit})
+                self.assertEqual(included_units(relative), units)
+
+    def test_the_jails_read_the_logs_that_they_wait_for(self):
+        """Cyrus IMAP, Sieve, PAM and MongoDB: the log of each jail."""
+        for relative, jails in JAIL_LOGS.items():
+            found = {}
+            for task in load(relative):
+                include = task.get("ansible.builtin.include_tasks")
+                if include != "security/fail2ban_jails.yml":
+                    continue
+                for entry in task["vars"]["fail2ban_logs"]:
+                    found[entry["jail"]] = (entry["dir"], entry["pattern"])
+            with self.subTest(file=relative):
+                self.assertEqual(found, jails)
+
+    def test_the_new_early_jails_are_in_the_list_of_the_end(self):
+        """Cyrus IMAP, Sieve, PAM and MongoDB are also enabled at the end."""
+        late = set(late_jails())
+        for relative, jails in JAIL_LOGS.items():
+            for jail in jails:
+                with self.subTest(file=relative, jail=jail):
+                    self.assertIn(jail, late)
+
+    def test_the_cyrus_and_pam_jails_follow_the_services(self):
+        """The jails come after the tasks that start SSSD and the Kolab services."""
+        names = [task.get("name") for task in load("tasks/kolab/main.yml")]
+        jails = names.index("Enable the fail2ban jails of Cyrus IMAP and Sieve")
+        pam = names.index("Enable the fail2ban jail of PAM")
+        self.assertLess(names.index("Enable SSSD with mkhomedir"), jails)
+        self.assertLess(names.index("Enable and start the Kolab services"), jails)
+        self.assertLess(jails, pam)
+
+    def test_the_roundcube_jail_is_early_with_its_log_made_first(self):
+        """The log is made before the jail, with the path of the jail."""
+        for relative in ("tasks/kolab/main.yml", "tasks/security/fail2ban.yml"):
+            tasks = load(relative)
+            names = [task.get("name") for task in tasks]
+            with self.subTest(file=relative):
+                made = names.index("Make sure the Roundcube error log exists")
+                jail = names.index("Enable the Roundcube login jail")
+                self.assertLess(made, jail)
+                touched = tasks[made]["ansible.builtin.file"]["path"]
+                self.assertEqual(touched, ROUNDCUBE_LOG)
+                options = {
+                    item["option"]: item["value"] for item in tasks[jail]["loop"]
+                }
+                self.assertEqual(options["logpath"], ROUNDCUBE_LOG)
+                self.assertEqual(options["enabled"], "true")
+
+    def test_the_new_jail_tasks_start_no_service(self):
+        """None of the new jail tasks starts its service."""
+        for relative in JAIL_LOGS:
+            for task in load(relative):
+                include = task.get("ansible.builtin.include_tasks")
+                if include == "security/fail2ban_jails.yml":
+                    with self.subTest(file=relative, task=task["name"]):
+                        self.assertFalse(task["vars"]["fail2ban_start"])
 
     def test_only_a_finished_service_is_started_early(self):
         """Only vsftpd is started by its jail task: nothing else is complete."""
