@@ -89,6 +89,21 @@ jobs:
             echo
             echo '=== journal of the container (last 100 lines) ==='
             docker exec testhost journalctl --no-pager -n 100 || true
+            # Why httpd does not start: the journal of the unit is not in
+            # the last lines above (amavisd floods them)
+            echo
+            echo '=== httpd: systemctl status ==='
+            docker exec testhost systemctl status httpd -l --no-pager || true
+            echo
+            echo '=== httpd: journal of the unit (last 100 lines) ==='
+            docker exec testhost journalctl -u httpd --no-pager -n 100 || true
+            echo
+            echo '=== httpd: configuration test ==='
+            docker exec testhost httpd -t || true
+            echo
+            echo '=== httpd: error log (last 100 lines) ==='
+            docker exec testhost sh -c \
+              'tail -n 100 /var/log/httpd/error_log' || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
