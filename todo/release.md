@@ -15,7 +15,10 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   already give). Done when the full build confirms the ports and volumes in
   `docs/container.md`.
 - [ ] Reality check, second part: read every task, default, var, file and template of the role for unused files and variables. Delete one only when its exact functionality is confirmed elsewhere; otherwise record it here.
-- [ ] Full build passes on `feature/release-2.8` (see [ci](ci.md)).
+- [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
+  [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
+  The job succeeded with no failed tasks; results published 2026-12-19
+  at 21:57 UTC.
 - [ ] Raise `VERSION` to 2.8.0, only after the full build passes.
 - [ ] Write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge.
 - [ ] Check before release readiness (owner rule): the start order of every service and the fail2ban jails of every service. Not looked at on this branch.
