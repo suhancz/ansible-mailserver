@@ -39,6 +39,17 @@
   failed_when: sa_update.rc >= 4
   changed_when: sa_update.rc == 0
   notify: Restart spamassassin
+# sa-update makes the rule directory (/var/lib/spamassassin/<version>) with
+# the mode 0700 when root has a strict umask (the CI container does). amavisd
+# runs as the user amavis, finds no readable rules and stops with "config: no
+# rules were found". The rules are public data, so everybody may read them.
+- name: Let amavisd read the SpamAssassin rules
+  ansible.builtin.file:
+    path: /var/lib/spamassassin
+    state: directory
+    recurse: true
+    mode: u=rwX,go=rX
+  notify: Restart amavisd
 # The handlers restart the two services when their configuration changed
 - name: Enable systemd services
   ansible.builtin.systemd_service:
