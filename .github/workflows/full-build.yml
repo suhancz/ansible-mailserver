@@ -7,7 +7,7 @@ name: Full build
 # container/container.json (tests/publish_ci_log.sh). This is the test that has
 # to pass before the release is made (VERSION).
 
-on: # yamllint disable-line rule:truthy
+on:  # yamllint disable-line rule:truthy
   push:
     branches: ["feature/release-*", "release/**"]
   pull_request:
@@ -18,7 +18,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: full-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  group: >-
+    full-build-${{ github.event_name }}-${{ github.head_ref ||
+    github.ref_name }}
   cancel-in-progress: true
 
 jobs:
@@ -104,6 +106,28 @@ jobs:
             echo '=== httpd: error log (last 100 lines) ==='
             docker exec testhost sh -c \
               'tail -n 100 /var/log/httpd/error_log' || true
+            # amavisd stops with "no rules were found": where the rules are,
+            # who may read them, and what SpamAssassin and sa-update say
+            echo
+            echo '=== amavisd: journal of the unit (last 60 lines) ==='
+            docker exec testhost journalctl -u amavisd --no-pager -n 60 \
+              || true
+            echo
+            echo '=== SpamAssassin: rule directories and their modes ==='
+            docker exec testhost sh -c \
+              'ls -ld /var/lib/spamassassin /var/lib/spamassassin/* \
+              /usr/share/spamassassin; ls /usr/share/spamassassin | head -n 5; \
+              id amavis' || true
+            echo
+            echo '=== SpamAssassin: lint as the user of amavisd ==='
+            docker exec testhost sh -c \
+              'runuser -u amavis -- spamassassin --lint -D 2>&1 | tail -n 40' \
+              || true
+            echo
+            echo '=== SpamAssassin: sa-update again (exit code at the end) ==='
+            docker exec testhost sh -c \
+              'sa-update -D 2>&1 | tail -n 40; echo "exit=${PIPESTATUS[0]}"' \
+              || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
