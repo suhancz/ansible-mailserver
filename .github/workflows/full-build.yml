@@ -122,16 +122,14 @@ jobs:
           if-no-files-found: error
 
   acme:
-    name: ACME test on AlmaLinux 8 (not blocking)
+    name: ACME test on AlmaLinux 8
     # Issues the certificates with lego from Pebble without the rest of the
     # role (tests/container_deploy.sh acme: the tags os, mariadb, dns and ssl).
     # Much shorter than the full build, so a failure of the ACME part shows
     # early and alone, and the two runs can be compared.
     runs-on: ubuntu-latest
     timeout-minutes: 55
-    # Not blocking: the tags may not be enough for the role to reach lego. The
-    # full build above is the test that has to pass for the release.
-    continue-on-error: true
+    # Blocking, like the full build above: both have to pass for the release
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
