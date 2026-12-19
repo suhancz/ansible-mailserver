@@ -3,6 +3,36 @@
 #   ansible.builtin.import_tasks: firewall.yml
 #   vars:
 #     port: 8891/tcp # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
+# The selector names the OpenDKIM keys and the DNS record. An empty
+# dkim_selector keeps the selector of the keys that exist (the one of
+# opendkim.conf when its key exists, else the newest key) and takes the date of
+# the first run (YYYYMMDD) when there is no key. An update never changes the
+# selector of a running server this way. A selector that the user sets is used
+# as it is.
+- name: Find the OpenDKIM keys of the main domain
+  ansible.builtin.find:
+    paths: "/etc/opendkim/keys/{{ mailserver_domain }}"
+    patterns: "*.private"
+  register: dkim_existing_keys
+  when: dkim_selector | string | length == 0
+- name: Read the OpenDKIM configuration
+  ansible.builtin.slurp:
+    src: /etc/opendkim.conf
+  register: dkim_conf
+  failed_when: false
+  when: dkim_selector | string | length == 0
+- name: Choose the DKIM selector
+  ansible.builtin.set_fact:
+    dkim_selector: >-
+      {%- set names = dkim_existing_keys.files | map(attribute='path')
+      | map('basename') | map('regex_replace', '\\.private$', '') | list -%}
+      {%- set configured = (dkim_conf.content | default('') | b64decode)
+      | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%}
+      {%- if configured in names -%}{{ configured }}
+      {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime')
+      | last).path | basename | regex_replace('\\.private$', '') }}
+      {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}
+  when: dkim_selector | string | length == 0
 - name: Configure OpenDKIM
   ansible.builtin.lineinfile:
     regexp: '{{ item.key }}'
