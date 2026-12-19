@@ -85,7 +85,7 @@ Mailserver suite on RPM-based distros
     ftp_passive_max_port: 50000 # last passive port of the FTP server
     userhost_reserved_labels: # labels that never become a user web site (<user>.<domain>); the role adds the label of the host name; default: www, mail, smtp, imap, pop, ftp, ns, ns1, ns2, kolab, autodiscover, autoconfig, mta-sts, webdav, poweradmin, postfixadmin, vpn, dyndns, admin, root, localhost
     authorized_submit_users: # system users that may submit mail with Postfix `sendmail`, written to the Postfix setting `authorized_submit_users` together with the mail users; default: root, www-data, apache
-    dkim_selector: 20220222 # DKIM selector: names the OpenDKIM keys and the DNS TXT record `<selector>._domainkey.<domain>`
+    dkim_selector: 20261219 # DKIM selector: names the OpenDKIM keys and the DNS TXT record `<selector>._domainkey.<domain>`
     helo_access: # list of key/value entries of the Postfix map /etc/postfix/helo_access, read by `check_helo_access`; default: two hosts with the value OK
       - key: mail.example.com
         value: OK
