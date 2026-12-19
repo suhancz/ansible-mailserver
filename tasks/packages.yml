@@ -6,7 +6,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/repositories.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Set up UEK repository
   tags: wireguard
   ansible.builtin.blockinfile:
@@ -181,7 +181,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 # - name: Reset the PHP DNF module
 #   ansible.builtin.command: dnf module reset php -y
 #   tags:
@@ -237,7 +237,7 @@
       select('match', '[A-Za-z0-9]') | list }}
     enablerepo: remi
     # enablerepo: cheese
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
   register: php74_packages
 - name: Restart php74-php-fpm
   # noqa no-handler we want results now, no time to wait for a handler
@@ -263,7 +263,7 @@
           {{ lookup('ansible.builtin.file', 'dnf/wireguard-kernel.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
         enablerepo: ol8_baseos_latest
-        state: latest # noqa package-latest I do prefer fresh stuff ;)
+        state: "{{ mailserver_package_state }}"
     - name: Reboot to pick up changes
       ansible.builtin.reboot:
         reboot_timeout: 600
@@ -275,7 +275,7 @@
   tags: horde
   community.general.pear:
     name: pear.horde.org/Horde_ActiveSync
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 # - name: Install go packages
 #   ansible.builtin.command: "go install {{ item }}"
 #   loop:
@@ -316,7 +316,8 @@
     virtualenv: /opt/mailserver/venv
     virtualenv_command: python3.12 -m venv
     state: present
-    extra_args: --upgrade
+    extra_args: >-
+      {{ '--upgrade' if mailserver_package_state == 'latest' else '' }}
 - name: Link the imapdedup command into /usr/local/bin
   tags: imapsync
   ansible.builtin.file:
