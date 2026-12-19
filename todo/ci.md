@@ -102,9 +102,9 @@ Results are read from the branch `ci-results` (masked JSON logs).
   (`public_dns: "yes"`). Run 50541466983 confirmed the ports and the
   certificate (`port 25, 587, 993: ok`, `certificate: ok`); the services and
   the DNS-01 validation are not read yet.
-- [ ] Decision: Super-Linter is v5 here; `feature/kolab` uses the latest. With
-  v5 there are no worker results, so `lint/index.json` and `lint/linters/` are
-  empty. Moving to the latest may show new findings in the 2.x code.
+- [x] Decision: keep Super-Linter v5 for 2.8.0 and defer the upgrade. The
+  per-linter reports (`lint/index.json` and `lint/linters/`) remain empty;
+  do not change the lint workflow for this release.
 - [x] The full build and `feature/kolab` both publish to
   `container/container.json` on `ci-results`, so the log of one can replace the
   log of the other. Decision (owner, 2026-12-20): the path stays; it does not
