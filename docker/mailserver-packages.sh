@@ -4,8 +4,9 @@
 # (tasks/packages.yml) with the lists of files/dnf and files/python, so that
 # everything is where a server has it, and the first start of the container
 # finds it in place. Nothing is configured or started. The same tasks run at
-# the first start again (docker/mailserver-converge.sh); they change nothing,
-# only upgrade a package when the repository has a newer one by then.
+# the first start again (docker/mailserver-converge.sh); there the state is
+# present, so they change nothing and do not ask the repositories for newer
+# versions (mailserver_package_state in defaults/main.yml).
 #
 # The argument is the directory that holds the role (default
 # /opt/ansible/roles).
@@ -24,6 +25,11 @@ cat >"${playbook}" <<'EOF'
   vars:
     mailserver_container: true
     mailserver_image_build: true
+    # The Dockerfile copies only the package tasks, the lists and meta/ into
+    # this layer, not defaults/main.yml, so the variable that the tasks use is
+    # set here; the image gets the newest versions (a container start keeps
+    # them, see defaults/main.yml).
+    mailserver_package_state: latest
   tasks:
     - name: Run the package tasks of the role
       ansible.builtin.include_role:
