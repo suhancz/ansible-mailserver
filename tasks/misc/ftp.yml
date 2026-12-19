@@ -9,7 +9,9 @@
     - "{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"
 # Only vsftpd.service may receive on the passive ports, whatever else listens
 # there (the socket of the packet is matched by its cgroup). firewalld opens the
-# range; this table can only narrow it.
+# range; this table can only narrow it. nft finds the cgroup of the unit when it
+# reads the rules, and the cgroup exists only while vsftpd runs: the file is not
+# checked with nft -c here, and the unit loads it after vsftpd has started.
 # The match needs the place of the unit in the cgroup tree of the kernel: its
 # level (the number of cgroups above it) and its path. systemd puts the units
 # under its own cgroup, so both come from the cgroup of the init process. It
@@ -62,7 +64,6 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    validate: /usr/sbin/nft -c -f %s
   notify: Restart ftp-passive-firewall
 - name: Install the unit that loads the nftables rules of the FTP passive ports
   when: ftp_cgroup_known | bool

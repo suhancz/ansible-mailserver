@@ -6,11 +6,12 @@ right after its task file. The tests pin what exists now; a new service is a
 decision about its place, so it is added here too.
 
 - the handlers of the DNS services restart pdns, the recursor and DNSDist in
-  that order, and the rules of the FTP passive ports before vsftpd (handlers
+  that order, and the rules of the FTP passive ports after vsftpd (handlers
   run in the order of the file, not of the notifications);
 - the drop-ins of the recursor and DNSDist, the units of the certificates, the
   unit of WireGuard and the unit of the FTP passive ports declare what they
-  wait for (After= with Wants=, or Requires= where the rules must exist);
+  wait for (After= with Wants=; the rules of the FTP passive ports need the
+  cgroup of the running vsftpd, so they are After= and PartOf= vsftpd);
 - the jails that a task file enables early are also in the list of the end of
   the role, which is the safety net for a log that does not exist yet.
 
@@ -98,12 +99,12 @@ class HandlerOrderTest(unittest.TestCase):
         positions = [names.index(name) for name in order]
         self.assertEqual(positions, sorted(positions))
 
-    def test_the_ftp_rules_come_before_vsftpd(self):
-        """The passive ports are narrowed before vsftpd listens on them."""
+    def test_the_ftp_rules_come_after_vsftpd(self):
+        """nft needs the cgroup of the running vsftpd for the passive ports."""
         names = handler_names()
         self.assertLess(
-            names.index("Restart ftp-passive-firewall"),
             names.index("Restart vsftpd"),
+            names.index("Restart ftp-passive-firewall"),
         )
 
 
@@ -156,11 +157,14 @@ class UnitDependencyTest(unittest.TestCase):
                     self.assertIn(unit, unit_option(conf, "After"))
                     self.assertIn(unit, unit_option(conf, "Wants"))
 
-    def test_the_ftp_rules_are_required_by_vsftpd(self):
-        """vsftpd does not start when the rules of the passive ports fail."""
+    def test_the_ftp_rules_follow_vsftpd(self):
+        """The rules load after vsftpd, with it and are removed with it."""
         conf = text("templates/systemd/ftp-passive-firewall.service.j2")
-        self.assertIn("vsftpd.service", unit_option(conf, "Before"))
-        self.assertIn("vsftpd.service", unit_option(conf, "RequiredBy"))
+        self.assertIn("vsftpd.service", unit_option(conf, "After"))
+        self.assertIn("vsftpd.service", unit_option(conf, "PartOf"))
+        self.assertIn("vsftpd.service", unit_option(conf, "WantedBy"))
+        self.assertNotIn("vsftpd.service", unit_option(conf, "Before"))
+        self.assertNotIn("vsftpd.service", unit_option(conf, "RequiredBy"))
         self.assertNotIn("firewalld.service", unit_option(conf, "Requires"))
 
     def test_wireguard_waits_for_the_network_firewall_and_postfix(self):

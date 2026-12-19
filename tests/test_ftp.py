@@ -67,11 +67,15 @@ class FtpTest(unittest.TestCase):
         self.assertIn("nft delete table inet ftp_passive", unit)
         self.assertNotIn("flush ruleset", rules + unit)
 
-    def test_the_nftables_tasks_need_a_known_cgroup_and_validate(self):
-        """The nftables tasks run where the cgroup depth is known, and validate."""
+    def test_the_nftables_tasks_need_a_known_cgroup_and_do_not_validate(self):
+        """The nftables tasks run where the cgroup depth is known.
+
+        The file is not checked with nft -c: nft looks up the cgroup of
+        vsftpd.service, which does not exist before vsftpd has started.
+        """
         tasks = text()
         self.assertIn("nftables/ftp_passive.nft.j2", tasks)
-        self.assertIn("validate: /usr/sbin/nft -c -f %s", tasks)
+        self.assertNotIn("validate:", tasks)
         self.assertIn("src: /proc/1/cgroup", tasks)
         self.assertEqual(3, tasks.count("when: ftp_cgroup_known | bool"))
         self.assertNotIn("when: not (mailserver_container", tasks)
