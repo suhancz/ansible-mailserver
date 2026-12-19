@@ -23,6 +23,7 @@
     qrencode -o "{{ qr_dir }}/wg0.png" < "{{ qr_dir }}/wg0.conf"
   register: wg_qr_generate
   changed_when: true
+  notify: Print the QR codes of the VPN clients
 - name: Allow access to the QR code
   when: wg_qr_png.stat.exists or wg_qr_generate is changed
   ansible.builtin.file:

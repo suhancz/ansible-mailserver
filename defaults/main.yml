@@ -464,6 +464,11 @@ wireguard_client_routes: >-
   (wireguard_internet_ipv4 if wireguard_internet | bool else []) +
   (wireguard_internet_ipv6 if (wireguard_internet | bool and
   ansible_default_ipv6.address is defined) else []) }}
+# Print the QR code of every VPN client as text at the end of the play (the
+# handler Print the QR codes of the VPN clients). A QR code holds the client
+# config with its private key, so it lands in the output of the play and in
+# the journal when a service runs the role: set this to false to keep it out.
+wireguard_print_qr_codes: true
 wireguard:
   config_dir: /var/www/html/webdav/.wireguard
   interface: wg0

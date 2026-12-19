@@ -1,10 +1,11 @@
 ---
-# Runs the real QR code task file of the role with the real qrencode of the
-# container (tests/vpn_routing_container.sh installs it), for the client config
-# that tests/vpn_routing.yml rendered. The stub of tests/wireguard_qr.yml cannot
-# find an option that the qrencode of the target does not have. Run by
+# Runs the real QR code task file and the real task file that prints the QR
+# codes as text, both with the real qrencode of the container
+# (tests/vpn_routing_container.sh installs it), for the client configs that
+# tests/vpn_routing.yml rendered. The stub of tests/wireguard_qr.yml cannot find
+# an option that the qrencode of the target does not have. Run by
 # tests/vpn_routing.sh with -e vpn_test_dir=<work directory>.
-- name: Generate the QR code of a client with the real qrencode
+- name: Generate the QR code of a client and print the QR codes
   hosts: localhost
   connection: local
   gather_facts: false
@@ -12,6 +13,19 @@
     qr_dir: "{{ vpn_test_dir }}/ca"
     qr_owner: root
     qr_task_file: "{{ playbook_dir }}/../tasks/wireguard/qr_code.yml"
+    qr_print_file: >-
+      {{ playbook_dir }}/../tasks/wireguard/print_qr_codes.yml
+  handlers:
+    # the handler of handlers/main.yml with the clients of the test: it runs
+    # at the end of the play, after the QR code task notified it
+    - name: Print the QR codes of the VPN clients
+      ansible.builtin.include_tasks: "{{ qr_print_file }}"
+      vars:
+        wg_qr_print_clients:
+          - name: ca
+            dir: "{{ vpn_test_dir }}/ca"
+          - name: cb
+            dir: "{{ vpn_test_dir }}/cb"
   tasks:
     - name: First run, the PNG is generated
       ansible.builtin.include_tasks: "{{ qr_task_file }}"
@@ -26,4 +40,27 @@
       ansible.builtin.assert:
         that:
           - wg_qr_generate is skipped
+        quiet: true
+
+# The handler of the first play ran at its end: both clients are printed
+- name: Check the printed QR codes
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  tasks:
+    - name: Both QR codes are text with dark and light modules
+      ansible.builtin.assert:
+        that:
+          - wg_qr_ascii.results | length == 2
+          - item.stdout_lines | length > 20
+          - "'#' in item.stdout"
+          - "' ' in item.stdout"
+        quiet: true
+      loop: "{{ wg_qr_ascii.results }}"
+      loop_control:
+        label: "{{ item.item.name }}"
+    - name: The two QR codes differ
+      ansible.builtin.assert:
+        that:
+          - wg_qr_ascii.results[0].stdout != wg_qr_ascii.results[1].stdout
         quiet: true

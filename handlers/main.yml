@@ -196,6 +196,19 @@
     daemon_reload: true
     enabled: true
     state: restarted
+# Runs at the end of the play, after every config and QR code is written; the
+# list of clients is built here from wg_configs and the home directories
+- name: Print the QR codes of the VPN clients
+  when: wireguard_print_qr_codes | bool
+  ansible.builtin.include_tasks: wireguard/print_qr_codes.yml
+  vars:
+    wg_qr_print_clients: >-
+      {% set clients = [] %}
+      {%- for name in wg_configs.keys() | list | difference(['server']) %}
+      {%- set _ = clients.append({'name': name, 'dir':
+      user_home[wg_configs[name]['owner']] ~ '/public_html/.vpn/' ~ name}) %}
+      {%- endfor %}
+      {{- clients }}
 - name: Restart WireGuard
   ansible.builtin.systemd_service:
     name: "wg_vpn.{{ systemd_unit_type }}"
