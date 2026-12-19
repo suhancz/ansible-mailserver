@@ -217,9 +217,13 @@ jobs:
   report:
     name: Publish the log on the ci-results branch
     needs: [container, acme]
+    # Also after a cancellation: a new push to the branch cancels the run that
+    # is still going (the concurrency group above), and with !cancelled() the
+    # log of that run, which may have failed already, was never published.
+    # The log says "cancelled" in its result line then.
     # Pull requests from forks only get a read-only token
     if: >-
-      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      ${{ always() && (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
