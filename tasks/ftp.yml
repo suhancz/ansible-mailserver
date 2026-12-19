@@ -5,7 +5,37 @@
     port: "{{ item }}" # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
   loop:
     - 989-990/tcp
-    - 40000-50000/tcp
+    - "{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"
+# Only vsftpd.service may receive on the passive ports, whatever else listens
+# there (the socket of the packet is matched by its cgroup). firewalld opens the
+# range; this table can only narrow it. A container has no firewall.
+- name: Create the directory of the nftables rules
+  when: not (mailserver_container | bool)
+  ansible.builtin.file:
+    path: /etc/nftables
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the nftables rules of the FTP passive ports
+  when: not (mailserver_container | bool)
+  ansible.builtin.template:
+    src: nftables/ftp_passive.nft.j2
+    dest: /etc/nftables/ftp_passive.nft
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    validate: /usr/sbin/nft -c -f %s
+  notify: Restart ftp-passive-firewall
+- name: Install the unit that loads the nftables rules of the FTP passive ports
+  when: not (mailserver_container | bool)
+  ansible.builtin.template:
+    src: systemd/ftp-passive-firewall.service.j2
+    dest: /etc/systemd/system/ftp-passive-firewall.service
+    owner: root
+    group: root
+    mode: u=rw,og=r
+  notify: Restart ftp-passive-firewall
 - name: Configure VSFTPD
   ansible.builtin.lineinfile:
     line: "{{ item.key }}={{ item.value }}"
@@ -15,7 +45,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { key: "anonymous_enable", value: "NO" }
     - { key: "local_enable", value: "YES" }
@@ -47,8 +77,8 @@
     - { key: "force_local_logins_ssl", value: "YES" }
     - { key: "require_ssl_reuse", value: "NO" }
     - { key: "ssl_ciphers", value: "HIGH" }
-    - { key: "pasv_min_port", value: "40000" }
-    - { key: "pasv_max_port", value: "50000" }
+    - { key: "pasv_min_port", value: "{{ ftp_passive_min_port }}" }
+    - { key: "pasv_max_port", value: "{{ ftp_passive_max_port }}" }
     - { key: "debug_ssl", value: "YES" }
     - { key: "syslog_enable", value: "YES"}
     - { key: "dual_log_enable", value: "YES"}
@@ -61,34 +91,34 @@
     owner: root
     group: root
     state: present
-    backup: yes
-    create: yes
+    backup: true
+    create: true
   loop: "{{ users }}"
-  no_log: yes
+  no_log: true
   notify: Restart vsftpd
 - name: Set SELinux booleans
   when: getenforce.stdout != 'Disabled'
   ansible.posix.seboolean:
     name: ftpd_full_access
-    state: yes
-    persistent: yes
+    state: true
+    persistent: true
 - name: Create user FTP roots
   ansible.builtin.file:
     path: "/home/{{ item.name }}/ftp"
     state: directory
-    recurse: yes
+    recurse: true
     owner: nobody
     group: nobody
     mode: a-w
   loop: "{{ users }}"
-  no_log: yes
+  no_log: true
 - name: Create user FTP directories
   ansible.builtin.file:
     path: "/home/{{ item.name }}/ftp/files"
     state: directory
-    recurse: yes
+    recurse: true
     owner: "{{ item.name }}"
     group: "{{ item.name }}"
     mode: u=rwX
   loop: "{{ users }}"
-  no_log: yes
+  no_log: true
