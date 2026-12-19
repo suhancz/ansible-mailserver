@@ -99,7 +99,7 @@ Mailserver suite on RPM-based distros
     family_mode: yes # boolean if users would be identified only by given name (assuming the surname is identical)
     default_surname: Doe # used in family mode so adding users via the role don't need surname to be added
     mailserver_no_log: true # set to false only with test data: shows the output of the tasks that derive the usernames
-    mailserver_container: no # boolean, set to yes by the container image only (never detected); yes skips the firewall, host name, kernel module and AIDE tasks, see "Container" below
+    mailserver_container: no # boolean, set to yes by the container image only (never detected); yes skips the host name, kernel module and AIDE tasks and the nftables rules of the FTP passive ports (firewalld runs in the container, with the ports in its zone file), see "Container" below
 
 The variables that select a backup to restore are named after the backup: `<name>_backup_path`, with the hyphens of the backup name replaced by underscores. For example, the backup `cyrus-imap-data` is restored from `cyrus_imap_data_backup_path`.
 
