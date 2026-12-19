@@ -1,8 +1,8 @@
 """Tests of the wait for the DKIM record in tasks/dns/propagate_dkim_txt_records.yml.
 
-The task community.dns.wait_for_txt waits until the record is visible at the
-DNS provider of a real server. A container has no provider, and the module
-retries for much longer than the deployment may take: the full build of
+The task community.dns.wait_for_txt waits until the record is visible through
+the public delegation of the domain. A container has no delegation for its
+test zone, and the module retries for much longer than the deployment may take: the full build of
 feature/release-2.8 sat 48 minutes on this task and ran into the limit of 60
 minutes. The task is skipped when mailserver_container is true. The tests read
 the file; nothing runs. PyYAML is needed.
