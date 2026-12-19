@@ -105,6 +105,13 @@ Results are read from the branch `ci-results` (masked JSON logs).
 - [ ] Decision: Super-Linter is v5 here; `feature/kolab` uses the latest. With
   v5 there are no worker results, so `lint/index.json` and `lint/linters/` are
   empty. Moving to the latest may show new findings in the 2.x code.
-- [ ] The full build and `feature/kolab` both publish to
+- [x] The full build and `feature/kolab` both publish to
   `container/container.json` on `ci-results`, so the log of one can replace the
-  log of the other. Decide whether the path carries the branch.
+  log of the other. Decision (owner, 2026-12-20): the path stays; it does not
+  carry the branch. The report names the branch, the commit and the run in its
+  metadata, and every `ci-results` commit header names the branch, so a reader
+  uses a log only when it names the branch and the commit (as the resume
+  prompt in `TODO.md` says). The log of one branch still replaces the log of
+  the other on the next publish; a path per branch would change the layout
+  rule of `AGENTS.md`, `tests/ci_log_layout.sh` and its test, and was not
+  chosen.

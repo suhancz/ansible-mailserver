@@ -6,7 +6,9 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 10, in progress 4, to do 8 (22 in total)
+- Items: done 11, in progress 4, to do 7 (22 in total)
+- 2026-12-20: the CI report path stays `container/container.json`, no branch
+  in the path (decision, `todo/ci.md`; to do 8 to 7, done 10 to 11).
 - 2026-12-20: the decision on a `2.x` branch is made: it is created only after
   3.x is released, tracked in issue #77 (to do 9 to 8, done 9 to 10).
 - 2026-12-19 (later): `VERSION` is 2.8.0 on this branch and a draft of
@@ -25,7 +27,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 Categories, by priority:
 
-done 5, in progress 1, to do 4 (in progress)
+done 6, in progress 1, to do 3 (in progress)
 - [CI and tests](todo/ci.md)
 
 done 5, in progress 3, to do 4 (in progress)
