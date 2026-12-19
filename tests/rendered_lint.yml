@@ -1,0 +1,40 @@
+---
+# Renders the templates that generic linters check, with sample values, into
+# rendered_dir. tests/lint_rendered.sh then lints the rendered files with the
+# linters of the code base. Raw Jinja is not checked here.
+- name: Render the templates with sample values
+  hosts: localhost
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    rendered_dir: /tmp/rendered
+    mailserver_domain: example.test
+    mailserver_admin_user: alice
+    users:
+      - { name: alice, password: alice-pw }
+      - { name: bob, password: 'p"w\1' }
+    wg_configs:
+      laptop: { owner: bob }
+      phone: {}
+  tasks:
+    - name: Create the folder of the rendered files
+      ansible.builtin.file:
+        path: "{{ rendered_dir }}"
+        state: directory
+        mode: u=rwx,go=rx
+
+    - name: Render the DynDNS client of a device with an owner
+      ansible.builtin.template:
+        src: "{{ role_dir }}/templates/dyndns/dynamic_dns_client.sh.j2"
+        dest: "{{ rendered_dir }}/dynamic_dns_client_owner.sh"
+        mode: u=rwx,go=rx
+      vars:
+        dyndns_item: laptop
+
+    - name: Render the generic DynDNS client
+      ansible.builtin.template:
+        src: "{{ role_dir }}/templates/dyndns/dynamic_dns_client.sh.j2"
+        dest: "{{ rendered_dir }}/dynamic_dns_client_generic.sh"
+        mode: u=rwx,go=rx
+      vars:
+        dyndns_item: phone

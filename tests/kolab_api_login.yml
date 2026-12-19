@@ -1,0 +1,55 @@
+---
+# Checks that the login to the Kolab API fails on anything but a clean OK
+# answer: an answer without JSON, an error status, an HTTP error and no answer.
+# It writes to /etc, /var and /root, so it runs only in the disposable container
+# of the CI job (the first task checks MAILSERVER_TEST_CONTAINER=1). Run it from
+# the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/kolab_api_login.yml
+- name: Fail the Kolab API login on anything but a clean OK
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - task_test_vars.yml
+  vars:
+    auth_cases:
+      - { name: ok, auth: { status: 200, json: { status: OK } }, failed: false }
+      - { name: no json, auth: { status: 200 }, failed: true }
+      - name: error status
+        auth: { status: 200, json: { status: ERROR } }
+        failed: true
+      - {
+          name: http error,
+          auth: { status: 500, json: { status: OK } },
+          failed: true,
+        }
+      - { name: no answer, auth: { status: -1 }, failed: true }
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - ansible.builtin.import_tasks: task_test_handlers.yml
+  tasks:
+    - name: Prepare the container of the test
+      ansible.builtin.include_tasks: task_test_setup.yml
+
+    - name: The Kolab API login fails on anything but a clean OK
+      block:
+        - name: Pull the failure condition out of kolab_auth.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/kolab_auth.yml
+            fx_out: kolab_auth.yml
+            fx_specs:
+              - "Authenticate against the Kolab API::fact=failed_when:auth_failed"
+        - name: Run the cases of the login
+          ansible.builtin.include_tasks: kolab_api_login_case.yml
+          loop: "{{ auth_cases }}"
+          loop_control:
+            loop_var: case
+            label: "{{ case.name }}"
+
+    - name: Clean up the container of the test
+      ansible.builtin.include_tasks: task_test_teardown.yml

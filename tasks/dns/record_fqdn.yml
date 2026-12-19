@@ -1,0 +1,19 @@
+---
+# Sets record_fqdn, the absolute name that pdnsutil needs since PowerDNS 5:
+# the zone for the apex (no name, '', "''" or '@'), the name itself when it
+# is the zone or ends in .<zone>, else <name>.<zone>. Needs record.zone and
+# record.name (optional).
+- name: Set the absolute name of the DNS record
+  ansible.builtin.set_fact:
+    record_fqdn: >-
+      {%- set zone = record.zone | string | lower
+      | regex_replace('\.$', '') -%}
+      {%- set name = record.name | default('') | string | lower
+      | regex_replace('\.$', '') -%}
+      {%- if name in ['', "''", '""', '@'] -%}
+      {{ zone }}
+      {%- elif name == zone or name.endswith('.' ~ zone) -%}
+      {{ name }}
+      {%- else -%}
+      {{ name }}.{{ zone }}
+      {%- endif -%}

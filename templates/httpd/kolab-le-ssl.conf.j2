@@ -1,0 +1,104 @@
+<IfModule mod_ssl.c>
+SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
+<VirtualHost *:443>
+  ServerName kolab.{{ mailserver_domain }}
+  ServerAlias {{ (['autodiscover.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'kolab.') | list) + (custom_domains | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain] + ((['horde.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'horde.') | list)) if horde_legacy | default(false) | bool else [])) | join(' ') }}
+
+DocumentRoot /usr/share/roundcubemail/public_html/
+
+ErrorLog /var/log/httpd/kolab_error.log
+CustomLog /var/log/httpd/kolab_access.log combined
+
+<LocationMatch "/assets/">
+    <IfModule mod_deflate.c>
+        SetEnv no-gzip
+    </IfModule>
+    <IfModule mod_expires.c>
+        ExpiresActive On
+        ExpiresDefault "access plus 1 month"
+    </IfModule>
+</LocationMatch>
+
+<Directory "/usr/share/roundcubemail/public_html">
+    Options +FollowSymLinks
+    AllowOverride None
+
+    <ifModule mod_rewrite.c>
+        RewriteEngine On
+        RewriteCond %{REQUEST_URI}  ^/
+        RewriteRule ^[a-zA-Z0-9]{16}/(.*) /%1/$1 [PT,L]
+    </ifModule>
+    <ifModule mod_authz_core.c>
+        Require all granted
+    </ifModule>
+    <ifModule !mod_authz_core.c>
+        Order Allow,Deny
+        Allow from All
+    </ifModule>
+</Directory>
+
+# ActiveSync
+Alias /Microsoft-Server-ActiveSync /usr/share/kolab-syncroton/index.php
+Alias /autodiscover/autodiscover.xml /usr/share/kolab-syncroton/index.php
+Alias /Autodiscover/Autodiscover.xml /usr/share/kolab-syncroton/index.php
+Alias /AutoDiscover/AutoDiscover.xml /usr/share/kolab-syncroton/index.php
+ProxyTimeout 5400
+
+# CalDAV and CardDAV: iRony answers under /iRony/, and the clients look for
+# the service at the well-known names (RFC 6764)
+RedirectMatch 301 ^/\.well-known/(caldav|carddav)$ /iRony/
+
+# Clients that look for the DAV roots on the host root (Apple's among them).
+# 307 keeps the method and the body of the request.
+RedirectMatch 307 ^/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
+
+# Short names for the web interfaces. /roundcubemail/, /kolab-webadmin/,
+# /chwala/ and /iRony/ come from the Apache configs of the Kolab packages and
+# are not set here.
+RedirectMatch 302 ^/webmail/?$ /
+RedirectMatch 302 ^/admin/?$ /kolab-webadmin/
+{% if horde_legacy | default(false) | bool %}
+
+# The old Horde had two kinds of addresses. Its package config
+# (php-horde-horde.conf) aliased /horde to /usr/share/horde on every vhost, and
+# its own vhost horde.<domain> served it at the root (DocumentRoot
+# /usr/share/horde, rpc.php and rpc/ for DAV and ActiveSync). On a server that
+# had Horde before, both go to iRony and to the Roundcube modules; the name
+# horde.<domain> is an alias of this vhost.
+RedirectMatch 307 ^/horde/rpc(?:\.php)?/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
+RedirectMatch 302 ^/horde/kronolith(?:/.*)?$ /?_task=calendar
+RedirectMatch 302 ^/horde/nag(?:/.*)?$ /?_task=tasks
+RedirectMatch 302 ^/horde/mnemo(?:/.*)?$ /?_task=notes
+RedirectMatch 302 ^/horde/turba(?:/.*)?$ /?_task=addressbook
+RedirectMatch 302 ^/horde(?:/.*)?$ /
+<If "%{HTTP_HOST} =~ m#^horde\.#i">
+    RedirectMatch 307 ^/rpc(?:\.php)?/(principals|calendars|addressbooks)(/.*)?$ /iRony/$1$2
+    RedirectMatch 302 ^/kronolith(?:/.*)?$ /?_task=calendar
+    RedirectMatch 302 ^/nag(?:/.*)?$ /?_task=tasks
+    RedirectMatch 302 ^/mnemo(?:/.*)?$ /?_task=notes
+    RedirectMatch 302 ^/turba(?:/.*)?$ /?_task=addressbook
+    RedirectMatch 302 ^/(?:imp|ingo|horde)(?:/.*)?$ /
+</If>
+{% endif %}
+
+# Free/busy of the users (kolab-freebusy), as /freebusy/<address>.ifb
+Alias /freebusy /usr/share/kolab-freebusy/public_html/index.php
+<Directory "/usr/share/kolab-freebusy/public_html">
+    Options +FollowSymLinks
+    AllowOverride None
+    <ifModule mod_authz_core.c>
+        Require all granted
+    </ifModule>
+    <ifModule !mod_authz_core.c>
+        Order Allow,Deny
+        Allow from All
+    </ifModule>
+</Directory>
+
+SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
+SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
+Include /etc/letsencrypt/options-ssl-apache.conf
+Header always set Strict-Transport-Security "max-age=31536000"
+SSLUseStapling on
+</VirtualHost>
+</IfModule>

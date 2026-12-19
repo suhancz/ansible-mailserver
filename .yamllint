@@ -1,0 +1,13 @@
+---
+# The configuration of yamllint for runs outside Super-Linter, and the one
+# that ansible-lint reads. It extends the rules of the CI (the template of
+# Super-Linter with the changes for Prettier). One rule is changed: one space
+# before a comment is enough, which Prettier writes and ansible-lint demands
+# ("on: # yamllint disable-line rule:truthy" in the workflows). The CI template
+# switches the rule off; ansible-lint does not accept that, so it is a warning
+# here.
+extends: .github/linters/.yaml-lint.yml
+rules:
+  comments:
+    level: warning
+    min-spaces-from-content: 1

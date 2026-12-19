@@ -1,0 +1,119 @@
+---
+name: Kolab 16 patches
+
+# Applies the four ported patches of the old KolabScripts (files/kolab/patches)
+# to the Kolab 16 packages of AlmaLinux 8 (tests/kolab_patches.sh): for real,
+# in a container where the RPMs are only unpacked, then a second time in
+# reverse (the check of the Ansible module for a patch that is already there)
+# and a syntax check of the changed files. The job fails when a patch does not
+# fit, and the log says which hunk failed and what the source looks like. A new
+# run of the same event and branch cancels the run in progress and a cancelled
+# run publishes nothing.
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [feature/kolab]
+    paths:
+      - .github/workflows/kolab-patches.yml
+      - files/kolab/patches/**
+      - tests/kolab_patches.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kolab-patches-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  patches:
+    name: Apply the patches to the Kolab 16 packages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Run the patches in a container
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker run --rm \
+            -v "$PWD/tests/kolab_patches.sh:/kolab_patches.sh:ro" \
+            -v "$PWD/files/kolab/patches:/patches:ro" \
+            ghcr.io/almalinux/almalinux:8 bash /kolab_patches.sh 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Result per patch ==='
+            grep -e '^RESULT ' -e '^CHECK ' result/masked.log || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > result/kolab-patches.log
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: kolab-patches-result
+          path: result/kolab-patches.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the log on the ci-results branch
+    needs: patches
+    # A cancelled (superseded) run publishes nothing
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          name: kolab-patches-result
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_RESULT: ${{ needs.patches.result }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir publish-files
+          {
+            echo "result of the job: ${JOB_RESULT}"
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            cat result/kolab-patches.log
+          } > publish-files/kolab-patches.log
+          bash tests/ci_log_layout.sh publish-files
+          bash tests/publish_ci_log.sh publish-files \
+            "Kolab 16 patches of ${COMMIT_SHA}"

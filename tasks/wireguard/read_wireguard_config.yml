@@ -1,0 +1,21 @@
+---
+- name: Check if WireGuard config exists
+  ansible.builtin.stat:
+    path: "{{ wg_config_file }}"
+  register: wg_config_file_info
+- name: Read existing WireGuard config
+  ansible.builtin.slurp:
+    src: "{{ wg_config_file }}"
+  register: wg_config_content
+  when: wg_config_file_info.stat.exists
+  no_log: true
+- name: Parse saved WireGuard interface and peers
+  ansible.builtin.set_fact:
+    wg_saved_config: >-
+      {{ (wg_config_content.content | default('') | b64decode)
+      | parse_wireguard_config }}
+  no_log: true
+- name: Expose saved WireGuard interface to the server setup
+  ansible.builtin.set_fact:
+    wg_interface: "{{ wg_saved_config.interface }}"
+  no_log: true

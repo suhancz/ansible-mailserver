@@ -1,0 +1,22 @@
+[Unit]
+Description=Only vsftpd may receive on the FTP passive ports
+# nft looks up the cgroup of vsftpd.service when it loads the rules, so the
+# rules can only be loaded while vsftpd runs, and a new cgroup (a new id) after
+# every restart needs them again. So this unit starts after vsftpd (After=),
+# is restarted with it (PartOf=: a restart or a stop of vsftpd restarts or
+# stops this unit) and is pulled in by it (WantedBy= below). Between the start
+# of vsftpd and the load of the rules only firewalld limits the passive ports.
+# Wants=, not Requires=, for firewalld: stopping firewalld must not remove
+# these rules.
+After=firewalld.service vsftpd.service
+Wants=firewalld.service
+PartOf=vsftpd.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/nft -f /etc/nftables/ftp_passive.nft
+ExecStop=-/usr/sbin/nft delete table inet ftp_passive
+
+[Install]
+WantedBy=vsftpd.service

@@ -1,0 +1,36 @@
+---
+# Extracts a tarball. With restore_include only the listed members that the
+# archive contains are extracted; an empty restore_include extracts everything.
+# unarchive in check mode returns no file list, so tar lists the members; the
+# listing only reads, so it also runs in check mode.
+- name: "List the members of {{ restore_archive }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  # yamllint disable-line rule:line-length
+  ansible.builtin.command: "tar -tf {{ restore_archive | quote }}" # noqa command-instead-of-module
+  register: restore_members
+  changed_when: false
+  check_mode: false
+  when: restore_include | default([]) | length > 0
+- name: Start with no requested paths found
+  ansible.builtin.set_fact:
+    restore_found: []
+# The loop variable is not item: the caller includes this file in a loop of its
+# own and puts a condition on the include that reads its item, and a task of
+# this file inherits that condition. With item here the condition would read the
+# path instead, would be false and would skip every path.
+- name: Keep the requested paths that the archive contains
+  ansible.builtin.set_fact:
+    restore_found: "{{ restore_found + [restore_path] }}"
+  loop: "{{ restore_include | default([]) }}"
+  loop_control:
+    loop_var: restore_path
+  when: >-
+    restore_members.stdout_lines |
+    select('match', '^' ~ (restore_path | regex_escape) ~ '(/|$)') |
+    list | length > 0
+- name: "Extract {{ restore_archive }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: restore_include | default([]) | length == 0 or restore_found | length > 0
+  ansible.builtin.unarchive:
+    src: "{{ restore_archive }}"
+    dest: /
+    include: "{{ restore_found }}"
+    remote_src: true

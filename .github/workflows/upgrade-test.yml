@@ -1,0 +1,117 @@
+---
+name: Upgrade test (temporary)
+
+# TEMPORARY: this workflow, tests/upgrade/ and todo/upgrade-test.md are deleted
+# before the merge of PR #65. Step 1 (job baseline): deploy the 2.x role (main)
+# in a systemd container with Pebble and record the addresses that the machine
+# serves. The upgrade with the role of feature/kolab and the fresh install
+# test follow when this job shows that 2.x deploys (todo/upgrade-test.md).
+# The log goes to the ci-results branch as probes/upgrade_baseline.log.
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [feature/kolab]
+    paths:
+      - .github/workflows/upgrade-test.yml
+      - tests/upgrade/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: upgrade-test-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  baseline:
+    name: Deploy the 2.x role (main) in a container (not blocking)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    continue-on-error: true
+    steps:
+      - name: Check out feature/kolab (the tests)
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Check out main (the 2.x role)
+        uses: actions/checkout@main
+        with:
+          ref: main
+          path: old
+          persist-credentials: false
+      - name: Deploy the 2.x role and record the addresses
+        shell: bash
+        timeout-minutes: 75
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/upgrade/deploy_old.sh 2>&1 | tee result/full.log
+      - name: Add the journal of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== journal of the container (last 150 lines) ==='
+            docker exec oldhost journalctl --no-pager -n 150 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Events and recap ==='
+            grep -n -e '##### upgrade' -e fatal: -e FAILED -e failed= \
+              -e 'PLAY RECAP' result/masked.log | tail -n 200 || true
+            echo
+            echo '=== Addresses served before the upgrade ==='
+            grep -e '##### urls-before' result/masked.log || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > result/probe-upgrade_baseline.log
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: probe-upgrade-baseline
+          path: result/probe-upgrade_baseline.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the log on the ci-results branch
+    needs: baseline
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          name: probe-upgrade-baseline
+          path: publish-files
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          bash tests/ci_log_layout.sh publish-files
+          bash tests/publish_ci_log.sh publish-files \
+            "Upgrade test baseline (2.x deploy) of ${COMMIT_SHA}"

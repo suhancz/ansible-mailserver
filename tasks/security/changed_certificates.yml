@@ -1,0 +1,20 @@
+---
+# Finds the client certificates whose names in the certificate on disk differ
+# from the names of lego_certificates. It needs client_certificate_info, the
+# result of community.crypto.x509_certificate_info in tasks/security/ssl.yml,
+# and gives changed_certificates, the list of the entries of the stat results
+# of these certificates (tests/task_review.yml runs it with test data).
+- name: Start the list of the certificates whose names changed
+  ansible.builtin.set_fact:
+    changed_certificates: []
+- name: Find the certificates whose names changed
+  vars:
+    wanted_names: "{{ item.item.item.names | sort }}"
+    current_names: >-
+      {{ item.subject_alt_name | map('regex_replace', '^DNS:', '') | sort }}
+  when: wanted_names != current_names
+  ansible.builtin.set_fact:
+    changed_certificates: "{{ changed_certificates + [item.item] }}"
+  loop: "{{ client_certificate_info.results }}"
+  loop_control:
+    label: "{{ item.item.item.id }}"

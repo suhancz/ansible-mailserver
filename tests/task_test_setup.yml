@@ -1,0 +1,77 @@
+---
+# Set-up that the tests which run role tasks against test data share: the guard
+# against a real host, the directories, the fake tools and the local test accounts.
+- name: Refuse to run outside the test container
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.env', 'MAILSERVER_TEST_CONTAINER') == '1'
+    fail_msg: >-
+      This test writes to /etc, /var and /root; run it only in the
+      disposable container of the CI job (MAILSERVER_TEST_CONTAINER=1)
+    quiet: true
+- name: Create the directories of the test
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: u=rwx,go=rx
+  loop:
+    - "{{ work_dir }}"
+    - "{{ work_dir }}/dns"
+    - "{{ fake_dir }}"
+    - /etc/opendkim
+    - /etc/mail/spamassassin
+    - /etc/postfix
+    - /var/mail
+- name: Install the fake tools
+  ansible.builtin.copy:
+    dest: "{{ item.dest }}"
+    mode: u=rwx,og=rx
+    content: "{{ item.content }}"
+  loop:
+    - dest: "{{ fake_dir }}/sievec"
+      content: |
+        #!/bin/sh
+        echo "$1" >> "$FAKE_DIR/sievec.calls"
+        touch "${1%.sieve}.svbin"
+- name: Install the stub of the DKIM TXT check
+  ansible.builtin.copy:
+    dest: "{{ work_dir }}/dns/propagate_dkim_txt_records.yml"
+    mode: u=rw,og=r
+    content: !unsafe |
+      ---
+      - name: Note the domain of the DKIM check
+        ansible.builtin.set_fact:
+          seen_domains: "{{ seen_domains | default([]) + [current_domain] }}"
+- name: Add the local test accounts
+  ansible.builtin.lineinfile:
+    path: "{{ item.path }}"
+    regexp: "{{ item.regexp }}"
+    line: "{{ item.line }}"
+  loop:
+    - path: /etc/passwd
+      regexp: "^ldaptest:"
+      line: "ldaptest:x:4711:4712:Test:/home/ldaptest:/bin/bash"
+    - path: /etc/shadow
+      regexp: "^ldaptest:"
+      line: "ldaptest:$6$testsalt$abcdef:19000:0:99999:7:::"
+    - path: /etc/passwd
+      regexp: "^ldaplock:"
+      line: "ldaplock:x:4713:4713:Lock:/home/ldaplock:/bin/bash"
+    - path: /etc/shadow
+      regexp: "^ldaplock:"
+      line: "ldaplock:!!:19000::::::"
+    - path: /etc/passwd
+      regexp: "^ad:"
+      line: "ad:x:1500:1500::/home/ad:/bin/bash"
+    - path: /etc/shadow
+      regexp: "^ad:"
+      line: "ad:$6$x$y:19000:0:99999:7:::"
+    - path: /etc/passwd
+      regexp: "^admx:"
+      line: "admx:x:300:300::/:/sbin/nologin"
+    - path: /etc/shadow
+      regexp: "^admx:"
+      line: "admx:*:19000:0:99999:7:::"
+    - path: /etc/passwd
+      regexp: "^alice:"
+      line: "alice:x:4801:4801::/home/alice:/bin/bash"

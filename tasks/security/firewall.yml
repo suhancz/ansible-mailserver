@@ -1,0 +1,89 @@
+---
+- name: Ensure firewall is enabled
+  ansible.builtin.systemd_service:
+    name: firewalld
+    daemon_reload: true
+    enabled: true
+    state: started
+# A container has firewalld like a server (the container needs the capability
+# NET_ADMIN; the test container of CI is privileged). The runtime publishes the
+# ports of the container in addition to it, it does not replace it.
+# mailserver_firewall_port is either a port with its protocol (51820/udp, a
+# range is 6000-6010/tcp) or the name of a firewalld service (http,
+# smtp-submission). The two kinds are told apart by their form, not by trying
+# the port first and falling back to the service when firewalld refuses it.
+# The rules are applied at once (immediate), so firewalld is not restarted.
+# yamllint disable-line rule:line-length
+- name: "Open firewall for the port {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: >-
+    not (mailserver_container | default(false) | bool) and
+    (mailserver_firewall_port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$')
+  ansible.posix.firewalld:
+    port: "{{ mailserver_firewall_port }}"
+    permanent: true
+    state: enabled
+    immediate: true
+# yamllint disable-line rule:line-length
+- name: "Open firewall for the service {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: >-
+    not (mailserver_container | default(false) | bool) and
+    (mailserver_firewall_port | string) is not
+    match('^[0-9]+(-[0-9]+)?/(tcp|udp)$')
+  ansible.posix.firewalld:
+    service: "{{ mailserver_firewall_port }}"
+    permanent: true
+    state: enabled
+    immediate: true
+# In a container the same ports are opened in the zone file of firewalld:
+# ansible.posix.firewalld cannot run there (its Python library is not for the
+# Python of Ansible), community.general.xml can (lxml,
+# files/python/requirements-controller.txt). Without an open port the default
+# zone rejects the traffic of another host with ICMP host-prohibited: in the
+# full build of CI Pebble got "no route to host" from DNSDist. The zone file
+# starts as a copy of the packaged public zone.
+# yamllint disable-line rule:line-length
+- name: "Open the firewall of the container for {{ mailserver_firewall_port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  when: mailserver_container | default(false) | bool
+  vars:
+    firewall_parts: "{{ (mailserver_firewall_port | string).split('/') }}"
+    firewall_is_port: >-
+      {{ (mailserver_firewall_port | string) is
+      match('^[0-9]+(-[0-9]+)?/(tcp|udp)$') }}
+    firewall_entry_xpath: >-
+      {{ "/zone/port[@port='" ~ firewall_parts[0] ~ "'][@protocol='" ~
+      firewall_parts[-1] ~ "']" if firewall_is_port | bool else
+      "/zone/service[@name='" ~ mailserver_firewall_port ~ "']" }}
+    firewall_entry_xml: >-
+      {{ '<port port="' ~ firewall_parts[0] ~ '" protocol="' ~
+      firewall_parts[-1] ~ '"/>' if firewall_is_port | bool else
+      '<service name="' ~ mailserver_firewall_port ~ '"/>' }}
+  block:
+    - name: Start from the packaged public zone
+      ansible.builtin.copy:
+        src: /usr/lib/firewalld/zones/public.xml
+        dest: /etc/firewalld/zones/public.xml
+        remote_src: true
+        force: false
+        owner: root
+        group: root
+        mode: u=rw,og=r
+    - name: Look for the entry in the zone file
+      community.general.xml:
+        path: /etc/firewalld/zones/public.xml
+        xpath: "{{ firewall_entry_xpath }}"
+        count: true
+      register: firewall_zone_entry
+    - name: Add the entry to the zone file
+      community.general.xml:
+        path: /etc/firewalld/zones/public.xml
+        xpath: /zone
+        input_type: xml
+        add_children:
+          - "{{ firewall_entry_xml }}"
+      register: firewall_zone_added
+      when: firewall_zone_entry.count == 0
+    - name: Reload firewalld with the new zone file # noqa no-handler
+      ansible.builtin.systemd_service:
+        name: firewalld
+        state: reloaded
+      when: firewall_zone_added is changed

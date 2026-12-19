@@ -1,0 +1,21 @@
+---
+# Works out which client certificates are requested now. It needs
+# recent_certificates (the certificates issued in the last seven days, from
+# find), client_certificate_files (the stat results of the files) and
+# changed_certificates (tasks/security/changed_certificates.yml), and gives
+# certificates_to_issue (the changed ones first, then the missing ones, as many
+# as the budget of the week allows) and certificates_waiting (how many wait
+# for certificate-issue.timer). tests/task_review.yml runs it with test data.
+- name: Work out how many client certificates may be requested now
+  vars:
+    missing_certificates: >-
+      {{ client_certificate_files.results | rejectattr('stat.exists') | list }}
+    wanted_certificates: "{{ changed_certificates + missing_certificates }}"
+    week_budget: >-
+      {{ [(lego_new_certificates_per_week | default(40) | int)
+      - (recent_certificates.files | length), 0] | max }}
+  ansible.builtin.set_fact:
+    certificates_to_issue: "{{ wanted_certificates[: week_budget | int] }}"
+    certificates_waiting: >-
+      {{ wanted_certificates | length - [wanted_certificates | length,
+      week_budget | int] | min }}

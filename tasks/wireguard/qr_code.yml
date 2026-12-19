@@ -1,0 +1,35 @@
+---
+# One client: qr_dir is the directory of its wg0.conf, qr_owner the user that
+# owns the files. The QR code is generated only when the config exists and the
+# PNG is missing or older than the config, so a second run changes nothing and
+# a changed config or a deleted PNG is repaired. qrencode reads the file itself
+# (-r), so no shell and no pipe are needed. tests/wireguard_qr.yml runs this
+# file with a stub qrencode.
+- name: Check the WireGuard client config of the QR code
+  ansible.builtin.stat:
+    path: "{{ qr_dir }}/wg0.conf"
+  register: wg_qr_conf
+- name: Check the QR code
+  ansible.builtin.stat:
+    path: "{{ qr_dir }}/wg0.png"
+  register: wg_qr_png
+- name: Generate the QR code
+  when: >-
+    wg_qr_conf.stat.exists and (not wg_qr_png.stat.exists or
+    wg_qr_png.stat.mtime < wg_qr_conf.stat.mtime)
+  ansible.builtin.command:
+    argv:
+      - qrencode
+      - -r
+      - "{{ qr_dir }}/wg0.conf"
+      - -o
+      - "{{ qr_dir }}/wg0.png"
+  register: wg_qr_generate
+  changed_when: true
+- name: Allow access to the QR code
+  when: wg_qr_png.stat.exists or wg_qr_generate is changed
+  ansible.builtin.file:
+    path: "{{ qr_dir }}/wg0.png"
+    owner: "{{ qr_owner }}"
+    group: "{{ qr_owner }}"
+    mode: u=rw,g=r,o=

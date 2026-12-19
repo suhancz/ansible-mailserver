@@ -1,5 +1,25 @@
----
 name: Tests
+
+# The jobs are in reusable workflows, one file per category, which this file
+# starts with uses:
+# - tests-unit.yml: the quick tests (users, role, unit, backups, kolab-aliases,
+#   httpd-redirects, dns-records)
+# - tests-systemd.yml: the tests in a container with systemd as PID 1
+# - tests-systemd-ssh.yml: the same tests over ssh (not blocking yet)
+# - tests-acme.yml: the certificates from Pebble, the ACME test server, without
+#   the rest of the role (not blocking yet)
+# - tests-pdns-recursor.yml: the DNS service of the role in a container, with
+#   the recursor checked alone (not blocking yet)
+# - tests-sssd.yml: SSSD, sudo rules, SSH keys and password changes against a
+#   real directory server (blocking)
+# - tests-vpn.yml: the VPN routing in network namespaces on the runner (not
+#   blocking yet)
+# - tests-container.yml: the deployment in a container with Pebble as the ACME
+#   server (not blocking yet)
+# - tests-report.yml, tests-report-container.yml: publish the logs on the
+#   ci-results branch
+# A new run of the same event and branch cancels the run in progress; the
+# report jobs do not run for a cancelled run.
 
 on: # yamllint disable-line rule:truthy
   push:
@@ -11,8 +31,13 @@ on: # yamllint disable-line rule:truthy
       - handlers/**
       - meta/**
       - vars/**
+      - collections/**
+      - filter_plugins/**
       - tests/**
+      - Dockerfile
+      - docker/**
       - .github/workflows/tests.yml
+      - .github/workflows/tests-*.yml
   # Every pull request runs all tests, whatever it changes
   pull_request:
   workflow_dispatch:
@@ -20,244 +45,101 @@ on: # yamllint disable-line rule:truthy
 permissions:
   contents: read
 
+concurrency:
+  group: >-
+    tests-${{ github.event_name }}-${{
+    github.event.pull_request.head.repo.full_name || github.repository }}-${{
+    github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
-  templates:
-    name: Backup service templates on AlmaLinux 8
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Render and check the templates in a minimal AlmaLinux 8 container
-        shell: bash
-        # The repository is mounted as the role ansible_mailserver. python3.12
-        # from AlmaLinux 8 runs the latest ansible-core. The test data
-        # contains no secrets.
-        env:
-          TEST_SCRIPT: |
-            microdnf -y install python3.12 python3.12-pip
-            python3.12 -m pip install --upgrade pip ansible-core
-            ansible-playbook -v -i case_backups, -c local \
-              -e ansible_python_interpreter=/usr/bin/python3.12 \
-              tests/backup_templates.yml
-        run: |
-          mkdir -p result
-          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
-            -w /roles/ansible_mailserver almalinux:8-minimal \
-            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: backup-templates
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-backup-templates-result
-          path: result/test-backup-templates.log
-          if-no-files-found: error
+  tests:
+    name: Quick tests
+    uses: ./.github/workflows/tests-unit.yml
 
   systemd:
-    name: ${{ matrix.title }} in a systemd container on AlmaLinux 8
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: backups-functional
-            title: Backups and restores of the tarball services
-            playbook: tests/backups_functional.yml
-            prepare: "true"
-          - name: backup-before-deploy
-            title: Backup and stop before a deploy
-            playbook: tests/backup_before_deploy.yml
-            prepare: "true"
-          - name: restore-after-deploy
-            title: Restore after a deploy
-            playbook: tests/restore_after_deploy.yml
-            prepare: "true"
-          - name: backup-restore-mariadb
-            title: Backup and restore of MariaDB
-            playbook: tests/backup_restore_mariadb.yml
-            prepare: >-
-              dnf -y module enable mariadb:10.5 &&
-              dnf -y install mariadb-server mariadb-backup
-          - name: backup-restore-ldap
-            title: Backup and restore of LDAP
-            playbook: tests/backup_restore_ldap.yml
-            prepare: >-
-              dnf -y module enable 389-ds:1.4 &&
-              dnf -y install 389-ds-base openldap-clients
-          - name: backup-restore-vsftpd
-            title: Backup and restore of vsftpd
-            playbook: tests/backup_restore_vsftpd.yml
-            prepare: dnf -y install vsftpd
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Run the test in a container with systemd as PID 1
-        shell: bash
-        # The container is privileged and shares the cgroup tree of the runner,
-        # which systemd needs. The repository is mounted read-only as the role
-        # ansible_mailserver. Nothing is pinned: the latest ansible-core needs
-        # python3.12, which AlmaLinux 8 provides. The prepare command of the
-        # matrix entry installs the real servers that the test needs. The
-        # shared memory is enlarged because the Directory Server wants about
-        # 1.2 GB of it for its database cache.
-        env:
-          TEST_SCRIPT: |
-            export ANSIBLE_ROLES_PATH=/roles
-            dnf -y install python3.12 python3.12-pip tar bzip2 findutils
-            ${{ matrix.prepare }}
-            python3.12 -m pip install --upgrade pip ansible-core
-            ansible-playbook -v -i case_container, -c local \
-              -e ansible_python_interpreter=/usr/bin/python3.12 \
-              ${{ matrix.playbook }}
-        run: |
-          set -o pipefail
-          mkdir -p result
-          {
-            docker run -d --name mrak --privileged --cgroupns=host \
-              --shm-size=2g \
-              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
-              -v "$PWD:/roles/ansible_mailserver:ro" \
-              quay.io/almalinuxorg/8-init:latest
-            for _ in $(seq 1 60); do
-              state="$(docker exec mrak systemctl is-system-running || true)"
-              case "$state" in
-                running | degraded) break ;;
-              esac
-              sleep 2
-            done
-            echo "systemd state: ${state}"
-            docker exec -w /roles/ansible_mailserver mrak \
-              bash -euxc "$TEST_SCRIPT"
-          } 2>&1 | tee result/full.log
-      - name: Add the journal of the container to the log
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/full.log
-          {
-            echo
-            echo '=== journal of the container (last 300 lines) ==='
-            docker exec mrak journalctl --no-pager -n 300 || true
-            echo
-            echo '=== dirsrv units ==='
-            docker exec mrak systemctl status 'dirsrv@*' --no-pager || true
-            docker exec mrak journalctl -u 'dirsrv@*' --no-pager -n 100 || true
-            echo
-            echo '=== dirsrv error logs ==='
-            docker exec mrak bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: ${{ matrix.name }}
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'systemd state' -e dirsrv -e slapd \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-${{ matrix.name }}-result
-          path: result/test-${{ matrix.name }}.log
-          if-no-files-found: error
+    name: Systemd tests
+    uses: ./.github/workflows/tests-systemd.yml
+
+  systemd-ssh:
+    name: Systemd tests over ssh (not blocking yet)
+    uses: ./.github/workflows/tests-systemd-ssh.yml
+
+  acme:
+    name: ACME test (not blocking yet)
+    # Starts at once, in parallel with the other jobs. The report job waits
+    # for it, so its log is published with the others; its result does not
+    # count in the result of all tests (not blocking yet).
+    uses: ./.github/workflows/tests-acme.yml
+
+  pdns-recursor:
+    name: PowerDNS recursor test (not blocking yet)
+    # Starts at once, in parallel with the other jobs. The report job waits
+    # for it, so its masked log is published with the others; its result does
+    # not count in the result of all tests (not blocking yet).
+    uses: ./.github/workflows/tests-pdns-recursor.yml
+
+  sssd:
+    name: SSSD integration test
+    # Starts at once, in parallel with the other jobs. The report job waits
+    # for it, so its masked log is published with the others; its result counts
+    # in the result of all tests (blocking).
+    uses: ./.github/workflows/tests-sssd.yml
+
+  vpn-routing:
+    name: VPN routing test (not blocking yet)
+    # Starts at once, in parallel with the other jobs. The report job waits
+    # for it, so its masked log is published with the others; its result does
+    # not count in the result of all tests (not blocking yet).
+    uses: ./.github/workflows/tests-vpn.yml
+
+  container:
+    name: Deployment in a container (not blocking yet)
+    # The long job. It starts at once, in parallel with the other jobs, and no
+    # other job waits for it: the report job needs only the tests, and the log
+    # of this job is published by report-container.
+    uses: ./.github/workflows/tests-container.yml
 
   report:
     name: Publish the logs on the ci-results branch
+    # Does not wait for the container job. It waits for the ssh job, the ACME
+    # job, the recursor job, the SSSD job and the VPN job, which are short, so
+    # that their logs are published too; the results of the ssh, ACME, recursor
+    # and VPN jobs do not count in the result of all tests (not blocking yet,
+    # their logs say what happened). The result of the SSSD job counts.
     needs:
-      - templates
+      - tests
       - systemd
-    # Pull requests from forks only get a read-only token
+      - systemd-ssh
+      - acme
+      - pdns-recursor
+      - sssd
+      - vpn-routing
+    # Pull requests from forks only get a read-only token; a cancelled
+    # (superseded) run publishes nothing
     if: >-
-      ${{ always() && (github.event_name != 'pull_request' ||
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
       github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # A reusable workflow cannot raise the permissions of its caller
     permissions:
       contents: write
-    steps:
-      - name: Check out the tested commit for the publishing helper
-        uses: actions/checkout@main
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          persist-credentials: false
-      - name: Download the logs
-        uses: actions/download-artifact@main
-        with:
-          pattern: test-*-result
-          merge-multiple: true
-          path: result
-      - name: Add the logs to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TEST_RESULT: >-
-            ${{ (needs.templates.result == 'success' &&
-            needs.systemd.result == 'success') && 'success' || 'failure' }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository
-            }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -eu
-          mkdir publish-files
-          for file in result/test-*.log; do
-            [ -f "$file" ] || continue
-            name="$(basename "$file")"
-            {
-              echo "result of all tests: ${TEST_RESULT}"
-              echo "tested commit: ${COMMIT_SHA}"
-              echo "branch: ${BRANCH_NAME}"
-              echo "event: ${EVENT_NAME}"
-              echo "run: ${RUN_URL}"
-              echo
-              cat "$file"
-            } > "publish-files/$name"
-          done
-          bash tests/publish_ci_log.sh publish-files \
-            "CI results of ${COMMIT_SHA}"
+    uses: ./.github/workflows/tests-report.yml
+    with:
+      test_result: >-
+        ${{ (needs.tests.result == 'success' &&
+        needs.systemd.result == 'success' &&
+        needs.sssd.result == 'success') && 'success' || 'failure' }}
+
+  report-container:
+    name: Publish the container log on the ci-results branch
+    needs: container
+    # Pull requests from forks only get a read-only token; a cancelled
+    # (superseded) run publishes nothing
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+    permissions:
+      contents: write
+    uses: ./.github/workflows/tests-report-container.yml
+    with:
+      deploy_result: ${{ needs.container.outputs.deploy }}

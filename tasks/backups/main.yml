@@ -1,0 +1,51 @@
+---
+# /backup holds the dumps and the keys of the services, so only root may
+# enter the directories. They are not changed recursively: that would walk
+# through every archive on every run. The WebDAV site reads /backup through the
+# BindFS mount below, which runs as root.
+- name: Create backup directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    mode: u=rwX,go=
+  loop:
+    - /backup
+    - /backup/mariadb
+    - /backup/ldap
+    - /backup/opendkim
+    - /backup/opendmarc
+    - /backup/vsftpd
+    - /backup/ssl
+    - /backup/kolab
+    - /backup/cyrus-imap
+    - /backup/cyrus-imap-data
+    - /backup/postfix
+    - /backup/pdns
+    - /backup/wg_vpn
+# The DocumentRoot of the WebDAV site is /var/www/html/webdav (see
+# tasks/httpd/webdav.yml); the mount used to be at /var/www/webdav/.backup,
+# which no site serves
+- name: Unmount the old place of the backup directory in WebDav
+  ansible.posix.mount:
+    path: /var/www/webdav/.backup
+    state: absent
+- name: Create the mount point of the backup directory in WebDav
+  ansible.builtin.file:
+    path: /var/www/html/webdav/.backup
+    state: directory
+    owner: apache
+    group: apache
+    mode: u=rwX,og=rX
+# The context option labels the mount as content that Apache may read (see
+# httpd_bindfs_context in tasks/httpd/main.yml)
+- name: BindFS mount the backup directory to WebDav
+  ansible.posix.mount:
+    path: /var/www/html/webdav/.backup
+    src: /backup
+    opts: >-
+      map=root/apache:@root/@apache,perms=u=rwX:g=rwX{{
+      httpd_bindfs_context }}
+    state: mounted
+    fstype: fuse.bindfs
+- name: Install the backup option file, services and timers
+  ansible.builtin.import_tasks: backups/backup_units.yml

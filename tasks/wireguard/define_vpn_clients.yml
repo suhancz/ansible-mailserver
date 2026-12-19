@@ -1,0 +1,16 @@
+---
+# A client that sets its own cidr keeps it and does not use up a generated
+# address; every other client gets the next address of both pools.
+- name: Fill array of WireGuard clients
+  ansible.builtin.set_fact:
+    next_ip_segment: >-
+      {{ next_ip_segment | int + (0 if vpn_client.cidr | default('') | length > 0
+      else 1) }}
+    wg_clients: >-
+      {{ wg_clients | default([]) + [vpn_client | combine({'name':
+      vpn_client.name, 'owner': vpn_config_owner, 'cidr': (vpn_client.cidr if
+      vpn_client.cidr | default('') | length > 0 else current_ipv4 ~ ', ' ~
+      current_ipv6)})] }}
+  loop: "{{ vpn_config_data }}"
+  loop_control:
+    loop_var: vpn_client

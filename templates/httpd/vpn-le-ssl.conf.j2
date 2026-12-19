@@ -7,15 +7,13 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   ErrorLog /var/log/httpd/vpn_error.log
   CustomLog /var/log/httpd/vpn_access.log combined
 
-  AddExternalAuth pwauth /usr/bin/pwauth
-  SetExternalAuthMethod pwauth pipe
-
+  # The login goes through PAM and SSSD (tasks/httpd/webdav.yml)
   <Location />
     Options +Indexes
     AuthType Basic
     AuthName "vpn.{{ mailserver_domain }}"
-    AuthBasicProvider external
-    AuthExternal pwauth
+    AuthBasicProvider PAM
+    AuthPAMService httpd-sssd
     Require user {{ mailserver_admin_user }}
     AllowOverride All
     DirectoryIndex disabled

@@ -1,0 +1,144 @@
+---
+name: Probe the PHP versions of Kolab
+
+# One container with systemd for each PHP module stream; each one installs
+# Kolab 16, rebuilds the PHP extensions where needed, runs setup-kolab and
+# asks the web applications (tests/probes/php_matrix.sh). The report job puts
+# the rows of the matrix and the logs on the ci-results branch.
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [feature/kolab]
+    paths:
+      - .github/workflows/probe-php-matrix.yml
+      - tests/probes/php_matrix.sh
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: probe-php-matrix-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  probe:
+    name: Probe PHP ${{ matrix.stream }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        stream: [remi-7.4, remi-8.1, remi-8.2, remi-8.3]
+    env:
+      PHP_STREAM: ${{ matrix.stream }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Run the probe in a container with systemd as PID 1
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+            docker run -d --name mrak --privileged --cgroupns=host \
+              --shm-size=2g --hostname mail.example.test \
+              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+              -v "$PWD:/roles/ansible_mailserver:ro" \
+              ghcr.io/almalinux/8-init:latest
+            for _ in $(seq 1 60); do
+              state="$(docker exec mrak systemctl is-system-running || true)"
+              case "$state" in
+                running | degraded) break ;;
+              esac
+              sleep 2
+            done
+            echo "systemd state: ${state}"
+            docker exec -e PHP_STREAM -w /roles/ansible_mailserver mrak \
+              bash tests/probes/php_matrix.sh
+          } 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Row of the matrix and stages ==='
+            grep -n -e '##### RESULT' -e '##### STAGE' -e 'systemd state' \
+              result/masked.log || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > result/probe.log
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: probe-php-${{ matrix.stream }}
+          path: result/probe.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the matrix on the ci-results branch
+    needs: probe
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Download the logs
+        uses: actions/download-artifact@main
+        with:
+          pattern: probe-php-*
+          path: result
+      - name: Add the logs to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PROBE_RESULT: ${{ needs.probe.result }}
+          COMMIT_SHA: ${{ github.sha }}
+          BRANCH_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir publish-files
+          header() {
+            echo "probe: php_matrix.sh"
+            echo "result of the probe: ${PROBE_RESULT}"
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+          }
+          {
+            header
+            echo '=== Matrix: one row for each PHP stream ==='
+            grep -h '^##### RESULT' result/*/probe.log || true
+          } > publish-files/probe-php_matrix.log
+          for dir in result/probe-php-*; do
+            stream="${dir#result/probe-php-}"
+            {
+              header
+              echo "PHP stream: ${stream}"
+              cat "${dir}/probe.log"
+            } > "publish-files/probe-php_matrix_${stream}.log"
+          done
+          bash tests/ci_log_layout.sh publish-files
+          bash tests/publish_ci_log.sh publish-files \
+            "PHP matrix probe of ${COMMIT_SHA}"
