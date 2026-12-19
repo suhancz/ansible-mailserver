@@ -263,11 +263,18 @@ class Fail2banJailTest(unittest.TestCase):
             tasks = load(relative)
             names = [task.get("name") for task in tasks]
             with self.subTest(file=relative):
-                path = names.index("Set the log of the MongoDB jail")
+                path = names.index("Set the log and the filter of the MongoDB jail")
                 task = tasks[path]["community.general.ini_file"]
                 self.assertEqual(task["section"], "mongodb-auth")
-                self.assertEqual(task["option"], "logpath")
-                self.assertEqual(task["value"], MONGODB_LOG)
+                options = {
+                    item["option"]: item["value"] for item in tasks[path]["loop"]
+                }
+                self.assertEqual(options["logpath"], MONGODB_LOG)
+                self.assertEqual(options["filter"], "mongodb-auth-json")
+                copy = names.index("Create the fail2ban filter of MongoDB")
+                self.assertLess(copy, path)
+                source = tasks[copy]["ansible.builtin.copy"]["src"]
+                self.assertEqual(source, "fail2ban/mongodb-auth-json.conf")
                 enable = [
                     index
                     for index, item in enumerate(tasks)

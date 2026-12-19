@@ -119,7 +119,7 @@ check_filters() {
 		/var/log/maillog:sieve /var/log/roundcubemail/errors.log:roundcube-auth \
 		/var/log/httpd/error_log:apache-auth \
 		/var/log/httpd/dyndns_error.log:apache-auth /var/log/vsftpd.log:vsftpd \
-		/var/log/mongodb/mongod.log:mongodb-auth; do
+		/var/log/mongodb/mongod.log:mongodb-auth-json; do
 		log="${pair%%:*}"
 		filter="${pair##*:}"
 		echo "fail2ban-regex ${filter} on ${log}:"
@@ -150,11 +150,11 @@ check_mongodb_sample() {
 	line+='"authenticationDatabase":"admin","remote":"192.0.2.10:60054",'
 	line+='"extraInfo":{},"error":"AuthenticationFailed: SCRAM '
 	line+='authentication failed, storedKey mismatch"}}'
-	echo 'fail2ban-regex mongodb-auth on the sample line of a failed login:'
+	echo 'fail2ban-regex mongodb-auth-json on the sample line of a failed login:'
 	echo "${line}"
 	printf '%s\n' "${line}" | docker exec -i "${name}" bash -c '
 		cat > /tmp/mongod-sample.log
-		out="$(fail2ban-regex /tmp/mongod-sample.log mongodb-auth 2>&1)"
+		out="$(fail2ban-regex /tmp/mongod-sample.log mongodb-auth-json 2>&1)"
 		echo "${out}" | grep -E "^(Lines:|Failregex:|Date template|ERROR)"
 		if echo "${out}" | grep -Eq "[1-9][0-9]* matched"; then
 			echo "mongodb-auth sample: matched"
