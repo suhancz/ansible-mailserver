@@ -141,25 +141,40 @@ check_filters() {
 # log, so the line of a failed login is made here (a documentation address)
 # and the filter of the jail reads it from a file in the container. The result
 # is a line that says whether the filter matches the JSON format.
-check_mongodb_sample() {
+# The line of a failed login; the argument is its error message
+mongodb_login_line() {
 	local line stamp
 	stamp="$(date -u +%Y-%m-%dT%H:%M:%S.000+00:00)"
 	line='{"t":{"$date":"'"${stamp}"'"},"s":"I","c":"ACCESS","id":20249,'
 	line+='"ctx":"conn187","msg":"Authentication failed","attr":{'
 	line+='"mechanism":"SCRAM-SHA-256","principalName":"ci-nosuchuser",'
 	line+='"authenticationDatabase":"admin","remote":"192.0.2.10:60054",'
-	line+='"extraInfo":{},"error":"AuthenticationFailed: SCRAM '
-	line+='authentication failed, storedKey mismatch"}}'
-	echo 'fail2ban-regex mongodb-auth-json on the sample line of a failed login:'
+	line+='"extraInfo":{},"error":"'"$1"'"}}'
+	printf '%s' "${line}"
+}
+
+# Three lines: a wrong password (counted), the line that MongoDB writes first
+# for a user that does not exist (it has no address: not counted), and the
+# failed login that follows it (counted). Two lines match and one is missed.
+check_mongodb_sample() {
+	local line unknown
+	unknown='{"t":{"$date":"2024-04-30T13:54:00.634+02:00"},"s":"I", '
+	unknown+='"c":"ACCESS", "id":20251, "ctx":"conn117","msg":"Supported SASL '
+	unknown+='mechanisms requested for unknown user","attr":{"user":{'
+	unknown+='"user":"ci-nosuchuser","db":"admin"}}}'
+	line="$(mongodb_login_line 'AuthenticationFailed: SCRAM authentication failed')"
+	line+=$'\n'"${unknown}"$'\n'
+	line+="$(mongodb_login_line 'UserNotFound: Could not find user \"ci-nosuchuser\" for db \"admin\"')"
+	echo 'fail2ban-regex mongodb-auth-json on the sample lines of failed logins:'
 	echo "${line}"
 	printf '%s\n' "${line}" | docker exec -i "${name}" bash -c '
 		cat > /tmp/mongod-sample.log
 		out="$(fail2ban-regex /tmp/mongod-sample.log mongodb-auth-json 2>&1)"
 		echo "${out}" | grep -E "^(Lines:|Failregex:|Date template|ERROR)"
-		if echo "${out}" | grep -Eq "[1-9][0-9]* matched"; then
-			echo "mongodb-auth sample: matched"
+		if echo "${out}" | grep -Eq "Lines: 3 lines, 0 ignored, 2 matched, 1 missed"; then
+			echo "mongodb-auth sample: matched as expected (2 failures, the line of the unknown user left)"
 		else
-			echo "mongodb-auth sample: NOT matched"
+			echo "mongodb-auth sample: NOT matched as expected (2 matched, 1 missed)"
 		fi
 		rm -f /tmp/mongod-sample.log'
 }
