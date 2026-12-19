@@ -222,8 +222,11 @@ for unit in "${services[@]}"; do
 done
 
 # The mail ports answer
+# A service that was restarted at the end of the play may need a moment, so
+# every port gets up to 30 seconds
 for port in 25 587 993; do
-	if docker exec "${name}" bash -c "exec 3<>/dev/tcp/127.0.0.1/${port}"; then
+	if docker exec "${name}" bash -c \
+		"for i in \$(seq 15); do (exec 3<>/dev/tcp/127.0.0.1/${port}) 2>/dev/null && exit 0; sleep 2; done; exit 1"; then
 		echo "##### port ${port}: ok"
 	else
 		check_failed "port-${port}" "nothing listens on ${port}"
