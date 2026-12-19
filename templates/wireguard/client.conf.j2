@@ -2,7 +2,8 @@
 {% if wireguard.mtu is defined %}
 MTU = {{ wireguard.mtu }}
 {% endif %}
-Address = {{ wg_configs[wg_client]['cidr'] }}
+{# wg-quick(8): Address may carry a CIDR mask; a client is one host (/32, /128) #}
+Address = {{ wg_configs[wg_client]['cidr'].split(',') | map('trim') | map('regex_replace', '^([0-9.]+)$', '\\1/32') | map('regex_replace', '^([0-9a-fA-F]*:[0-9a-fA-F:.]*)$', '\\1/128') | join(', ') }}
 PrivateKey = {{ wg_configs[wg_client]['privatekey'] }}
 {% if wireguard.nameservers is defined %}
 DNS = {{ wireguard.nameservers|join(', ') }}
@@ -14,7 +15,8 @@ ListenPort = {{ wireguard.listen_port }}
 [Peer]
 PublicKey = {{ wg_configs.server.publickey }}
 Endpoint = vpn.{{ mailserver_domain }}:{{ wireguard.listen_port }}
-AllowedIPs = {{ wireguard.allowed_ips|join(', ') }}
+{# wireguard.allowed_ips of the owner wins; otherwise the VPN pools and the Internet without the private ranges (defaults/main.yml) #}
+AllowedIPs = {{ wireguard.allowed_ips | default(wireguard_client_routes) | join(', ') }}
 {% if wg_configs[wg_client]['psk'] is defined %}
 PresharedKey = {{ wg_configs[wg_client]['psk'] }}
 {% endif %}
