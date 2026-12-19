@@ -10,7 +10,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - { src: "httpd/webdav.conf.j2", dest: "/etc/httpd/conf.d/401-webdav.{{ mailserver_domain }}.conf" }
     - { src: "httpd/webdav-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/401-webdav.{{ mailserver_domain }}-le-ssl.conf" }
@@ -23,7 +23,7 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    backup: yes
+    backup: true
   notify: Restart httpd
 - name: Deny blacklisted users from PAM authentication
   ansible.builtin.lineinfile:
@@ -32,8 +32,8 @@
     owner: apache
     group: apache
     mode: u=rw,g=r
-    create: yes
-    backup: yes
+    create: true
+    backup: true
   loop: "{{ httpd_pam_deny_users }}"
   notify: Restart httpd
 - name: Allow Apache read /etc/shadow
@@ -49,7 +49,7 @@
     src: httpd/55-authnz_pam.conf
     dest: /etc/httpd/conf.modules.d/55-authnz_pam.conf
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   notify: Restart httpd
@@ -61,6 +61,8 @@
     owner: apache
     group: apache
     mode: u=rwX,og=rX
+# Root creates it and gives it to apache; as the apache user (become) the task
+# failed in the container with "Permission denied" on /var/www/html/webdav
 - name: Ensure WebDav certificate directory exists
   tags: ssl
   ansible.builtin.file:
@@ -69,8 +71,6 @@
     group: apache
     state: directory
     mode: ug=rwX,o=rX
-  become: true
-  become_user: apache
 - name: BindFS mount SSL certificates to WebDav
   tags: ssl
   ansible.posix.mount:
