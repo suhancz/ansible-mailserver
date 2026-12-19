@@ -271,6 +271,18 @@ diagnose() {
 	nsx "${srv}" iptables -t nat -S
 }
 
+# The real QR code task of the role with the real qrencode of the container
+qr_check() {
+	ANSIBLE_LOCALHOST_WARNING=False \
+		ansible-playbook -i localhost, -c local "${repo}/tests/vpn_routing_qr.yml" \
+		-e "vpn_test_dir=${work}" || return 1
+	# the first eight bytes of every PNG file
+	[ "$(head -c 8 "${work}/ca/wg0.png" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || {
+		echo "wg0.png is no PNG file"
+		return 1
+	}
+}
+
 check "the route filter leaves out exactly the excluded ranges" filter_check
 
 check "the network of namespaces is built" setup_network
@@ -279,6 +291,7 @@ check "client a: the routes of the config" routes_check "${work}/ca/wg0.conf"
 check "client b: the routes of the config" routes_check "${work}/cb/wg0.conf"
 check "client a: the DNS server of the config is the server" \
 	grep -qx "DNS = ${server_vpn4}, ${server_vpn6}" "${work}/ca/wg0.conf"
+check "client a: the QR code is generated with the real qrencode" qr_check
 
 nsx "${net}" python3 "${repo}/tests/vpn_udp_echo.py" serve "${internet_ip}" 7 &
 pids+=("$!")
