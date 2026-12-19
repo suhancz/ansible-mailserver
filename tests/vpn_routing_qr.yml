@@ -1,0 +1,29 @@
+---
+# Runs the real QR code task file of the role with the real qrencode of the
+# container (tests/vpn_routing_container.sh installs it), for the client config
+# that tests/vpn_routing.yml rendered. The stub of tests/wireguard_qr.yml cannot
+# find an option that the qrencode of the target does not have. Run by
+# tests/vpn_routing.sh with -e vpn_test_dir=<work directory>.
+- name: Generate the QR code of a client with the real qrencode
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    qr_dir: "{{ vpn_test_dir }}/ca"
+    qr_owner: root
+    qr_task_file: "{{ playbook_dir }}/../tasks/wireguard/qr_code.yml"
+  tasks:
+    - name: First run, the PNG is generated
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+    - name: Check the first run
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is changed
+        quiet: true
+    - name: Second run, nothing changes
+      ansible.builtin.include_tasks: "{{ qr_task_file }}"
+    - name: Check the second run
+      ansible.builtin.assert:
+        that:
+          - wg_qr_generate is skipped
+        quiet: true

@@ -21,7 +21,7 @@ dnf_install() {
 
 dnf_install epel-release
 dnf_install wireguard-tools iproute iptables nftables iputils procps-ng gawk \
-	strace util-linux python3.12 python3.12-pip
+	strace util-linux python3.12 python3.12-pip qrencode
 python3.12 -m venv /opt/venv
 /opt/venv/bin/pip install --quiet ansible-core
 export PATH="/opt/venv/bin:${PATH}"
@@ -29,5 +29,5 @@ export PATH="/opt/venv/bin:${PATH}"
 export PYTHONDONTWRITEBYTECODE=1
 
 echo "##### container: $(grep '^PRETTY_NAME=' /etc/os-release), kernel $(uname -r)"
-rpm -q wireguard-tools iptables nftables
+rpm -q wireguard-tools iptables nftables qrencode
 exec bash tests/vpn_routing.sh
