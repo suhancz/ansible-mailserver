@@ -129,6 +129,8 @@ diagnose() (
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager -n 60 -o cat 2>&1
 		echo 'testhost: failed units'
 		docker exec "${name}" systemctl --failed --no-pager 2>&1
+		echo 'testhost: wg-quick@wg0 (journal, last 30 lines)'
+		docker exec "${name}" journalctl -u wg-quick@wg0 --no-pager -n 30 -o cat 2>&1
 		echo 'testhost: sockets'
 		docker exec "${name}" ss -ltn 2>&1
 		echo 'pebble: log (last 40 lines)'
@@ -158,6 +160,17 @@ cp "${vars_file}" config/extra_vars.yml
 tag_args=()
 if [ "${mode}" = acme ]; then
 	tag_args=(-e "MAILSERVER_TAGS=${acme_tags}")
+fi
+# The container uses the kernel of the runner, and wg-quick@wg0 of the role
+# needs the WireGuard module there. Ubuntu's AppArmor profile of wg-quick also
+# confines wg-quick in the container; the servers run AlmaLinux and have no
+# such profile (the VPN routing test does the same, .github/workflows/tests.yml).
+# The runner is discarded after the job.
+for module in wireguard nf_tables nft_nat nft_masq iptable_nat ip6table_nat; do
+	sudo modprobe "${module}" 2>/dev/null || true
+done
+if [ -e /etc/apparmor.d/wg-quick ]; then
+	sudo apparmor_parser -R /etc/apparmor.d/wg-quick 2>/dev/null || true
 fi
 docker create --name "${name}" --hostname "${host}" --privileged \
 	--network "${acme_net}" --ip "${host_ip}" \
