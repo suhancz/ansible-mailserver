@@ -20,8 +20,8 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19
   at 21:57 UTC.
-- [ ] Raise `VERSION` to 2.8.0, only after the full build passes.
-- [ ] Write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge.
+- [x] Raise `VERSION` to 2.8.0, only after the full build passes: done after run 50541466983; `main` is not touched, so nothing is released.
+- [ ] in progress: write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge. A draft is in `CHANGELOG.md`: its entries come from commit messages, these notes and the file list, not from the diffs; the owner reviews it and the entries marked (to check) need a look at the code.
 - [ ] Check before release readiness (owner rule): the start order of every service and the fail2ban jails of every service. Not looked at on this branch.
 - [ ] Decision: a `2.x` maintenance branch (open on `feature/kolab` too).
 - [ ] Remove `TODO.md` and `todo/` before the pull request and squash to one commit.

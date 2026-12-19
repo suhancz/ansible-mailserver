@@ -1,0 +1,40 @@
+# Changelog
+
+## 2.8.0
+
+Draft for the owner to review. The entries come from the commit messages, the notes in `todo/` and the list of changed files against `main`. They were not checked line by line against the diffs, so check each one before the release. Entries marked (to check) rest on file names only.
+
+### What is new
+
+- The role runs in a Docker container (`Dockerfile`, `docker/`, `docs/container.md`). A full build test deploys the whole role in such a container, with a test certificate authority (Pebble), and checks the mail ports 25, 587 and 993 and the certificate. The test passes (run 50541466983).
+- New variables for the certificate authority: `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name`. They let the role get its certificates from another authority, for example a test one. The README describes them.
+- WireGuard client configs get their routes and addresses from one place. Both VPN address pools are numbered once, and the role refuses two clients with the same address.
+- WireGuard QR codes are made with the real `qrencode` (the configuration goes in through standard input). At the end of the run the role prints the QR code of every VPN client as text. Warning: a printed QR code contains the private key of the client, so it can end up in the console output and the journal. Set `wireguard_print_qr_codes: false` to turn the printing off.
+- Service jobs run from systemd units and timers (to check): certificate renewal, the AIDE check, the daily Postfix report, imapsync and imapdedup. A failed unit sends a notification.
+- DNS and certificates (to check): the role waits for the DNS services before it asks for certificates, the services start in a fixed order, and DKIM keys and DNS records are created in a more reliable way.
+- FTP: passive mode ports are opened by a firewall unit (to check).
+
+### What changed
+
+- The WebDAV and VPN web pages check passwords through PAM (`mod_authnz_pam`, service `httpd-auth`) instead of `pwauth`. Users log in with their system accounts as before. The old method never worked in the container, because the Apache module for it was not loaded.
+- Packages are listed in `files/dnf/*.txt` and `files/python/requirements-*.txt`. `imapdedup` now comes from PyPI and runs in its own Python 3.12 environment (`/opt/mailserver/venv`). The old download from GitHub no longer works.
+- The unused EPEL 7 repository and its packages are gone.
+
+### Fixes
+
+- Apache did not start on a fresh system, because the default `ssl.conf` of `mod_ssl` named a localhost certificate and key that did not exist. They are now links to the real certificate and key of the server.
+- Razor registration retries when the network connection drops.
+- amavisd could not read the SpamAssassin rules and the ClamAV database when the update tools created them with strict permissions. The role makes both readable.
+- Creating the OS users failed with newer Ansible versions (`groups` and `append`, and some undefined values in comments). The role now sets them only when needed.
+- The role-run checks wait up to 30 seconds for a mail port after the last restart.
+
+### Tests and tooling
+
+- New full build workflow, new VPN routing, address and QR code tests, and unit tests for the CI log tools, DKIM, DNSDist, FTP, package state, service order and WireGuard keys.
+- The CI logs are published as JSON on the `ci-results` branch.
+
+### Upgrading from 2.7.x
+
+- Read the variable changes in `defaults/main.yml` (about 150 lines changed) before the first run.
+- The WebDAV and VPN logins now depend on PAM. Check that a login works after the first run.
+- If you do not want QR codes in the console output, set `wireguard_print_qr_codes: false` first.

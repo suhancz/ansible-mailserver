@@ -6,7 +6,9 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 8, in progress 2, to do 12 (22 in total)
+- Items: done 9, in progress 3, to do 10 (22 in total)
+- 2026-12-19 (later): `VERSION` is 2.8.0 on this branch and a draft of
+  `CHANGELOG.md` is written (done 8 to 9, in progress 2 to 3, to do 12 to 10).
 - Categories: done 0, in progress 2, not started 0
 - 2026-12-19: the full build passes on `8ab649272` (run 50541466983, 21:57
   UTC): ok=1049, failed=0, ports 25, 587 and 993 and the certificate ok,
@@ -24,7 +26,7 @@ Categories, by priority:
 done 5, in progress 1, to do 4 (in progress)
 - [CI and tests](todo/ci.md)
 
-done 3, in progress 1, to do 8 (in progress)
+done 4, in progress 2, to do 6 (in progress)
 - [Release 2.8.0](todo/release.md)
 
 ## Goal
