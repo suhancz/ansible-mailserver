@@ -19,6 +19,12 @@
     main_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/wireguard.yml') }}"
   environment:
     PATH: "{{ qr_root }}/bin:{{ lookup('ansible.builtin.env', 'PATH') }}"
+  handlers:
+    # the task file notifies this handler; the printing is tested by
+    # tests/vpn_routing_qr.yml with the real qrencode
+    - name: Print the QR codes of the VPN clients
+      ansible.builtin.debug:
+        msg: the QR code was generated
   tasks:
     - name: The main task file uses the QR code task file and no longer the always changed task
       ansible.builtin.assert:
