@@ -41,40 +41,60 @@
 # here. The DNS provider of a real server is not reached; its old record has to
 # be removed there by hand.
 - name: "Read the records of the zone of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
-  ansible.builtin.command: pdnsutil list-zone {{ domain_item }}
+  # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
+  ansible.builtin.uri:
+    url: >-
+      http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+      domain_item }}.
+    headers:
+      X-API-Key: "{{ powerdns_api_key }}"
+    status_code: 200
   register: dkim_zone
-  changed_when: false
+  no_log: true
   when: 'public_dns == "yes"'
 - name: "Find the DKIM selectors of {{ domain_item }} that are not in use" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.set_fact:
-    old_dkim_selectors: >-
-      {{ dkim_zone.stdout_lines
-      | select('search', '\\sTXT\\s')
-      | map('regex_replace', '^(\\S+)\\s.*$', '\\1')
+    old_dkim_names: >-
+      {{ dkim_zone.json.rrsets
+      | selectattr('type', 'equalto', 'TXT')
+      | map(attribute='name')
       | select('match', '^[^.]+\\._domainkey\\.'
-      ~ (domain_item | regex_escape) ~ '\\.?$')
-      | map('regex_replace', '\\..*$', '')
-      | unique
-      | reject('equalto', dkim_selector | string)
+      ~ (domain_item | regex_escape) ~ '\\.$')
+      | reject('match', '^' ~ (dkim_selector | regex_escape) ~ '\\.')
       | list }}
   when: 'public_dns == "yes"'
 - name: "Delete the DKIM records of old selectors of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
-  ansible.builtin.include_tasks: delete_dns_record.yml
-  vars:
-    record:
-      zone: "{{ domain_item }}"
-      name: "{{ old_dkim_selector }}._domainkey"
-      ttl: "3600"
-      type: TXT
-      content: removed
-  loop: "{{ old_dkim_selectors | default([]) }}"
-  loop_control:
-    loop_var: old_dkim_selector
-  when: 'public_dns == "yes"'
+  # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
+  ansible.builtin.uri:
+    url: >-
+      http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+      domain_item }}.
+    method: PATCH
+    headers:
+      X-API-Key: "{{ powerdns_api_key }}"
+    body_format: json
+    body:
+      rrsets: >-
+        {{ old_dkim_names | map('community.general.dict_kv', 'name')
+        | map('combine', {'type': 'TXT', 'changetype': 'DELETE'})
+        | list }}
+    status_code: 204
+  when: 'public_dns == "yes" and old_dkim_names | length > 0'
+  no_log: true
 - name: "Rectify the zone of {{ domain_item }} after the deletions" # noqa name[template] we need to be informative, even if we deviate from the standards
-  ansible.builtin.command: pdnsutil rectify-zone {{ domain_item }}
-  changed_when: true
-  when: 'public_dns == "yes" and old_dkim_selectors | length > 0'
+  # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
+  ansible.builtin.uri:
+    url: >-
+      http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+      domain_item }}./rectify
+    method: PUT
+    headers:
+      X-API-Key: "{{ powerdns_api_key }}"
+    status_code:
+      - 200
+      - 204
+  when: 'public_dns == "yes" and old_dkim_names | length > 0'
+  no_log: true
 - name: "Warn user to set up the {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record with the DKIM keys" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.debug:
     msg:
