@@ -45,17 +45,18 @@
         mode: u=rwx,go=rx
         content: |
           #!/bin/sh
-          in=
           out=
           while [ $# -gt 0 ]; do
             case "$1" in
-              -r) in="$2"; shift 2 ;;
               -o) out="$2"; shift 2 ;;
-              *) shift ;;
+              *)
+                echo "qrencode: invalid option -- '$1'" >&2
+                exit 1
+                ;;
             esac
           done
           echo run >> {{ qr_counter }}
-          cat "$in" > "$out"
+          cat > "$out"
     - name: Create the call counter
       ansible.builtin.copy:
         dest: "{{ qr_counter }}"
