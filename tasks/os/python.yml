@@ -116,7 +116,8 @@
         virtualenv: /opt/mailserver/venv
         virtualenv_command: python3.12 -m venv
         state: present
-        extra_args: --upgrade
+        extra_args: >-
+          {{ '--upgrade' if mailserver_package_state == 'latest' else '' }}
 - name: Install the Python requirements of the migration tools
   tags:
     - ldap
@@ -141,4 +142,5 @@
         virtualenv: /opt/mailserver/venv
         virtualenv_command: python3.12 -m venv
         state: present
-        extra_args: --upgrade
+        extra_args: >-
+          {{ '--upgrade' if mailserver_package_state == 'latest' else '' }}

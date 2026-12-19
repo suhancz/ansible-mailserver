@@ -12,7 +12,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/repositories.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 # The packages of the machine that runs Ansible: install.sh and the Dockerfile
 # install this list before Ansible starts, and it is installed here too, so
 # that a server that they did not set up has the same packages. The Python
@@ -24,7 +24,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/controller.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 # yamllint disable rule:line-length
 - name: Set up UEK repository
   tags: wireguard
@@ -263,7 +263,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of Postfix
   tags:
     - postfix
@@ -272,7 +272,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/postfix.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of the certificates
   tags:
     - ssl
@@ -281,7 +281,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/ssl.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of DKIM
   tags:
     - dkim
@@ -290,7 +290,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/dkim.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of DMARC
   tags:
     - dmarc
@@ -299,7 +299,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/dmarc.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of SpamAssassin
   tags:
     - spamassassin
@@ -308,21 +308,21 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/spamassassin.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of the FTP server
   tags: ftp
   ansible.builtin.package:
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/ftp.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of MongoDB
   tags: mongodb
   ansible.builtin.package:
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/mongodb.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of fail2ban
   tags:
     - fail2ban
@@ -331,7 +331,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/fail2ban.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of the antivirus
   tags:
     - antivirus
@@ -340,7 +340,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/antivirus.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of DNS
   tags:
     - dns
@@ -350,14 +350,14 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/dns.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of Redis
   tags: redis
   ansible.builtin.package:
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/redis.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of WireGuard
   tags:
     - wireguard
@@ -367,7 +367,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/wireguard.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of the Apache authentication
   tags:
     - httpd
@@ -380,14 +380,14 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/httpd-auth.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of WebDAV
   tags: webdav
   ansible.builtin.package:
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/webdav.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of the user web sites
   tags:
     - httpd
@@ -396,7 +396,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/userhosts.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
   notify: Restart httpd
 - name: Install the DNF packages of the IMAP synchronisation
   tags:
@@ -407,7 +407,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/imapsync.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 - name: Install the DNF packages of Kolab
   tags:
     - kolab
@@ -417,7 +417,7 @@
     name: >-
       {{ lookup('ansible.builtin.file', 'dnf/kolab.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
 # The Kolab repository builds php-kolabformat and php-kolab for the PHP 7.2 ABI,
 # so they do not install on php:remi-7.4: dnf says that both require
 # php(api) = 20170718-64 (log of the ACME test, run 48095958761). Missing is
@@ -437,7 +437,7 @@
     - name: Install the Kolab PHP extension packages
       ansible.builtin.package:
         name: "{{ kolab_php_names }}"
-        state: latest # noqa package-latest I do prefer fresh stuff ;)
+        state: "{{ mailserver_package_state }}"
   rescue:
     - name: List the builds of the Kolab PHP extension that are offered
       ansible.builtin.dnf:
@@ -477,7 +477,7 @@
       {{ lookup('ansible.builtin.file', 'dnf/php74.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     enablerepo: remi
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
   notify: Restart php-fpm
 # - name: Reset the PHP DNF module
 #   ansible.builtin.command: dnf module reset php -y
@@ -639,7 +639,7 @@
           'dnf/wireguard-kernel.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
         enablerepo: ol8_baseos_latest
-        state: latest # noqa package-latest I do prefer fresh stuff ;)
+        state: "{{ mailserver_package_state }}"
     - name: Reboot to pick up changes
       ansible.builtin.reboot:
         reboot_timeout: 600

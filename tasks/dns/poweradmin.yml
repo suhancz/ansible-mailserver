@@ -24,7 +24,7 @@
           {{ lookup('ansible.builtin.file', 'dnf/php83.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
         enablerepo: remi
-        state: latest # noqa package-latest I do prefer fresh stuff ;)
+        state: "{{ mailserver_package_state }}"
       register: poweradmin_php_packages
     - name: Start PHP-FPM 8.3
       tags:

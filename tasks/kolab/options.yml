@@ -9,7 +9,7 @@
       {{ lookup('ansible.builtin.file', 'dnf/kolab-optional.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     skip_broken: true
-    state: latest # noqa package-latest I do prefer fresh stuff ;)
+    state: "{{ mailserver_package_state }}"
   notify:
     - Restart httpd
     - Restart php-fpm

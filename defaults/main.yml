@@ -10,6 +10,25 @@ dkim_selector: 20220222
 # there
 ftp_passive_min_port: 40000
 ftp_passive_max_port: 50000
+# The state of the packages that the role keeps current: the DNF packages and
+# the Python packages that are installed with --upgrade (tasks/os).
+# Why this is not simply latest: the Docker image installs all of them at the
+# build, with the package tasks of the role (mailserver_image_build is true
+# there), and the build is a cached layer (the buildx cache of the CI jobs, the
+# layer cache of Docker): while the package lists do not change, the layer is
+# reused as it is, with the newest versions that were installed into it. The
+# role runs again when a container starts (docker/mailserver-converge.sh), and
+# with state latest every task asks the repositories whether something newer
+# exists. The cache cannot save that: it is a network request at run time, not
+# a layer, and it takes minutes. So a container that is not at the image build
+# uses present: what the image has stays, and a package that is missing is
+# still installed. A newer version arrives with a rebuilt image (change a list
+# or build without the cache). A server, and the image build itself, use
+# latest.
+mailserver_package_state: >-
+  {{ 'present' if (mailserver_container | default(false) | bool)
+  and not (mailserver_image_build | default(false) | bool)
+  else 'latest' }}
 # The user web sites (<user>.<domain>, tasks/httpd/userhosts.yml). The password
 # of the read-only LDAP account that the helper of Apache binds with is made
 # once and kept in /tmp, like the other generated passwords. The helper reads
