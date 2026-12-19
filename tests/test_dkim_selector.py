@@ -8,6 +8,8 @@ Jinja2, with the filters and tests that Ansible adds, and run them on sample
 data; nothing else runs. PyYAML and Jinja2 are needed.
 """
 
+import base64
+import os
 import pathlib
 import re
 import unittest
@@ -25,6 +27,7 @@ PROPAGATE = next(TASKS.rglob("propagate_dkim_txt_records.yml"))
 DKIM = next(TASKS.rglob("dkim.yml"))
 NEW = "20261219"
 OLD = "20220222"
+TODAY = "20270105"
 
 
 def walk(tasks, parents=()):
@@ -47,6 +50,10 @@ def render(text, **variables):
     env.filters["regex_replace"] = lambda s, p, r: re.sub(p, r, s)
     env.filters["community.general.dict_kv"] = lambda v, k: {k: v}
     env.filters["combine"] = lambda a, b: {**a, **b}
+    env.filters["basename"] = os.path.basename
+    env.filters["b64decode"] = lambda s: base64.b64decode(s).decode()
+    env.filters["regex_findall"] = lambda s, p: re.findall(p, s)
+    env.globals["now"] = lambda fmt: TODAY
     env.tests["search"] = lambda s, p: re.search(p, s) is not None
     env.tests["match"] = lambda s, p: re.match(p, s) is not None
     return env.from_string(text).render(**variables)
@@ -169,6 +176,65 @@ class DkimSelectorTest(unittest.TestCase):
         text = DKIM.read_text(encoding="utf-8")
         self.assertIn('key: "Selector", value: "{{ dkim_selector }}"', text)
         self.assertIn("{{ dkim_selector }}._domainkey.{{ item }}", text)
+
+
+def chosen(key_names=(), conf=None):
+    """The selector that the role chooses with an empty dkim_selector."""
+    task = next(
+        t
+        for t, _ in load(DKIM)
+        if "dkim_selector" in t.get("ansible.builtin.set_fact", {})
+    )
+    template = task["ansible.builtin.set_fact"]["dkim_selector"]
+    files = [
+        {"path": f"/etc/opendkim/keys/example.test/{name}.private", "mtime": i}
+        for i, name in enumerate(key_names)
+    ]
+    content = {}
+    if conf is not None:
+        content = {"content": base64.b64encode(conf.encode()).decode()}
+    return render(
+        template,
+        dkim_existing_keys={"files": files},
+        dkim_conf=content,
+    ).strip()
+
+
+@unittest.skipIf(jinja2 is None, "Jinja2 is not installed")
+class DkimSelectorChoiceTest(unittest.TestCase):
+    """An update keeps its selector, a new install takes the date."""
+
+    def test_a_new_install_takes_the_date(self):
+        """No key: the date of the first run."""
+        self.assertEqual(TODAY, chosen())
+
+    def test_the_stock_configuration_is_no_selector(self):
+        """A Selector line without a key does not make a selector."""
+        self.assertEqual(TODAY, chosen(conf="Selector\tdefault\n"))
+
+    def test_an_update_keeps_the_selector_of_the_configuration(self):
+        """The Selector of opendkim.conf wins when its key exists."""
+        conf = f"Mode\tsv\nSelector\t{OLD}\n"
+        self.assertEqual(OLD, chosen([OLD, NEW], conf))
+
+    def test_without_a_configuration_the_newest_key_wins(self):
+        """The last key by time, when the configuration names none."""
+        self.assertEqual(NEW, chosen([OLD, NEW]))
+        self.assertEqual(NEW, chosen([OLD, NEW], "Selector\tgone\n"))
+
+    def test_a_selector_set_by_the_user_is_not_touched(self):
+        """The choosing tasks run only with an empty dkim_selector."""
+        for name in (
+            "Find the OpenDKIM keys of the main domain",
+            "Choose the DKIM selector",
+        ):
+            task = next(t for t, _ in load(DKIM) if t.get("name") == name)
+            self.assertIn("length == 0", task["when"])
+
+    def test_the_default_is_empty(self):
+        """The role default asks for the choice."""
+        defaults = yaml.safe_load((ROOT / "defaults" / "main.yml").read_text())
+        self.assertEqual("", defaults["dkim_selector"])
 
 
 if __name__ == "__main__":

@@ -4,7 +4,9 @@ authorized_submit_users:
   - www-data
   - apache
 undeliverable_exceptions: "{{ [mailserver_domain] + custom_domains }}"
-dkim_selector: 20261219
+# Empty: an update keeps the selector of the keys that exist, a new install
+# takes the date of its first run (YYYYMMDD); see tasks/mail/dkim.yml
+dkim_selector: ""
 # The passive ports of the FTP server (tasks/misc/ftp.yml): vsftpd, the
 # firewalld rule and the nftables rule that only vsftpd.service may receive
 # there
