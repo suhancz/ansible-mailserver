@@ -18,7 +18,8 @@
     owner: root
     group: root
   register: notify_failure_unit
-- name: Reload systemd for the failure notification
+# A handler would run at the end of the play, the unit is needed now
+- name: Reload systemd for the failure notification # noqa no-handler
   when: notify_failure_unit.changed
   ansible.builtin.systemd_service:
     daemon_reload: true

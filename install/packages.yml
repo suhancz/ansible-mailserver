@@ -12,6 +12,11 @@
   gather_facts: true
   vars:
     mailserver_image_build: true
+    # The Dockerfile copies only the package tasks, the lists and meta/ into
+    # this layer, not defaults/main.yml, so the variable that the tasks use is
+    # set here; the image gets the newest versions (a container start keeps
+    # them, see defaults/main.yml).
+    mailserver_package_state: latest
   tasks:
     - name: Run the package tasks of the role
       ansible.builtin.include_role:

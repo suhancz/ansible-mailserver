@@ -13,8 +13,8 @@ ftp_passive_max_port: 50000
 # The state of the packages that the role keeps current: the DNF packages and
 # the Python packages that are installed with --upgrade (tasks/os).
 # Why this is not simply latest: the Docker image installs all of them at the
-# build, with the package tasks of the role (mailserver_image_build is true
-# there), and the build is a cached layer (the buildx cache of the CI jobs, the
+# build, with the package tasks of the role (install/packages.yml sets latest
+# there, and mailserver_image_build), and the build is a cached layer (the buildx cache of the CI jobs, the
 # layer cache of Docker): while the package lists do not change, the layer is
 # reused as it is, with the newest versions that were installed into it. The
 # role runs again when a container starts (docker/mailserver-converge.sh), and
