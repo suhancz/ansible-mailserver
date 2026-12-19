@@ -16,6 +16,17 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   `docs/container.md`. Run 50541466983 confirmed the mail ports 25, 587
   and 993; the volumes are not confirmed.
 - [ ] Reality check, second part: read every task, default, var, file and template of the role for unused files and variables. Delete one only when its exact functionality is confirmed elsewhere; otherwise record it here.
+  Read so far (2026-12-20): all 28 variables of `defaults/main.yml` are
+  used; of the 64 templates two are not used.
+  Deleted: `templates/ssl/letsencrypt.renewal.conf.j2` and its commented-out
+  task in `tasks/ssl.yml` (the certbot renewal config; lego with
+  `certificate-renewal.service` renews now).
+  Deleted by the owner's decision: `templates/horde/kronolith/conf.php.j2`
+  and its commented-out loop entry in `tasks/horde.yml`. It was not rendered;
+  the role copies `files/horde/kronolith/conf.php` instead, which differs:
+  `calendars` driver `default` against `kolab`, `shareperms` `read` against
+  `full`, and no `default_domain` or reminder settings.
+  Not read yet: `files/`, `handlers/`, `meta/`, unused tasks.
 - [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19
