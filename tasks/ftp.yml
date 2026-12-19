@@ -8,7 +8,10 @@
     - "{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"
 # Only vsftpd.service may receive on the passive ports, whatever else listens
 # there (the socket of the packet is matched by its cgroup). firewalld opens the
-# range; this table can only narrow it. A container has no firewall.
+# range; this table can only narrow it. A container has firewalld too (its
+# zone file gets the ports, tasks/firewall.yml), but not this table: the match
+# on the cgroup of vsftpd.service depends on the cgroup namespace of the
+# container and is not tested there.
 - name: Create the directory of the nftables rules
   when: not (mailserver_container | bool)
   ansible.builtin.file:

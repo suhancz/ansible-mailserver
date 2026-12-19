@@ -1,8 +1,8 @@
 ---
-# In a container the runtime publishes the ports, there is no firewalld (and
-# its Python library is not for the Python of Ansible)
+# A container has firewalld like a server (the container needs the capability
+# NET_ADMIN; the test container of CI is privileged). The runtime publishes the
+# ports of the container in addition to it, it does not replace it.
 - name: Ensure firewall is enabled
-  when: not (mailserver_container | bool)
   ansible.builtin.systemd_service:
     name: firewalld
     daemon_reload: true
@@ -26,23 +26,15 @@
         state: enabled
         immediate: true
       notify: Restart firewalld
-# In a container firewalld does not run as a rule: the runtime publishes the
-# ports. When it does run (the full build of CI: firewalld was active in the
-# test container, its default zone rejected DNS from another host with ICMP
-# host-prohibited, and Pebble got "no route to host" from DNSDist), the port or
-# service goes into the zone file instead. ansible.posix.firewalld cannot run
-# in a container (its Python library is not for the Python of Ansible);
-# community.general.xml can (lxml, files/python/requirements-controller.txt).
-# The zone file starts as a copy of the packaged public zone.
-- name: Find out whether firewalld runs in the container
-  ansible.builtin.service_facts:
-  when: mailserver_container | bool
+# In a container the same ports are opened in the zone file of firewalld:
+# ansible.posix.firewalld cannot run there (its Python library is not for the
+# Python of Ansible), community.general.xml can (lxml,
+# files/python/requirements-controller.txt). Without an open port the default
+# zone rejects the traffic of another host with ICMP host-prohibited: in the
+# full build of CI Pebble got "no route to host" from DNSDist. The zone file
+# starts as a copy of the packaged public zone.
 - name: "Open the firewall of the container for {{ port }}" # noqa name[template] we need to be informative, even if we deviate from the standards
-  when:
-    - mailserver_container | bool
-    - >-
-      (ansible_facts.services | default({})).get('firewalld.service', {})
-      .get('state', 'stopped') == 'running'
+  when: mailserver_container | bool
   vars:
     firewall_parts: "{{ (port | string).split('/') }}"
     firewall_is_port: >-
