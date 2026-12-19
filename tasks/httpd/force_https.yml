@@ -99,6 +99,65 @@
           HTTPS is not confirmed, so HTTP is not redirected to HTTPS. Failed
           task: {{ ansible_failed_task.name | default('') }}. Message: {{
           ansible_failed_result.msg | default('') }}
+    # What the log needs to show why Apache did not answer on port 443. None
+    # of these tasks can fail the run or change anything.
+    - name: Read the state of the Apache unit
+      ansible.builtin.systemd_service:
+        name: httpd
+      register: https_diag_unit
+      failed_when: false
+    - name: Try the HTTPS port of the loopback
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 443
+        timeout: 3
+      register: https_diag_port
+      failed_when: false
+    - name: Test the Apache configuration
+      ansible.builtin.command: apachectl configtest
+      register: https_diag_configtest
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Read the last lines of the Apache journal
+      ansible.builtin.command: journalctl -u httpd -n 40 --no-pager
+      register: https_diag_journal
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Look at the owner and the mode of the certificate paths
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - /etc/letsencrypt
+        - /etc/letsencrypt/certificates
+        - "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+        - "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+        - /etc/letsencrypt/dh.pem
+        - /etc/wireguard/clients
+      register: https_diag_paths
+      failed_when: false
+    - name: Show why Apache did not answer over HTTPS
+      ansible.builtin.debug:
+        msg:
+          - "httpd: {{ https_diag_unit.status.ActiveState | default('?') }}/{{
+            https_diag_unit.status.SubState | default('?') }}, result {{
+            https_diag_unit.status.Result | default('?') }}"
+          - "port 443 on 127.0.0.1: {{ https_diag_port.msg | default('open')
+            }}"
+          - "configtest (rc {{ https_diag_configtest.rc | default('?') }}):
+            {{ https_diag_configtest.stderr | default('') }}"
+          - "journal: {{ https_diag_journal.stdout_lines | default([]) }}"
+    - name: Show the owner and the mode of the certificate paths
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }}: {{ 'exists' if item.stat.exists | default(false)
+          else 'missing' }}, owner {{ item.stat.pw_name | default('?') }},
+          group {{ item.stat.gr_name | default('?') }}, mode {{
+          item.stat.mode | default('?') }}
+      loop: "{{ https_diag_paths.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item }}"
 - name: Render the port 80 vhosts for the confirmed state
   ansible.builtin.include_tasks: httpd/render_http_vhosts.yml
   vars:
