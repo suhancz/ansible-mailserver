@@ -136,11 +136,20 @@
     daemon_reload: yes
     enabled: yes
     state: restarted
+# vsftpd first, then the rules for the passive ports: nft needs the cgroup of
+# the running vsftpd.service (see
+# templates/systemd/ftp-passive-firewall.service.j2)
 - name: Restart vsftpd
   ansible.builtin.systemd_service:
     name: vsftpd
     daemon_reload: yes
     enabled: yes
+    state: restarted
+- name: Restart ftp-passive-firewall
+  ansible.builtin.systemd_service:
+    name: ftp-passive-firewall
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart WireGuard
   ansible.builtin.systemd_service:

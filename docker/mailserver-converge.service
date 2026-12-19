@@ -1,0 +1,15 @@
+[Unit]
+Description=Configure the mail server with the Ansible role
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=infinity
+# Systemd does not hand the environment of the container to its services
+PassEnvironment=MAILSERVER_EXTRA_VARS MAILSERVER_TAGS
+ExecStart=/usr/local/sbin/mailserver-converge
+
+[Install]
+WantedBy=multi-user.target

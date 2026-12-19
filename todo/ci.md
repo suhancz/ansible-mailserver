@@ -1,0 +1,100 @@
+# CI and tests
+
+[Index](../TODO.md)
+
+Results are read from the branch `ci-results` (masked JSON logs).
+
+- [ ] Urgency high: cache the image layers of the full build between runs, so
+  the package installs are not repeated on every run. Today `docker build` in
+  `full-build.yml` runs on a fresh runner without a layer cache. The package
+  steps take about 2.5 of the 6 minutes of role time seen up to the EL7 task
+  (`Install packages` about 2 minutes, `Install PHP 7.4 packages` about 30
+  seconds). Option: `docker/build-push-action` with `cache-from` and
+  `cache-to` of `type=gha`, and a layer that installs the packages from the
+  requirements files (`files/dnf/*.txt`). Needs: the repository setup of the
+  role (Remi and the `php:remi-7.4` module, PowerDNS key and repositories,
+  MongoDB, COPR) must run at image build time, for example the package tasks
+  by tag; the layer is rebuilt when a list or `tasks/packages.yml` changes;
+  keep one scheduled job without the cache so the fresh-server path stays
+  tested. Part 1 is written, not run: `full-build.yml` builds with `docker buildx
+  build` and the `type=gha` cache (scope `image`), which reuses the tooling
+  layer of the `Dockerfile` (the DNF, pip and collection installs). Part 2,
+  the package layer, is open: it needs the role's package tasks at image build
+  time. Do it after the first green full build, when the time of the whole
+  run is known.
+- [x] Lint passes on `feature/release-2.8`: `16257961e` and `576452c27` (read
+  in `lint.json`). The run on `90573062d` had failed in markdownlint (MD013, a
+  line over 400 characters in `TODO.md` and `todo/release.md`; wrapped).
+  Earlier findings (textlint `Pdf`, ansible-lint role lookup of
+  `docker/playbook.yml`, hadolint DL4006) were fixed in 5b173bf60, a19b58493
+  and f055b125d.
+- [x] The lint and log publishing of `feature/kolab` is ported (775654987):
+  `tests/split_lint_log.py`, `tests/ci_log_to_json.py`,
+  `tests/ci_log_layout.sh`, `tests/publish_ci_log.sh` and `linter.yml`.
+- [ ] in progress: full build workflow (`.github/workflows/full-build.yml`,
+  `tests/container_deploy.sh`, `tests/extra_vars.yml`). Runs so far, each one
+  task further:
+  `90573062d` failed at `Install packages` (PowerDNS master packages are
+  signed with 0xFD380FBB, the repository entries listed 0xCBC8B383; fixed in
+  `16257961e`);
+  `16257961e` (run 50194724253) failed at `Install PHP 7.4 packages`
+  (`phpunit7` needs PHP 8.2 or newer, which `php:remi-7.4` filters out; it and
+  `php-horde-Horde-Test` were removed from `files/dnf/php74.txt` in
+  `a64f62903`);
+  `576452c27` (deploy log pasted by the owner, 6 minutes of role time) passed
+  `Install packages` and `Install PHP 7.4 packages` (a dry run of the whole
+  list found nothing else) and failed at `Install EL7 packages`: the
+  repository `epel-el7` at `dl.fedoraproject.org/pub/epel/7` is gone (EPEL 7 is
+  archived). Nothing in the role uses its packages (`wiredtiger`,
+  `wiredtiger-devel`, `getmail`; PostfixAdmin uses fetchmail, MongoDB comes
+  from its own repository), so the task, the repository entry and
+  `files/dnf/el7.txt` are removed (`8a5809890`).
+  That run (deploy log pasted by the owner, 17 minutes) passed 41 tasks, among
+  them `Install packages`, `Install PHP 7.4 packages` and `Install PEAR
+  packages`, and failed at `Download as-is executables`: the URL
+  `quentinsf/IMAPdedup/raw/master/imapdedup.py` answers 404 because the script
+  moved to `src/imapdedup/imapdedup.py`. Instead of the URL,
+  the role installs `imapdedup` (not pinned, like `feature/kolab`) from PyPI
+  into the virtual environment `/opt/mailserver/venv` (python3.12; the
+  current version needs Python 3.10 or newer, the system has 3.6), as `feature/kolab` already does: tasks in
+  `tasks/packages.yml`, list in `files/python/requirements-imapdedup.txt`,
+  `python3.12` and `python3.12-pip` in `files/dnf/base.txt`, links
+  `/usr/local/bin/imapdedup` and `imapdedup.py` (the cron job keeps the old
+  name). The same paths keep the upgrade to 3.0 free of file-to-link
+  conflicts. Run on `02871e244` (deploy log pasted by the owner, 392 s of role
+  time): the venv, the requirements file and both links worked (`changed`),
+  the role ran 30 tasks and failed at `Create OS users` for the second user:
+  `groups: "{{ 'wheel' if item.name == mailserver_admin_user }}"` has no
+  else branch, and ansible-core 2.19 and newer refuse the undefined result
+  ("Type 'Undefined' is unsupported for variable storage"). Fixed with
+  `else omit` in `tasks/os.yml`; the same missing else in the comment prefix
+  of `dovecot.yml`, `dmarc.yml` and `dkim.yml` got `else ''`. Run on `9f4969852` (693 s of
+  role time before the failure): `Create OS users` now
+  failed with "append is True but all of the following are missing: groups",
+  because `append: yes` stayed for the users without `groups`. Fixed as in
+  `feature/kolab`: `append` is `true` for the admin and `omit` for the others.
+  Not run. In this run `Set up Remi repository` took about 6.5 minutes again
+  (about 30 seconds in the first runs); `rpms.remirepo.net` is slow from the
+  runners, a mirror or a cache of that RPM is a candidate. The task
+  `Set up Remi repository` took about 10 of the 17 minutes in that run (the
+  earlier run took 30 seconds): a slow mirror or the remirepo host, to watch.
+  Done when the full build passes on `feature/release-2.8`.
+- [ ] in progress: `tests.yml` on `feature/release-2.8`: run 1319 on
+  `16257961e` is green in the GitHub app (2m 53s); its log is not read. Done
+  when the log of this branch is read and passes.
+- [x] `libselinux-utils` in `files/dnf/controller.txt` (91b955dba): the full
+  build got past the first task `Check SELinux status` that failed in the
+  baseline probe of `feature/kolab`.
+- [x] `python-ldap` and the build headers in the controller requirements: the
+  image build step passed in the full build.
+- [ ] Check the guesses of `tests/container_deploy.sh` against a run that gets
+  further: the services (`mariadb`, `postfix`, `dovecot`, `httpd`), the ports
+  (25, 587, 993), the certificate path under `/etc/letsencrypt/live`, and the
+  DNS-01 validation of Pebble against the PowerDNS of the container
+  (`public_dns: "yes"`).
+- [ ] Decision: Super-Linter is v5 here; `feature/kolab` uses the latest. With
+  v5 there are no worker results, so `lint/index.json` and `lint/linters/` are
+  empty. Moving to the latest may show new findings in the 2.x code.
+- [ ] The full build and `feature/kolab` both publish to
+  `container/container.json` on `ci-results`, so the log of one can replace the
+  log of the other. Decide whether the path carries the branch.

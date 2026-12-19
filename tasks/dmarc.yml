@@ -2,7 +2,7 @@
 - name: Configure OpenDMARC
   ansible.builtin.lineinfile:
     regexp: '\b{{ item.key }}\b'
-    line: "{{ '#' if item.comment }}{{ item.key }}    {{ item.value }}"
+    line: "{{ '#' if item.comment else '' }}{{ item.key }}    {{ item.value }}"
     path: /etc/opendmarc.conf
     mode: u=rw,og=r
     owner: root

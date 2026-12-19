@@ -1,0 +1,268 @@
+---
+name: Full build
+
+# Builds the image from the Dockerfile, deploys the whole role in a container
+# with Pebble as the ACME server (tests/container_deploy.sh) and checks the
+# services. The masked log goes to the branch ci-results as
+# container/container.json (tests/publish_ci_log.sh). This is the test that has
+# to pass before the release is made (VERSION).
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: ["feature/release-*", "release/**"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-build-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  container:
+    name: Full build in a container on AlmaLinux 8
+    runs-on: ubuntu-latest
+    # A step has its own limit that fits a healthy run, so that a hung step
+    # fails alone and the log is still published
+    timeout-minutes: 100
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Set up Buildx for the layer cache
+        uses: docker/setup-buildx-action@v3
+      - name: Expose the cache service of GitHub Actions to the build
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Build the image
+        shell: bash
+        timeout-minutes: 20
+        # The layers are read from and written to the GitHub Actions cache
+        # (scope image), so a run that does not change files/dnf/controller.txt,
+        # files/python/requirements-controller.txt or
+        # collections/requirements.yml reuses the tooling layer
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha,scope=image \
+            --cache-to type=gha,scope=image,mode=max \
+            -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
+      - name: Deploy the role and check the services
+        shell: bash
+        timeout-minutes: 70
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh 2>&1 | tee result/full.log
+      - name: Add the end of the image build and the journal to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/build.log result/full.log
+          {
+            echo
+            echo '=== image build (last 40 lines, UTC times) ==='
+            tail -n 40 result/build.log
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+            echo
+            echo '=== journal of the container (last 100 lines) ==='
+            docker exec testhost journalctl --no-pager -n 100 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: container
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e 'mailserver-converge' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-container-result
+          path: result/test-container.log
+          if-no-files-found: error
+
+  acme:
+    name: ACME test on AlmaLinux 8
+    # Issues the certificates with lego from Pebble without the rest of the
+    # role (tests/container_deploy.sh acme: the tags os, mariadb, dns and ssl).
+    # Much shorter than the full build, so a failure of the ACME part shows
+    # early and alone, and the two runs can be compared.
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    # Blocking, like the full build above: both have to pass for the release
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Set up Buildx for the layer cache
+        uses: docker/setup-buildx-action@v3
+      - name: Expose the cache service of GitHub Actions to the build
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Build the image
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha,scope=image \
+            --cache-to type=gha,scope=image,mode=max \
+            -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
+      - name: Issue the certificate from Pebble
+        id: acme
+        shell: bash
+        timeout-minutes: 40
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh acme 2>&1 | tee result/full.log
+      - name: Add the journal of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: acme
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e 'mailserver-converge' -e 'Pebble issued' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-acme-result
+          path: result/test-acme.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the log on the ci-results branch
+    needs: [container, acme]
+    # Also after a cancellation: a new push to the branch cancels the run that
+    # is still going (the concurrency group above), and with !cancelled() the
+    # log of that run, which may have failed already, was never published.
+    # The log says "cancelled" in its result line then.
+    # Pull requests from forks only get a read-only token
+    if: >-
+      ${{ always() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          pattern: test-*-result
+          merge-multiple: true
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CONTAINER_RESULT: ${{ needs.container.result }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
+        run: |
+          set -eu
+          mkdir -p publish-files
+          for file in result/*.log; do
+            [ -f "$file" ] || continue
+            {
+              echo "result of the job: ${CONTAINER_RESULT}"
+              echo "tested commit: ${COMMIT_SHA}"
+              echo "branch: ${BRANCH_NAME}"
+              echo "run: ${RUN_URL}"
+              echo
+              cat "$file"
+            } > "publish-files/$(basename "$file")"
+          done
+          bash tests/ci_log_layout.sh publish-files
+          bash tests/publish_ci_log.sh publish-files \
+            "Full build results of ${COMMIT_SHA}"

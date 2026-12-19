@@ -30,6 +30,7 @@
   loop: "{{ users }}"
   no_log: true
 - name: Load kernel modules
+  when: not (mailserver_container | bool)
   community.general.modprobe:
     name: "{{ item }}"
   loop:
@@ -294,7 +295,7 @@
       name: "@"
       ttl: "3600"
       type: AAAA
-      content: "{{ ansible_default_ipv6.address }}"
+      content: "{{ ansible_default_ipv6.address | default('') }}"
 - name: Add VPN A records
   tags:
     - wireguard
@@ -355,20 +356,6 @@
   loop:
     - postfixadmin
     - poweradmin
-- name: Configure PowerDNS recursor to forward VPN domains
-  tags:
-    - wireguard
-    - poweradmin
-    - postfixadmin
-  ansible.builtin.lineinfile:
-    path: /etc/pdns-recursor/recursor.conf
-    line: "forward-zones+=vpn.{{ mailserver_domain }}=127.0.0.1:5301"
-    regex: "^forward-zones+=vpn.{{ mailserver_domain }}="
-    state: present
-    backup: yes
-  no_log: yes
-  when: 'public_dns == "yes"'
-  notify: Restart pdns-recursor
 - name: Deploy WireGuard SystemD config path watcher
   tags: wireguard
   ansible.builtin.copy:

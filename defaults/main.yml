@@ -1,4 +1,7 @@
 ---
+# True when the target is a container (the Docker image sets it): no reboots,
+# no host name, no kernel modules; the host of the container owns them.
+mailserver_container: false
 authorized_submit_users:
   - root
   - www-data
@@ -6,7 +9,96 @@ authorized_submit_users:
 undeliverable_exceptions: "{{ [mailserver_domain] + custom_domains }}"
 dkim_selector: 20220222
 public_dns: no
+# The passive ports of the FTP server: vsftpd (pasv_min_port, pasv_max_port),
+# the firewall and the nftables rules of tasks/ftp.yml use this range
+ftp_passive_min_port: 40000
+ftp_passive_max_port: 50000
+# The state of the packages that the role keeps current: the DNF packages, the
+# PEAR package and the Python packages that are installed with --upgrade
+# (tasks/packages.yml).
+# Why this is not simply latest: the Docker image installs all of them at the
+# build, with the package tasks of the role (docker/mailserver-packages.sh sets
+# latest there, and mailserver_image_build), and the build is a cached layer (the buildx cache of the CI jobs, the
+# layer cache of Docker): while the package lists do not change, the layer is
+# reused as it is, with the newest versions that were installed into it. The
+# role runs again when a container starts (docker/mailserver-converge.sh), and
+# with state latest every task asks the repositories, and the Horde PEAR
+# channel, whether something newer exists. The cache cannot save that: it is a
+# network request at run time, not a layer, and it takes minutes. So a
+# container that is not at the image build uses present: what the image has
+# stays, and a package that is missing is still installed. A newer version
+# arrives with a rebuilt image (change a list or build without the cache). A
+# server, and the image build itself, use latest.
+mailserver_package_state: >-
+  {{ 'present' if (mailserver_container | default(false) | bool)
+  and not (mailserver_image_build | default(false) | bool)
+  else 'latest' }}
 reset: no
+# PowerDNS Recursor (tasks/pdns_recursor_config.yml). recursor_config is the
+# default configuration in the YAML format of Recursor 5 and later. Set
+# recursor_config_extra to change or add settings: it is merged over
+# recursor_config (dictionaries key by key, lists are replaced), so name only
+# what differs. recursor_zones are the zones that the recursor forwards to the
+# authoritative server on port 5300: the mail domain, the custom domains and
+# the zones vpn. and dyndns. of the mail domain. Those two are zones of their
+# own with a delegation in the parent zone, so without an entry of their own
+# the recursor may follow that delegation instead of asking the local server.
+# Only internal clients reach the recursor, DNSDist refuses the VPN names for
+# every other source.
+recursor_conf_path: /etc/pdns-recursor/recursor.conf
+recursor_conf_owner: pdns-recursor
+recursor_zones: >-
+  {{ ([mailserver_domain] + (custom_domains | default([])) +
+  ['vpn.' ~ mailserver_domain, 'dyndns.' ~ mailserver_domain]) | unique }}
+recursor_config:
+  recursor:
+    include_dir: /etc/pdns-recursor/recursor.d
+    setuid: pdns-recursor
+    setgid: pdns-recursor
+    export_etc_hosts: true
+    forward_zones: >-
+      {{ recursor_zones | map('regex_replace', '^(.*)$',
+      '{"zone": "\1", "forwarders": ["127.0.0.1:5300"]}') |
+      map('from_json') | list }}
+  incoming:
+    listen:
+      - 0.0.0.0:5301
+      - "[::]:5301"
+  outgoing:
+    source_address:
+      - 0.0.0.0
+      - "::"
+# DNSSEC of the forwarded zones: the recursor validates by default. A zone that
+# it forwards to the local pdns but that has a signed parent without a
+# delegation, or a recursor that cannot reach the root, answers SERVFAIL with
+# the extended error 12 (NSEC Missing). If that happens, add a negative trust
+# anchor for the zone (recursor 5.1.0 and later); the container test does this
+# for the TLD of its test names in tests/extra_vars.yml:
+#   recursor_config_extra:
+#     dnssec:
+#       negative_trustanchors:
+#         - name: example.com
+#           reason: zone of this server, forwarded to the local pdns
+recursor_config_extra: {}
+# The sources that DNSDist (templates/dnsdist/dnsdist.conf.j2) treats as
+# internal: the recursor answers them and they may read the VPN names. Every
+# other source is public, like the internet: it reaches only the authoritative
+# server, gets no recursion and is refused every name below vpn.<domain>,
+# except the challenge names _acme-challenge.* and the SOA, NS, DNSKEY and CAA
+# records of vpn.<domain> itself, which an ACME server reads. The template adds
+# the address of the server and, with WireGuard, both VPN pools. The default
+# is the local and private ranges, so the internet is public. The container
+# test drops 172.16.0.0/12, so that Pebble (172.30.0.2) is a public source
+# like Let's Encrypt (tests/extra_vars.yml).
+dnsdist_internal_networks:
+  - 127.0.0.0/8
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 169.254.0.0/16
+  - ::1/128
+  - fc00::/7
+  - fe80::/10
 forgotten_mariadb_root_password: no
 helo_access:
   - { key: "optimus-webapi-prod-2.localdomain", value: "OK"}
@@ -109,11 +201,11 @@ spamassassin_rules:
   - { type: "score", key: "NO_DOMAIN_IN_TO", value: "3.0" }
 default_dns_records:
   - { type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { name: "{{ mailserver_hostname }}", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "{{ mailserver_hostname }}", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { name: "{{ mailserver_hostname }}", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { name: "ns", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "ns", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { name: "ns", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { type: "MX", content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
   - { type: "TXT", content: "v=spf1 mx ~all" }
   - { name: "mail", type: "MX", content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
@@ -122,19 +214,19 @@ default_dns_records:
   - { name: "mail", type: "A", content: "{{ ansible_default_ipv4.address }}" }
   - { name: "mail2", type: "A", content: "{{ ansible_default_ipv4.address }}" }
   - { name: "smtp", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "mail", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
-  - { name: "mail2", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
-  - { name: "smtp", type: "AAAA", content: "{{ ansible_default_ipv6.address }}" }
+  - { name: "mail", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
+  - { name: "mail2", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
+  - { name: "smtp", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
   - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
   - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
   - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
-  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
-  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
-  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
+  - { type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
+  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
+  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
+  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
   - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv6.address }}", append: yes }
+  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
 httpd_pam_deny_users:
   - root
 wireguard:
