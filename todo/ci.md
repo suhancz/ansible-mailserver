@@ -31,7 +31,7 @@ Results are read from the branch `ci-results` (masked JSON logs).
 - [x] The lint and log publishing of `feature/kolab` is ported (775654987):
   `tests/split_lint_log.py`, `tests/ci_log_to_json.py`,
   `tests/ci_log_layout.sh`, `tests/publish_ci_log.sh` and `linter.yml`.
-- [ ] in progress: full build workflow (`.github/workflows/full-build.yml`,
+- [x] Full build workflow (`.github/workflows/full-build.yml`,
   `tests/container_deploy.sh`, `tests/extra_vars.yml`). Runs so far, each one
   task further:
   `90573062d` failed at `Install packages` (PowerDNS master packages are
@@ -78,7 +78,15 @@ Results are read from the branch `ci-results` (masked JSON logs).
   runners, a mirror or a cache of that RPM is a candidate. The task
   `Set up Remi repository` took about 10 of the 17 minutes in that run (the
   earlier run took 30 seconds): a slow mirror or the remirepo host, to watch.
-  Done when the full build passes on `feature/release-2.8`.
+  Later fixes, each read in the log: the default `ssl.conf` of mod_ssl needs
+  `localhost.crt` and `localhost.key` (links to the real files), Razor
+  registration retries, the WebDAV and VPN vhosts log in through PAM
+  (`mod_authnz_external` was never loaded), amavisd reads the SpamAssassin
+  rules and the ClamAV database (0700 and 0600 files from a strict umask),
+  the port checks of the container test wait up to 30 s, and the runner
+  loads the WireGuard module. Done: the full build of `8ab649272`
+  (run 50541466983, 21:57 UTC) passes with ok=1049, failed=0, the ports 25,
+  587 and 993 and the certificate answer, and `wg-quick@wg0` starts.
 - [ ] in progress: `tests.yml` on `feature/release-2.8`: run 1319 on
   `16257961e` is green in the GitHub app (2m 53s); its log is not read. Done
   when the log of this branch is read and passes.
@@ -91,7 +99,9 @@ Results are read from the branch `ci-results` (masked JSON logs).
   further: the services (`mariadb`, `postfix`, `dovecot`, `httpd`), the ports
   (25, 587, 993), the certificate path under `/etc/letsencrypt/live`, and the
   DNS-01 validation of Pebble against the PowerDNS of the container
-  (`public_dns: "yes"`).
+  (`public_dns: "yes"`). Run 50541466983 confirmed the ports and the
+  certificate (`port 25, 587, 993: ok`, `certificate: ok`); the services and
+  the DNS-01 validation are not read yet.
 - [ ] Decision: Super-Linter is v5 here; `feature/kolab` uses the latest. With
   v5 there are no worker results, so `lint/index.json` and `lint/linters/` are
   empty. Moving to the latest may show new findings in the 2.x code.

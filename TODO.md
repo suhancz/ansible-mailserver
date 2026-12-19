@@ -6,8 +6,12 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 4, in progress 5, to do 13 (22 in total)
+- Items: done 8, in progress 2, to do 12 (22 in total)
 - Categories: done 0, in progress 2, not started 0
+- 2026-12-19: the full build passes on `8ab649272` (run 50541466983, 21:57
+  UTC): ok=1049, failed=0, ports 25, 587 and 993 and the certificate ok,
+  `wg-quick@wg0` started. Closed: the full build, the ACME variables, the
+  package lists (in progress 5 to 2, to do 13 to 12, done 4 to 8).
 - 2026-12-18: first version of this index (handover).
 - 2026-12-18 (later): the first CI results of `90573062d` were read. The full
   build ran and failed at `Install packages` (PowerDNS key); lint failed in
@@ -17,10 +21,10 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 Categories, by priority:
 
-done 4, in progress 2, to do 4 (in progress)
+done 5, in progress 1, to do 4 (in progress)
 - [CI and tests](todo/ci.md)
 
-done 0, in progress 3, to do 9 (in progress)
+done 3, in progress 1, to do 8 (in progress)
 - [Release 2.8.0](todo/release.md)
 
 ## Goal
