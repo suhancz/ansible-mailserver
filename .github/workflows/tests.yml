@@ -270,12 +270,84 @@ jobs:
           path: result/test-${{ matrix.name }}.log
           if-no-files-found: error
 
+  vpn-routing:
+    name: VPN routing test (not blocking yet)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Not blocking yet: the test has not run on this branch. The report
+    # result below does not depend on it.
+    continue-on-error: true
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Load the kernel modules of the runner
+        shell: bash
+        timeout-minutes: 2
+        # The container uses the kernel of the runner
+        run: |
+          for module in wireguard nf_tables nft_nat nft_masq iptable_nat \
+            ip6table_nat; do
+            sudo modprobe "${module}" || true
+          done
+      - name: Unload the AppArmor profile of wg-quick on the runner
+        shell: bash
+        timeout-minutes: 2
+        # The profile of Ubuntu's wireguard-tools also confines wg-quick in the
+        # container; the servers run AlmaLinux and have no such profile. The
+        # runner is discarded after the job.
+        run: |
+          profile=/etc/apparmor.d/wg-quick
+          if [ -e "${profile}" ]; then
+            sudo apparmor_parser -R "${profile}"
+          fi
+      - name: Test the VPN routing
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
+            ghcr.io/almalinux/almalinux:8 bash tests/vpn_routing_container.sh 2>&1 |
+            tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: vpn-routing
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures ==='
+            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
+              tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-vpn-routing-result
+          path: result/test-vpn-routing.log
+          if-no-files-found: error
+
   report:
     name: Publish the logs on the ci-results branch
     needs:
       - templates
       - unit
       - systemd
+      - vpn-routing
     # Pull requests from forks only get a read-only token
     if: >-
       ${{ always() && (github.event_name != 'pull_request' ||
