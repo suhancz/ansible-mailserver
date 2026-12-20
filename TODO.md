@@ -15,7 +15,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
   `CHANGELOG.md` is written (done 8 to 9, in progress 2 to 3, to do 12 to 10).
 - Categories: done 0, in progress 2, not started 0
 - 2026-12-19: the full build passes on `8ab649272` (run 50541466983, 21:57
-  UTC): ok=1049, failed=0, ports 25, 587 and 993 and the certificate ok,
+  UTC): ok=1049, failed=0, ports 25, 587 and 993 and the certificate OK,
   `wg-quick@wg0` started. Closed: the full build, the ACME variables, the
   package lists (in progress 5 to 2, to do 13 to 12, done 4 to 8).
 - 2026-12-18: first version of this index (handover).

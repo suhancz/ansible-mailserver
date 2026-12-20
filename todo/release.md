@@ -26,7 +26,18 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   the role copies `files/horde/kronolith/conf.php` instead, which differs:
   `calendars` driver `default` against `kolab`, `shareperms` `read` against
   `full`, and no `default_domain` or reminder settings.
-  Not read yet: `files/`, `handlers/`, `meta/`, unused tasks.
+  `files/`: all 48 files are used (a task, the `Dockerfile` or a CI
+  workflow reads each one); nothing to delete.
+  `handlers/main.yml`: all 28 handlers are notified by a task (the
+  `Restart {{ service }}` call in `tasks/autorestart.yml` is dynamic and was
+  not expanded).
+  `vars/backup_services.yml`: its three variables are used
+  (`backup_tarball_services`, `backup_predeploy_services`,
+  `backup_restore_include`). `meta/main.yml`: all five collections are used
+  (`community.dns` by `wait_for_dns.yml` and `propagate_dkim_txt_records.yml`).
+  Open, not changed: `min_ansible_version: "2.9"` is far below what the role
+  runs on (the latest ansible-core, see `files/python/requirements-controller.txt`).
+  Not read yet: unused tasks.
 - [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19
@@ -38,7 +49,17 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   - Off in the file, as comments: vsftpd, mongodb-auth, slapd and the custom postfixadmin jail. The role installs and runs vsftpd (`tasks/ftp.yml`), so FTP logins have no jail. The postfixadmin filter is copied but its jail is off.
   - No jail at all for the WebDAV and VPN logins (PAM through httpd) or for the DNS services.
   - Start order: only the FTP passive rules are pinned by a test (handler after vsftpd, unit After=, PartOf= vsftpd). The drop-ins `dnsdist-after-dns.conf` and `pdns-recursor-after-pdns.conf` exist, but no test pins them, and the other services are not read.
-  - Changed after that (tasks/fail2ban.yml): the jails are in the order of `tasks/main.yml`; the `postfixadmin` jail (its log file is made in `postfixadmin.yml`) and the `vsftpd` jail are on, and a task makes `/var/log/vsftpd.log` first, because a missing log file stops fail2ban. `slapd` and `mongodb-auth` stay off: nothing sets a log file for them. Not yet seen in a full build: does fail2ban run with the two new jails, and does the `postfixadmin` filter match? Still no jail for the WebDAV and VPN logins and the DNS services. Open: read the order of the other services. Done when the full build shows fail2ban running with every jail and the order is read.
+  - Changed after that (tasks/fail2ban.yml): the jails are in the order of
+    `tasks/main.yml`; the `postfixadmin` jail (its log file is made in
+    `postfixadmin.yml`) and the `vsftpd` jail are on, and a task makes
+    `/var/log/vsftpd.log` first, because a missing log file stops fail2ban.
+    `slapd` and `mongodb-auth` stay off: nothing sets a log file for them.
+  - Full build 50556615300 (86ceb5057): `fail2ban.service` is in the failed
+    units, so fail2ban does not run with the two new jails. The cause is not
+    known yet, because the diagnose output has no fail2ban journal.
+    Still no jail for the WebDAV and VPN logins and the DNS services.
+    Open: read the order of the other services. Done when the full build
+    shows fail2ban running with every jail and the order is read.
 - [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created
   only after 3.x is released, from the tag of the last 2.x release; nothing is
   done before that. The follow-up is the issue

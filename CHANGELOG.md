@@ -2,7 +2,7 @@
 
 ## 2.8.0
 
-Draft for the owner to review. The entries come from the commit messages, the notes in `todo/` and the list of changed files against `main`. They were not checked line by line against the diffs, so check each one before the release. Entries marked (to check) rest on file names only.
+Draft for the owner to review. The entries come from the commit messages, the notes in `todo/` and the list of changed files against `main`. They were not checked line by line against the diffs, so check each one before the release. Entries marked (to check) rest on filenames only.
 
 ### What is new
 
