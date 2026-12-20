@@ -68,11 +68,21 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   unread `register: postfixadmin_db_state` of the schema import in
   `tasks/postfixadmin.yml`. Left: `user_info` of `tasks/os.yml` (nothing
   reads it, but a comment in `tasks/wireguard.yml` says other tasks may, so
-  it stays for playbooks that use the role). Open: `wg_peer`, which
-  `tasks/wireguard.yml` reads (`PublicKey`, `PresharedKey`) but nothing sets,
-  so the saved server public key and pre-shared key may always be empty;
-  and `mailserver_auto_restored` (`tasks/restore.yml`), whose reader was
-  not found. Neither is changed.
+  it stays for playbooks that use the role). Done 2026-12-20: the two `wg_peer` lines
+  of `tasks/wireguard.yml` (`publickey`, `psk` of the server) are deleted;
+  nothing set `wg_peer`, the server public key is computed from the private
+  key and the server has no pre-shared key. Open: `mailserver_auto_restored`
+  (`tasks/restore.yml`), whose reader was not found; not changed.
+  Lint (2026-12-20, `ansible-lint` of the connector, not the CI config):
+  `handlers/main.yml` is clean now (the `yes` values are `true`, the two
+  `aide`/`mv` handlers have `changed_when: true`); `tasks/` still has about
+  230 findings, almost all `yaml[truthy]` (`yes` and `no` in about 35 files,
+  and in `defaults/main.yml`), about 12 `yaml[line-length]` (over 160
+  characters: `poweradmin.yml`, `propagate_dkim_txt_records.yml`,
+  `restore.yml`, `ssl.yml`, `wireguard.yml`, `pdns_recursor.yml`,
+  `spamassassin.yml`), one `no-changed-when`, two `no-handler` and two
+  `jinja`. The CI lint (super-linter, `VALIDATE_ALL_CODEBASE: false`) checks
+  changed files only, so these do not show up there until a file changes.
 - [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19
