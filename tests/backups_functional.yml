@@ -176,7 +176,7 @@
         label: "{{ item.item.name }}"
     - name: Find the newest archive of every service
       # yamllint disable-line rule:line-length
-      ansible.builtin.shell: "set -o pipefail; ls -t /backup/{{ item.name }}/*{{ '.full' if item.incremental | default(false) else '' }}.tar.bz2 | head -n 1" # noqa command-instead-of-module
+      ansible.builtin.shell: "set -o pipefail; ls -t /backup/{{ item.name }}/*{{ '.full' if item.incremental | default(false) | bool else '' }}.tar.bz2 | head -n 1" # noqa command-instead-of-module
       args:
         executable: /bin/bash
       changed_when: false
