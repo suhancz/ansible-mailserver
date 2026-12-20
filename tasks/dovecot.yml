@@ -96,7 +96,7 @@
 - name: Configure Dovecot auth extensions
   ansible.builtin.lineinfile:
     regexp: '{{ item.line }}'
-    line: "{{ '#' if item.comment else '' }}{{ item.line }}"
+    line: "{{ '#' if item.comment | default(false) | bool else '' }}{{ item.line }}"
     path: /etc/dovecot/conf.d/10-auth.conf
     mode: u=rw,og=r
     owner: root
