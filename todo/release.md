@@ -46,6 +46,23 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   of `ldap.yml`, `dkim.yml` and `pdns.yml`). Open: the `go-toolset` module
   and the `eclipseo/golang-ng` COPR in `packages.yml` may be obsolete now
   that lego is a package; only a full build can tell.
+  Later the same day, also deleted: the PHP 5.6 comments (1e845f925); the
+  old cron, PowerDNS and PowerAdmin comments (9cfded150); the commented
+  Postfix SQL map and RPZ template lines (47f7ac5a5); the commented Horde
+  Apache lines, with the stale localhost notes updated in
+  `files/httpd/php-horde-horde.conf` and `templates/httpd/horde-le-ssl.conf.j2`
+  (86ed185cf; the commented `ServerName` and `ServerAlias` of the wildcard
+  vhost stay by decision); the commented `@lookup_sql_dsn` examples of
+  `templates/amavisd/amavisd.conf.j2` (af6cfc2c1; one of them wrote
+  `postfixadmin_db_password` into the rendered file as a comment); the
+  filter `mailserver_vpn_clients` (defined, never called), `.travis.yml`,
+  `tests/test.yml`, `tests/inventory` and the symlink
+  `tests/roles/ansible-mailserver` (a41349222; CI runs on GitHub Actions and
+  the tests use the role as `ansible_mailserver`).
+  Left alone on purpose: `files/postfix/master.cf` and
+  `templates/resolv.conf.j2`. The repository has no nginx configs. No full
+  build or CI run covers these cleanups yet; the unit tests were last run
+  in full after 9cfded150.
 - [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19
