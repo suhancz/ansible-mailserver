@@ -37,7 +37,11 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   (`community.dns` by `wait_for_dns.yml` and `propagate_dkim_txt_records.yml`).
   Open, not changed: `min_ansible_version: "2.9"` is far below what the role
   runs on (the latest ansible-core, see `files/python/requirements-controller.txt`).
-  Not read yet: unused tasks.
+  Tasks: 63 of 65 task files are included somewhere. The two unused ones,
+  `delete_dns_record.yml` and `propagate_ssl_txt_records.yml` (only named in
+  the commented certbot block of `ssl.yml`), are deleted with that block. Not
+  checked: dead tasks inside active files; other commented blocks stay
+  (`packages.yml`, `ldap.yml`, `dkim.yml`, `pdns.yml`).
 - [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19
