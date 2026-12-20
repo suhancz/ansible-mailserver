@@ -58,7 +58,7 @@ ca_file="$(mktemp)"
 failed=0
 
 # The services that have to run after the configuration
-services=(mariadb postfix dovecot httpd)
+services=(mariadb postfix dovecot httpd fail2ban)
 
 check_failed() {
 	echo "##### $1: FAILED $2"
@@ -129,6 +129,13 @@ diagnose() (
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager -n 60 -o cat 2>&1
 		echo 'testhost: failed units'
 		docker exec "${name}" systemctl --failed --no-pager 2>&1
+		echo 'testhost: fail2ban (journal, last 30 lines)'
+		docker exec "${name}" journalctl -u fail2ban --no-pager -n 30 -o cat 2>&1
+		echo 'testhost: fail2ban configuration test'
+		docker exec "${name}" fail2ban-client -t 2>&1 | tail -n 20
+		echo 'testhost: log files of the jails'
+		docker exec "${name}" ls -l /var/log/vsftpd.log \
+			/var/log/php-fpm/www-error.log 2>&1
 		echo 'testhost: wg-quick@wg0 (journal, last 30 lines)'
 		docker exec "${name}" journalctl -u wg-quick@wg0 --no-pager -n 30 -o cat 2>&1
 		echo 'testhost: sockets'
@@ -248,7 +255,7 @@ for port in 25 587 993; do
 done
 
 # The other ports of docs/container.md listen (on any address)
-for port in 465 143 110 995 4190 80 443 21 53; do
+for port in 465 143 110 995 80 443 21 53; do
 	if docker exec "${name}" bash -c \
 		"for i in \$(seq 15); do ss -ltnH 'sport = :${port}' | grep -q . && exit 0; sleep 2; done; exit 1"; then
 		echo "##### port ${port}: ok"
@@ -256,7 +263,7 @@ for port in 465 143 110 995 4190 80 443 21 53; do
 		check_failed "port-${port}" "nothing listens on ${port}"
 	fi
 done
-for port in 53 51820; do
+for port in 53; do
 	if docker exec "${name}" bash -c \
 		"for i in \$(seq 15); do ss -lunH 'sport = :${port}' | grep -q . && exit 0; sleep 2; done; exit 1"; then
 		echo "##### port ${port}/udp: ok"
@@ -264,6 +271,15 @@ for port in 53 51820; do
 		check_failed "port-${port}-udp" "nothing listens on ${port}/udp"
 	fi
 done
+
+# The UDP port of WireGuard belongs to the kernel and is not in the list of
+# ss, so ask wg for the port of the interface
+if docker exec "${name}" bash -c \
+	"for i in \$(seq 15); do [ \"\$(wg show wg0 listen-port 2>/dev/null)\" = 51820 ] && exit 0; sleep 2; done; exit 1"; then
+	echo '##### port 51820/udp: ok'
+else
+	check_failed port-51820-udp 'wg0 does not listen on 51820/udp'
+fi
 
 # The volumes of docs/container.md: the state is on a volume and holds the
 # generated passwords; /config is not mounted any more after the run

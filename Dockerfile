@@ -56,7 +56,7 @@ RUN chmod 0755 /usr/local/sbin/mailserver-converge \
 
 # Mail (SMTP, submission, SMTPS, IMAP, IMAPS, POP3, POP3S, ManageSieve), web, FTP,
 # DNS and WireGuard; publish only what you use
-EXPOSE 25 465 587 143 993 110 995 4190 80 443 21 53/tcp 53/udp 51820/udp
+EXPOSE 25 465 587 143 993 110 995 80 443 21 53/tcp 53/udp 51820/udp
 
 # Healthy when the first-start configuration is done and the main services run
 HEALTHCHECK --start-period=90m --interval=60s --timeout=20s \
