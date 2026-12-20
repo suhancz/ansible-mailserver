@@ -2,92 +2,92 @@
 - name: Restart amavisd
   ansible.builtin.systemd_service:
     name: amavisd
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart clamav-freshclam
   ansible.builtin.systemd_service:
     name: clamav-freshclam
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: "Restart dirsrv@{{ mailserver_hostname }}"
   ansible.builtin.systemd_service:
     name: "dirsrv@{{ mailserver_hostname }}"
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart dnsdist
   ansible.builtin.systemd_service:
     name: dnsdist
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart dovecot
   ansible.builtin.systemd_service:
     name: dovecot
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart fail2ban
   ansible.builtin.systemd_service:
     name: fail2ban
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart firewalld
   ansible.builtin.systemd_service:
     name: firewalld
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart httpd
   ansible.builtin.systemd_service:
     name: httpd
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart mongod
   ansible.builtin.systemd_service:
     name: mongod
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart NetworkManager
   ansible.builtin.systemd_service:
     name: NetworkManager
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart opendkim
   ansible.builtin.systemd_service:
     name: opendkim
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart opendmarc
   ansible.builtin.systemd_service:
     name: opendmarc
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart pdns
   ansible.builtin.systemd_service:
     name: pdns
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart pdns-recursor
   ansible.builtin.systemd_service:
     name: pdns-recursor
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart php-fpm
   ansible.builtin.systemd_service:
     name: "{{ php_fpm_service }}"
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
   loop:
     - php74-php-fpm
@@ -96,26 +96,26 @@
 - name: Restart postfix
   ansible.builtin.systemd_service:
     name: postfix
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart postgrey
   ansible.builtin.systemd_service:
     name: postgrey
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart spamassassin
   ansible.builtin.systemd_service:
     name: spamassassin
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart spamass-milter
   ansible.builtin.systemd_service:
     name: spamass-milter
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Default to localhost in resolv.conf
   ansible.builtin.copy:
@@ -132,8 +132,8 @@
 - name: Restart systemd-resolved
   ansible.builtin.systemd_service:
     name: systemd-resolved
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 # vsftpd first, then the rules for the passive ports: nft needs the cgroup of
 # the running vsftpd.service (see
@@ -141,8 +141,8 @@
 - name: Restart vsftpd
   ansible.builtin.systemd_service:
     name: vsftpd
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Restart ftp-passive-firewall
   ansible.builtin.systemd_service:
@@ -166,7 +166,7 @@
 - name: Restart WireGuard
   ansible.builtin.systemd_service:
     name: "wg_vpn.{{ systemd_unit_type }}"
-    daemon_reload: yes
+    daemon_reload: true
     state: started
   loop:
     - path
@@ -179,9 +179,13 @@
       !!!WARNING!!! All web UI admin passwords are set to the same as your
       admin user's password. For your own safety, change them before going
       live
+# aide -i makes the database, mv moves it: both change the host every time
+# they run
 - name: Initialize aide database
   ansible.builtin.command: /usr/sbin/aide -i
+  changed_when: true
   when: not aide_db_check.stat.exists
 - name: Move new aide database into place
   ansible.builtin.command:
     cmd: mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
+  changed_when: true

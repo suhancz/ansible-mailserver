@@ -11,7 +11,7 @@
     state: present
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
   register: mariadb_database_exists
 
 - name: "Create {{ mariadb_database }} DB schema" # noqa name[template] we need to be informative, even if we deviate from the standards
@@ -21,6 +21,6 @@
     login_user: root
     login_password: "{{ mysql_root_password }}"
     target: "/tmp/ansible-mailserver-install.{{ mariadb_database }}_schema.sql"
-  no_log: yes
+  no_log: true
   when: "mariadb_database_exists.changed or (mariadb_state is defined and mariadb_state == 'import')"
   register: mariadb_schema_created

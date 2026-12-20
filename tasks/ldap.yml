@@ -6,7 +6,7 @@
     mode: u=rw
     owner: root
     group: root
-    backup: yes
+    backup: true
   notify: "Restart dirsrv@{{ mailserver_hostname }}"
 - name: Apply LDAP server configuration
   block:
@@ -34,7 +34,7 @@
       ansible.builtin.file:
         path: "/backup/{{ item }}"
         state: directory
-        recurse: yes
+        recurse: true
         owner: root
         group: root
         mode: u=rwX
@@ -50,7 +50,7 @@
         group: root
         mode: u=rw
         format: bz2
-        force_archive: yes
+        force_archive: true
       when: reset == "yes"
     - name: Uninstall LDAP server
       ansible.builtin.command: "dsctl {{ mailserver_hostname }} remove --do-it"

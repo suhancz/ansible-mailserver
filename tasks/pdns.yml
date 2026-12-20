@@ -13,7 +13,7 @@
     host: localhost
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
   when: 'public_dns == "yes"'
 - name: Configure PowerDNS authoritative server
   ansible.builtin.lineinfile:
@@ -23,7 +23,7 @@
     state: present
     owner: pdns
     group: pdns
-    backup: yes
+    backup: true
   loop:
     - { key: "launch", value: "gmysql" }
     - { key: "gmysql-host", value: "localhost" }
@@ -40,7 +40,7 @@
     - { key: "allow-dnsupdate-from", value: "127.0.0.0/8,::1" }
     - { key: "api", value: "yes" }
     - { key: "api-key", value: "{{ powerdns_api_key }}" }
-  no_log: yes
+  no_log: true
   when: 'public_dns == "yes"'
   notify: Restart pdns
 - name: Restart pdns
