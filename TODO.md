@@ -7,6 +7,13 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 ## Summary
 
 - Items: done 15, in progress 5, to do 5 (25 in total)
+- 2026-12-20 (fail2ban and start order read): no count changes, the item stays
+  in progress. Findings are in `todo/release.md`: 28 jails on; the order of the
+  DNS services has a test now (`DnsOrderTest` in
+  `tests/test_service_order.py`, commit `982524b47`); the other services rely
+  on the units of the distribution; two decisions are open for the owner
+  (ordering for the services that depend on a database or LDAP, and a jail for
+  the WebDAV and VPN logins).
 - 2026-12-20 (CI of `14308d48f` read, lint fixed): the full build passes again
   (runs 50579565710 and 50579569422, about 17 minutes each, the job result is
   the proof; the log was not read), so the full build item is closed (release 4
@@ -76,7 +83,7 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
   the summary at its top lists the lines "Found errors in [linter]", and the
   finding follows that line. Why the push lint is green and the pull request
   lint was not is not known.
-- The unit tests pass locally: 92. `black` reports no change for `tests/`.
+- The unit tests pass locally: 96. `black` reports no change for `tests/`.
   shellcheck, markdownlint and textlint have no local check in the connector.
 - Seen in the log of run 50570971964 and not investigated: Postfix reports
   connection refused for the milters on 127.0.0.1:8891 and 8893 (03:22 and
