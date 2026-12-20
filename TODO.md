@@ -85,10 +85,15 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
   lint was not is not known.
 - The unit tests pass locally: 96. `black` reports no change for `tests/`.
   shellcheck, markdownlint and textlint have no local check in the connector.
-- Seen in the log of run 50570971964 and not investigated: Postfix reports
-  connection refused for the milters on 127.0.0.1:8891 and 8893 (03:22 and
-  03:26 UTC) while the test mail was delivered; Apache logs AH02218 (no OCSP
-  URI) for the Pebble certificates.
+- Seen in the log of run 50570971964: Postfix reports connection refused for
+  the milters on 127.0.0.1:8891 and 8893 (03:22 and 03:26 UTC) while the test
+  mail was delivered (`milter_default_action = accept`). In progress: the
+  role starts opendkim and opendmarc only through handlers, and the full
+  build did not check them; `ae805ee50` adds both to `services` in
+  `tests/container_deploy.sh`. Closes when the full build of that commit is
+  green; if it is red on `service-opendkim` or `service-opendmarc`, the
+  daemons need a fix. Not investigated: Apache logs AH02218 (no OCSP URI) for
+  the Pebble certificates.
 - Pushes go to `feature/*` only; `main` is not allowed.
 
 ## Open decisions

@@ -4,7 +4,8 @@
 
 Results are read from the branch `ci-results` (masked JSON logs).
 
-- [ ] Urgency high: cache the image layers of the full build between runs, so
+- [ ] in progress: urgency high: cache the image layers of the full build
+  between runs, so
   the package installs are not repeated on every run. Today `docker build` in
   `full-build.yml` runs on a fresh runner without a layer cache. The package
   steps take about 2.5 of the 6 minutes of role time seen up to the EL7 task
@@ -16,12 +17,16 @@ Results are read from the branch `ci-results` (masked JSON logs).
   MongoDB, COPR) must run at image build time, for example the package tasks
   by tag; the layer is rebuilt when a list or `tasks/packages.yml` changes;
   keep one scheduled job without the cache so the fresh-server path stays
-  tested. Part 1 is written, not run: `full-build.yml` builds with `docker buildx
-  build` and the `type=gha` cache (scope `image`), which reuses the tooling
-  layer of the `Dockerfile` (the DNF, pip and collection installs). Part 2,
-  the package layer, is open: it needs the role's package tasks at image build
-  time. Do it after the first green full build, when the time of the whole
-  run is known.
+  tested. Both parts are written and have run (2026-12-20, read in the files, not in
+  a build log): `full-build.yml` builds with `docker buildx build` and the
+  `type=gha` cache (scope `image`), which reuses the tooling layer of the
+  `Dockerfile` (the DNF, pip and collection installs); a second layer runs the
+  package tasks of the role at image build time
+  (`docker/mailserver-packages.sh`, `mailserver_image_build`), so the
+  container start finds the packages in place. The full build passes on it.
+  Open: read a build log for CACHED on the package layer and compare the time
+  of the whole run, and add the scheduled job without the cache, so the
+  fresh-server path stays tested.
 - [x] Lint passes on `feature/release-2.8`: `16257961e` and `576452c27` (read
   in `lint.json`). The run on `90573062d` had failed in markdownlint (MD013, a
   line over 400 characters in `TODO.md` and `todo/release.md`; wrapped).
