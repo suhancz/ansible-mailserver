@@ -184,9 +184,7 @@ class MariadbOrderTest(unittest.TestCase):
         self.assertEqual(
             imports.index("mariadb_dropins.yml"), imports.index("mariadb.yml") + 1
         )
-        self.assertLess(
-            imports.index("mariadb_dropins.yml"), imports.index("dns.yml")
-        )
+        self.assertLess(imports.index("mariadb_dropins.yml"), imports.index("dns.yml"))
         self.assertLess(
             imports.index("mariadb_dropins.yml"), imports.index("postfix.yml")
         )
