@@ -87,7 +87,10 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   the config line lists; `tests/test_boolean_switches.py` keeps it so. The CI
   lint (super-linter, `VALIDATE_ALL_CODEBASE: false`) checks changed files
   only and was not read for these commits.
-- [ ] in progress: the full build passes on `feature/release-2.8`. Green on
+- [x] The full build passes on `feature/release-2.8`: runs 50579565710 and
+  50579569422 on `14308d48f` (2026-12-20, about 17 minutes each) are green,
+  the head commit at that time; the job result is the proof, the log was not
+  read. History: green on
   `8ab649272`
   ([run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983),
   no failed tasks, 2026-12-19 21:57 UTC); red on later commits: runs
@@ -95,9 +98,9 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   and on the WireGuard port. Runs 50570971964 and 50570976793 (`b2cbfa7`)
   are red too: the WireGuard port and the deploy are fine there, and the only
   failed unit is `fail2ban.service` (the postfixadmin filter without `<HOST>`,
-  fixed in `992df375f`; see the fail2ban item below). The run on `992df375f`
-  (50579183168, 50579187927) was not read. Done when a run of the head commit
-  passes.
+  fixed in `992df375f`; see the fail2ban item below). The first runs on
+  `992df375f` (50579183168, 50579187927) were replaced by the runs of
+  `14308d48f`, which are green. Closed on those.
 - [x] Raise `VERSION` to 2.8.0, only after the full build passes: done after run 50541466983; `main` is not touched, so nothing is released.
 - [ ] in progress: write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge. A draft is in `CHANGELOG.md`: its entries come from commit messages, these notes and the file list, not from the diffs; the owner reviews it and the entries marked (to check) need a look at the code. The entry on the
   boolean switches (2026-12-20) is written from the diffs.
@@ -137,8 +140,9 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
     had the address as a hand-written IPv4 pattern without a group. Fixed in
     `992df375f` (`<HOST>`) with `tests/test_fail2ban_filters.py`, which failed
     on the old filter and passes now; the same test is on `feature/kolab`
-    (`64dc0c1d2`). Not proven until a full build shows `fail2ban.service`
-    running.
+    (`64dc0c1d2`). The full build of `14308d48f` (runs 50579565710 and
+    50579569422) is green, and `fail2ban` is one of its checked services; the
+    log of those runs was not read, so "every jail runs" is not read directly.
     Open: read the order of the other services. Done when the full build
     shows fail2ban running with every jail and the order is read.
 - [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created

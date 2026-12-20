@@ -126,8 +126,17 @@ Results are read from the branch `ci-results` (masked JSON logs).
   (`tests.yml`, lint and the full build). The VPN routing test is blocking
   since `e38addabf` and has never run on this branch; the lint comments and
   `noqa` lines of `393db0738` were checked with the connector's `ansible-lint`
-  only, not with super-linter. Done when every run of the head commit is read
-  and green.
+  only, not with super-linter. Read on 2026-12-20 for `14308d48f`: the full build
+  (runs 50579565710 and 50579569422), the ACME test, the unit tests, the six
+  systemd tests, the VPN routing test (blocking) and DevSkim are green; the
+  push lint (run 50579565609) is green; the pull request lint (run
+  50579569438) is red with four findings, read in `lint/super-linter.json`:
+  black (`tests/test_wireguard_keys.py`), shellcheck SC2043
+  (`tests/container_deploy.sh` line 272), markdownlint MD013 (`CHANGELOG.md`
+  line 19) and textlint terminology (`CHANGELOG.md`, "command line"). All four
+  are fixed in `a54f32f70` and not run yet. Why the push lint is green and the
+  pull request lint is not is not known. Done when every run of the head
+  commit is read and green.
 - [x] `tests/test_firewall_entry.py` (2026-12-20): the firewall entry of the
   container (`tasks/firewall.yml`) renders `1234/tcp` and `5000-5100/udp` to
   a `<port>` entry and a name like `https` or `smtp-submission` to a

@@ -6,15 +6,19 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 14, in progress 6, to do 5 (25 in total)
-- 2026-12-20 (reality check 2 and handover): the cause of the red full build
-  is found in the log of run 50570971964 (`b2cbfa7`): the filter
-  `files/fail2ban/postfixadmin.conf` had no `<HOST>` group, fail2ban refuses it
-  at start, shuts down with every jail and `fail2ban.service` exits with 255.
-  Fixed in `992df375f` with a test (`tests/test_fail2ban_filters.py`, also on
-  `feature/kolab` in `64dc0c1d2`). No item is closed: the run on `992df375f`
-  (full build 50579183168 and 50579187927, started 04:08 UTC) was not read. The
-  counts above are unchanged on purpose.
+- Items: done 15, in progress 5, to do 5 (25 in total)
+- 2026-12-20 (CI of `14308d48f` read, lint fixed): the full build passes again
+  (runs 50579565710 and 50579569422, about 17 minutes each, the job result is
+  the proof; the log was not read), so the full build item is closed (release 4
+  to 5 done, 5 to 4 in progress; done 14 to 15, in progress 6 to 5). The
+  cause of the earlier red build was the filter
+  `files/fail2ban/postfixadmin.conf` without a `<HOST>` group (fixed in
+  `992df375f`, test `tests/test_fail2ban_filters.py`, also on `feature/kolab`
+  in `64dc0c1d2`). The pull request lint of `14308d48f` (run 50579569438) was
+  red with four findings, all fixed in `a54f32f70` (pushed, the lint run is
+  not read yet): black (`tests/test_wireguard_keys.py`), shellcheck SC2043
+  (`tests/container_deploy.sh`), markdownlint MD013 and textlint
+  (`CHANGELOG.md`). The CI item stays in progress until those runs are read.
 - 2026-12-20 (later): the firewall entry has a unit test
   (`tests/test_firewall_entry.py`; CI 9 to 10 done, to do 3 to 2).
 - 2026-12-20 (reality check): the full build item goes back to in progress
@@ -46,7 +50,7 @@ Categories, by priority:
 done 10, in progress 1, to do 2 (in progress)
 - [CI and tests](todo/ci.md)
 
-done 4, in progress 5, to do 3 (in progress)
+done 5, in progress 4, to do 3 (in progress)
 - [Release 2.8.0](todo/release.md)
 
 ## Goal
@@ -55,24 +59,25 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
 
 ## Current state
 
-- Branch `feature/release-2.8`; the last pushed code commit is `992df375f`, and
-  the commit that carries this index follows it. `VERSION` is 2.8.0 on the
-  branch; nothing is released and `main` is untouched.
-- Full build: red on `b2cbfa7` (runs 50570971964 and 50570976793). The deploy
-  ran through (httpd, amavisd and Dovecot LMTP delivery are in the log; the
-  WireGuard port 25472 is fixed), and the only failed unit is
-  `fail2ban.service` (the filter, see Summary). The run on `992df375f` is
-  queued or running and has not been read. Last green full build: `8ab649272`.
-- Lint (Super-Linter in CI): red on `b2cbfa7` (run 50570976753), and
-  `lint.json` lists 0 linter runs, so the cause is not known; the details are
-  in `lint/super-linter.json` (1.9 MB) on `ci-results`, not read. The lint run
-  on `992df375f` is not read either. `ansible-lint` of the connector passes on
-  `tasks/`, `handlers/` and `defaults/` (production profile).
-- `tests.yml`: every job is green on `b2cbfa7` (unit, the six systemd tests,
-  the VPN routing test, which is blocking now, and the backup templates);
-  not read for `992df375f`.
-- The unit tests pass locally: 92 (86 and the 6 of
-  `tests/test_fail2ban_filters.py`).
+- Branch `feature/release-2.8`; the last pushed code commit is `a54f32f70`
+  (the four lint fixes); the commit that carries this index follows it and is
+  not pushed yet. `VERSION` is 2.8.0 on the branch; nothing is released and
+  `main` is untouched.
+- Full build: green on `14308d48f` (runs 50579565710 and 50579569422). The
+  log of those runs was not read; the milter and OCSP lines below come from
+  the earlier run 50570971964. The runs on `a54f32f70` are not read either.
+- `tests.yml`: every job is green on `14308d48f` (unit, the six systemd
+  tests, the VPN routing test, which is blocking, and the backup templates).
+- Lint (Super-Linter v5 in CI): the push lint (run 50579565609) is green. The
+  pull request lint (run 50579569438) was red; its four findings are fixed in
+  `a54f32f70` and the new run is not read. `lint.json` says "linter runs: 0"
+  and `lint/index.json` is empty by owner decision (per-linter reports stay
+  empty with Super-Linter v5); the findings are in `lint/super-linter.json`:
+  the summary at its top lists the lines "Found errors in [linter]", and the
+  finding follows that line. Why the push lint is green and the pull request
+  lint was not is not known.
+- The unit tests pass locally: 92. `black` reports no change for `tests/`.
+  shellcheck, markdownlint and textlint have no local check in the connector.
 - Seen in the log of run 50570971964 and not investigated: Postfix reports
   connection refused for the milters on 127.0.0.1:8891 and 8893 (03:22 and
   03:26 UTC) while the test mail was delivered; Apache logs AH02218 (no OCSP
@@ -86,21 +91,22 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
   3.x (issue #77).
 - Suggestion for the owner (`AGENTS.md`, MCP rule): a read-only tool
   `git_show_grep(ref, path, pattern, context, max_matches)` for the mrak MCP
-  server. The logs on `ci-results` are up to 1.9 MB; `git_show` reads them in
-  slices, and finding one section cost about a dozen reads.
+  server, and `shellcheck`, `markdownlint` and `textlint` in `run_check`. The
+  logs on `ci-results` are up to 1.5 MB; `git_show` reads them in slices, and
+  finding the four lint findings cost about thirty reads.
 
 ## Resume prompt
 
 Read `AGENTS.md`, `TODO.md`, `todo/ci.md` and `todo/release.md`. Fetch
-origin and read `container/container.json`, `lint.json` and the unit and
-systemd reports on `ci-results`; use a log only when its metadata names
-`feature/release-2.8` and the commit (the head is `992df375f` or the commit
-of this index). In `container/container.json` the diagnose lines start with
-`##### diagnose:`; the fail2ban block follows the line `testhost: fail2ban
-(journal, last 30 lines)`. If the full build of the head passes, close the
-full build item and the fail2ban item in `todo/release.md`. If fail2ban still
-fails, read its journal and `/var/log/fail2ban.log` first. If lint is red,
-read `lint/super-linter.json` (find why no linter ran) and fix it. Then let the
-owner check the entries marked (to check) in `CHANGELOG.md`, finish the
-reality check (the two milter lines above), and tell the owner that the
-branch is ready. Do not push to `main`; the owner merges and releases.
+origin and read `lint.json` and the unit and systemd reports on
+`ci-results`; use a log only when its metadata names `feature/release-2.8`
+and the commit (the head is `a54f32f70` or the commit of this index). Check
+the runs of the head commit with the pull request checks: if the pull request
+lint is green, close the CI item in `todo/ci.md`; if it is red, read the
+findings in `lint/super-linter.json` as described above and fix them. If a
+full build of the head fails again, read the diagnose lines (they start with
+`##### diagnose:`; fail2ban follows the line `testhost: fail2ban (journal,
+last 30 lines)`). Then read the order of the other services (fail2ban item),
+let the owner check the entries marked (to check) in `CHANGELOG.md`, look at
+the two log lines above (milters, OCSP), and tell the owner that the branch is
+ready. Do not push to `main`; the owner merges and releases.
