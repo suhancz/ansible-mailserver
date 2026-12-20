@@ -59,9 +59,9 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
 
 ## Current state
 
-- Branch `feature/release-2.8`; the last pushed code commit is `a54f32f70`
-  (the four lint fixes); the commit that carries this index follows it and is
-  not pushed yet. `VERSION` is 2.8.0 on the branch; nothing is released and
+- Branch `feature/release-2.8`; the last code commit is `a54f32f70` (the four
+  lint fixes); the commit that carries this index is `2d2fb542c`, and both
+  are pushed. `VERSION` is 2.8.0 on the branch; nothing is released and
   `main` is untouched.
 - Full build: green on `14308d48f` (runs 50579565710 and 50579569422). The
   log of those runs was not read; the milter and OCSP lines below come from
