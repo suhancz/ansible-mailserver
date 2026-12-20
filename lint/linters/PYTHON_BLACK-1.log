@@ -1,0 +1,71 @@
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_wireguard_ldap.py /github/workspace/filter_plugins/wireguard_config.py /github/workspace/tests/test_wireguard_keys.py
+exit: 1
+
+=== stdout ===
+--- /github/workspace/tests/test_wireguard_keys.py	2026-12-20 01:35:15.020513+00:00
++++ /github/workspace/tests/test_wireguard_keys.py	2026-12-20 01:35:31.906127+00:00
+@@ -182,16 +182,22 @@
+     def test_new_keys_only_without_owner_and_saved_keys(self):
+         """wg genkey and wg genpsk run only when neither source has a key."""
+         self.assertIn(
+             'wg_saved_privatekey ="***" ""', task_named("Generate private key")["when"]
+         )
+-        self.assertIn('wg_saved_psk ="***" ""', task_named("Generate pre-shared key")["when"])
++        self.assertIn(
++            'wg_saved_psk ="***" ""', task_named("Generate pre-shared key")["when"]
++        )
+ 
+     def test_the_saved_config_is_read_for_clients_only(self):
+         """The server has no client config; the secret tasks have no_log."""
+-        self.assertIn('wg_name != "server"', task_named("Check the saved config")["when"])
+-        self.assertIn('wg_name != "server"', task_named("Read the saved config")["when"])
++        self.assertIn(
++            'wg_name != "server"', task_named("Check the saved config")["when"]
++        )
++        self.assertIn(
++            'wg_name != "server"', task_named("Read the saved config")["when"]
++        )
+         self.assertTrue(task_named("Read the saved config")["no_log"])
+         self.assertTrue(task_named("Take the saved keys")["no_log"])
+ 
+ 
+ if __name__ == "__main__":
+--- /github/workspace/tests/test_wireguard_ldap.py	2026-12-20 01:35:15.020513+00:00
++++ /github/workspace/tests/test_wireguard_ldap.py	2026-12-20 01:35:32.256246+00:00
+@@ -139,11 +139,13 @@
+         for key in KEYS:
+             self.assertIn(key, aci)
+ 
+     def test_everybody_else_is_denied(self):
+         """The deny rule names both keys, excludes the admin and the owner."""
+-        aci = next(a for a in self.acis() if a.split("; ")[1].startswith('acl "WireGuard keys'))
++        aci = next(
++            a for a in self.acis() if a.split("; ")[1].startswith('acl "WireGuard keys')
++        )
+         self.assertIn("deny (all)", aci)
+         for key in KEYS:
+             self.assertIn(key, aci)
+         self.assertIn('userdn != "ldap:///{{ wg_ldap_admin_dn }}"', aci)
+         self.assertIn('userattr != "wgOwner#USERDN"', aci)
+@@ -261,12 +263,11 @@
+ @unittest.skipIf(jinja2 is None, "Jinja2 is not installed")
+ class KeyOrderTest(unittest.TestCase):
+     """Inventory, then LDAP, then the config file, then a new key."""
+ 
+     CONFIG = (
+-        "[Interface]\nPrivateKey = "***"
+-        "[Peer]\nPresharedKey = FILEPSK="***"
++        "[Interface]\nPrivateKey = "***" "[Peer]\nPresharedKey = FILEPSK="***"
+     )
+ 
+     def saved(self, name, ldap, with_file=True):
+         """The saved key of the task, with an LDAP device and perhaps a file."""
+         sys.path.insert(0, str(ROOT / "filter_plugins"))
+
+=== stderr ===
+would reformat /github/workspace/tests/test_wireguard_keys.py
+would reformat /github/workspace/tests/test_wireguard_ldap.py
+
+Oh no! 💥 💔 💥
+2 files would be reformatted, 1 file would be left unchanged.
+

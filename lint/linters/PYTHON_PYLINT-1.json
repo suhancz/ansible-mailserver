@@ -1,0 +1,10 @@
+{
+  "name": "PYTHON_PYLINT-1",
+  "group": "PYTHON_PYLINT",
+  "tool": "pylint",
+  "command": "pylint --rcfile /action/lib/.automation/.python-lint /github/workspace/tests/test_wireguard_ldap.py /github/workspace/filter_plugins/wireguard_config.py /github/workspace/tests/test_wireguard_keys.py",
+  "exit": "8",
+  "passed": false,
+  "stdout": "************* Module test_wireguard_keys\ntests/test_wireguard_keys.py:1:0: R0801: Similar lines in 2 files\n==test_wireguard_keys:[107:121]\n==test_wireguard_ldap:[267:280]\n    )\n\n    @staticmethod\n    def environment():\n        \"\"\"A Jinja environment with the filters of Ansible and of the role.\"\"\"\n        sys.path.insert(0, str(ROOT / \"filter_plugins\"))\n        try:\n            # pylint: disable-next=import-outside-toplevel,import-error\n            from wireguard_config import parse_wireguard_config\n        finally:\n            sys.path.pop(0)\n        env = jinja2.Environment()\n        env.filters[\"b64decode\"] = lambda v: base64.b64decode(v).decode()\n        env.filters[\"parse_wireguard_config\"] = parse_wireguard_config (duplicate-code)\n\n-----------------------------------\nYour code has been rated at 9.96/10\n\n",
+  "stderr": ""
+}
