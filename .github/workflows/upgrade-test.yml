@@ -12,7 +12,8 @@ name: Upgrade test (temporary)
 # The deployed container is saved in the registry under the commit of the 2.x
 # branch (tests/upgrade/baseline_image.sh): an unchanged 2.x branch restores
 # it and skips the image build and the deploy; a changed 2.x branch is built
-# and deployed in full. Run the workflow by hand with rebuild to force that.
+# and deployed in full. To force that, delete the package version of the 2.x
+# commit in the registry (no input: Checkov CKV_GHA_7 wants none).
 # The log goes to the ci-results branch as probes/upgrade_baseline.log.
 
 on: # yamllint disable-line rule:truthy
@@ -22,11 +23,6 @@ on: # yamllint disable-line rule:truthy
       - .github/workflows/upgrade-test.yml
       - tests/upgrade/**
   workflow_dispatch:
-    inputs:
-      rebuild:
-        description: Build and deploy 2.x in full, ignoring the saved container
-        type: boolean
-        default: false
 
 permissions:
   contents: read
@@ -69,8 +65,6 @@ jobs:
       - name: Look for the saved container of this 2.x commit
         id: saved
         shell: bash
-        env:
-          REBUILD: ${{ inputs.rebuild }}
         run: |
           set -o pipefail
           sha="$(git -C old rev-parse HEAD)"
@@ -79,8 +73,7 @@ jobs:
           echo "image=${image}" >> "${GITHUB_OUTPUT}"
           echo "2.x commit: ${sha}"
           hit=false
-          if [ "${REBUILD}" != true ] &&
-            docker manifest inspect "${image}" > /dev/null 2>&1; then
+          if docker manifest inspect "${image}" > /dev/null 2>&1; then
             hit=true
           fi
           echo "hit=${hit}" >> "${GITHUB_OUTPUT}"

@@ -38,8 +38,8 @@ services=(mariadb postfix dovecot httpd fail2ban opendkim opendmarc)
 
 # mailserver-converge.service is a oneshot unit: active when it succeeded
 wait_converge() {
-	local state=unknown i
-	for i in $(seq 90); do
+	local state=unknown
+	for _ in $(seq 90); do
 		state="$(docker exec "${name}" systemctl is-active mailserver-converge \
 			2>/dev/null || true)"
 		case "${state}" in
@@ -53,9 +53,9 @@ wait_converge() {
 }
 
 wait_services() {
-	local unit i
+	local unit
 	for unit in "${services[@]}"; do
-		for i in $(seq 60); do
+		for _ in $(seq 60); do
 			if docker exec "${name}" systemctl is-active --quiet "${unit}"; then
 				echo "##### service ${unit}: ok"
 				continue 2
