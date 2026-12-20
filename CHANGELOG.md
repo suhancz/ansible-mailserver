@@ -2,7 +2,7 @@
 
 ## 2.8.1
 
-### What is new
+### DH parameter size
 
 - The size of the DH parameters is the variable `dhparam_size`. The default stays 4096 bits, so a server is unchanged. The tests set 2048 bits, because generating 4096 bits took more than 19 minutes of one CPU on the runner and ended the ACME job at its time limit.
 - A test (`tests/test_dhparam_size.py`) checks the default and the size in the tests.
