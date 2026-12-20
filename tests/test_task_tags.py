@@ -40,6 +40,7 @@ EXPECTED_MAIN_TAGS = {
     "os/main.yml": {"os"},
     "security/fail2ban_early.yml": {"fail2ban", "security"},
     "mariadb/main.yml": {"mariadb"},
+    "mariadb/dropins.yml": {"mariadb", "dns"},
     "dns/main.yml": {"dns", "poweradmin", "dyndns"},
     "security/ssl.yml": {"ssl", "security"},
     "kolab/main.yml": {"kolab", "users", "mail"},

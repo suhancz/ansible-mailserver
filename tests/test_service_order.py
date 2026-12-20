@@ -138,6 +138,23 @@ class UnitDependencyTest(unittest.TestCase):
         self.assertIn("pdns.service", unit_option(conf, "After"))
         self.assertIn("pdns.service", unit_option(conf, "Wants"))
 
+    def test_pdns_waits_for_mariadb(self):
+        """The drop-in of pdns orders and wants MariaDB, installed before DNS."""
+        dropins = text("tasks/mariadb/dropins.yml")
+        self.assertIn("pdns.service.d/after-mariadb.conf", dropins)
+        self.assertIn("After=mariadb.service", dropins)
+        self.assertIn("Wants=mariadb.service", dropins)
+        main = text("tasks/main.yml")
+        order = ["mariadb/main.yml", "mariadb/dropins.yml", "dns/main.yml"]
+        positions = [main.index(name) for name in order]
+        self.assertEqual(positions, sorted(positions))
+
+    def test_the_apache_jails_read_all_error_logs(self):
+        """*error_log misses webdav_error.log and the like; *error*log finds them."""
+        httpd = text("tasks/httpd/main.yml")
+        self.assertNotIn('"*error_log"', httpd)
+        self.assertIn('"*error*log"', httpd)
+
     def test_dnsdist_waits_for_both_backends(self):
         """The drop-in of DNSDist orders and wants pdns and the recursor."""
         conf = text("files/systemd/dnsdist-after-dns.conf")
