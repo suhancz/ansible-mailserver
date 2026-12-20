@@ -101,8 +101,9 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
     `slapd` and `mongodb-auth` stay off: nothing sets a log file for them.
   - Checks adjusted after build 50556615300: port 4190 is not checked or
     documented any more (`protocols = imap pop3 lmtp` in `dovecot.yml`, so the
-    role never served ManageSieve; the `sieve` jail is on anyway); 51820/udp
-    is checked with `wg show wg0 listen-port`, because the socket is in the
+    role never served ManageSieve; the `sieve` jail is on anyway); the WireGuard port
+    (25472/udp, the default of `wireguard.listen_port`; the test, the Dockerfile
+    and `docs/container.md` said 51820 before) is checked with `wg show wg0 listen-port`, because the socket is in the
     kernel and not in `ss`; `fail2ban` is a checked service; the diagnose
     output has the fail2ban journal, `fail2ban-client -t` and the log files.
   - Full build 50556615300 (86ceb5057): `fail2ban.service` is in the failed

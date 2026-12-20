@@ -46,7 +46,7 @@ with the new input on the same volumes.
 
 ## Ports
 
-25, 465, 587 (mail submission), 143, 993 (IMAP), 110, 995 (POP3), 80, 443, 21 (FTP), 53 (DNS, TCP and UDP) and 51820/udp
+25, 465, 587 (mail submission), 143, 993 (IMAP), 110, 995 (POP3), 80, 443, 21 (FTP), 53 (DNS, TCP and UDP) and 25472/udp
 (WireGuard). The role does not enable ManageSieve (port 4190). Publish only what you use.
 
 ## Tests

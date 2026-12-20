@@ -133,6 +133,12 @@ diagnose() (
 		docker exec "${name}" journalctl -u fail2ban --no-pager -n 30 -o cat 2>&1
 		echo 'testhost: fail2ban configuration test'
 		docker exec "${name}" fail2ban-client -t 2>&1 | tail -n 20
+		echo 'testhost: fail2ban log (last 40 lines)'
+		docker exec "${name}" tail -n 40 /var/log/fail2ban.log 2>&1
+		echo 'testhost: log files that the stock jails read'
+		docker exec "${name}" ls -ld /var/log/maillog /var/log/secure \
+			/var/log/audit/audit.log /var/log/mariadb/mariadb.log \
+			/var/log/httpd /var/log/horde 2>&1
 		echo 'testhost: log files of the jails'
 		docker exec "${name}" ls -l /var/log/vsftpd.log \
 			/var/log/php-fpm/www-error.log 2>&1
@@ -275,10 +281,10 @@ done
 # The UDP port of WireGuard belongs to the kernel and is not in the list of
 # ss, so ask wg for the port of the interface
 if docker exec "${name}" bash -c \
-	"for i in \$(seq 15); do [ \"\$(wg show wg0 listen-port 2>/dev/null)\" = 51820 ] && exit 0; sleep 2; done; exit 1"; then
-	echo '##### port 51820/udp: ok'
+	"for i in \$(seq 15); do [ \"\$(wg show wg0 listen-port 2>/dev/null)\" = 25472 ] && exit 0; sleep 2; done; exit 1"; then
+	echo '##### port 25472/udp: ok'
 else
-	check_failed port-51820-udp 'wg0 does not listen on 51820/udp'
+	check_failed port-25472-udp 'wg0 does not listen on 25472/udp'
 fi
 
 # The volumes of docs/container.md: the state is on a volume and holds the
