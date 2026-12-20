@@ -116,7 +116,7 @@
 - name: Generate OpenSSL DHParam
   community.crypto.openssl_dhparam:
     path: /etc/letsencrypt/dh.pem
-    size: 4096
+    size: "{{ dhparam_size | default(4096) }}"
     mode: u=rw,og=r
     backup: true
     owner: root
