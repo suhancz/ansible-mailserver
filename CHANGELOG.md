@@ -16,6 +16,7 @@ Draft for the owner to review. The entries come from the commit messages, the no
 - DNS and certificates: the role waits for the DNS services before it asks for certificates, and the DNS services start in a fixed order (PowerDNS, then the recursor, then DNSDist). A test checks the order. The DKIM selector is chosen from the keys that exist, and the role waits until the DKIM record in DNS is the wanted one before it goes on.
 - fail2ban gets two more jails: `postfixadmin` and `vsftpd`. The role creates the log file of `vsftpd` first, because fail2ban stops when a log file is missing.
 - FTP: passive mode ports are opened by a firewall unit that starts after vsftpd, so only vsftpd receives on them.
+- The services that read MariaDB start after it: PowerDNS, Postfix and Dovecot get a systemd drop-in with `After=` and `Wants=` on `mariadb.service`. It is `Wants=`, not `Requires=`, so a restart of MariaDB does not restart them. Nothing ordered them before, so after a reboot the first mail lookups or logins could fail until MariaDB was up. A test checks the drop-ins.
 
 ### What changed
 
@@ -33,6 +34,7 @@ Draft for the owner to review. The entries come from the commit messages, the no
 - fail2ban did not run in a fresh container, because the `postfixadmin` filter lacked the `<HOST>` group for the client address. The filter has it now, and a test keeps it.
 - The WireGuard port in the tests and docs was wrong (51820). The role listens on 25472/udp by default (`wireguard.listen_port`), and the checks and `docs/container.md` now say so.
 - The docs no longer name port 4190 (ManageSieve). The role never served it (`protocols = imap pop3 lmtp`).
+- The Apache fail2ban jails did not read the error logs of the virtual hosts (`webdav_error.log`, `vpn_error.log`, `postfixadmin_error.log` and the others), because the default path on EL matches only names that end in `error_log`. The jails read `/var/log/httpd/*error*log` now, so failed WebDAV and VPN logins count too. (to check: the default path was read from the fail2ban sources, not from the image, and no full build has run on the change.)
 - Razor registration retries when the network connection drops.
 - amavisd could not read the SpamAssassin rules and the ClamAV database when the update tools created them with strict permissions. The role makes both readable.
 - Creating the OS users failed with newer Ansible versions (`groups` and `append`, and some undefined values in comments). The role now sets them only when needed.
