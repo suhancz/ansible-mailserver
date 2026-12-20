@@ -6,15 +6,17 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
 
 - [x] The variables `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name` (c2e33b852, in the README). The full build of `8ab649272` (run 50541466983) got a certificate from Pebble with them: `##### certificate: ok`.
 - [x] The package lists `files/dnf/*.txt` and `files/python/requirements-controller.txt` (b32eddb40, 4c6374f74). The role ran through in the same run (ok=1049, failed=0), so every package of them installed.
-- [ ] in progress: reality check, first part (2026-12-18). Done:
+- [x] Reality check, first part (2026-12-18). Done:
   `docs/container.md` was referenced by the `Dockerfile` and the converge
   script but did not exist, so it is written; the README links it and this
   index; `LEGO_CA_CERTIFICATES` and `LEGO_CA_SERVER_NAME` are removed from
   `PassEnvironment` of `mailserver-converge.service` (nothing read them:
   `tasks/ssl.yml` sets them from the role variables, which the extra vars
-  already give). Done when the full build confirms the ports and volumes in
-  `docs/container.md`. Run 50541466983 confirmed the mail ports 25, 587
-  and 993; the volumes are not confirmed.
+  already give). Done 2026-12-20: the log of the full build of `e0b39d2c9` (run
+  50621198163) confirms the ports 25, 587, 993, 465, 143, 110, 995, 80, 443,
+  21, 53, 53/udp and 25472/udp, the volume `/var/lib/mailserver-state`
+  (`volume mailserver-state: ok`, `secrets.yml: ok`) and that `/config` is
+  unmounted after the converge (`config unmounted: ok`).
 - [ ] in progress: reality check, second part (everything below is read and
   changed; no full build or CI run covers it yet): read every task, default, var, file and template of the role for unused files and variables. Delete one only when its exact functionality is confirmed elsewhere; otherwise record it here.
   Read so far (2026-12-20): all 28 variables of `defaults/main.yml` are
