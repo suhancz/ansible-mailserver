@@ -6,7 +6,12 @@ it is added here too.
 - the handler of the rules of the FTP passive ports comes after the handler of
   vsftpd (handlers run in the order of the file, not of the notifications);
 - the unit of the FTP passive ports declares what it waits for: the rules need
-  the cgroup of the running vsftpd, so the unit is After= and PartOf= vsftpd.
+  the cgroup of the running vsftpd, so the unit is After= and PartOf= vsftpd;
+- the DNS services start in order, pdns, then the recursor, then DNSDist: the
+  two drop-ins say so with After= and Wants= (not Requires=, so that a restart
+  of a backend does not restart the service in front of it), tasks/dropins.yml
+  installs them as order.conf, and tasks/dns.yml imports it with public_dns
+  before the first DNS service is started.
 
 The tests read the files; nothing runs. Run: python3 -m unittest discover -s
 tests -v (PyYAML is needed).
@@ -69,6 +74,68 @@ class UnitDependencyTest(unittest.TestCase):
         self.assertNotIn("vsftpd.service", unit_option(conf, "Before"))
         self.assertNotIn("vsftpd.service", unit_option(conf, "RequiredBy"))
         self.assertNotIn("firewalld.service", unit_option(conf, "Requires"))
+
+
+class DnsOrderTest(unittest.TestCase):
+    """pdns first, then the recursor, then DNSDist."""
+
+    HARD = ("Requires", "BindsTo", "PartOf", "Requisite")
+
+    def assert_follows(self, relative, units):
+        """The drop-in orders after units and wants them, nothing harder."""
+        conf = text(relative)
+        for unit in units:
+            self.assertIn(unit, unit_option(conf, "After"), relative)
+            self.assertIn(unit, unit_option(conf, "Wants"), relative)
+            for option in self.HARD:
+                self.assertNotIn(unit, unit_option(conf, option), relative)
+
+    def test_the_recursor_starts_after_pdns(self):
+        """The recursor forwards the zones of the mail domain to pdns."""
+        self.assert_follows(
+            "files/systemd/pdns-recursor-after-pdns.conf", ["pdns.service"]
+        )
+
+    def test_dnsdist_starts_after_both_backends(self):
+        """The first health check of DNSDist must find pdns and the recursor."""
+        self.assert_follows(
+            "files/systemd/dnsdist-after-dns.conf",
+            ["pdns.service", "pdns-recursor.service"],
+        )
+
+    def test_the_dropins_are_installed_for_the_right_units(self):
+        """Each drop-in goes to the .service.d directory of its own unit."""
+        tasks = {task["name"]: task for task in load("tasks/dropins.yml")}
+        directories = tasks["Create the drop-in directories of the DNS services"]
+        self.assertEqual(directories["loop"], ["pdns-recursor", "dnsdist"])
+        copy = tasks["Make the DNS services start in order"]
+        self.assertEqual(
+            {item["unit"]: item["src"] for item in copy["loop"]},
+            {
+                "pdns-recursor": "pdns-recursor-after-pdns.conf",
+                "dnsdist": "dnsdist-after-dns.conf",
+            },
+        )
+        dest = copy["ansible.builtin.copy"]["dest"]
+        self.assertTrue(dest.endswith(".service.d/order.conf"), dest)
+
+    def test_the_dropins_are_in_place_before_pdns_starts(self):
+        """public_dns installs them before any DNS service is started."""
+        tasks = load("tasks/dns.yml")
+        imports = [
+            index
+            for index, task in enumerate(tasks)
+            if task.get("ansible.builtin.import_tasks") == "dropins.yml"
+        ]
+        self.assertEqual(len(imports), 1)
+        self.assertEqual(tasks[imports[0]]["when"], "public_dns | bool")
+        started = [
+            index
+            for index, task in enumerate(tasks)
+            if task.get("ansible.builtin.systemd_service", {}).get("state") == "started"
+        ]
+        self.assertTrue(started)
+        self.assertLess(imports[0], min(started))
 
 
 if __name__ == "__main__":

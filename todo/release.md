@@ -143,8 +143,30 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
     (`64dc0c1d2`). The full build of `14308d48f` (runs 50579565710 and
     50579569422) is green, and `fail2ban` is one of its checked services; the
     log of those runs was not read, so "every jail runs" is not read directly.
-    Open: read the order of the other services. Done when the full build
-    shows fail2ban running with every jail and the order is read.
+    Read on 2026-12-20 (`tasks/fail2ban.yml`, `tasks/main.yml`,
+    `tasks/dropins.yml`, every After=, Requires=, Wants= and PartOf= line of
+    the repository), no code changed: 28 jails are on; `slapd` and
+    `mongodb-auth` are off because nothing sets a log file for them. Not
+    checked: the log file of the postfixadmin jail (said to be made in
+    `postfixadmin.yml`) and the log files of the stock jails
+    `apache-modsecurity`, `sendmail-auth`, `sendmail-reject` and
+    `postfix-rbl` on the image; only the custom filter has a test.
+    Order set by the role: the FTP passive rules (After and PartOf vsftpd,
+    tested); the DNS drop-ins (pdns, then the recursor, then DNSDist, only
+    with `public_dns`, installed before the first DNS service starts; tested
+    since 2026-12-20 by `DnsOrderTest` in `tests/test_service_order.py`, four
+    tests); `certificate-renewal.service` (waits for pdns, the
+    recursor and DNSDist); each backup unit (After and Requires its service).
+    All other services (MariaDB, LDAP, Postfix, Dovecot, Apache, Horde,
+    SpamAssassin, antivirus, Redis, WireGuard) rely on the units of the
+    distribution; the role adds no order between them and those units were
+    not read. `fail2ban` is configured last and has no After= on the services
+    whose logs it reads; its log files exist by then.
+    Open for the owner: ordering for the services that depend on a database
+    or LDAP, and a jail for the WebDAV and VPN logins (a new feature, maybe
+    after 2.8.0). Done when the full build log shows fail2ban running with
+    every jail (the DNS drop-ins have their test now), and the owner has
+    decided the two points.
 - [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created
   only after 3.x is released, from the tag of the last 2.x release; nothing is
   done before that. The follow-up is the issue
