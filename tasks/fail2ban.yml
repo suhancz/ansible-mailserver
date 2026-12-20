@@ -29,6 +29,10 @@
     block: |
       [DEFAULT]
       ignoreip = 127.0.0.1/8, ::1
+      # The Apache jails read %(apache_error_log)s. The EL default
+      # /var/log/httpd/*error_log does not match the logs of the vhosts
+      # (webdav_error.log, vpn_error.log, postfixadmin_error.log and so on).
+      apache_error_log = /var/log/httpd/*error*log
 
       # os.yml
       [sshd]
