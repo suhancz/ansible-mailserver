@@ -175,7 +175,3 @@
     daemon_reload: true
     enabled: true
     state: started
-# The renewal command of the old cron job, for the record:
-    # job: certbot renew --quiet && systemctl reload postfix dovecot httpd
-    # job: "/usr/local/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew --days 90 --must-staple --renew-hook=\"/usr/bin/systemctl reload httpd postfix dovecot\""
-    # job: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew --days 90 --must-staple --renew-hook=\"/usr/bin/systemctl reload httpd postfix dovecot\""
