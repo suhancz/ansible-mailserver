@@ -8,7 +8,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - { src: "httpd/vpn.conf.j2", dest: "/etc/httpd/conf.d/418-vpn.{{ mailserver_domain }}.conf" }
     - { src: "httpd/vpn-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/418-vpn.{{ mailserver_domain }}-le-ssl.conf" }
@@ -47,8 +47,8 @@
     owner: root
     group: root
     mode: u=rw,go=r
-    create: yes
-    backup: yes
+    create: true
+    backup: true
   loop:
     - wireguard
     - iptable_nat
@@ -58,9 +58,9 @@
     name: "{{ item }}"
     value: 1
     state: present # not required. choices: present;absent. Whether the entry should be present or absent in the sysctl file.
-    ignoreerrors: no # not required. Use this option to ignore errors about unknown keys.
-    reload: yes # not required. If C(yes), performs a I(/sbin/sysctl -p) if the C(sysctl_file) is updated. If C(no), does not reload I(sysctl) even if the C(sysctl_file) is updated.
-    sysctl_set: yes
+    ignoreerrors: false # not required. Use this option to ignore errors about unknown keys.
+    reload: true # not required. If C(yes), performs a I(/sbin/sysctl -p) if the C(sysctl_file) is updated. If C(no), does not reload I(sysctl) even if the C(sysctl_file) is updated.
+    sysctl_set: true
   loop:
     - "net.ipv4.ip_forward"
     - "net.ipv6.conf.all.forwarding"
@@ -175,7 +175,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - { src: "httpd/postfixadmin.conf.j2", dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}.conf" }
     - { src: "httpd/postfixadmin-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}-le-ssl.conf" }
@@ -190,7 +190,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - { src: "httpd/poweradmin.conf.j2", dest: "/etc/httpd/conf.d/003-poweradmin.{{ mailserver_domain }}.conf" }
     - { src: "httpd/poweradmin-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/003-poweradmin.{{ mailserver_domain }}-le-ssl.conf" }
@@ -202,13 +202,13 @@
     owner: root
     group: apache
     mode: ug=rw,o=
-    backup: yes
+    backup: true
 - name: Generate server config
   ansible.builtin.template:
     src: wireguard/server.conf.j2
     dest: "{{ wireguard.config_dir }}/{{ wireguard.interface }}.conf"
     mode: u=rw,g=r,o=
-    backup: yes
+    backup: true
   notify: Restart WireGuard
 - name: Create client config dirs
   ansible.builtin.file:
@@ -226,7 +226,7 @@
     owner: "{{ wg_configs[wg_client]['owner'] }}"
     group: "{{ wg_configs[wg_client]['owner'] }}"
     mode: u=rw,g=r,o=
-    backup: yes
+    backup: true
   loop: "{{ wg_configs.keys() | list }}"
   loop_control:
     loop_var: wg_client
@@ -294,7 +294,7 @@
     src: systemd/wg_vpn.path
     dest: /etc/systemd/system/wg_vpn.path
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   notify: Restart WireGuard
@@ -303,7 +303,7 @@
   ansible.builtin.template:
     src: systemd/wg_vpn.service.j2
     dest: /etc/systemd/system/wg_vpn.service
-    backup: yes
+    backup: true
     mode: u=rw,og=r
     owner: root
     group: root
@@ -316,7 +316,7 @@
     owner: root
     group: root
     mode: ug=rwx,o=x
-    backup: yes
+    backup: true
   loop:
     - add-nat-routing.sh
     - remove-nat-routing.sh
@@ -325,11 +325,11 @@
   tags: wireguard
   ansible.builtin.systemd_service:
     name: wg_vpn.path
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
 - name: Load WireGuard config loader
   tags: wireguard
   ansible.builtin.systemd_service:
     name: wg_vpn.service
-    daemon_reload: yes
-    enabled: no
+    daemon_reload: true
+    enabled: false
