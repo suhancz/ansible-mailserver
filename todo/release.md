@@ -110,7 +110,7 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   - Jails on: sshd, selinux-ssh, the apache jails (auth, badbots, noscript, overflows, nohome, botsearch, fakegooglebot, modsecurity, shellshock), php-url-fopen, horde, postfix, postfix-rbl, sendmail-auth, sendmail-reject, dovecot, sieve, postfix-sasl, mysqld-auth, pam-generic.
   - Off in the file, as comments: vsftpd, mongodb-auth, slapd and the custom postfixadmin jail. The role installs and runs vsftpd (`tasks/ftp.yml`), so FTP logins have no jail. The postfixadmin filter is copied but its jail is off.
   - No jail at all for the WebDAV and VPN logins (PAM through httpd) or for the DNS services.
-  - Start order: only the FTP passive rules are pinned by a test (handler after vsftpd, unit After=, PartOf= vsftpd). The drop-ins `dnsdist-after-dns.conf` and `pdns-recursor-after-pdns.conf` exist, but no test pins them, and the other services are not read.
+  - Start order: two groups are pinned by `tests/test_service_order.py`: the FTP passive rules (handler after vsftpd, unit After=, PartOf= vsftpd) and the DNS drop-ins `dnsdist-after-dns.conf` and `pdns-recursor-after-pdns.conf` (After= and Wants=, not Requires=). The other services are not read.
   - Changed after that (tasks/fail2ban.yml): the jails are in the order of
     `tasks/main.yml`; the `postfixadmin` jail (its log file is made in
     `postfixadmin.yml`) and the `vsftpd` jail are on, and a task makes
