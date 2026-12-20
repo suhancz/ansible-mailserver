@@ -16,6 +16,7 @@ Draft for the owner to review. The entries come from the commit messages, the no
 
 ### What changed
 
+- WireGuard clients keep their keys. A client that has no keys in the `vpn` list used to get a new private key and pre-shared key at every run, so its users had to import the config again. Now the role reads the keys of the config from the earlier run (`clients/<name>/wg0.conf` in the WireGuard config directory) and keeps them. Keys that you set in the `vpn` list still win. A client without a saved config gets new keys, as before.
 - The WebDAV and VPN web pages check passwords through PAM (`mod_authnz_pam`, service `httpd-auth`) instead of `pwauth`. Users log in with their system accounts as before. The old method never worked in the container, because the Apache module for it was not loaded.
 - Packages are listed in `files/dnf/*.txt` and `files/python/requirements-*.txt`. `imapdedup` now comes from PyPI and runs in its own Python 3.12 environment (`/opt/mailserver/venv`). The old download from GitHub no longer works.
 - The unused EPEL 7 repository and its packages are gone.

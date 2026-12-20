@@ -8,7 +8,9 @@ that handles one has no_log. The tests read the file; nothing runs. PyYAML and
 Jinja2 are needed.
 """
 
+import base64
 import pathlib
+import sys
 import unittest
 
 import yaml
@@ -94,6 +96,101 @@ class WireguardKeysTest(unittest.TestCase):
             text = str(task)
             if any(w in text for w in ("privatekey", "wg_psk", "genkey", "genpsk")):
                 self.assertTrue(task.get("no_log"), task["name"])
+
+
+@unittest.skipIf(jinja2 is None, "Jinja2 is not installed")
+class SavedClientKeysTest(unittest.TestCase):
+    """A client keeps the keys of its saved config unless the owner sets them."""
+
+    CONFIG = (
+        "[Interface]\nAddress = 10.0.0.2/32\nPrivateKey = SAVEDPRIVATE=\n\n"
+        "[Peer]\nPublicKey = SERVERPUBLIC=\nPresharedKey = SAVEDPSK=\n"
+    )
+
+    @staticmethod
+    def environment():
+        """A Jinja environment with the filters of Ansible and of the role."""
+        sys.path.insert(0, str(ROOT / "filter_plugins"))
+        try:
+            # pylint: disable-next=import-outside-toplevel,import-error
+            from wireguard_config import parse_wireguard_config
+        finally:
+            sys.path.pop(0)
+        env = jinja2.Environment()
+        env.filters["b64decode"] = lambda v: base64.b64decode(v).decode()
+        env.filters["parse_wireguard_config"] = parse_wireguard_config
+        return env
+
+    def saved(self, name, **variables):
+        """The value of a fact of the task that takes the saved keys."""
+        facts = task_named("Take the saved keys")["ansible.builtin.set_fact"]
+        return self.environment().from_string(facts[name]).render(**variables).strip()
+
+    def content(self):
+        """The slurped saved config."""
+        return {
+            "wg_client_conf": {
+                "content": base64.b64encode(self.CONFIG.encode()).decode()
+            }
+        }
+
+    def test_the_keys_are_taken_from_the_saved_config(self):
+        """The private key and the pre-shared key of the peer are read."""
+        self.assertEqual(
+            "SAVEDPRIVATE=", self.saved("wg_saved_privatekey", **self.content())
+        )
+        self.assertEqual("SAVEDPSK=", self.saved("wg_saved_psk", **self.content()))
+
+    def test_no_saved_config_gives_empty_keys(self):
+        """A client without a saved config has no saved keys."""
+        self.assertEqual("", self.saved("wg_saved_privatekey", wg_client_conf={}))
+        self.assertEqual("", self.saved("wg_saved_psk", wg_client_conf={}))
+
+    def fetched(self, start, **variables):
+        """The key that the fetch task gives."""
+        fact = task_named(start)["ansible.builtin.set_fact"]
+        text = next(iter(fact.values()))["stdout"]
+        return jinja2.Environment().from_string(text).render(**variables).strip()
+
+    def test_the_key_of_the_owner_wins(self):
+        """A key in the inventory is used, not the saved one."""
+        self.assertEqual(
+            "OWNER",
+            self.fetched(
+                "Fetch private key", wg_privatekey="OWNER", wg_saved_privatekey="OLD"
+            ),
+        )
+        self.assertEqual(
+            "OWNER",
+            self.fetched("Fetch pre-shared key", wg_psk="OWNER", wg_saved_psk="OLD"),
+        )
+
+    def test_the_saved_key_is_used_otherwise(self):
+        """Without a key of the owner the saved one is used."""
+        self.assertEqual(
+            "OLD",
+            self.fetched(
+                "Fetch private key", wg_privatekey="", wg_saved_privatekey="OLD"
+            ),
+        )
+        self.assertEqual(
+            "OLD",
+            self.fetched("Fetch pre-shared key", wg_psk="", wg_saved_psk="OLD"),
+        )
+
+    def test_new_keys_only_without_owner_and_saved_keys(self):
+        """wg genkey and wg genpsk run only when neither source has a key."""
+        self.assertIn(
+            'wg_saved_privatekey == ""', task_named("Generate private key")["when"]
+        )
+        self.assertIn('wg_saved_psk == ""', task_named("Generate pre-shared key")["when"])
+
+    def test_the_saved_config_is_read_for_clients_only(self):
+        """The server has no client config; the secret tasks have no_log."""
+        self.assertIn('wg_name != "server"', task_named("Check the saved config")["when"])
+        self.assertIn('wg_name != "server"', task_named("Read the saved config")["when"])
+        self.assertTrue(task_named("Read the saved config")["no_log"])
+        self.assertTrue(task_named("Take the saved keys")["no_log"])
 
 
 if __name__ == "__main__":

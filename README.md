@@ -26,7 +26,7 @@ Role Variables
             privatekey: # WireGuard private key for the client
             publickey: # WireGuard public key for the client
             psk: # WireGuard pre-shared key for the client
-          - name: client2 # WireGuard clients with only `name` values will have their keys generated at install time
+          - name: client2 # WireGuard clients with only `name` values will have their keys generated at the first run and kept at the next runs (the role reads them from clients/<name>/wg0.conf in the WireGuard config directory); keys that you set here win
     custom_domains: # list of domains to also configure the mailserver for
       - domain.com
       - otherdomain.org
