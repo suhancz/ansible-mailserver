@@ -34,13 +34,13 @@ Role Variables
       - domain.com
       - otherdomain.org
     production: yes # boolean if we use production Let's Encrypt certificates
-    public_dns: yes # boolean if the server also should act as a public DNS serving all the relevant records
-    reset: no # boolean if mail data found on the server should be overwritten
+    public_dns: true # boolean if the server also should act as a public DNS serving all the relevant records
+    reset: false # boolean if mail data found on the server should be overwritten
     mailserver_container: no # boolean, yes when the target is a container (the Docker image sets it): no reboots, host name or kernel modules
     acme_directory # ACME directory URL; default: Let's Encrypt (staging unless production is yes); set it to use another ACME server
     lego_ca_certificates # path of a CA file that lego trusts, for an ACME server with a private CA (tests); default: none
     lego_ca_server_name # server name for that CA (LEGO_CA_SERVER_NAME); default: none
-    forgotten_mariadb_root_password: yes # boolean if MariaDB root password should be reset
+    forgotten_mariadb_root_password: true # boolean if MariaDB root password should be reset
     mailserver_backup_before_deploy: yes # boolean (default yes) if existing services are backed up and stopped before anything is changed
     mailserver_restore_backups: yes # boolean if the backups made before the deploy are restored after it; default: yes if services existed before the run
     mailserver_restore_services: # list of services to restore automatically; default: all that were backed up before the deploy

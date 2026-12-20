@@ -10,7 +10,7 @@ undeliverable_exceptions: "{{ [mailserver_domain] + custom_domains }}"
 # Empty: an update keeps the selector of the keys that exist, a new install
 # takes the date of its first run (YYYYMMDD); see tasks/dkim.yml
 dkim_selector: ""
-public_dns: no
+public_dns: false
 # The passive ports of the FTP server: vsftpd (pasv_min_port, pasv_max_port),
 # the firewall and the nftables rules of tasks/ftp.yml use this range
 ftp_passive_min_port: 40000
@@ -35,7 +35,7 @@ mailserver_package_state: >-
   {{ 'present' if (mailserver_container | default(false) | bool)
   and not (mailserver_image_build | default(false) | bool)
   else 'latest' }}
-reset: no
+reset: false
 # PowerDNS Recursor (tasks/pdns_recursor_config.yml). recursor_config is the
 # default configuration in the YAML format of Recursor 5 and later. Set
 # recursor_config_extra to change or add settings: it is merged over
@@ -101,7 +101,7 @@ dnsdist_internal_networks:
   - ::1/128
   - fc00::/7
   - fe80::/10
-forgotten_mariadb_root_password: no
+forgotten_mariadb_root_password: false
 helo_access:
   - { key: "optimus-webapi-prod-2.localdomain", value: "OK"}
   - { key: "va-massmail-02.rakutenmarketing.com", value: "OK"}
@@ -219,16 +219,16 @@ default_dns_records:
   - { name: "mail", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { name: "mail2", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
   - { name: "smtp", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
-  - { type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
-  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
-  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
-  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
-  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: yes }
-  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: yes }
+  - { type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
+  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
+  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
+  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
+  - { type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
+  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
+  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
+  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
+  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
+  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
 httpd_pam_deny_users:
   - root
 # The routes of a VPN client (templates/wireguard/client.conf.j2), used when
@@ -243,7 +243,7 @@ httpd_pam_deny_users:
 # server would send the encrypted packets into the tunnel itself. When the
 # server is behind a NAT and its public address is another one, set
 # wireguard_endpoint_ips to that address. The IPv6 Internet is routed only
-# when the server has an IPv6 default route. Set wireguard_internet to no to
+# when the server has an IPv6 default route. Set wireguard_internet to false to
 # route only the VPN pools and the extra routes, wireguard_extra_routes for
 # more routes (for example the LAN of the server), or wireguard.allowed_ips
 # to replace the whole list.

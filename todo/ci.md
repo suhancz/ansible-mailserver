@@ -100,7 +100,7 @@ Results are read from the branch `ci-results` (masked JSON logs).
   further: the services (`mariadb`, `postfix`, `dovecot`, `httpd`), the ports
   (25, 587, 993), the certificate path under `/etc/letsencrypt/live`, and the
   DNS-01 validation of Pebble against the PowerDNS of the container
-  (`public_dns: "yes"`). Run 50541466983 confirmed the ports and the
+  (`public_dns: true`). Run 50541466983 confirmed the ports and the
   certificate (`port 25, 587, 993: ok`, `certificate: ok`); the services and
   the DNS-01 validation are not read yet.
 - [x] Decision: keep Super-Linter v5 for 2.8.0 and defer the upgrade. The
