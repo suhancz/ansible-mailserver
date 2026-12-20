@@ -57,6 +57,63 @@ jobs:
     name: Quick tests
     uses: ./.github/workflows/tests-unit.yml
 
+  unit:
+    name: Unit tests of the scripts and the task files on AlmaLinux 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Run the unit tests in a minimal AlmaLinux 8 container
+        shell: bash
+        # The same controller packages and Python packages as the other
+        # jobs (files/dnf/controller.txt and
+        # files/python/requirements-controller.txt, which has PyYAML). The
+        # tests read the files and run the scripts of tests/; nothing is
+        # deployed.
+        env:
+          TEST_SCRIPT: |
+            microdnf -y install $(grep -v -e '^#' -e '^$' files/dnf/controller.txt)
+            python3.12 -m pip install --upgrade pip
+            python3.12 -m pip install -r files/python/requirements-controller.txt
+            python3.12 -m unittest discover -s tests -v
+        run: |
+          mkdir -p result
+          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
+            -w /roles/ansible_mailserver almalinux:8-minimal \
+            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: unit
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e FAIL -e ERROR -e Traceback -e 'Error:' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-unit-result
+          path: result/test-unit.log
+          if-no-files-found: error
+
   systemd:
     name: Systemd tests
     uses: ./.github/workflows/tests-systemd.yml
@@ -99,6 +156,74 @@ jobs:
     # other job waits for it: the report job needs only the tests, and the log
     # of this job is published by report-container.
     uses: ./.github/workflows/tests-container.yml
+
+  vpn-routing:
+    name: VPN routing test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Load the kernel modules of the runner
+        shell: bash
+        timeout-minutes: 2
+        # The container uses the kernel of the runner
+        run: |
+          for module in wireguard nf_tables nft_nat nft_masq iptable_nat \
+            ip6table_nat; do
+            sudo modprobe "${module}" || true
+          done
+      - name: Unload the AppArmor profile of wg-quick on the runner
+        shell: bash
+        timeout-minutes: 2
+        # The profile of Ubuntu's wireguard-tools also confines wg-quick in the
+        # container; the servers run AlmaLinux and have no such profile. The
+        # runner is discarded after the job.
+        run: |
+          profile=/etc/apparmor.d/wg-quick
+          if [ -e "${profile}" ]; then
+            sudo apparmor_parser -R "${profile}"
+          fi
+      - name: Test the VPN routing
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
+            ghcr.io/almalinux/almalinux:8 bash tests/vpn_routing_container.sh 2>&1 |
+            tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: vpn-routing
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures ==='
+            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
+              tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-vpn-routing-result
+          path: result/test-vpn-routing.log
+          if-no-files-found: error
 
   report:
     name: Publish the logs on the ci-results branch

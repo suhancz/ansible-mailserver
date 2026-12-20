@@ -226,6 +226,7 @@
       user's password. For your own safety, change them before going live
 - name: Initialize aide database
   ansible.builtin.command: /usr/sbin/aide -i
+  changed_when: true
   when: not aide_db_check.stat.exists
 # The database is copied and the new file is removed by the second handler,
 # which listens to the name of the first one (a move is not a module)
