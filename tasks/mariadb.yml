@@ -26,19 +26,19 @@
           no_log: true
       rescue:
         - name: Stop MariaDB
-          when: reset == "yes" or forgotten_mariadb_root_password
+          when: reset | bool or forgotten_mariadb_root_password
           ansible.builtin.systemd_service:
             name: mariadb
             daemon_reload: true
             enabled: true
             state: stopped
         - name: Start MariaDB in safe mode
-          when: reset == "yes" or forgotten_mariadb_root_password
+          when: reset | bool or forgotten_mariadb_root_password
           ansible.builtin.shell: "mysqld_safe --skip-grant-tables --skip-networking &"
           register: mariadb_safe_mode
           changed_when: mariadb_safe_mode.rc == 0
         - name: "Generate MariaDB root password reset SQL"
-          when: reset == "yes" or forgotten_mariadb_root_password
+          when: reset | bool or forgotten_mariadb_root_password
           ansible.builtin.template:
             src: mariadb/reset_mariadb_root_password.sql.j2
             dest: /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
@@ -47,7 +47,7 @@
             group: root
             backup: true
         - name: Force-reset the MariaDB root password
-          when: reset == "yes" or forgotten_mariadb_root_password
+          when: reset | bool or forgotten_mariadb_root_password
           community.mysql.mysql_db:
             name: all
             state: import
@@ -55,17 +55,17 @@
             target: /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
           no_log: true
         - name: Read MariaDB PID
-          when: reset == "yes" or forgotten_mariadb_root_password
+          when: reset | bool or forgotten_mariadb_root_password
           ansible.builtin.command: cat /var/run/mariadb/mariadb.pid
           register: mariadb_pid
           changed_when: mariadb_pid.rc == 0
         - name: Stop MariaDB
-          when: reset == "yes" or forgotten_mariadb_root_password
+          when: reset | bool or forgotten_mariadb_root_password
           ansible.builtin.command: "kill {{ mariadb_pid.stdout }}"
           register: kill_mariadb
           changed_when: kill_mariadb.rc == 0
         - name: Make sure MariaDB is running
-          when: reset == "yes" or forgotten_mariadb_root_password
+          when: reset | bool or forgotten_mariadb_root_password
           ansible.builtin.systemd_service:
             name: mariadb
             daemon_reload: true

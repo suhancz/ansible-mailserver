@@ -46,7 +46,7 @@
   ansible.builtin.import_tasks: create_mariadb_schema.yml
   vars:
     mariadb_database: postfixadmin
-    mariadb_state: "{{ ('import' if reset == 'yes') | default('present') }}"
+    mariadb_state: "{{ ('import' if reset | bool) | default('present') }}"
 - name: Set up postfixadmin DB privileges
   community.mysql.mysql_user:
     name: postfixadmin

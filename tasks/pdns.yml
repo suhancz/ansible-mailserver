@@ -3,8 +3,8 @@
   ansible.builtin.import_tasks: create_mariadb_schema.yml
   vars:
     mariadb_database: powerdnsdb
-    mariadb_state: "{{ ('import' if reset == 'yes')|default('present') }}"
-  when: 'public_dns == "yes"'
+    mariadb_state: "{{ ('import' if reset | bool)|default('present') }}"
+  when: public_dns | bool
 - name: Set up PowerDNS DB privileges
   community.mysql.mysql_user:
     name: powerdns
@@ -14,7 +14,7 @@
     login_user: root
     login_password: "{{ mysql_root_password }}"
   no_log: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Configure PowerDNS authoritative server
   ansible.builtin.lineinfile:
     path: /etc/pdns/pdns.conf
@@ -41,7 +41,7 @@
     - { key: "api", value: "yes" }
     - { key: "api-key", value: "{{ powerdns_api_key }}" }
   no_log: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   notify: Restart pdns
 - name: Restart pdns
   ansible.builtin.systemd_service:

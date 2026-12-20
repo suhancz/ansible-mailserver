@@ -3,7 +3,7 @@
   tags:
     - dyndns
     - poweradmin
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   block:
     - name: Parse version
       ansible.builtin.set_fact:
@@ -16,7 +16,7 @@
     src: "https://github.com/poweradmin/poweradmin/archive/v{{ poweradmin_version }}.tar.gz"
     dest: /var/www/
     remote_src: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Rename PowerAdmin directory
   tags:
     - dyndns
@@ -24,7 +24,7 @@
   ansible.builtin.command: "mv /var/www/poweradmin-{{ poweradmin_version }} /var/www/poweradmin"
   args:
     creates: /var/www/poweradmin
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Set up PowerAdmin permissions
   tags:
     - dyndns
@@ -35,7 +35,7 @@
     owner: apache
     group: apache
     recurse: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Generate PowerAdmin session key
   tags:
     - dyndns
@@ -43,7 +43,7 @@
   ansible.builtin.set_fact:
     poweradmin_session_key: "{{ poweradmin_session_key | default(lookup('password', '/tmp/ansible-mailserver-install.poweradmin_session_key chars=ascii_lowercase,ascii_uppercase,digits,@,#,$,%,^,*,(,),_,-,! length=46')) }}"
   no_log: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: "Add PowerAdmin user"
   tags:
     - dyndns
@@ -56,7 +56,7 @@
     login_user: root
     login_password: '{{ mysql_root_password }}'
   no_log: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   notify: Warn on passwords
 - name: Fill PowerDNS DB with PowerAdmin data replacing Blowfish 2b ident with 2y
   tags:
@@ -72,7 +72,7 @@
       - REPLACE INTO `users` (`id`, `username`, `password`, `fullname`, `email`, `description`, `perm_templ`, `active`, `use_ldap`) VALUES (1, 'admin', '{{ users | selectattr("name", "equalto", mailserver_admin_user) | map(attribute="password") | first | password_hash("blowfish") | replace("$2b$", "$2y$") }}', 'Administrator', 'hostmaster@{{ mailserver_domain }}', 'Administrator with full rights.', 1, 1, 0)
       - REPLACE INTO `perm_templ_items` (`id`, `templ_id`, `perm_id`) VALUES (1, 1, 53)
   no_log: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   notify: Warn on passwords
 - name: Render PowerAdmin config
   tags:
@@ -86,11 +86,11 @@
     group: apache
     backup: true
   no_log: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Remove install directory
   tags:
     - poweradmin
   ansible.builtin.file:
     path: /var/www/poweradmin/install/
     state: absent
-  when: 'public_dns == "yes"'
+  when: public_dns | bool

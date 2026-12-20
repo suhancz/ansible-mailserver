@@ -3,7 +3,7 @@
   ansible.builtin.command: "pdnsutil list-all-zones"
   become: true
   become_user: pdns
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
   register: all_dns_zones
   changed_when: all_dns_zones.rc == 0
 - name: Create zones
@@ -13,7 +13,7 @@
       become: true
       become_user: pdns
       loop: "{{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] + ['dyndns.' ~ mailserver_domain] }}"
-      when: public_dns == "yes"
+      when: public_dns | bool
       register: create_dns_zones
       changed_when: create_dns_zones.rc == 0
   rescue:
@@ -22,7 +22,7 @@
       become: true
       become_user: pdns
       loop: "{{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] + ['dyndns.' ~ mailserver_domain] }}"
-      when: reset and (public_dns == "yes")
+      when: reset | bool and public_dns | bool
       register: create_dns_zones
       changed_when: create_dns_zones.rc == 0
 - name: Make sure local zones are master zones
@@ -30,7 +30,7 @@
   become: true
   become_user: pdns
   loop: "{{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] + ['dyndns.' ~ mailserver_domain] }}"
-  when: public_dns == "yes"
+  when: public_dns | bool
   register: set_primary_zone
   changed_when: set_primary_zone.rc == 0
 - name: Fill DNS zone
@@ -38,19 +38,19 @@
   vars:
     dns_zone: "{{ item }}"
   loop: "{{ [mailserver_domain] + custom_domains }}"
-  when: public_dns == "yes" and ((reset == "yes") or (item not in all_dns_zones.stdout_lines))
+  when: public_dns | bool and (reset | bool or (item not in all_dns_zones.stdout_lines))
 - name: Create default CNAME records
   ansible.builtin.include_tasks: create_default_cname_records.yml
   vars:
     dns_zone: "{{ item }}"
   loop: "{{ [mailserver_domain] + custom_domains + ['vpn.' ~ mailserver_domain] }}"
-  when: public_dns == "yes" and ((reset == "yes") or (item not in all_dns_zones.stdout_lines))
+  when: public_dns | bool and (reset | bool or (item not in all_dns_zones.stdout_lines))
 - name: Set up DNSSEC
   ansible.builtin.command: "pdnsutil secure-zone {{ item }}"
   become: true
   become_user: pdns
   loop: "{{ [mailserver_domain] + custom_domains }}"
-  when: public_dns == "yes"
+  when: public_dns | bool
   register: enable_dnssec
   ignore_errors: true
   changed_when: enable_dnssec.rc == 0

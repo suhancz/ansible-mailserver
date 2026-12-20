@@ -16,7 +16,7 @@
       ttl: "3600"
       type: TXT
       content: "{{ desired_dkim_record }}"
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Reload PowerDNS config
   ansible.builtin.systemd_service:
     name: "{{ item }}"
@@ -27,7 +27,7 @@
     - pdns
     - pdns-recursor
     - dnsdist
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: Wait for DNS server to come up
   ansible.builtin.wait_for:
     port: "{{ item }}" # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
@@ -54,7 +54,7 @@
     status_code: 200
   register: dkim_zone
   no_log: true
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: "Find the DKIM selectors of {{ domain_item }} that are not in use" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.set_fact:
     old_dkim_names: >-
@@ -65,7 +65,7 @@
       ~ (domain_item | regex_escape) ~ '\\.$')
       | reject('match', '^' ~ (dkim_selector | regex_escape) ~ '\\.')
       | list }}
-  when: 'public_dns == "yes"'
+  when: public_dns | bool
 - name: "Delete the DKIM records of old selectors of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
   ansible.builtin.uri:
@@ -82,7 +82,7 @@
         | map('combine', {'type': 'TXT', 'changetype': 'DELETE'})
         | list }}
     status_code: 204
-  when: 'public_dns == "yes" and old_dkim_names | length > 0'
+  when: public_dns | bool and old_dkim_names | length > 0
   no_log: true
 - name: "Rectify the zone of {{ domain_item }} after the deletions" # noqa name[template] we need to be informative, even if we deviate from the standards
   # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
@@ -96,7 +96,7 @@
     status_code:
       - 200
       - 204
-  when: 'public_dns == "yes" and old_dkim_names | length > 0'
+  when: public_dns | bool and old_dkim_names | length > 0
   no_log: true
 - name: "Warn user to set up the {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record with the DKIM keys" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.debug:
