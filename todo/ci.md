@@ -127,7 +127,7 @@ Results are read from the branch `ci-results` (masked JSON logs).
   in `tasks/`, `handlers/` and `templates/` has the `bool` filter, and none is
   compared with a string. Run locally: 3 tests pass, black, isort and pylint
   are clean; the unit job of CI is not read yet.
-- [ ] in progress: read the CI of the head commit of `feature/release-2.8`
+- [x] Read the CI of the head commit of `feature/release-2.8`
   (`tests.yml`, lint and the full build). The VPN routing test is blocking
   since `e38addabf` and has never run on this branch; the lint comments and
   `noqa` lines of `393db0738` were checked with the connector's `ansible-lint`
@@ -139,9 +139,15 @@ Results are read from the branch `ci-results` (masked JSON logs).
   black (`tests/test_wireguard_keys.py`), shellcheck SC2043
   (`tests/container_deploy.sh` line 272), markdownlint MD013 (`CHANGELOG.md`
   line 19) and textlint terminology (`CHANGELOG.md`, "command-line"). All four
-  are fixed in `a54f32f70` and not run yet. Why the push lint is green and the
-  pull request lint is not is not known. Done when every run of the head
-  commit is read and green.
+  are fixed in `a54f32f70`. Read on 2026-12-20 for `e0b39d2c9` (22 check
+  runs, job results only, not the logs): both lint runs (50621194157 on the
+  push, 50621198084 on the pull request), every job of `tests.yml` (run
+  50621198139, among them the VPN routing test), both full builds (50621194056
+  in 15.5 minutes, 50621198163 in 40 minutes) with their ACME tests, DevSkim
+  and the `ci-results` publishing are green. Why the push lint and the pull
+  request lint disagreed on `14308d48f` is not known; they agree now. The two
+  full builds differ much in time (slow `repo.powerdns.com` in the log of the
+  first run), the cause of the second is not read.
 - [x] `tests/test_firewall_entry.py` (2026-12-20): the firewall entry of the
   container (`tasks/firewall.yml`) renders `1234/tcp` and `5000-5100/udp` to
   a `<port>` entry and a name like `https` or `smtp-submission` to a
