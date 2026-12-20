@@ -20,6 +20,7 @@ Draft for the owner to review. The entries come from the commit messages, the no
 - The WebDAV and VPN web pages check passwords through PAM (`mod_authnz_pam`, service `httpd-auth`) instead of `pwauth`. Users log in with their system accounts as before. The old method never worked in the container, because the Apache module for it was not loaded.
 - Packages are listed in `files/dnf/*.txt` and `files/python/requirements-*.txt`. `imapdedup` now comes from PyPI and runs in its own Python 3.12 environment (`/opt/mailserver/venv`). The old download from GitHub no longer works.
 - The unused EPEL 7 repository and its packages are gone.
+- The switches `public_dns`, `reset`, `production` and `forgotten_mariadb_root_password` take `true`, `false`, `yes` and `no`, also as text on the command line. Before, the text `no` counted as true in several places: `-e production=no` chose the Let's Encrypt production server and `forgotten_mariadb_root_password=no` reset the MariaDB root password. The defaults are `false` now.
 
 ### Fixes
 

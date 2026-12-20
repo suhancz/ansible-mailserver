@@ -15,7 +15,8 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   already give). Done when the full build confirms the ports and volumes in
   `docs/container.md`. Run 50541466983 confirmed the mail ports 25, 587
   and 993; the volumes are not confirmed.
-- [ ] Reality check, second part: read every task, default, var, file and template of the role for unused files and variables. Delete one only when its exact functionality is confirmed elsewhere; otherwise record it here.
+- [ ] in progress: reality check, second part (everything below is read and
+  changed; no full build or CI run covers it yet): read every task, default, var, file and template of the role for unused files and variables. Delete one only when its exact functionality is confirmed elsewhere; otherwise record it here.
   Read so far (2026-12-20): all 28 variables of `defaults/main.yml` are
   used; of the 64 templates two are not used.
   Deleted: `templates/ssl/letsencrypt.renewal.conf.j2` and its commented-out
@@ -71,24 +72,31 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   it stays for playbooks that use the role). Done 2026-12-20: the two `wg_peer` lines
   of `tasks/wireguard.yml` (`publickey`, `psk` of the server) are deleted;
   nothing set `wg_peer`, the server public key is computed from the private
-  key and the server has no pre-shared key. Open: `mailserver_auto_restored`
-  (`tasks/restore.yml`), whose reader was not found; not changed.
+  key and the server has no pre-shared key. `mailserver_auto_restored`
+  (`tasks/restore.yml`) is read by the same file and by three tests, so it
+  stays.
   Lint (2026-12-20, `ansible-lint` of the connector, not the CI config):
-  `handlers/main.yml` is clean now (the `yes` values are `true`, the two
-  `aide`/`mv` handlers have `changed_when: true`); `tasks/` still has about
-  230 findings, almost all `yaml[truthy]` (`yes` and `no` in about 35 files,
-  and in `defaults/main.yml`), about 12 `yaml[line-length]` (over 160
-  characters: `poweradmin.yml`, `propagate_dkim_txt_records.yml`,
-  `restore.yml`, `ssl.yml`, `wireguard.yml`, `pdns_recursor.yml`,
-  `spamassassin.yml`), one `no-changed-when`, two `no-handler` and two
-  `jinja`. The CI lint (super-linter, `VALIDATE_ALL_CODEBASE: false`) checks
-  changed files only, so these do not show up there until a file changes.
-- [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
-  [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
-  The job succeeded with no failed tasks; results published 2026-12-19
-  at 21:57 UTC.
+  `tasks/`, `handlers/` and `defaults/main.yml` are clean at the
+  `production` profile (0 failures, 0 warnings; 2026-12-20, `393db0738` and
+  later). Done: `yes` and `no` are `true` and `false`; the long lines have a
+  `yamllint disable-line` comment; the two `no-handler` tasks (systemd
+  reload, IPv6 reboot) have a `noqa` with the reason; `aide -u` has a
+  `changed_when`. Every use of `public_dns`, `reset`, `production`,
+  `forgotten_mariadb_root_password` and `mailserver_container` has the `bool`
+  filter, also the flags of the backup unit template and the `comment` flag of
+  the config line lists; `tests/test_boolean_switches.py` keeps it so. The CI
+  lint (super-linter, `VALIDATE_ALL_CODEBASE: false`) checks changed files
+  only and was not read for these commits.
+- [ ] in progress: the full build passes on `feature/release-2.8`. Green on
+  `8ab649272`
+  ([run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983),
+  no failed tasks, 2026-12-19 21:57 UTC); red on later commits: runs
+  50556615300 (`86ceb5057`) and 50563926772 (`c23c751c1`) failed on fail2ban
+  and on the WireGuard port. Nothing after `c23c751c1` has run in a full
+  build. Done when a run of the head commit passes.
 - [x] Raise `VERSION` to 2.8.0, only after the full build passes: done after run 50541466983; `main` is not touched, so nothing is released.
-- [ ] in progress: write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge. A draft is in `CHANGELOG.md`: its entries come from commit messages, these notes and the file list, not from the diffs; the owner reviews it and the entries marked (to check) need a look at the code.
+- [ ] in progress: write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge. A draft is in `CHANGELOG.md`: its entries come from commit messages, these notes and the file list, not from the diffs; the owner reviews it and the entries marked (to check) need a look at the code. The entry on the
+  boolean switches (2026-12-20) is written from the diffs.
 - [ ] in progress: check before release readiness (owner rule): the start order of every service and the fail2ban jails of every service. Read on 2026-12-19 (`tasks/fail2ban.yml`, `tests/test_service_order.py`), no code changed:
   - Jails on: sshd, selinux-ssh, the apache jails (auth, badbots, noscript, overflows, nohome, botsearch, fakegooglebot, modsecurity, shellshock), php-url-fopen, horde, postfix, postfix-rbl, sendmail-auth, sendmail-reject, dovecot, sieve, postfix-sasl, mysqld-auth, pam-generic.
   - Off in the file, as comments: vsftpd, mongodb-auth, slapd and the custom postfixadmin jail. The role installs and runs vsftpd (`tasks/ftp.yml`), so FTP logins have no jail. The postfixadmin filter is copied but its jail is off.
@@ -110,6 +118,12 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
     units, so fail2ban does not run with the two new jails. The cause is not
     known yet, because the diagnose output has no fail2ban journal.
     Still no jail for the WebDAV and VPN logins and the DNS services.
+  - Full build 50563926772 (`c23c751c1`): `fail2ban-client -t` passes and
+    the log files of the two new jails exist, but `fail2ban.service` prints
+    "Server ready" and exits with status 255; the cause is not known.
+    `5bd2b5052` adds the end of `/var/log/fail2ban.log` and the log files of
+    the stock jails to the diagnose output; no run has read it. The same run
+    failed on the WireGuard port (fixed: 25472, `5bd2b5052`).
     Open: read the order of the other services. Done when the full build
     shows fail2ban running with every jail and the order is read.
 - [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created

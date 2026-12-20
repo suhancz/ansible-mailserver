@@ -116,3 +116,21 @@ Results are read from the branch `ci-results` (masked JSON logs).
   the other on the next publish; a path per branch would change the layout
   rule of `AGENTS.md`, `tests/ci_log_layout.sh` and its test, and was not
   chosen.
+- [x] `tests/test_boolean_switches.py` (2026-12-20): every use of `public_dns`,
+  `reset`, `production`, `forgotten_mariadb_root_password`,
+  `mailserver_container`, `wireguard_internet` and `wireguard_print_qr_codes`
+  in `tasks/`, `handlers/` and `templates/` has the `bool` filter, and none is
+  compared with a string. Run locally: 3 tests pass, black, isort and pylint
+  are clean; the unit job of CI is not read yet.
+- [ ] in progress: read the CI of the head commit of `feature/release-2.8`
+  (`tests.yml`, lint and the full build). The VPN routing test is blocking
+  since `e38addabf` and has never run on this branch; the lint comments and
+  `noqa` lines of `393db0738` were checked with the connector's `ansible-lint`
+  only, not with super-linter. Done when every run of the head commit is read
+  and green.
+- [ ] Test gap (2026-12-20): the firewall entry of the container
+  (`tasks/firewall.yml`: port `1234/tcp` or `5000-5100/udp` gives a `<port>`
+  entry, a name like `https` gives a `<service>` entry) has no test; only the
+  full build runs it. Add a unit test that renders the two expressions with
+  sample ports. The flags of the backup unit template are covered by
+  `tests/backup_templates.yml` (not read in CI yet).
