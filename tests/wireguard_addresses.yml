@@ -90,7 +90,10 @@
         that:
           - (wg_clients | map(attribute='name') | list) == ['alice', 'phone', 'laptop', 'fixed']
           - (wg_clients | map(attribute='owner') | list) == ['alice', 'bob', 'bob', 'bob']
-          - (wg_clients | map(attribute='cidr') | list) == ['10.99.0.2, fd00:99::2', '10.99.0.3, fd00:99::3', '10.99.0.4, fd00:99::4', '10.99.0.50, fd00:99::50']
+          - >-
+            (wg_clients | map(attribute='cidr') | list) ==
+            ['10.99.0.2, fd00:99::2', '10.99.0.3, fd00:99::3',
+            '10.99.0.4, fd00:99::4', '10.99.0.50, fd00:99::50']
         quiet: true
     - name: Accept the addresses of these clients
       ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_check_client_addresses.yml"

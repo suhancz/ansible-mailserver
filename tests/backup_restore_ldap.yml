@@ -93,7 +93,7 @@
             list | length > 0
           - ldap_after_backup.stdout != 'active'
     - name: Start the instance again for the simulated deploy
-      ansible.builtin.command: "systemctl start dirsrv@{{ mailserver_hostname }}"
+      ansible.builtin.command: "systemctl start dirsrv@{{ mailserver_hostname }}" # noqa command-instead-of-module
       changed_when: true
     - name: Simulate the deploy, delete an entry
       ansible.builtin.command: >-
