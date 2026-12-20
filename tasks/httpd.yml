@@ -19,8 +19,8 @@
     - name: Set SELinux booleans
       ansible.posix.seboolean:
         name: "{{ item }}"
-        state: yes
-        persistent: yes
+        state: true
+        persistent: true
       loop:
         - httpd_can_network_connect
         - httpd_execmem
@@ -44,7 +44,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - { src: "httpd/domain.conf.j2", dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}.conf" }
     - { src: "httpd/domain-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}-le-ssl.conf" }
@@ -57,9 +57,30 @@
     src: httpd/options-ssl-apache.conf
     dest: /etc/letsencrypt/options-ssl-apache.conf
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
+  notify: Restart httpd
+# /etc/httpd/conf.d/ssl.conf of mod_ssl names a certificate and a key of
+# localhost. Where they do not exist (a container, or after the packaged ones
+# were removed), Apache refuses to read the configuration and does not start
+# (AH00526). They are links to the real certificate and key of the server, so
+# that the file is valid and the default vhost shows the real certificate.
+# force replaces the self-signed files that mod_ssl generates.
+- name: Link the localhost certificate and key to the real ones
+  tags: ssl
+  ansible.builtin.file:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    state: link
+    force: true
+    owner: root
+    group: root
+  loop:
+    - src: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+      dest: /etc/pki/tls/certs/localhost.crt
+    - src: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+      dest: /etc/pki/tls/private/localhost.key
   notify: Restart httpd
 - name: Serve user ~/public_html directories
   tags:
@@ -70,7 +91,7 @@
     src: httpd/userdir.conf
     dest: /etc/httpd/conf.d/userdir.conf
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   notify: Restart httpd
@@ -98,7 +119,7 @@
     owner: "{{ item.name }}"
     group: "{{ item.name }}"
     mode: u=rwX,go=rX
-    recurse: yes
+    recurse: true
   loop: "{{ users }}"
   no_log: true
 - name: BindFS mount SSL certificates to user public_html
@@ -125,5 +146,5 @@
     owner: root
     group: root
     mode: u=rwX,go=rX
-    backup: yes
+    backup: true
   notify: Restart httpd

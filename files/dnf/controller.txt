@@ -1,0 +1,20 @@
+# Packages of the machine that runs Ansible (the controller): the Python that
+# runs the modules, git and the archive tools, and the build tools and headers
+# that pip needs to build python-ldap. The Docker image and the CI jobs install
+# this list before Ansible runs (grep -v '^#' files/dnf/controller.txt), and the
+# Python packages of the controller come from
+# files/python/requirements-controller.txt. Role tasks of one tag do not need
+# to be listed here.
+python3.12
+python3.12-pip
+python3.12-devel
+git
+tar
+bzip2
+findutils
+gcc
+openldap-devel
+cyrus-sasl-devel
+# The first task of the role runs getenforce (tasks/os.yml); the minimal image
+# of a container does not have it
+libselinux-utils

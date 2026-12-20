@@ -2,10 +2,10 @@
 - name: Fill default DNS records
   ansible.builtin.include_tasks: add_dns_record.yml
   vars:
-    empty_apostrophes: "''"
+    apex_name: "@"
     record:
       zone: "{{ dns_zone }}"
-      name: "{{ dns_record.name | default(empty_apostrophes) }}"
+      name: "{{ dns_record.name | default(apex_name) }}"
       ttl: "{{ dns_record.ttl | default('3600') }}"
       type: "{{ dns_record.type }}"
       content: "{{ dns_record.content }}"

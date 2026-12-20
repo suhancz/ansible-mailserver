@@ -1,6 +1,6 @@
 [Unit]
 Description={{ item.name }} backup
-{% if item.service is defined and item.service %}
+{% if item.service | default(false) | bool %}
 After={{ item.unit | default(item.name) }}.service
 After=backup.mount
 Requires={{ item.unit | default(item.name) }}.service
@@ -9,10 +9,10 @@ Requires={{ item.unit | default(item.name) }}.service
 [Service]
 Type=oneshot
 ExecStartPre=/usr/bin/mkdir -p /backup/{{ item.name }}
-{% if item.mboxlist_dump is defined and item.mboxlist_dump %}
+{% if item.mboxlist_dump | default(false) | bool %}
 ExecStartPre=-/usr/sbin/runuser -u cyrus -- /bin/sh -c '/usr/lib/cyrus-imapd/ctl_mboxlist -d > /var/lib/imap/mailboxes.dump.json'
 {% endif %}
-{% if item.incremental | default(false) %}
+{% if item.incremental | default(false) | bool %}
 Environment=FULL_EVERY_DAYS={{ backup_full_every_days | default(7) }}
 Environment=KEEP_DAYS={{ backup_incremental_retention_days | default(2) }}
 ExecStart=/usr/local/sbin/mailserver-incremental-backup {{ item.name }} {{ item.paths | join('* ') }}*

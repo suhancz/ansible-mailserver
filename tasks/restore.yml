@@ -36,6 +36,7 @@
     label: "{{ item.key }}"
 - name: Restore backups
   tags: restore
+  # yamllint disable-line rule:line-length
   when: mariadb_backup_path is defined or ldap_backup_path is defined or opendkim_backup_path is defined or opendmarc_backup_path is defined or vsftpd_backup_path is defined or ssl_backup_path is defined or horde_backup_path is defined or dovecot_backup_path is defined or postfix_backup_path is defined or pdns_backup_path is defined or wg_vpn_backup_path is defined
   block:
     - name: Prepare MariaDB backup
@@ -73,7 +74,7 @@
         state: directory
         owner: mysql
         group: mysql
-        recurse: yes
+        recurse: true
     - name: Start MariaDB
       when: mariadb_backup_path is defined
       ansible.builtin.systemd_service:
@@ -89,8 +90,8 @@
       ansible.builtin.unarchive:
         src: "{{ ldap_backup_path }}"
         dest: /
-        list_files: yes
-        remote_src: yes
+        list_files: true
+        remote_src: true
       register: ldap_backup_files
     - name: Restore LDAP backup
       when: ldap_backup_path is defined

@@ -14,20 +14,29 @@
   ansible.builtin.command: razor-admin -discover -home=/var/lib/razor
   register: discover_razor_account
   changed_when: discover_razor_account.rc == 0
+  # The two steps talk to the Razor servers on the Internet: a refused or
+  # cut connection ("Error reading socket") passes by itself
+  retries: 5
+  delay: 15
+  until: discover_razor_account.rc == 0
 - name: Register Razor account
   ansible.builtin.command: razor-admin -register -home=/var/lib/razor
   register: register_razor_account
   changed_when: register_razor_account.rc == 0
+  retries: 5
+  delay: 15
+  until: register_razor_account.rc == 0
 - name: Configure SPAMAssassin options
   ansible.builtin.lineinfile:
     regexp: 'SPAMDOPTIONS'
+    # yamllint disable-line rule:line-length
     line: SPAMDOPTIONS="-c -m5 -H --razor-home-dir='/var/lib/razor/' --razor-log-file='sys-syslog' --virtual-config-dir=/var/vmail/%d/%l/spamassassin --username=vmail"
     path: /etc/sysconfig/spamassassin
     mode: u=rw,og=r
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   notify: Restart spamassassin
 - name: Configure SPAMAssassin milter flags
   ansible.builtin.lineinfile:
@@ -38,13 +47,13 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   notify: Restart spamass-milter
 - name: Add Postfix user to the sa-milt group
   ansible.builtin.user:
     name: postfix
     groups: sa-milt
-    append: yes
+    append: true
 - name: Configure SPAMAssassin rules
   ansible.builtin.lineinfile:
     regexp: '{{ item.type }} {{ item.key }}'
@@ -54,7 +63,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop: "{{ spamassassin_rules }}"
   notify: Restart spamassassin
 - name: Upload sieve config
@@ -62,7 +71,7 @@
     dest: /var/mail/SpamToJunk.sieve
     src: spamassassin/SpamToJunk.sieve
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   notify: Restart spamassassin
@@ -73,6 +82,6 @@
 - name: Enable SpamAssassin update service
   ansible.builtin.systemd_service:
     name: sa-update.timer
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted

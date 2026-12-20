@@ -2,14 +2,14 @@
 - name: Add vmail group
   ansible.builtin.group:
     name: vmail
-    system: yes
+    system: true
     gid: 2000
 - name: Add vmail user
   ansible.builtin.user:
     name: vmail
     group: vmail
-    create_home: no
-    system: yes
+    create_home: false
+    system: true
     uid: 2000
 - name: Open firewall
   ansible.builtin.include_tasks: firewall.yml
@@ -27,7 +27,7 @@
   ansible.builtin.user:
     name: policyd-spf
     group: policyd-spf
-    create_home: no
+    create_home: false
     shell: /bin/false
 - name: Apply mail aliases
   ansible.builtin.command: newaliases
@@ -42,7 +42,7 @@
     src: postfix/master.cf
     dest: /etc/postfix/master.cf
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   notify: Restart postfix
@@ -72,7 +72,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { key: "smtpd_tls_mandatory_protocols", value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1" }
     - { key: "smtpd_tls_protocols", value: "!SSLv2, !SSLv3, !TLSv1, !TLSv1.1" }
@@ -92,7 +92,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - mysql_virtual_domains_maps.cf
     - mysql_virtual_mailbox_maps.cf
@@ -150,7 +150,7 @@
       milter_protocol = 6
       smtpd_milters = inet:127.0.0.1:8891,inet:127.0.0.1:8893,unix:/run/spamass-milter/spamass-milter.sock
       non_smtpd_milters = $smtpd_milters
-    backup: yes
+    backup: true
   notify: Restart postfix
 - name: Start SPF policy daemon with Postfix
   ansible.builtin.blockinfile:
@@ -159,7 +159,7 @@
     block: |
       policyd-spf  unix  -       n       n       -       0       spawn
         user=policyd-spf argv=/usr/libexec/postfix/policyd-spf
-    backup: yes
+    backup: true
   notify: Restart postfix
 - name: Configure sender restrictions
   ansible.builtin.blockinfile:
@@ -200,8 +200,8 @@
         owner: root
         group: root
         state: present
-        backup: yes
-        create: yes
+        backup: true
+        create: true
       loop: "{{ helo_access }}"
       notify: Restart postfix
     - name: Generate HELO access database
@@ -220,8 +220,8 @@
         owner: root
         group: root
         state: present
-        backup: yes
-        create: yes
+        backup: true
+        create: true
       loop: "{{ rbl_override }}"
       notify: Restart postfix
     - name: Generate RBL database
@@ -236,7 +236,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop: "{{ postgrey_whitelist_clients }}"
   notify: Restart postgrey
 - name: Set POSTGREY_DELAY to 1
@@ -248,7 +248,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   notify: Restart postgrey
 - name: Clean postfix destination
   ansible.builtin.command: 'postconf -e "mydestination = $myhostname, localhost.$mydomain, localhost"'
@@ -262,11 +262,39 @@
     owner: vmail
     group: vmail
     setype: mail_spool_t
-    recurse: yes
-- name: Generate daily Postfix log report
-  ansible.builtin.cron:
-    name: "Generate daily Postfix log report"
-    backup: yes
-    hour: 4
-    job: "/usr/sbin/pflogsumm -d yesterday /var/log/maillog --problems-first --rej-add-from --verbose-msg-detail -q"
-    minute: 0
+    recurse: true
+# The report ran from the crontab of root before; the entry is commented out,
+# or the report would be mailed twice
+- name: Comment the daily Postfix log report in the crontab
+  ansible.builtin.include_tasks: cron_comment.yml
+  vars:
+    cron_comment_user: root
+    cron_comment_match:
+      - /usr/sbin/pflogsumm
+- name: Install the script of the daily Postfix log report
+  ansible.builtin.copy:
+    src: postfix/postfix-daily-report.sh
+    dest: /usr/local/sbin/postfix-daily-report
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+- name: Install the service of the daily Postfix log report
+  ansible.builtin.template:
+    src: systemd/postfix-daily-report.service.j2
+    dest: /etc/systemd/system/postfix-daily-report.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the timer of the daily Postfix log report
+  ansible.builtin.copy:
+    src: systemd/postfix-daily-report.timer
+    dest: /etc/systemd/system/postfix-daily-report.timer
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Enable the timer of the daily Postfix log report
+  ansible.builtin.systemd_service:
+    name: postfix-daily-report.timer
+    daemon_reload: true
+    enabled: true
+    state: started

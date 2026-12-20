@@ -1,7 +1,8 @@
 ---
 - name: Determine ACME directory
   ansible.builtin.set_fact:
-    acme_directory: "https://acme-{{ 'staging-' if production is not defined or not production else '' }}v02.api.letsencrypt.org/directory"
+    # yamllint disable-line rule:line-length
+    acme_directory: "{{ acme_directory | default('https://acme-' ~ ('staging-' if not (production | default(false) | bool) else '') ~ 'v02.api.letsencrypt.org/directory') }}"
 - name: Create Certbot config directories
   ansible.builtin.file:
     state: directory
@@ -17,105 +18,73 @@
     - { path: "live", mode: "u=rwx,g=rx" }
     - { path: "live/{{ mailserver_domain }}", mode: "u=rwx,go=rx" }
     - { path: "renewal", mode: "u=rwX,g=rX" }
-# - name: Generate Let's Encrypt account key
-#   openssl_privatekey:
-#     path: "/etc/letsencrypt/keys/0000_key-certbot.pem"
-#     backup: yes
-#     mode: u=rw,g=rx
-#     owner: root
-#     group: root
-# - name: Generate OpenSSL private key
-#   openssl_privatekey:
-#     path: "/etc/letsencrypt/archive/{{ mailserver_domain }}/privkey1.pem"
-#     backup: yes
-#     mode: u=rw,g=rx
-#     owner: root
-#     group: root
-# - name: Generate SAN CSR
-#   openssl_csr:
-#     path: /etc/letsencrypt/csr/0000_csr-certbot.pem
-#     privatekey_path: "/etc/letsencrypt/archive/{{ mailserver_domain }}/privkey1.pem"
-#     subject_alt_name: 'DNS:{{ ([mailserver_domain] + custom_domains) | join(',DNS:') }},{{ ([mailserver_domain] + custom_domains) | join(',DNS:*.') }}DNS:*.vpn.{{ mailserver_domain }}'
-#     backup: yes
-#     mode: u=rw,go=r
-#     owner: root
-#     group: root
-# - name: Make sure account exists and have given contacts. We agree to TOS.
-#   acme_account:
-#     account_key_src: "/etc/letsencrypt/keys/0000_key-certbot.pem"
-#     acme_directory: "{{ acme_directory }}"
-#     acme_version: 2
-#     state: present
-#     terms_agreed: yes
-#     contact:
-#       - "mailto:ssl@{{ mailserver_domain }}"
-#   register: acme_account
-# - name: Request Let's Encrypt certificate
-#   acme_certificate:
-#     account_key_src: "/etc/letsencrypt/keys/0000_key-certbot.pem"
-#     account_email: "ssl@{{ mailserver_domain }}"
-#     src: /etc/letsencrypt/csr/0000_csr-certbot.pem
-#     cert: "/etc/letsencrypt/archive/{{ mailserver_domain }}/cert1.pem"
-#     acme_directory: "{{ acme_directory }}"
-#     acme_version: 2
-#     challenge: dns-01
-#     remaining_days: 60
-#   register: letsencrypt_challenge
-# - name: Check Let's Encrypt TXT records
-#   ansible.builtin.import_tasks: propagate_ssl_txt_records.yml
-#   with_dict: "{{ letsencrypt_challenge.challenge_data }}"
-#   loop_control:
-#     loop_var: challenge_item
-#   when: letsencrypt_challenge.challenge_data is defined
-# - name: Let the challenge be validated and retrieve the cert and immediate certificate
-#   acme_certificate:
-#     account_key_src: "/etc/letsencrypt/keys/0000_key-certbot.pem"
-#     account_email: "ssl@{{ mailserver_domain }}"
-#     src: /etc/letsencrypt/csr/0000_csr-certbot.pem
-#     cert: "/etc/letsencrypt/archive/{{ mailserver_domain }}/cert1.pem"
-#     chain_dest: "/etc/letsencrypt/archive/{{ mailserver_domain }}/chain1.pem"
-#     fullchain_dest: "/etc/letsencrypt/archive/{{ mailserver_domain }}/fullchain1.pem"
-#     acme_directory: "{{ acme_directory }}"
-#     acme_version: 2
-#     challenge: dns-01
-#     remaining_days: 60
-#     data: "{{ letsencrypt_challenge }}"
-#   when: letsencrypt_challenge.changed is true
-# - name: Clean up Let's Encrypt TXT records
-#   ansible.builtin.include_tasks: delete_dns_record.yml
-#   vars:
-#     record:
-#       zone: "{{ challenge_item.key|replace('*.', '') }}"
-#       name: "{{ challenge_item.value['dns-01'].resource }}"
-#       type: TXT
-#       content: "{{ challenge_item.value['dns-01'].resource_value }}"
-#       ttl: 60
-#       append: yes
-#   loop_control:
-#     loop_var: challenge_item
-#   with_dict: "{{ letsencrypt_challenge.challenge_data }}"
-#   when: letsencrypt_challenge.challenge_data is defined and public_dns == "yes"
-- name: Ensure LEGO environment variables for root
+# lego gets its settings from lego_environment (deploy run) and from
+# /etc/letsencrypt/lego.env (systemd service), never from a login profile.
+# Earlier versions wrote them to the profile of root, and the API key was
+# visible in the task output; this removes those lines.
+- name: Remove the LEGO environment variables from the profile of root
+  no_log: true
   ansible.builtin.lineinfile:
-    path: "{{ ansible_env.HOME }}/.profile"
-    regexp: "{{ item.key }}"
-    line: "{{ item.key }}={{ item.value }}"
-    insertafter: EOF
-    create: true
-    backup: yes
-    owner: root
-    group: root
-    mode: u=rw,go=
+    # ansible_env has no HOME in a container
+    path: >-
+      {{ '/root' if (mailserver_container | default(false) | bool)
+      else ansible_env.HOME }}/.profile
+    regexp: "^{{ item }}="
+    state: absent
+    backup: false
   loop:
-    - { key: "EXEC_PROPAGATION_TIMEOUT", value: 4242 }
-    - { key: "PDNS_API_URL", value: http://127.0.0.1:8081/ }
-    - { key: "PDNS_API_KEY", value: "{{ powerdns_api_key }}" }
+    - EXEC_PROPAGATION_TIMEOUT
+    - PDNS_API_URL
+    - PDNS_API_KEY
+# lego asks the DNS services of this server (the PowerDNS API and DNSDist), so
+# they must be up and configured before it runs. public_dns is a boolean in
+# defaults/main.yml and the string "yes" on the command line; | bool takes both
+- name: Wait until the DNS services are up and configured
+  ansible.builtin.import_tasks: wait_for_dns.yml
+  when: public_dns | bool
+# The names of the certificate: every domain, its wildcard, and the wildcards
+# of the dyndns and vpn names of the main domain. lego gets one -d each.
+- name: Define the names of the certificate
+  ansible.builtin.set_fact:
+    lego_names: >-
+      {{ ([mailserver_domain] + custom_domains
+      + (([mailserver_domain] + custom_domains)
+      | map('regex_replace', '^', '*.') | list)
+      + ['*.dyndns.' ~ mailserver_domain, '*.vpn.' ~ mailserver_domain])
+      | unique | list }}
+# The optional variables lego_ca_certificates (path of a PEM file with the CA
+# of a private ACME server, LEGO_CA_CERTIFICATES) and lego_ca_server_name
+# (LEGO_CA_SERVER_NAME) are for tests with an ACME test server such as Pebble.
+# They are not set on a server. The PowerDNS API key is in the environment, so
+# the fact is not logged.
+# LEGO_DISABLE_CNAME_SUPPORT: every zone has a wildcard CNAME to its own name
+# (tasks/create_default_cname_records.yml), so _acme-challenge.<zone> would be
+# a CNAME; the same setting is in lego.env of the renewal.
+- name: Define the environment of lego
+  no_log: true
+  ansible.builtin.set_fact:
+    lego_environment: >-
+      {{ {'EXEC_PROPAGATION_TIMEOUT': '4242',
+      'LEGO_DISABLE_CNAME_SUPPORT': 'true',
+      'PDNS_API_URL': 'http://127.0.0.1:8081/',
+      'PDNS_API_KEY': powerdns_api_key}
+      | combine(({'LEGO_CA_CERTIFICATES': lego_ca_certificates}
+      | combine({'LEGO_CA_SERVER_NAME': lego_ca_server_name}
+      if lego_ca_server_name is defined else {}))
+      if lego_ca_certificates is defined else {}) }}
+# One argument per list item, so that no name is split or glued by the shell
+# rules of a command string (the join of the old command left the main domain
+# without -d in the wildcard part).
 - name: Generate LetsEncrypt certificates
-  ansible.builtin.command: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }} --path /etc/letsencrypt --pem run --must-staple"
-  environment:
-    EXEC_PROPAGATION_TIMEOUT: 4242
-    PDNS_API_URL: http://127.0.0.1:8081/
-    PDNS_API_KEY: "{{ powerdns_api_key }}"
+  ansible.builtin.command:
+    argv: >-
+      {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
+      '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
+      'ssl@' ~ mailserver_domain, '--dns', 'pdns']
+      + (['-d'] | product(lego_names) | map('list') | flatten)
+      + ['--server', acme_directory, '--path', '/etc/letsencrypt',
+      '--key-type', 'rsa2048', '--pem', 'run'] }}
+  environment: "{{ lego_environment }}"
   register: generate_certificates
   changed_when: generate_certificates.rc == 0
 - name: Create symlink to the full certificate chain
@@ -140,7 +109,7 @@
     etype: "{{ item.etype }}"
     permissions: "{{ item.permissions }}"
     state: present
-    recursive: yes
+    recursive: true
   loop:
     - { path: "/etc/letsencrypt/live", entity: "apache", etype: "user", permissions: "rx"}
     - { path: "/etc/letsencrypt/archive", entity: "apache", etype: "user", permissions: "rx"}
@@ -149,32 +118,61 @@
     path: /etc/letsencrypt/dh.pem
     size: 4096
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
-# - name: Render certbot renewal config template
-#   ansible.builtin.template:
-#     src: ssl/letsencrypt.renewal.conf.j2
-#     dest: "/etc/letsencrypt/renewal/{{ mailserver_domain }}.conf"
-#     mode: u=rw,og=r
-#     owner: root
-#     group: root
-#     backup: yes
-- name: Set environment variables for certificate auto-renewals
-  ansible.builtin.cron:
-    name: "{{ item.key }}"
-    env: yes
-    job: "{{ item.value }}"
-    backup: yes
-  loop:
-    - { key: "EXEC_PROPAGATION_TIMEOUT", value: 4242 }
-    - { key: "PDNS_API_URL", value: http://127.0.0.1:8081/ }
-    - { key: "PDNS_API_KEY", value: "{{ powerdns_api_key }}" }
-- name: Auto-renew certificates
-  ansible.builtin.cron:
-    name: certificate-auto-renewal
-    special_time: monthly
-    # job: certbot renew --quiet && systemctl reload postfix dovecot httpd
-    # job: "/usr/local/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew --days 90 --must-staple --renew-hook=\"/usr/bin/systemctl reload httpd postfix dovecot\""
-    job: "/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 --dns.resolvers {{ ansible_default_ipv4.address }} --email ssl@{{ mailserver_domain }} --dns pdns -d {{ ([mailserver_domain] + custom_domains) | join(' -d ') }} {{ ([mailserver_domain] + custom_domains) | join(' -d *.') }} -d '*.dyndns.{{ mailserver_domain }}' -d '*.vpn.{{ mailserver_domain }}' --server {{ acme_directory }}  --path /etc/letsencrypt --pem renew --days 90 --must-staple --renew-hook=\"/usr/bin/systemctl reload httpd postfix dovecot\""
-    backup: yes
+# The renewal ran from the crontab of root before. The three environment
+# variables and the job are commented out, or lego would run twice a month.
+- name: Comment the certificate renewal in the crontab
+  ansible.builtin.include_tasks: cron_comment.yml
+  vars:
+    cron_comment_user: root
+    cron_comment_match:
+      - EXEC_PROPAGATION_TIMEOUT=
+      - PDNS_API_URL=
+      - PDNS_API_KEY=
+      - /usr/bin/lego
+      - /usr/local/bin/lego
+- name: Install the script of the certificate renewal
+  ansible.builtin.copy:
+    src: systemd/certificate-renewal.sh
+    dest: /usr/local/sbin/certificate-renewal
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+- name: Install the configuration of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.conf.j2
+    dest: /etc/letsencrypt/certificate-renewal.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+# The API key is in this file, so only root may read it
+- name: Install the environment file of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/lego.env.j2
+    dest: /etc/letsencrypt/lego.env
+    mode: u=rw,go=
+    owner: root
+    group: root
+  no_log: true
+- name: Install the service of the certificate renewal
+  ansible.builtin.template:
+    src: systemd/certificate-renewal.service.j2
+    dest: /etc/systemd/system/certificate-renewal.service
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Install the timer of the certificate renewal
+  ansible.builtin.copy:
+    src: systemd/certificate-renewal.timer
+    dest: /etc/systemd/system/certificate-renewal.timer
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Enable the timer of the certificate renewal
+  ansible.builtin.systemd_service:
+    name: certificate-renewal.timer
+    daemon_reload: true
+    enabled: true
+    state: started

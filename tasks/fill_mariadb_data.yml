@@ -6,7 +6,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
 - name: "Fill {{ mariadb_database.db }} DB" # noqa name[template] we need to be informative, even if we deviate from the standards
   community.mysql.mysql_db:
     name: "{{ mariadb_database.db }}"
@@ -14,4 +14,4 @@
     login_user: "{{ mariadb_database.user }}"
     login_password: "{{ mariadb_database.password }}"
     target: "/tmp/ansible-mailserver-install.{{ mariadb_database.db }}_data.sql"
-  no_log: yes
+  no_log: true

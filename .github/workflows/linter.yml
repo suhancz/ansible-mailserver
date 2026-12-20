@@ -1,122 +1,177 @@
 ---
-#################################
-#################################
-## Super Linter GitHub Actions ##
-#################################
-#################################
 name: Lint Code Base
 
+# Lint log (from feature/kolab): the lint job saves the log and, when this
+# version of Super-Linter writes them, the JSON worker results. The log and
+# the results are masked with tests/mask_log.sh. tests/split_lint_log.py
+# writes one file for each linter run, and the job report-lint adds them to the
+# branch ci-results with tests/publish_ci_log.sh, which keeps the history of
+# the branch, so that the findings can be read without opening the Actions
+# page:
+# - lint.log: result, commit, failed linters
+# - lint/index.json: one entry for each linter run with its exit code (only
+#   with the worker results)
+# - lint/linters/NAME.log and NAME.json: the masked output of one run
+# - lint/super-linter.log: the masked full log
+# The folder lint is replaced by every run.
+#
+# Superseded runs: a new run of the same event and branch cancels the run in
+# progress (the concurrency group below). A cancelled run publishes nothing.
 #
 # Documentation:
 # https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions
-#
 
-#############################
-# Start the job on all push #
-#############################
-on:
+on: # yamllint disable-line rule:truthy
   push:
     branches-ignore: [master, main]
-    # Remove the line above to run when pushing to master
   pull_request:
     branches: [master, main]
+  workflow_dispatch:
 
-###############
-# Set the Job #
-###############
+permissions: {}
+
+concurrency:
+  group: >-
+    lint-${{ github.event_name }}-${{
+    github.event.pull_request.head.repo.full_name || github.repository }}-${{
+    github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+
 jobs:
-  build:
-    # Name the Job
+  lint:
     name: Lint Code Base
-    # Set the agent to run on
     runs-on: ubuntu-latest
-
-    ############################################
-    # Grant status permission for MULTI_STATUS #
-    # and write access for the lint log        #
-    ############################################
+    timeout-minutes: 20
     permissions:
-      contents: write
+      contents: read
       packages: read
+      # MULTI_STATUS needs the status permission
       statuses: write
-
-    ##################
-    # Load all steps #
-    ##################
+    outputs:
+      sha: ${{ steps.checkout.outputs.commit }}
     steps:
-      ##########################
-      # Checkout the code base #
-      ##########################
       - name: Checkout Code
-        uses: actions/checkout@v3
+        id: checkout
+        uses: actions/checkout@main
         with:
-          # Full git history is needed to get a proper
-          # list of changed files within `super-linter`
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          # Full git history is needed to get a proper list of changed files
           fetch-depth: 0
-
-      ################################
-      # Run Linter against code base #
-      ################################
+          persist-credentials: false
       - name: Lint Code Base
         uses: super-linter/super-linter@v5
         env:
           VALIDATE_ALL_CODEBASE: false
-          # Change to 'master' if your main branch differs
           DEFAULT_BRANCH: main
+          # The package lists hold package names (php-horde-Horde-Pdf), not
+          # text; textlint asks for "PDF" and its exclude option is not applied
+          FILTER_REGEX_EXCLUDE: .*/files/dnf/.*
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANSIBLE_DIRECTORY: .
+          # Save the log, the output of every linter and the summary in the
+          # workspace; the next step masks and uploads them
           CREATE_LOG_FILE: true
           LOG_FILE: super-linter.log
-
-      ###########################################
-      # Publish the masked log on ci-results    #
-      ###########################################
-      - name: Publish the masked lint log
-        # Pull requests from forks only get a read-only token
-        if: >-
-          ${{ always() && (github.event_name != 'pull_request' ||
-          github.event.pull_request.head.repo.full_name == github.repository) }}
+          SAVE_SUPER_LINTER_OUTPUT: true
+          SAVE_SUPER_LINTER_SUMMARY: true
+      - name: Mask and collect the Super-Linter log
+        if: ${{ always() }}
         shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository
-            }}/actions/runs/${{ github.run_id }}
-        # Super-linter runs as root in Docker and leaves files of root in the
-        # workspace, so the owner is fixed first and the workspace is only
-        # read. Only the masked log is published; if masking fails, nothing of
-        # the raw log is published.
+        # Only the masked log is uploaded; if masking fails, nothing of the raw
+        # log is published.
+        # The Actions shell exits on the first error by default, so set +e keeps
+        # the step going.
         run: |
-          set -eu
-          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" || true
-          out="$(mktemp -d)"
-          if [ -r super-linter.log ]; then
-            source_log=super-linter.log
-          else
-            source_log=/dev/null
+          set +e
+          set -u
+          # Super-Linter runs as root and leaves its files owned by root
+          sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null
+          mkdir -p lint-result/out
+          : > lint-result/raw.log
+          for file in super-linter.log super-linter-summary.md; do
+            if [[ -f "$file" ]]; then
+              printf '\n=== %s ===\n' "$file" >> lint-result/raw.log
+              cat "$file" >> lint-result/raw.log
+            fi
+          done
+          esc="$(printf '\033')"
+          sed -E "s/${esc}\[[0-9;]*[A-Za-z]//g" lint-result/raw.log \
+            > lint-result/plain.log
+          if ! bash tests/mask_log.sh < lint-result/plain.log \
+            > lint-result/out/super-linter.log; then
+            echo 'masking failed, log withheld' \
+              > lint-result/out/super-linter.log
           fi
-          if ! bash tests/mask_log.sh < "$source_log" \
-            > "$out/masked.log"; then
-            echo 'masking failed, log withheld' > "$out/masked.log"
+          python3 tests/split_lint_log.py super-linter-output lint-result/out
+          if [[ ! -f lint-result/out/lint.log ]]; then
+            echo 'no worker results found' > lint-result/out/lint.log
           fi
-          mkdir "$out/publish-files"
+          # What the failed linters printed: the part of the log from the first
+          # "Found errors in" line, without the debug lines
           {
-            echo "branch: ${BRANCH_NAME}"
-            echo "tested commit: ${COMMIT_SHA}"
-            echo "event: ${EVENT_NAME}"
-            echo "run: ${RUN_URL}"
-            echo
             echo '=== Excerpt: findings of the failed linters ==='
             awk '/Found errors in/ { show = 1 }
               /ERRORS FOUND/ { show = 0 }
-              show && !/WARNING/ { print NR ": " $0 }' \
-              "$out/masked.log" | head -n 300 || true
+              show && !/DEBUG/ && !/WARNING/ { print NR ": " $0 }' \
+              lint-result/out/super-linter.log | head -n 300
+          } >> lint-result/out/lint.log
+          exit 0
+      - name: Upload the masked lint log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: lint-log
+          path: lint-result/out
+          if-no-files-found: warn
+
+  report-lint:
+    name: Publish the lint log on the ci-results branch
+    needs: lint
+    # Pull requests from forks only get a read-only token; a cancelled
+    # (superseded) run publishes nothing
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the linted commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ needs.lint.outputs.sha || github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the lint log
+        uses: actions/download-artifact@main
+        with:
+          name: lint-log
+          path: result
+      - name: Add the lint log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_LOG_CLEAN: lint
+          LINT_RESULT: ${{ needs.lint.result }}
+          COMMIT_SHA: ${{ needs.lint.outputs.sha || github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
+        run: |
+          set -eu
+          mkdir -p publish-files/lint
+          cp -R result/. publish-files/lint/
+          rm -f publish-files/lint/lint.log
+          {
+            echo "result of the lint job: ${LINT_RESULT}"
+            echo "linted commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
             echo
-            echo '=== Full log (masked) ==='
-            cat "$out/masked.log"
-          } > "$out/publish-files/lint.log"
-          bash tests/publish_ci_log.sh "$out/publish-files" \
+            cat result/lint.log
+          } > publish-files/lint.log
+          bash tests/publish_ci_log.sh publish-files \
             "Lint results of ${COMMIT_SHA}"

@@ -1,0 +1,226 @@
+"""Tests of tests/ci_log_to_json.py."""
+
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import ci_log_to_json  # noqa: E402  pylint: disable=wrong-import-position
+
+SAMPLE = """result of all tests: failure
+tested commit: 0123abc
+run: https://example.test/run/1
+
+=== Excerpt: failures and recap ===
+12:fatal: [host]: FAILED! => {}
+
+=== Full log (masked) ===
+TASK [role : Install packages] ***
+fatal: [host]: FAILED! => {"msg": "no route"}
+host                       : ok=3    changed=1    unreachable=0    failed=1
+systemd state: running
+##### STAGE: setup
+plain line
+"""
+
+
+class ConvertTest(unittest.TestCase):
+    """The structure of the converted document."""
+
+    def setUp(self):
+        self.document = ci_log_to_json.convert(SAMPLE, "test.log")
+
+    def test_meta(self):
+        """The header lines become the meta dict."""
+        self.assertEqual(self.document["meta"]["tested commit"], "0123abc")
+        self.assertEqual(self.document["meta"]["result of all tests"], "failure")
+
+    def test_events(self):
+        """Tasks, failures, recaps, states and stages are events."""
+        kinds = [event["kind"] for event in self.document["events"]]
+        self.assertEqual(kinds, ["task", "fatal", "recap", "systemd_state", "stage"])
+        recap = self.document["events"][2]
+        self.assertEqual(recap["failed"], 1)
+        self.assertEqual(recap["ok"], 3)
+
+    def test_summary(self):
+        """The summary counts the events and notes the failure."""
+        self.assertTrue(self.document["summary"]["failed"])
+        self.assertEqual(self.document["summary"]["events"]["fatal"], 1)
+
+    def test_failures(self):
+        """The summary lists the failure events and the task before them."""
+        summary = self.document["summary"]
+        kinds = [event["kind"] for event in summary["failures"]]
+        self.assertEqual(kinds, ["fatal", "recap"])
+        self.assertEqual(summary["failures"][0]["task"], "role : Install packages")
+        self.assertEqual(summary["failed_tasks"], ["role : Install packages"])
+        self.assertEqual(list(summary)[:3], ["failed", "failed_tasks", "failures"])
+
+    def test_failures_come_first(self):
+        """A fatal event comes before an error that stands earlier in the log."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : first] ***\n[ERROR]: Task failed: rescued\n"
+            "TASK [a : second] ***\nfatal: [host]: FAILED! => {}\n"
+        )
+        summary = ci_log_to_json.convert(text, "e.log")["summary"]
+        kinds = [event["kind"] for event in summary["failures"]]
+        self.assertEqual(kinds, ["fatal", "error"])
+        self.assertEqual(summary["failures"][1]["task"], "a : first")
+        self.assertEqual(summary["failed_tasks"], ["a : second"])
+
+    def test_rescued_failure_is_no_failure(self):
+        """A fatal line that the recap does not count is not a failure."""
+        text = (
+            "result: success\n\n=== Full log ===\n"
+            "TASK [a : check] ***\n"
+            "[ERROR]: Task failed: Action failed: refused\n"
+            'fatal: [localhost]: FAILED! => {"msg": "refused"}\n'
+            "TASK [a : after] ***\n"
+            "localhost                  : ok=5    changed=0    unreachable=0"
+            "    failed=0    skipped=1    rescued=1    ignored=0\n"
+        )
+        summary = ci_log_to_json.convert(text, "r.log")["summary"]
+        self.assertFalse(summary["failed"])
+        self.assertEqual(summary["failures"], [])
+        self.assertEqual(summary["failed_tasks"], [])
+        self.assertEqual(summary["rescued_failures"], 1)
+        self.assertEqual(summary["events"]["fatal"], 1)
+
+    def test_failure_with_recap_still_fails(self):
+        """A rescued failure does not hide a failure that the recap counts."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : check] ***\n"
+            'fatal: [localhost]: FAILED! => {"msg": "refused"}\n'
+            "TASK [a : real] ***\n"
+            'fatal: [localhost]: FAILED! => {"msg": "broken"}\n'
+            "localhost                  : ok=5    changed=0    unreachable=0"
+            "    failed=1    skipped=0    rescued=1    ignored=0\n"
+        )
+        summary = ci_log_to_json.convert(text, "f.log")["summary"]
+        self.assertTrue(summary["failed"])
+        self.assertEqual(summary["rescued_failures"], 0)
+        self.assertEqual(summary["failed_tasks"], ["a : check", "a : real"])
+
+    def test_unreachable_host_fails(self):
+        """An unreachable host in the recap is a failure."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : b] ***\n"
+            "localhost                  : ok=1    changed=0    unreachable=1"
+            "    failed=0\n"
+        )
+        summary = ci_log_to_json.convert(text, "u.log")["summary"]
+        self.assertTrue(summary["failed"])
+
+    def test_failed_stage(self):
+        """A failed check of a test script is a failure of the summary."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : b] ***\n"
+            "##### dns-views: ok first\n"
+            "##### dns-views: FAILED second: expected x, got: status: SERVFAIL\n"
+        )
+        summary = ci_log_to_json.convert(text, "s.log")["summary"]
+        self.assertTrue(summary["failed"])
+        self.assertEqual(summary["events"]["failed_stage"], 1)
+        self.assertEqual(summary["events"]["stage"], 1)
+        failure = summary["failures"][0]
+        self.assertEqual(failure["kind"], "failed_stage")
+        self.assertEqual(
+            failure["name"],
+            "dns-views: FAILED second: expected x, got: status: SERVFAIL",
+        )
+        self.assertEqual(failure["task"], "a : b")
+        self.assertEqual(summary["failed_tasks"], [])
+
+    def test_fatal_details(self):
+        """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
+        command = " ".join(["-d x.test"] * 100)
+        line = (
+            'fatal: [host]: FAILED! => {"cmd": "' + command + '", '
+            '"msg": "non-zero return code", "rc": 1, '
+            '"stderr": "No help topic for \\"x.test\\"\\nsecond line", '
+            '"stderr_lines": ["a"], "stdout": ""}'
+        )
+        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
+        summary = ci_log_to_json.convert(text, "f.log")["summary"]
+        failure = summary["failures"][0]
+        self.assertEqual(failure["rc"], 1)
+        self.assertEqual(failure["msg"], "non-zero return code")
+        self.assertEqual(failure["stderr"], 'No help topic for "x.test"\nsecond line')
+        self.assertNotIn("stdout", failure)
+        self.assertEqual(len(failure["text"]), ci_log_to_json.LIMIT)
+
+    def test_fatal_details_keep_the_end(self):
+        """The end of stdout stays, where a command prints its last error."""
+        line = (
+            'fatal: [host]: FAILED! => {"rc": 1, "stdout": "'
+            + "x" * 4000
+            + 'last error"}'
+        )
+        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
+        failure = ci_log_to_json.convert(text, "g.log")["summary"]["failures"][0]
+        self.assertEqual(len(failure["stdout"]), ci_log_to_json.FIELD_LIMIT)
+        self.assertTrue(failure["stdout"].endswith("last error"))
+
+    def test_no_failures(self):
+        """A log without failures has empty failure lists."""
+        text = "result: success\n\n=== Full log ===\nTASK [a : b] ***\n"
+        summary = ci_log_to_json.convert(text, "ok.log")["summary"]
+        self.assertFalse(summary["failed"])
+        self.assertEqual(summary["failures"], [])
+        self.assertEqual(summary["failed_tasks"], [])
+
+    def test_excerpt_dropped(self):
+        """The excerpt section is replaced by the events."""
+        titles = [section["title"] for section in self.document["sections"]]
+        self.assertEqual(titles, ["Full log (masked)"])
+        self.assertEqual(
+            self.document["summary"]["dropped_sections"],
+            ["Excerpt: failures and recap"],
+        )
+
+    def test_key_order(self):
+        """The small, useful keys come before the long text."""
+        self.assertEqual(
+            list(self.document),
+            ["source", "meta", "summary", "events", "sections"],
+        )
+
+
+class TreeTest(unittest.TestCase):
+    """The conversion of a directory."""
+
+    def test_convert_tree(self):
+        """Text logs become JSON; logs with a JSON file are left alone."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "a.log").write_text(SAMPLE, encoding="utf-8")
+            (root / "b.log").write_text("x: y\n", encoding="utf-8")
+            (root / "b.json").write_text("{}\n", encoding="utf-8")
+            done = ci_log_to_json.convert_tree(root)
+            self.assertEqual([path.name for path in done], ["a.json"])
+            self.assertFalse((root / "a.log").exists())
+            self.assertTrue((root / "b.log").exists())
+            loaded = json.loads((root / "a.json").read_text(encoding="utf-8"))
+            self.assertEqual(loaded["source"], "a.log")
+
+    def test_keep_text(self):
+        """--keep-text keeps the text file."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            (root / "a.log").write_text(SAMPLE, encoding="utf-8")
+            code = ci_log_to_json.main([str(root), "--keep-text"])
+            self.assertEqual(code, 0)
+            self.assertTrue((root / "a.log").exists())
+            self.assertTrue((root / "a.json").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

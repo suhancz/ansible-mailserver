@@ -1,18 +1,44 @@
 ---
-# - name: Open firewall
-#   ansible.builtin.import_tasks: firewall.yml
-#   vars:
-#     port: 8891/tcp # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
+# The selector names the OpenDKIM keys and the DNS record. An empty
+# dkim_selector keeps the selector of the keys that exist (the one of
+# opendkim.conf when its key exists, else the newest key) and takes the date of
+# the first run (YYYYMMDD) when there is no key. An update never changes the
+# selector of a running server this way. A selector that the user sets is used
+# as it is.
+- name: Find the OpenDKIM keys of the main domain
+  ansible.builtin.find:
+    paths: "/etc/opendkim/keys/{{ mailserver_domain }}"
+    patterns: "*.private"
+  register: dkim_existing_keys
+  when: dkim_selector | string | length == 0
+- name: Read the OpenDKIM configuration
+  ansible.builtin.slurp:
+    src: /etc/opendkim.conf
+  register: dkim_conf
+  failed_when: false
+  when: dkim_selector | string | length == 0
+- name: Choose the DKIM selector # noqa jinja[spacing] the folded lines join with a space that the dashes strip
+  ansible.builtin.set_fact:
+    dkim_selector: >-
+      {%- set names = dkim_existing_keys.files | map(attribute='path')
+      | map('basename') | map('regex_replace', '\\.private$', '') | list -%}
+      {%- set configured = (dkim_conf.content | default('') | b64decode)
+      | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%}
+      {%- if configured in names -%}{{ configured }}
+      {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime')
+      | last).path | basename | regex_replace('\\.private$', '') }}
+      {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}
+  when: dkim_selector | string | length == 0
 - name: Configure OpenDKIM
   ansible.builtin.lineinfile:
     regexp: '{{ item.key }}'
-    line: "{{ '#' if item.comment }}{{ item.key }}\t{{ item.value }}"
+    line: "{{ '#' if item.comment | default(false) | bool else '' }}{{ item.key }}\t{{ item.value }}"
     path: /etc/opendkim.conf
     mode: u=rw,og=r
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { key: "Mode", value: "sv", comment: false }
     - { key: 'ReportAddress', value: '"{{ mailserver_domain }} Postmaster" <postmaster@{{ mailserver_domain }}>', comment: false }
@@ -33,7 +59,19 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  notify: Restart opendkim
+# The key of an old selector stays on the disk, only its entry goes: OpenDKIM
+# signs with the selector of the Selector setting and the signing table
+- name: Remove the OpenDKIM key table entries of old selectors
+  ansible.builtin.lineinfile:
+    regexp: >-
+      ^(?!{{ dkim_selector | regex_escape }}\.)\S+\._domainkey\.{{
+      item | regex_escape }}\s
+    path: /etc/opendkim/KeyTable
+    state: absent
+    backup: true
   loop: "{{ [mailserver_domain] + custom_domains }}"
   notify: Restart opendkim
 - name: Configure OpenDKIM trusted hosts
@@ -45,7 +83,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop: "{{ [mailserver_domain] + custom_domains }}"
   notify: Restart opendkim
 - name: Configure OpenDKIM signing table
@@ -57,7 +95,7 @@
     owner: opendkim
     group: opendkim
     state: present
-    backup: yes
+    backup: true
   loop: "{{ [mailserver_domain] + custom_domains }}"
   notify: Restart opendkim
 - name: Create OpenDKIM key directories
@@ -67,7 +105,7 @@
     mode: u=rwX,og-rwX
     owner: opendkim
     group: opendkim
-    recurse: yes
+    recurse: true
   loop: "{{ [''] + [mailserver_domain] + custom_domains }}"
 - name: Create OpenDKIM keys
   ansible.builtin.command: "opendkim-genkey -b 2048 -d {{ item }} -D /etc/opendkim/keys/{{ item }} -s {{ dkim_selector }} -v"
@@ -81,12 +119,12 @@
     path: /etc/opendkim
     owner: opendkim
     group: opendkim
-    recurse: yes
+    recurse: true
 - name: Add Postfix user to the OpenDKIM group
   ansible.builtin.user:
     name: postfix
     groups: opendkim
-    append: yes
+    append: true
 - name: Check DKIM TXT records
   ansible.builtin.include_tasks: propagate_dkim_txt_records.yml
   vars:

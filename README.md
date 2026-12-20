@@ -26,7 +26,7 @@ Role Variables
             privatekey: # WireGuard private key for the client
             publickey: # WireGuard public key for the client
             psk: # WireGuard pre-shared key for the client
-          - name: client2 # WireGuard clients with only `name` values will have their keys generated at install time
+          - name: client2 # WireGuard clients with only `name` values will have their keys generated at the first run and kept at the next runs (the role reads them from clients/<name>/wg0.conf in the WireGuard config directory); keys that you set here win
     custom_domains: # list of domains to also configure the mailserver for
       - domain.com
       - otherdomain.org
@@ -34,9 +34,13 @@ Role Variables
       - domain.com
       - otherdomain.org
     production: yes # boolean if we use production Let's Encrypt certificates
-    public_dns: yes # boolean if the server also should act as a public DNS serving all the relevant records
-    reset: no # boolean if mail data found on the server should be overwritten
-    forgotten_mariadb_root_password: yes # boolean if MariaDB root password should be reset
+    public_dns: true # boolean if the server also should act as a public DNS serving all the relevant records
+    reset: false # boolean if mail data found on the server should be overwritten
+    mailserver_container: no # boolean, yes when the target is a container (the Docker image sets it): no reboots, host name or kernel modules
+    acme_directory # ACME directory URL; default: Let's Encrypt (staging unless production is yes); set it to use another ACME server
+    lego_ca_certificates # path of a CA file that lego trusts, for an ACME server with a private CA (tests); default: none
+    lego_ca_server_name # server name for that CA (LEGO_CA_SERVER_NAME); default: none
+    forgotten_mariadb_root_password: true # boolean if MariaDB root password should be reset
     mailserver_backup_before_deploy: yes # boolean (default yes) if existing services are backed up and stopped before anything is changed
     mailserver_restore_backups: yes # boolean if the backups made before the deploy are restored after it; default: yes if services existed before the run
     mailserver_restore_services: # list of services to restore automatically; default: all that were backed up before the deploy
@@ -74,6 +78,18 @@ Postfix, whose mail store is by far the biggest backup, takes a full archive
 once a week and incremental ones on the other days (see section 7 of the
 guide). A plain-language explanation of the whole flow, with the switches and
 the things to know, is in [docs/backups.md](docs/backups.md).
+
+Container
+---------
+
+The `Dockerfile` builds an image that runs the role when the container starts;
+see [docs/container.md](docs/container.md).
+
+Work status
+-----------
+
+Open work of the release is in [TODO.md](TODO.md). It is removed before the
+merge.
 
 Example Playbook
 ----------------
