@@ -2,8 +2,8 @@
 - name: Make sure MariaDB is running
   ansible.builtin.systemd_service:
     name: mariadb
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted
 - name: Set MariaDB root password
   block:
@@ -12,7 +12,7 @@
         user: root
         password: "{{ mysql_root_password }}"
         host: localhost
-      no_log: yes
+      no_log: true
   rescue:
     - name: Make sure MySQL root password is right
       block:
@@ -23,14 +23,14 @@
             host: localhost
             login_user: root
             login_password: "{{ mysql_root_password }}"
-          no_log: yes
+          no_log: true
       rescue:
         - name: Stop MariaDB
           when: reset == "yes" or forgotten_mariadb_root_password
           ansible.builtin.systemd_service:
             name: mariadb
-            daemon-reload: yes
-            enabled: yes
+            daemon_reload: true
+            enabled: true
             state: stopped
         - name: Start MariaDB in safe mode
           when: reset == "yes" or forgotten_mariadb_root_password
@@ -45,7 +45,7 @@
             mode: u=rw,og=r
             owner: root
             group: root
-            backup: yes
+            backup: true
         - name: Force-reset the MariaDB root password
           when: reset == "yes" or forgotten_mariadb_root_password
           community.mysql.mysql_db:
@@ -53,7 +53,7 @@
             state: import
             login_user: root
             target: /tmp/ansible-mailserver-install.reset_mariadb_root_password.sql
-          no_log: yes
+          no_log: true
         - name: Read MariaDB PID
           when: reset == "yes" or forgotten_mariadb_root_password
           ansible.builtin.command: cat /var/run/mariadb/mariadb.pid
@@ -68,8 +68,8 @@
           when: reset == "yes" or forgotten_mariadb_root_password
           ansible.builtin.systemd_service:
             name: mariadb
-            daemon_reload: yes
-            enabled: yes
+            daemon_reload: true
+            enabled: true
             state: restarted
 - name: Delete anonymous MySQL server user for ansible_fqdn
   community.mysql.mysql_user:
@@ -78,14 +78,14 @@
     state: absent
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Delete anonymous MySQL server user for localhost
   community.mysql.mysql_user:
     user: ""
     state: absent
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Secure the MySQL root user for IPV6 localhost (::1)
   community.mysql.mysql_user:
     user: root
@@ -93,7 +93,7 @@
     host: "::1"
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Secure the MySQL root user for IPV4 localhost (127.0.0.1)
   community.mysql.mysql_user:
     user: root
@@ -101,7 +101,7 @@
     host: 127.0.0.1
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Secure the MySQL root user for localhost domain (localhost)
   community.mysql.mysql_user:
     user: root
@@ -109,7 +109,7 @@
     host: localhost
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Secure the MySQL root user for server_hostname domain
   community.mysql.mysql_user:
     user: root
@@ -117,14 +117,14 @@
     host: "{{ ansible_fqdn }}"
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Remove the MySQL test database
   community.mysql.mysql_db:
     db: test
     state: absent
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Set up MariaBackup DB privileges
   community.mysql.mysql_user:
     name: mariabackup
@@ -133,4 +133,4 @@
     host: localhost
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
