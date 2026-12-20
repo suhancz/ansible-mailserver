@@ -5,8 +5,11 @@
   changed_when: dkim_keys.rc == 0
 - name: "Parse DKIM keys for {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.set_fact:
+    # yamllint disable-line rule:line-length
     desired_dkim_record: "{{ dkim_keys.stdout.replace(dkim_selector ~ '._domainkey\tIN\tTXT\t( \"', '').replace('\t', '').replace('\n', '').replace('\"  \"', '').replace('\" )  ; ----- DKIM key ' ~ dkim_selector ~ ' for ' ~ domain_item, '') }}" # noqa no-tabs we need tabs in this content
+    # yamllint disable-line rule:line-length
     current_dkim_record: "{{ lookup('community.general.dig', dkim_selector ~ '._domainkey.' ~ domain_item ~ './TXT').replace('\" \"', '') }}" # noqa no-tabs we need tabs in this content
+# yamllint disable-line rule:line-length
 - name: "Set up the {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.import_tasks: add_dns_record.yml
   vars:
@@ -55,6 +58,7 @@
   register: dkim_zone
   no_log: true
   when: public_dns | bool
+# yamllint disable-line rule:line-length
 - name: "Find the DKIM selectors of {{ domain_item }} that are not in use" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.set_fact:
     old_dkim_names: >-
@@ -98,6 +102,7 @@
       - 204
   when: public_dns | bool and old_dkim_names | length > 0
   no_log: true
+# yamllint disable-line rule:line-length
 - name: "Warn user to set up the {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record with the DKIM keys" # noqa name[template] we need to be informative, even if we deviate from the standards
   ansible.builtin.debug:
     msg:
@@ -111,6 +116,7 @@
       - "value: {{ desired_dkim_record }}"
       - ""
   when: desired_dkim_record != current_dkim_record
+# yamllint disable-line rule:line-length
 - name: "Wait for {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record to get propagated" # noqa name[template] we need to be informative, even if we deviate from the standards
   community.dns.wait_for_txt:
     always_ask_default_resolver: false

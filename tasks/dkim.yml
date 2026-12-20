@@ -17,7 +17,7 @@
   register: dkim_conf
   failed_when: false
   when: dkim_selector | string | length == 0
-- name: Choose the DKIM selector
+- name: Choose the DKIM selector # noqa jinja[spacing] the folded lines join with a space that the dashes strip
   ansible.builtin.set_fact:
     dkim_selector: >-
       {%- set names = dkim_existing_keys.files | map(attribute='path')

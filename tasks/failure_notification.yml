@@ -19,6 +19,6 @@
     group: root
   register: notify_failure_unit
 - name: Reload systemd for the failure notification
-  when: notify_failure_unit.changed
+  when: notify_failure_unit.changed # noqa no-handler the unit must be loaded before the jobs that name it run
   ansible.builtin.systemd_service:
     daemon_reload: true

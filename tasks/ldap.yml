@@ -67,6 +67,7 @@
   register: start_ldap_server
   changed_when: start_ldap_server.rc == 0
 - name: Import TLS certificate for LDAP
+  # yamllint disable-line rule:line-length
   ansible.builtin.command: "dsctl {{ mailserver_hostname }} tls import-server-key-cert /etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem /etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
   register: import_ldap_cert
   changed_when: import_ldap_cert.rc == 0

@@ -4,6 +4,7 @@
   changed_when: getenforce.rc == 0
   register: getenforce
   tags: always
+# yamllint disable-line rule:line-length
 - name: "Set hostname to {{ mailserver_hostname }}.{{ mailserver_domain }}" # noqa name[template] we need to be informative, even if we deviate from the standards
   # The name of a container is set by the container runtime
   when: not (mailserver_container | bool)
@@ -25,7 +26,7 @@
         - "net.ipv6.conf.{{ ansible_default_ipv4.interface }}.disable_ipv6"
       register: ipv6_enable
     - name: Reboot to pick up changes
-      when: ipv6_enable.changed
+      when: ipv6_enable.changed # noqa no-handler the reboot must happen before the facts are gathered again
       ansible.builtin.reboot:
         reboot_timeout: 600
         msg: "Reboot initiated by Ansible to enable IPv6"
@@ -70,6 +71,7 @@
 - name: Create OS users
   ansible.builtin.user:
     name: "{{ item.name }}"
+    # yamllint disable-line rule:line-length
     password: "{{ item.password | password_hash('sha512') | default(lookup('password', '/tmp/ansible-mailserver-install.' + item.name + '_password chars=ascii_letters,digits,punctuation')) }}"
     groups: "{{ 'wheel' if item.name == mailserver_admin_user else omit }}"
     append: "{{ true if item.name == mailserver_admin_user else omit }}"

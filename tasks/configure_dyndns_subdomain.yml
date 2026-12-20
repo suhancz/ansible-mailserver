@@ -22,6 +22,7 @@
       name: "{% if dyndns_item | length > 0 %}{{ dyndns_item }}{% else %}@{% endif %}"
       ttl: "3600"
       type: A
+      # yamllint disable-line rule:line-length
       content: "{% if dyndns_item | length > 0 %}{{ wg_configs[dyndns_item]['cidr'].split(', ') | first }}{% else %}{{ ansible_default_ipv4.address }}{% endif %}"
 - name: Add DynDNS AAAA records
   tags:
@@ -34,4 +35,5 @@
       name: "{% if dyndns_item | length > 0 %}{{ dyndns_item }}{% else %}@{% endif %}"
       ttl: "3600"
       type: AAAA
+      # yamllint disable-line rule:line-length
       content: "{% if dyndns_item | length > 0 %}{{ wg_configs[dyndns_item]['cidr'].split(', ') | last }}{% else %}{{ ansible_default_ipv6.address | default('') }}{% endif %}"

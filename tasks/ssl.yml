@@ -1,6 +1,7 @@
 ---
 - name: Determine ACME directory
   ansible.builtin.set_fact:
+    # yamllint disable-line rule:line-length
     acme_directory: "{{ acme_directory | default('https://acme-' ~ ('staging-' if production is not defined or not production else '') ~ 'v02.api.letsencrypt.org/directory') }}"
 - name: Create Certbot config directories
   ansible.builtin.file:

@@ -29,6 +29,7 @@
 - name: Configure SPAMAssassin options
   ansible.builtin.lineinfile:
     regexp: 'SPAMDOPTIONS'
+    # yamllint disable-line rule:line-length
     line: SPAMDOPTIONS="-c -m5 -H --razor-home-dir='/var/lib/razor/' --razor-log-file='sys-syslog' --virtual-config-dir=/var/vmail/%d/%l/spamassassin --username=vmail"
     path: /etc/sysconfig/spamassassin
     mode: u=rw,og=r
