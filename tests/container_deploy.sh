@@ -269,14 +269,13 @@ for port in 465 143 110 995 80 443 21 53; do
 		check_failed "port-${port}" "nothing listens on ${port}"
 	fi
 done
-for port in 53; do
-	if docker exec "${name}" bash -c \
-		"for i in \$(seq 15); do ss -lunH 'sport = :${port}' | grep -q . && exit 0; sleep 2; done; exit 1"; then
-		echo "##### port ${port}/udp: ok"
-	else
-		check_failed "port-${port}-udp" "nothing listens on ${port}/udp"
-	fi
-done
+port=53
+if docker exec "${name}" bash -c \
+	"for i in \$(seq 15); do ss -lunH 'sport = :${port}' | grep -q . && exit 0; sleep 2; done; exit 1"; then
+	echo "##### port ${port}/udp: ok"
+else
+	check_failed "port-${port}-udp" "nothing listens on ${port}/udp"
+fi
 
 # The UDP port of WireGuard belongs to the kernel and is not in the list of
 # ss, so ask wg for the port of the interface
