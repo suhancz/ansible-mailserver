@@ -271,12 +271,9 @@ jobs:
           if-no-files-found: error
 
   vpn-routing:
-    name: VPN routing test (not blocking yet)
+    name: VPN routing test
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Not blocking yet: the test has not run on this branch. The report
-    # result below does not depend on it.
-    continue-on-error: true
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -375,7 +372,8 @@ jobs:
           TEST_RESULT: >-
             ${{ (needs.templates.result == 'success' &&
             needs.unit.result == 'success' &&
-            needs.systemd.result == 'success') && 'success' || 'failure' }}
+            needs.systemd.result == 'success' &&
+            needs.vpn-routing.result == 'success') && 'success' || 'failure' }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}
