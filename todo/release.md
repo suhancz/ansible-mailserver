@@ -164,9 +164,21 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
     distribution; the role adds no order between them and those units were
     not read. `fail2ban` is configured last and has no After= on the services
     whose logs it reads; its log files exist by then.
+    Changed 2026-12-20 (536e84aec, `tasks/fail2ban.yml`): the Apache jails
+    read `%(apache_error_log)s`, which is `/var/log/httpd/*error_log` on EL
+    and does not match the logs of the vhosts (`webdav_error.log`,
+    `vpn_error.log`, `postfixadmin_error.log`, `poweradmin_error.log`,
+    `wildcard_error.log`). The jail file now sets
+    `apache_error_log = /var/log/httpd/*error*log` in `[DEFAULT]`. A failed
+    WebDAV or VPN login (`mod_authnz_pam`) logs `AH01617 ... Password
+    Mismatch`, which the stock `apache-auth` filter matches, so the `apache-auth`
+    jail covers these logins and no new jail is needed. Not checked: the EL
+    default path on the image (read from the fail2ban sources, not from the
+    container), and no lint, unit test or full build has run on the change;
+    `fail2ban-client get apache-auth logpath` in a full build would show it.
     Open for the owner: ordering for the services that depend on a database
-    or LDAP, and a jail for the WebDAV and VPN logins (a new feature, maybe
-    after 2.8.0). Done when the full build log shows fail2ban running with
+    or LDAP (the WebDAV and VPN jail question is answered by the change
+    above, once a full build confirms it). Done when the full build log shows fail2ban running with
     every jail (the DNS drop-ins have their test now), and the owner has
     decided the two points.
 - [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created
