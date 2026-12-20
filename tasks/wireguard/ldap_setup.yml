@@ -1,0 +1,72 @@
+---
+# LDAP is the source of truth of the WireGuard devices. The subtree
+# ou=wireguard has one entry per device (the server and every client) with the
+# object class wgDevice (files/ldap/62wireguard.ldif): owner, private key,
+# public key, pre-shared key and addresses. The role reads the subtree before
+# it makes keys (ldap_read.yml) and writes every device back (ldap_save.yml);
+# the config files under /etc/wireguard are rendered from it.
+#
+# Who may read the keys: the owner of a device (wgOwner is the DN of the user,
+# matched with userattr and USERDN, not with selfdn), the admin (the ACIs of
+# the suffix in ldap/sudo_ssh.yml give the admin every right over TLS, and the
+# Directory Manager needs none). The explicit deny ACI is for everybody else:
+# the ACIs of Kolab on the suffix are inherited by this subtree, so the
+# absence of an allow rule is not enough. The key attributes have no matching
+# rule in the schema, so a filter cannot match them either way. The ACIs need
+# the schema, which ldap/schema.yml has loaded. An ACI that the directory
+# server already holds answers "Type or value exists"; that is no error.
+- name: Name the WireGuard subtree of LDAP
+  ansible.builtin.set_fact:
+    wg_ldap_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    wg_ldap_base: "ou=wireguard,dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    wg_ldap_admin_dn: >-
+      uid={{ mailserver_admin_user }},ou=people,dc={{
+      mailserver_domain | split('.') | join(',dc=') }}
+- name: Set up the WireGuard subtree and its ACIs in LDAP
+  vars:
+    wg_ldap_acis:
+      - >-
+        (targetattr = "cn || objectClass || wgOwner ||
+        wgPublicKey || wgAddress")(version 3.0; acl "WireGuard owners find
+        their devices"; allow (read, search, compare) userattr =
+        "wgOwner#USERDN" and ssf >= "128";)
+      - >-
+        (targetattr = "wgPrivateKey || wgPresharedKey")(version 3.0; acl
+        "WireGuard owners read the keys of their devices"; allow (read)
+        userattr = "wgOwner#USERDN" and ssf >= "128";)
+      - >-
+        (targetattr = "wgPrivateKey || wgPresharedKey")(version 3.0; acl
+        "WireGuard keys for the owner and the admin only"; deny (all) userdn
+        != "ldap:///{{ wg_ldap_admin_dn }}" and userattr !=
+        "wgOwner#USERDN";)
+  module_defaults:
+    community.general.ldap_entry: &ldap_connection
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
+  block:
+    - name: Add the organizational unit of the WireGuard devices
+      community.general.ldap_entry:
+        dn: "{{ wg_ldap_base }}"
+        objectClass:
+          - top
+          - organizationalUnit
+        attributes:
+          ou: wireguard
+    - name: Add the ACIs of the WireGuard subtree
+      community.general.ldap_attrs:
+        dn: "{{ wg_ldap_base }}"
+        attributes:
+          aci: "{{ aci_item }}"
+        state: present
+      loop: "{{ wg_ldap_acis }}"
+      loop_control:
+        loop_var: aci_item
+        label: "{{ aci_item | truncate(60) }}"
+      register: wg_ldap_aci_result
+      failed_when:
+        - wg_ldap_aci_result.failed | default(false)
+        - >-
+          'Type or value exists' not in
+          (wg_ldap_aci_result.details | default('') | string)

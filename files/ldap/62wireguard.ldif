@@ -1,0 +1,7 @@
+dn: cn=schema
+attributeTypes: ( 2.25.192436310437227309310598919406333357324.1.1 NAME 'wgPrivateKey' DESC 'WireGuard private key of a device' SYNTAX 1.3.6.1.4.1.1466.115.121.1.26 SINGLE-VALUE X-ORIGIN 'ansible-mailserver' )
+attributeTypes: ( 2.25.192436310437227309310598919406333357324.1.2 NAME 'wgPublicKey' DESC 'WireGuard public key of a device' EQUALITY caseExactIA5Match SYNTAX 1.3.6.1.4.1.1466.115.121.1.26 SINGLE-VALUE X-ORIGIN 'ansible-mailserver' )
+attributeTypes: ( 2.25.192436310437227309310598919406333357324.1.3 NAME 'wgPresharedKey' DESC 'WireGuard pre-shared key of a client' SYNTAX 1.3.6.1.4.1.1466.115.121.1.26 SINGLE-VALUE X-ORIGIN 'ansible-mailserver' )
+attributeTypes: ( 2.25.192436310437227309310598919406333357324.1.4 NAME 'wgAddress' DESC 'VPN addresses of a device, as the role writes them in the config' EQUALITY caseExactIA5Match SYNTAX 1.3.6.1.4.1.1466.115.121.1.26 SINGLE-VALUE X-ORIGIN 'ansible-mailserver' )
+attributeTypes: ( 2.25.192436310437227309310598919406333357324.1.5 NAME 'wgOwner' DESC 'DN of the user who owns the device' EQUALITY distinguishedNameMatch SYNTAX 1.3.6.1.4.1.1466.115.121.1.12 SINGLE-VALUE X-ORIGIN 'ansible-mailserver' )
+objectClasses: ( 2.25.192436310437227309310598919406333357324.2.1 NAME 'wgDevice' DESC 'A WireGuard device: the server or a client' SUP top STRUCTURAL MUST ( cn $ wgOwner $ wgPrivateKey $ wgPublicKey $ wgAddress ) MAY ( wgPresharedKey $ description ) X-ORIGIN 'ansible-mailserver' )

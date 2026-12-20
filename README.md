@@ -30,7 +30,7 @@ Mailserver suite on RPM-based distros
             privatekey: # WireGuard private key for the client
             publickey: # WireGuard public key for the client
             psk: # WireGuard pre-shared key for the client
-          - name: client2 # WireGuard clients with only `name` values will have their keys generated at install time
+          - name: client2 # WireGuard clients with only `name` values will have their keys generated at the first run and kept at the next runs (the role reads them from clients/<name>/wg0.conf in the WireGuard config directory); keys that you set here win
     mail_domains: # optional, generates addresses per domain - see "Email addresses and display names" below
       - name: example.org
         style: username # username, givenname or givenname.surname (the default)

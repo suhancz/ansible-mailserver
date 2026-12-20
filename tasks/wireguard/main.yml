@@ -103,6 +103,21 @@
       publickey: "{{ wg_peer.PublicKey | default('') }}"
       psk: "{{ wg_peer.PresharedKey | default('') }}"
       cidr: "{{ wg_interface.AllowedIPs | default('') }}"
+# LDAP is the source of truth: a config file that exists before the LDAP
+# subtree is saved into it by the tasks of generate_wireguard_keys.yml, and
+# from then on the values of LDAP win over the files, which are rendered again
+# from them. Values that the owner sets in the inventory win over both.
+- name: Set up the WireGuard subtree of LDAP
+  ansible.builtin.import_tasks: wireguard/ldap_setup.yml
+- name: Read the WireGuard devices from LDAP
+  ansible.builtin.import_tasks: wireguard/ldap_read.yml
+- name: Let the private key of the server in LDAP win over the saved config
+  ansible.builtin.set_fact:
+    wg_server: >-
+      {{ wg_server | combine({'privatekey':
+      wg_ldap_devices.server.privatekey}) }}
+  when: (wg_ldap_devices.server.privatekey | default('')) | length > 0
+  no_log: true
 - name: Set WireGuard server config
   ansible.builtin.set_fact:
     wg_server: >-

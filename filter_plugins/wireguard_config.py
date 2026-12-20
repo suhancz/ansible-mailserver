@@ -26,9 +26,39 @@ def parse_wireguard_config(text):
     return result
 
 
+def _first(value):
+    """The value of an LDAP attribute as a text: the first of a list, or empty."""
+    if isinstance(value, (list, tuple)):
+        value = value[0] if value else ""
+    return "" if value is None else str(value)
+
+
+def wireguard_devices(results):
+    """The devices of an LDAP search under ou=wireguard, by name.
+
+    Every device has owner, privatekey, publickey, psk and cidr; an attribute
+    that the entry lacks is an empty text.
+    """
+    devices = {}
+    for entry in results or []:
+        name = _first(entry.get("cn"))
+        if name:
+            devices[name] = {
+                "owner": _first(entry.get("wgOwner")),
+                "privatekey": _first(entry.get("wgPrivateKey")),
+                "publickey": _first(entry.get("wgPublicKey")),
+                "psk": _first(entry.get("wgPresharedKey")),
+                "cidr": _first(entry.get("wgAddress")),
+            }
+    return devices
+
+
 class FilterModule:  # pylint: disable=too-few-public-methods
-    """Expose the WireGuard parser to Ansible."""
+    """Expose the WireGuard filters to Ansible."""
 
     def filters(self):
         """Return the supported filters."""
-        return {"parse_wireguard_config": parse_wireguard_config}
+        return {
+            "parse_wireguard_config": parse_wireguard_config,
+            "wireguard_devices": wireguard_devices,
+        }
