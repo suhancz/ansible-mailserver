@@ -114,8 +114,8 @@
 - name: Let the private key of the server in LDAP win over the saved config
   ansible.builtin.set_fact:
     wg_server: >-
-      {{ wg_server | combine({'privatekey':
-      wg_ldap_devices.server.privatekey}) }}
+      {{ wg_server | combine(dict(
+      privatekey=wg_ldap_devices.server.privatekey)) }}
   when: (wg_ldap_devices.server.privatekey | default('')) | length > 0
   no_log: true
 - name: Set WireGuard server config
