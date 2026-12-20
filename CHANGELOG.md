@@ -11,11 +11,11 @@ Draft for the owner to review. The entries come from the commit messages, the no
 - New variables for the certificate authority: `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name`. They let the role get its certificates from another authority, for example a test one. The README describes them.
 - WireGuard client configs get their routes and addresses from one place. Both VPN address pools are numbered once, and the role refuses two clients with the same address.
 - WireGuard QR codes are made with the real `qrencode` (the configuration goes in through standard input). At the end of the run the role prints the QR code of every VPN client as text. Warning: a printed QR code contains the private key of the client, so it can end up in the console output and the journal. Set `wireguard_print_qr_codes: false` to turn the printing off.
-- Service jobs run from systemd units and timers (to check): certificate renewal, the AIDE check, the daily Postfix report, imapsync and imapdedup. A failed unit sends a notification.
-- Backups (to check): each backup unit starts after its service and requires it. A deploy backs up and stops before it changes anything, and a test checks that the run stops before any service is stopped if the backup fails.
-- DNS and certificates: the role waits for the DNS services before it asks for certificates, and the DNS services start in a fixed order (PowerDNS, then the recursor, then DNSDist). A test checks the order. DKIM keys and DNS records are created in a more reliable way (to check).
+- Service jobs run from systemd units and timers: certificate renewal, the AIDE check, the daily Postfix report, imapsync and imapdedup. A failed unit sends a notification by mail.
+- Backups: each backup unit starts after its service and requires it. A deploy backs up and stops before it changes anything, and a test checks that the run stops before any service is stopped if the backup fails.
+- DNS and certificates: the role waits for the DNS services before it asks for certificates, and the DNS services start in a fixed order (PowerDNS, then the recursor, then DNSDist). A test checks the order. The DKIM selector is chosen from the keys that exist, and the role waits until the DKIM record in DNS is the wanted one before it goes on.
 - fail2ban gets two more jails: `postfixadmin` and `vsftpd`. The role creates the log file of `vsftpd` first, because fail2ban stops when a log file is missing.
-- FTP: passive mode ports are opened by a firewall unit (to check).
+- FTP: passive mode ports are opened by a firewall unit that starts after vsftpd, so only vsftpd receives on them.
 
 ### What changed
 
