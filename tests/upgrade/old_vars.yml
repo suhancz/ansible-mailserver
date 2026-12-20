@@ -25,3 +25,7 @@ public_dns: "yes"
 # wins over it. Pebble is the ACME server of the test; lego trusts its CA
 # through LEGO_CA_CERTIFICATES in the environment of ansible-playbook.
 acme_directory: https://pebble:14000/dir
+# 2048 bits instead of 4096: the 4096-bit DH parameters took more than 19 minutes
+# of one CPU in the ACME job. Only a 2.x release with dhparam_size uses it (the
+# 2.x maintenance branch gets it); older releases ignore the variable.
+dhparam_size: 2048
