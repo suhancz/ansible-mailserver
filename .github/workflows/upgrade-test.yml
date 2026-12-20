@@ -9,6 +9,10 @@ name: Upgrade test (temporary)
 # that the machine serves. The container testhost keeps running for the
 # upgrade with the role of feature/kolab and the fresh install test, which
 # follow when this job shows that 2.x deploys (todo/upgrade-test.md).
+# The deployed container is saved in the registry under the commit of the 2.x
+# branch (tests/upgrade/baseline_image.sh): an unchanged 2.x branch restores
+# it and skips the image build and the deploy; a changed 2.x branch is built
+# and deployed in full. Run the workflow by hand with rebuild to force that.
 # The log goes to the ci-results branch as probes/upgrade_baseline.log.
 
 on: # yamllint disable-line rule:truthy
@@ -18,6 +22,11 @@ on: # yamllint disable-line rule:truthy
       - .github/workflows/upgrade-test.yml
       - tests/upgrade/**
   workflow_dispatch:
+    inputs:
+      rebuild:
+        description: Build and deploy 2.x in full, ignoring the saved container
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -37,6 +46,9 @@ jobs:
     name: Deploy the 2.x role (feature/release-2.x) in a container
     runs-on: ubuntu-latest
     timeout-minutes: 100
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out feature/kolab (the tests)
         uses: actions/checkout@main
@@ -48,13 +60,65 @@ jobs:
           ref: ${{ env.OLD_ROLE_REF }}
           path: old
           persist-credentials: false
-      # The next steps are those of the job container in full-build.yml of
-      # the 2.x role; the role is in old/
+      - name: Log in to the registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Look for the saved container of this 2.x commit
+        id: saved
+        shell: bash
+        env:
+          REBUILD: ${{ inputs.rebuild }}
+        run: |
+          set -o pipefail
+          sha="$(git -C old rev-parse HEAD)"
+          repo="${GITHUB_REPOSITORY,,}"
+          image="ghcr.io/${repo}/upgrade-baseline:${sha:0:12}"
+          echo "image=${image}" >> "${GITHUB_OUTPUT}"
+          echo "2.x commit: ${sha}"
+          hit=false
+          if [ "${REBUILD}" != true ] &&
+            docker manifest inspect "${image}" > /dev/null 2>&1; then
+            hit=true
+          fi
+          echo "hit=${hit}" >> "${GITHUB_OUTPUT}"
+          echo "Saved container ${image}: ${hit}"
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
+      # 2.x is unchanged: restore the deployed container
+      - name: Restore the saved container of the 2.x role
+        if: ${{ steps.saved.outputs.hit == 'true' }}
+        shell: bash
+        timeout-minutes: 30
+        env:
+          IMAGE: ${{ steps.saved.outputs.image }}
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker pull "${IMAGE}"
+          bash tests/upgrade/baseline_image.sh restore "${IMAGE}" 2>&1 |
+            tee result/full.log
+      # 2.x changed (or rebuild): the steps of the job container in
+      # full-build.yml of the 2.x role; the role is in old/
       - name: Set up Buildx for the layer cache
+        if: ${{ steps.saved.outputs.hit != 'true' }}
         uses: docker/setup-buildx-action@v3
       - name: Expose the cache service of GitHub Actions to the build
+        if: ${{ steps.saved.outputs.hit != 'true' }}
         uses: crazy-max/ghaction-github-runtime@v3
       - name: Build the image of the 2.x role
+        if: ${{ steps.saved.outputs.hit != 'true' }}
         shell: bash
         timeout-minutes: 20
         run: |
@@ -67,18 +131,8 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
       - name: Deploy the 2.x role and check the services
+        if: ${{ steps.saved.outputs.hit != 'true' }}
         shell: bash
         timeout-minutes: 70
         run: |
@@ -96,6 +150,18 @@ jobs:
           docker cp tests/upgrade/record_urls.sh testhost:/root/record_urls.sh
           docker exec testhost bash /root/record_urls.sh \
             before "${domain}" 2>&1 | tee -a result/full.log
+      # A failure here only costs the next run its saved container
+      - name: Save the deployed container for this 2.x commit
+        if: ${{ steps.saved.outputs.hit != 'true' }}
+        continue-on-error: true
+        shell: bash
+        timeout-minutes: 30
+        env:
+          IMAGE: ${{ steps.saved.outputs.image }}
+        run: |
+          set -o pipefail
+          bash tests/upgrade/baseline_image.sh save "${IMAGE}" 2>&1 |
+            tee -a result/full.log
       - name: Add the end of the image build and the journal to the log
         if: ${{ always() }}
         shell: bash
