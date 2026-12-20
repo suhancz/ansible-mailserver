@@ -90,8 +90,13 @@ jobs:
           done
           exit 1
       # 2.x is unchanged: restore the deployed container
+      # A failed restore (broken image) is not an error of the test: the
+      # steps below clean up and build and deploy in full, and the save step
+      # replaces the broken image
       - name: Restore the saved container of the 2.x role
+        id: restore
         if: ${{ steps.saved.outputs.hit == 'true' }}
+        continue-on-error: true
         shell: bash
         timeout-minutes: 30
         env:
@@ -102,16 +107,30 @@ jobs:
           docker pull "${IMAGE}"
           bash tests/upgrade/baseline_image.sh restore "${IMAGE}" 2>&1 |
             tee result/full.log
+      - name: Remove what the failed restore left behind
+        if: ${{ steps.restore.outcome == 'failure' }}
+        shell: bash
+        run: |
+          echo '##### baseline: restore failed, building and deploying in full'
+          docker rm -f testhost pebble || true
+          docker network rm ci-acme || true
+          docker volume rm ci-state || true
       # 2.x changed (or rebuild): the steps of the job container in
       # full-build.yml of the 2.x role; the role is in old/
       - name: Set up Buildx for the layer cache
-        if: ${{ steps.saved.outputs.hit != 'true' }}
+        if: >-
+          ${{ steps.saved.outputs.hit != 'true' ||
+          steps.restore.outcome == 'failure' }}
         uses: docker/setup-buildx-action@v3
       - name: Expose the cache service of GitHub Actions to the build
-        if: ${{ steps.saved.outputs.hit != 'true' }}
+        if: >-
+          ${{ steps.saved.outputs.hit != 'true' ||
+          steps.restore.outcome == 'failure' }}
         uses: crazy-max/ghaction-github-runtime@v3
       - name: Build the image of the 2.x role
-        if: ${{ steps.saved.outputs.hit != 'true' }}
+        if: >-
+          ${{ steps.saved.outputs.hit != 'true' ||
+          steps.restore.outcome == 'failure' }}
         shell: bash
         timeout-minutes: 20
         run: |
@@ -125,14 +144,16 @@ jobs:
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
       - name: Deploy the 2.x role and check the services
-        if: ${{ steps.saved.outputs.hit != 'true' }}
+        if: >-
+          ${{ steps.saved.outputs.hit != 'true' ||
+          steps.restore.outcome == 'failure' }}
         shell: bash
         timeout-minutes: 70
         run: |
           set -o pipefail
           mkdir -p result
           (cd old && bash tests/container_deploy.sh) 2>&1 |
-            tee result/full.log
+            tee -a result/full.log
       - name: Record the addresses that the 2.x machine serves
         shell: bash
         timeout-minutes: 10
@@ -145,7 +166,9 @@ jobs:
             before "${domain}" 2>&1 | tee -a result/full.log
       # A failure here only costs the next run its saved container
       - name: Save the deployed container for this 2.x commit
-        if: ${{ steps.saved.outputs.hit != 'true' }}
+        if: >-
+          ${{ steps.saved.outputs.hit != 'true' ||
+          steps.restore.outcome == 'failure' }}
         continue-on-error: true
         shell: bash
         timeout-minutes: 30
