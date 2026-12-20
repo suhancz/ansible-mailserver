@@ -108,7 +108,7 @@
     etype: "{{ item.etype }}"
     permissions: "{{ item.permissions }}"
     state: present
-    recursive: yes
+    recursive: true
   loop:
     - { path: "/etc/letsencrypt/live", entity: "apache", etype: "user", permissions: "rx"}
     - { path: "/etc/letsencrypt/archive", entity: "apache", etype: "user", permissions: "rx"}
@@ -117,7 +117,7 @@
     path: /etc/letsencrypt/dh.pem
     size: 4096
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
 # The renewal ran from the crontab of root before. The three environment

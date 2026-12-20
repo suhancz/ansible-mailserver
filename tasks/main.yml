@@ -12,13 +12,13 @@
     ldap_admin_password: "{{ ldap_admin_password | default(lookup('password', '/tmp/ansible-mailserver-install.ldap_admin_password chars=ascii_letters,digits')) }}"
     mariabackup_password: "{{ mariabackup_password | default(lookup('password', '/tmp/ansible-mailserver-install.mariabackup_password chars=ascii_letters,digits')) }}"
     horde_secret_key: "{{ horde_secret_key | default(lookup('password', '/tmp/ansible-mailserver-install.horde_secret_key chars=ascii_letters,digits')) }}"
-  no_log: yes
+  no_log: true
   tags: always
 - name: Fill authorized submit user list
   ansible.builtin.set_fact:
     authorized_submit_users: "{{ authorized_submit_users + [item.name] }}"
   loop: "{{ users }}"
-  no_log: yes
+  no_log: true
   tags: always
 - name: Back up the existing services and take them offline
   ansible.builtin.import_tasks: backup_before_deploy.yml
@@ -87,7 +87,7 @@
     loop_var: current_user
   vars:
     current_user: "{{ current_user }}"
-  no_log: yes
+  no_log: true
   tags: imapsync
 - name: Set up DKIM
   ansible.builtin.import_tasks: dkim.yml

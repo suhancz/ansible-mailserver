@@ -6,7 +6,7 @@
     path: /etc/horde/conf.php
     regexp: '^\$conf\[''sql''\]\[''charset''\]\s*='
     line: "$conf['sql']['charset'] = 'utf8mb4';"
-    backup: yes
+    backup: true
   notify: Restart php-fpm
 
 - name: Inspect Horde calendar and alarm column character sets
@@ -24,7 +24,7 @@
       ORDER BY TABLE_NAME
   register: horde_utf8mb4_tables
   changed_when: false
-  no_log: yes
+  no_log: true
   when: not ansible_check_mode
 
 - name: Convert Horde calendar and alarm tables to four-byte Unicode
@@ -38,5 +38,5 @@
   loop: '{{ (horde_utf8mb4_tables.query_result | default([[]]))[0] }}'
   loop_control:
     label: '{{ item.table_name }}'
-  no_log: yes
+  no_log: true
   when: not ansible_check_mode
