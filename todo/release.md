@@ -40,8 +40,12 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   Tasks: 63 of 65 task files are included somewhere. The two unused ones,
   `delete_dns_record.yml` and `propagate_ssl_txt_records.yml` (only named in
   the commented certbot block of `ssl.yml`), are deleted with that block. Not
-  checked: dead tasks inside active files; other commented blocks stay
-  (`packages.yml`, `ldap.yml`, `dkim.yml`, `pdns.yml`).
+  checked: dead tasks inside active files. The other commented-out blocks
+  are deleted too (RPM Fusion, Cheese, PHP 8.1 and Go in `packages.yml`, the
+  PHP 8.1 lines in `horde.yml` and `handlers/main.yml`, and the old blocks
+  of `ldap.yml`, `dkim.yml` and `pdns.yml`). Open: the `go-toolset` module
+  and the `eclipseo/golang-ng` COPR in `packages.yml` may be obsolete now
+  that lego is a package; only a full build can tell.
 - [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19

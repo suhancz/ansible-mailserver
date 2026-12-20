@@ -1,25 +1,4 @@
 ---
-# - name: Open firewall
-#   ansible.builtin.import_tasks: firewall.yml
-#   vars:
-#     port: "{{ item }}" # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
-#   loop:
-#     - ldap
-#     - ldaps
-# - name: Add ldap group
-#   group:
-#     name: ldap
-#     system: yes
-#     gid: 55
-# - name: Add ldap user
-#   ansible.builtin.user:
-#     name: ldap
-#     group: ldap
-#     create_home: yes
-#     system: yes
-#     uid: 55
-#     home: /var/lib/openldap
-#     shell: /usr/sbin/nologin
 - name: Render dscreate config template
   ansible.builtin.template:
     src: "ldap/389.dscreate.conf.j2"

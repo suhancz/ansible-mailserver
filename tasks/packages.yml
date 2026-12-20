@@ -55,20 +55,6 @@
   ansible.builtin.dnf:
     name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
     disable_gpg_check: true
-# - name: Enable RPM Fusion
-#   tags: horde
-#   ansible.builtin.dnf:
-#     name:
-#       - "https://mirrors.rpmfusion.org/free/el/rpmfusion-free-release-{{ ansible_distribution_major_version }}.noarch.rpm"
-#       - "https://mirrors.rpmfusion.org/nonfree/el/rpmfusion-nonfree-release-{{ ansible_distribution_major_version }}.noarch.rpm"
-#     disable_gpg_check: yes
-# - name: Set up Cheese repository
-#   tags: horde
-#   ansible.builtin.dnf:
-#     name: "http://www.nosuchhost.net/~cheese/fedora/packages/\
-#       epel-{{ ansible_distribution_major_version }}/{{ ansible_architecture }}/\
-#       cheese-release-8-1.el8.noarch.rpm"
-#     disable_gpg_check: yes
 # The packages of the master repositories are signed with 0xFD380FBB, not with
 # the older 0xCBC8B383 that the repository files listed (the full build failed
 # with "Public key ... is not installed"). ansible.builtin.package does not
@@ -200,42 +186,6 @@
       {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     state: "{{ mailserver_package_state }}"
-# - name: Reset the PHP DNF module
-#   ansible.builtin.command: dnf module reset php -y
-#   tags:
-#     - wireguard
-#     - dyndns
-# - name: Enable the php:remi-8.1 DNF module
-#   tags:
-#     - wireguard
-#     - dyndns
-#   ansible.builtin.command: dnf module enable php:remi-8.1 -y
-# - name: Install PHP 8.1 packages
-#   tags:
-#     - wireguard
-#     - dyndns
-#   ansible.builtin.package:
-#     name:
-#       - php81-php-fpm
-#       - php81-php-intl
-#       - php81-php-pecl-crypto
-#       - php81-php-pdo
-#       - php81-php-mysql
-#       - php81-php-mysqlnd
-#       - php81-php-pecl-mysql-xdevapi
-#       - php81-php-ldap
-#     state: latest # noqa package-latest I do prefer fresh stuff ;)
-#   register: php81_packages
-# - name: Restart php81-php-fpm
-#   when: php81_packages.changed
-#   tags:
-#     - wireguard
-#     - dyndns
-#   ansible.builtin.systemd_service:
-#     name: php81-php-fpm
-#     daemon_reload: yes
-#     enabled: yes
-#     state: restarted
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
   tags:
@@ -254,7 +204,6 @@
       {{ lookup('ansible.builtin.file', 'dnf/php74.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     enablerepo: remi
-    # enablerepo: cheese
     state: "{{ mailserver_package_state }}"
   register: php74_packages
 - name: Restart php74-php-fpm
@@ -294,17 +243,6 @@
   community.general.pear:
     name: pear.horde.org/Horde_ActiveSync
     state: "{{ mailserver_package_state }}"
-# - name: Install go packages
-#   ansible.builtin.command: "go install {{ item }}"
-#   loop:
-#     - github.com/go-acme/lego/v4/cmd/lego@latest
-#   tags: ssl
-# - name: Copy GO binaries to /usr/local/bin
-#   ansible.builtin.copy:
-#     src: "{{ ansible_env.HOME }}/go/bin/"
-#     dest: /usr/local/bin/
-#     remote_src: yes
-#     backup: yes
 # imapdedup needs Python 3.10 or newer, the system has 3.6: it runs from a
 # virtual environment of the python3.12 package (files/dnf/base.txt). The
 # paths are the ones of feature/kolab, so that an upgrade finds them.

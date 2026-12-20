@@ -15,13 +15,6 @@
     login_password: "{{ mysql_root_password }}"
   no_log: yes
   when: 'public_dns == "yes"'
-# - name: Fill PowerDNS DB with data
-#   ansible.builtin.import_tasks: fill_mariadb_data.yml
-#   vars:
-#     mariadb_database:
-#       db: powerdnsdb
-#       user: powerdns
-#       password: "{{ powerdns_db_password }}"
 - name: Configure PowerDNS authoritative server
   ansible.builtin.lineinfile:
     path: /etc/pdns/pdns.conf
