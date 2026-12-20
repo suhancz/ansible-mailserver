@@ -58,7 +58,7 @@ ca_file="$(mktemp)"
 failed=0
 
 # The services that have to run after the configuration
-services=(mariadb postfix dovecot httpd fail2ban)
+services=(mariadb postfix dovecot httpd fail2ban opendkim opendmarc)
 
 check_failed() {
 	echo "##### $1: FAILED $2"
