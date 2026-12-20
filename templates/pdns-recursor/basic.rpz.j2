@@ -8,6 +8,4 @@ $ORIGIN {{ mailserver_domain }}.
 {% for subsite in subsites %}
 {{ subsite }}.vpn.{{ mailserver_domain }} A {% if wireguard is defined %}{{ wireguard.ipv4_pool|split('/')|first|regex_replace('\.0$', '.1') }}{% else %}127.0.0.1{% endif %}
 
-# {{ subsite }}.vpn.{{ mailserver_domain }} AAAA {% if wireguard is defined %}{{ wireguard.ipv6_pool|split('/')|first|regex_replace('\:0$', ':1') }}{% else %}::1{% endif %}
-
 {% endfor %}
