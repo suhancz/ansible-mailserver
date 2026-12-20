@@ -128,9 +128,11 @@ Results are read from the branch `ci-results` (masked JSON logs).
   `noqa` lines of `393db0738` were checked with the connector's `ansible-lint`
   only, not with super-linter. Done when every run of the head commit is read
   and green.
-- [ ] Test gap (2026-12-20): the firewall entry of the container
-  (`tasks/firewall.yml`: port `1234/tcp` or `5000-5100/udp` gives a `<port>`
-  entry, a name like `https` gives a `<service>` entry) has no test; only the
-  full build runs it. Add a unit test that renders the two expressions with
-  sample ports. The flags of the backup unit template are covered by
-  `tests/backup_templates.yml` (not read in CI yet).
+- [x] `tests/test_firewall_entry.py` (2026-12-20): the firewall entry of the
+  container (`tasks/firewall.yml`) renders `1234/tcp` and `5000-5100/udp` to
+  a `<port>` entry and a name like `https` or `smtp-submission` to a
+  `<service>` entry; the task runs only with `mailserver_container`. The
+  `feature/kolab` branch has the same task (renamed variable) and no test, so
+  the test is new. Run locally: 6 tests pass, black and pylint are clean; the
+  unit job of CI is not read yet. The flags of the backup unit template are
+  covered by `tests/backup_templates.yml` (not read in CI yet).

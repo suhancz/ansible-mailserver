@@ -6,7 +6,9 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 13, in progress 6, to do 6 (25 in total)
+- Items: done 14, in progress 6, to do 5 (25 in total)
+- 2026-12-20 (later): the firewall entry has a unit test
+  (`tests/test_firewall_entry.py`; CI 9 to 10 done, to do 3 to 2).
 - 2026-12-20 (reality check): the full build item goes back to in progress
   (runs 50556615300 and 50563926772 are red). `tasks/`, `handlers/` and
   `defaults/` are lint clean; the boolean switches have a test
@@ -33,7 +35,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 Categories, by priority:
 
-done 9, in progress 1, to do 3 (in progress)
+done 10, in progress 1, to do 2 (in progress)
 - [CI and tests](todo/ci.md)
 
 done 4, in progress 5, to do 3 (in progress)
@@ -51,7 +53,7 @@ A Docker-compatible 2.8.x release of the role from `main`: a full build test tha
 - `ansible-lint` of the connector passes on `tasks/`, `handlers/` and
   `defaults/` (production profile). The super-linter of CI was not read for
   the commits after `576452c27`.
-- The unit tests pass locally (80). The full build is red on `c23c751c1`
+- The unit tests pass locally (86). The full build is red on `c23c751c1`
   (fail2ban exits with 255, cause unknown; the WireGuard port is fixed in
   `5bd2b5052`) and has not run on the commits after it.
 - `tests.yml`: run 50553741302 on `618ca1397` was green in all eight suite
@@ -73,7 +75,6 @@ systemd reports on `ci-results`; use a log only when its metadata names
 commit, start one. Find why `fail2ban.service` exits with 255 (the diagnose
 output now has the end of `/var/log/fail2ban.log`), fix it, push, and repeat
 until the full build, `tests.yml` (with the VPN routing test, now blocking)
-and lint pass on the head commit. Then add the unit test for the firewall
-entry (`todo/ci.md`), let the owner check the entries marked (to check) in
-`CHANGELOG.md`, finish the reality check, and tell the owner that the branch
-is ready. Do not push to `main`; the owner merges and releases.
+and lint pass on the head commit. Then let the owner check the entries marked
+(to check) in `CHANGELOG.md`, finish the reality check, and tell the owner
+that the branch is ready. Do not push to `main`; the owner merges and releases.
