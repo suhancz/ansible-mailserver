@@ -176,9 +176,18 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
     default path on the image (read from the fail2ban sources, not from the
     container), and no lint, unit test or full build has run on the change;
     `fail2ban-client get apache-auth logpath` in a full build would show it.
-    Open for the owner: ordering for the services that depend on a database
-    or LDAP (the WebDAV and VPN jail question is answered by the change
-    above, once a full build confirms it). Done when the full build log shows fail2ban running with
+    Decided by the owner and done 2026-12-20: `pdns` (gmysql, connects at
+    start), `postfix` (mysql maps) and `dovecot` (SQL auth) start after
+    `mariadb.service`: `tasks/mariadb_dropins.yml` installs
+    `after-mariadb.conf` (After= and Wants=, not Requires=, so a restart of
+    MariaDB does not restart them) and `tasks/main.yml` imports it right after
+    `mariadb.yml`; `MariadbOrderTest` in `tests/test_service_order.py` pins it.
+    The unit tests (100) and `ansible-lint` of `tasks/` pass; no full build
+    has run on it. Left out on purpose: Horde and PostfixAdmin (Apache and
+    php-fpm connect per request). Open: the LDAP server (`dirsrv@`) has no
+    order either, and nothing in `templates/` or `files/` was found that
+    reads it, so its users are not known. The WebDAV and VPN jail question is
+    answered by the log-path change above, once a full build confirms it. Done when the full build log shows fail2ban running with
     every jail (the DNS drop-ins have their test now), and the owner has
     decided the two points.
 - [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created

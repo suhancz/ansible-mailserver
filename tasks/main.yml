@@ -34,6 +34,13 @@
 - name: Configure MariaDB
   ansible.builtin.import_tasks: mariadb.yml
   tags: mariadb
+- name: Make the services that use MariaDB start after it
+  ansible.builtin.import_tasks: mariadb_dropins.yml
+  tags:
+    - mariadb
+    - dns
+    - postfix
+    - dovecot
 - name: Configure DNS
   ansible.builtin.import_tasks: dns.yml
   tags:

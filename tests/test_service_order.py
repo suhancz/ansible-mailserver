@@ -138,5 +138,62 @@ class DnsOrderTest(unittest.TestCase):
         self.assertLess(imports[0], min(started))
 
 
+class MariadbOrderTest(unittest.TestCase):
+    """MariaDB first, then the services that read it."""
+
+    HARD = ("Requires", "BindsTo", "PartOf", "Requisite")
+    UNITS = ["pdns", "postfix", "dovecot"]
+
+    def tasks(self):
+        """The tasks of tasks/mariadb_dropins.yml by name."""
+        return {task["name"]: task for task in load("tasks/mariadb_dropins.yml")}
+
+    def test_the_dropin_waits_for_mariadb_and_wants_it(self):
+        """After= and Wants=, not Requires=: a MariaDB restart is not theirs."""
+        copy = self.tasks()["Make the services that use MariaDB start after it"]
+        conf = copy["ansible.builtin.copy"]["content"]
+        self.assertIn("mariadb.service", unit_option(conf, "After"))
+        self.assertIn("mariadb.service", unit_option(conf, "Wants"))
+        for option in self.HARD:
+            self.assertNotIn("mariadb.service", unit_option(conf, option))
+
+    def test_the_dropin_is_installed_for_the_right_units(self):
+        """pdns (gmysql), postfix (mysql maps) and dovecot (SQL auth)."""
+        tasks = self.tasks()
+        directories = tasks[
+            "Create the drop-in directories of the services that use MariaDB"
+        ]
+        self.assertEqual(directories["loop"], self.UNITS)
+        copy = tasks["Make the services that use MariaDB start after it"]
+        self.assertEqual(copy["loop"], self.UNITS)
+        dest = copy["ansible.builtin.copy"]["dest"]
+        self.assertTrue(dest.endswith(".service.d/after-mariadb.conf"), dest)
+
+    def test_systemd_reads_the_dropins_before_the_services_start(self):
+        """The daemon_reload comes after the copy, in the same file."""
+        names = [task["name"] for task in load("tasks/mariadb_dropins.yml")]
+        self.assertEqual(names[-1], "Read the new drop-ins")
+        reload_task = load("tasks/mariadb_dropins.yml")[-1]
+        self.assertTrue(reload_task["ansible.builtin.systemd_service"]["daemon_reload"])
+
+    def test_the_dropins_come_right_after_mariadb_and_before_dns(self):
+        """No service of the list is started before the drop-ins exist."""
+        imports = [
+            task.get("ansible.builtin.import_tasks") for task in load("tasks/main.yml")
+        ]
+        self.assertEqual(
+            imports.index("mariadb_dropins.yml"), imports.index("mariadb.yml") + 1
+        )
+        self.assertLess(
+            imports.index("mariadb_dropins.yml"), imports.index("dns.yml")
+        )
+        self.assertLess(
+            imports.index("mariadb_dropins.yml"), imports.index("postfix.yml")
+        )
+        self.assertLess(
+            imports.index("mariadb_dropins.yml"), imports.index("dovecot.yml")
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
