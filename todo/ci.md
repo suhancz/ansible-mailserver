@@ -133,7 +133,7 @@ Results are read from the branch `ci-results` (masked JSON logs).
   50579569438) is red with four findings, read in `lint/super-linter.json`:
   black (`tests/test_wireguard_keys.py`), shellcheck SC2043
   (`tests/container_deploy.sh` line 272), markdownlint MD013 (`CHANGELOG.md`
-  line 19) and textlint terminology (`CHANGELOG.md`, "command line"). All four
+  line 19) and textlint terminology (`CHANGELOG.md`, "command-line"). All four
   are fixed in `a54f32f70` and not run yet. Why the push lint is green and the
   pull request lint is not is not known. Done when every run of the head
   commit is read and green.
