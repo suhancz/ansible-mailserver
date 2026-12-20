@@ -1,0 +1,28 @@
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_dhparam_size.py
+exit: 1
+
+=== stdout ===
+--- /github/workspace/tests/test_dhparam_size.py	2026-12-20 19:53:19.803071+00:00
++++ /github/workspace/tests/test_dhparam_size.py	2026-12-20 19:53:32.098049+00:00
+@@ -31,13 +31,11 @@
+ 
+     def test_the_task_uses_the_variable_with_a_default_of_4096(self):
+         """A server without the variable gets 4096 bits."""
+         tasks = load("tasks/security/ssl.yml")
+         found = [
+-            task
+-            for task in tasks
+-            if task.get("name") == "Generate OpenSSL DHParam"
++            task for task in tasks if task.get("name") == "Generate OpenSSL DHParam"
+         ]
+         self.assertEqual(len(found), 1)
+         size = found[0]["community.crypto.openssl_dhparam"]["size"]
+         self.assertEqual(size, "{{ dhparam_size | default(4096) }}")
+ 
+
+=== stderr ===
+would reformat /github/workspace/tests/test_dhparam_size.py
+
+Oh no! 💥 💔 💥
+1 file would be reformatted.
+

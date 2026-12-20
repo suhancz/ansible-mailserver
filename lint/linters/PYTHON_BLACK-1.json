@@ -1,0 +1,10 @@
+{
+  "name": "PYTHON_BLACK-1",
+  "group": "PYTHON_BLACK",
+  "tool": "black",
+  "command": "black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_dhparam_size.py",
+  "exit": "1",
+  "passed": false,
+  "stdout": "--- /github/workspace/tests/test_dhparam_size.py\t2026-12-20 19:53:19.803071+00:00\n+++ /github/workspace/tests/test_dhparam_size.py\t2026-12-20 19:53:32.098049+00:00\n@@ -31,13 +31,11 @@\n \n     def test_the_task_uses_the_variable_with_a_default_of_4096(self):\n         \"\"\"A server without the variable gets 4096 bits.\"\"\"\n         tasks = load(\"tasks/security/ssl.yml\")\n         found = [\n-            task\n-            for task in tasks\n-            if task.get(\"name\") == \"Generate OpenSSL DHParam\"\n+            task for task in tasks if task.get(\"name\") == \"Generate OpenSSL DHParam\"\n         ]\n         self.assertEqual(len(found), 1)\n         size = found[0][\"community.crypto.openssl_dhparam\"][\"size\"]\n         self.assertEqual(size, \"{{ dhparam_size | default(4096) }}\")\n \n",
+  "stderr": "would reformat /github/workspace/tests/test_dhparam_size.py\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file would be reformatted.\n"
+}
