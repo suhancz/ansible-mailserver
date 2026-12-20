@@ -63,6 +63,16 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   `templates/resolv.conf.j2`. The repository has no nginx configs. No full
   build or CI run covers these cleanups yet; the unit tests were last run
   in full after 9cfded150.
+  Dead tasks inside active files (2026-12-20): every `register:` result and
+  every `set_fact` value of `tasks/` was searched for a reader. Deleted: the
+  unread `register: postfixadmin_db_state` of the schema import in
+  `tasks/postfixadmin.yml`. Left: `user_info` of `tasks/os.yml` (nothing
+  reads it, but a comment in `tasks/wireguard.yml` says other tasks may, so
+  it stays for playbooks that use the role). Open: `wg_peer`, which
+  `tasks/wireguard.yml` reads (`PublicKey`, `PresharedKey`) but nothing sets,
+  so the saved server public key and pre-shared key may always be empty;
+  and `mailserver_auto_restored` (`tasks/restore.yml`), whose reader was
+  not found. Neither is changed.
 - [x] Full build passes on `feature/release-2.8`: commit `8ab649272`,
   [run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983).
   The job succeeded with no failed tasks; results published 2026-12-19
