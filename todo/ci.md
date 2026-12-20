@@ -108,7 +108,7 @@ Results are read from the branch `ci-results` (masked JSON logs).
   (`public_dns: true`). Run 50541466983 confirmed the ports and the
   certificate (`port 25, 587, 993: ok`, `certificate: ok`). The log of run
   50621198163 (`e0b39d2c9`, 2026-12-20) confirms the services (`mariadb`,
-  `postfix`, `dovecot`, `httpd`, `fail2ban`, `opendkim`, `opendmarc`: ok) and
+  `postfix`, `dovecot`, `httpd`, `fail2ban`, `opendkim`, `opendmarc`: OK) and
   the volume. The DNS-01 validation is not read yet. That run took 40
   minutes: `Generate OpenSSL DHParam` ran from about 331 s to about 1775 s of
   the 2016 s of role time (the other run of the same commit took 15.5
