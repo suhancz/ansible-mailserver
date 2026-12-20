@@ -2,11 +2,13 @@
 name: Upgrade test (temporary)
 
 # TEMPORARY: this workflow, tests/upgrade/ and todo/upgrade-test.md are deleted
-# before the merge of PR #65. Step 1 (job baseline): deploy the 2.x role
-# from OLD_ROLE_REF (feature/release-2.x)
-# in a systemd container with Pebble and record the addresses that the machine
-# serves. The upgrade with the role of feature/kolab and the fresh install
-# test follow when this job shows that 2.x deploys (todo/upgrade-test.md).
+# before the merge of PR #65. Step 1 (job baseline): deploy the 2.x role from
+# OLD_ROLE_REF (feature/release-2.x) exactly as its own full build does
+# (job container of its full-build.yml: the image from its Dockerfile with the
+# layer cache, Pebble, tests/container_deploy.sh) and record the addresses
+# that the machine serves. The container testhost keeps running for the
+# upgrade with the role of feature/kolab and the fresh install test, which
+# follow when this job shows that 2.x deploys (todo/upgrade-test.md).
 # The log goes to the ci-results branch as probes/upgrade_baseline.log.
 
 on: # yamllint disable-line rule:truthy
@@ -34,7 +36,7 @@ jobs:
   baseline:
     name: Deploy the 2.x role (feature/release-2.x) in a container
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 100
     steps:
       - name: Check out feature/kolab (the tests)
         uses: actions/checkout@main
@@ -46,23 +48,71 @@ jobs:
           ref: ${{ env.OLD_ROLE_REF }}
           path: old
           persist-credentials: false
-      - name: Deploy the 2.x role and record the addresses
+      # The next steps are those of the job container in full-build.yml of
+      # the 2.x role; the role is in old/
+      - name: Set up Buildx for the layer cache
+        uses: docker/setup-buildx-action@v3
+      - name: Expose the cache service of GitHub Actions to the build
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Build the image of the 2.x role
         shell: bash
-        timeout-minutes: 75
+        timeout-minutes: 20
         run: |
           set -o pipefail
           mkdir -p result
-          bash tests/upgrade/deploy_old.sh 2>&1 | tee result/full.log
-      - name: Add the journal of the container to the log
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha,scope=image \
+            --cache-to type=gha,scope=image,mode=max \
+            -t ansible-mailserver:ci old 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
+      - name: Deploy the 2.x role and check the services
+        shell: bash
+        timeout-minutes: 70
+        run: |
+          set -o pipefail
+          mkdir -p result
+          (cd old && bash tests/container_deploy.sh) 2>&1 |
+            tee result/full.log
+      - name: Record the addresses that the 2.x machine serves
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          domain="$(sed -n 's/^mailserver_domain: *//p' \
+            old/tests/extra_vars.yml)"
+          docker cp tests/upgrade/record_urls.sh testhost:/root/record_urls.sh
+          docker exec testhost bash /root/record_urls.sh \
+            before "${domain}" 2>&1 | tee -a result/full.log
+      - name: Add the end of the image build and the journal to the log
         if: ${{ always() }}
         shell: bash
         run: |
           mkdir -p result
-          touch result/full.log
+          touch result/build.log result/full.log
           {
             echo
-            echo '=== journal of the container (last 150 lines) ==='
-            docker exec oldhost journalctl --no-pager -n 150 || true
+            echo '=== image build (last 40 lines, UTC times) ==='
+            tail -n 40 result/build.log
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+            echo
+            echo '=== journal of the container (last 100 lines) ==='
+            docker exec testhost journalctl --no-pager -n 100 || true
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
@@ -76,8 +126,9 @@ jobs:
           fi
           {
             echo '=== Events and recap ==='
-            grep -n -e '##### upgrade' -e fatal: -e FAILED -e failed= \
-              -e 'PLAY RECAP' result/masked.log | tail -n 200 || true
+            grep -n -e '##### ' -e fatal: -e FAILED -e failed= \
+              -e 'PLAY RECAP' -e ERROR -e 'Error:' result/masked.log |
+              grep -v '##### urls-' | tail -n 200 || true
             echo
             echo '=== Addresses served before the upgrade ==='
             grep -e '##### urls-before' result/masked.log || true

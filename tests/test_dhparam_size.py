@@ -17,7 +17,7 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 # Every variable file that deploys the role in a test
-TEST_VARIABLE_FILES = ("tests/extra_vars.yml", "tests/upgrade/old_vars.yml")
+TEST_VARIABLE_FILES = ("tests/extra_vars.yml",)
 
 
 def load(relative):
