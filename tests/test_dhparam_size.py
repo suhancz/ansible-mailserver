@@ -33,9 +33,7 @@ class DhparamSizeTest(unittest.TestCase):
         """A server without the variable gets 4096 bits."""
         tasks = load("tasks/security/ssl.yml")
         found = [
-            task
-            for task in tasks
-            if task.get("name") == "Generate OpenSSL DHParam"
+            task for task in tasks if task.get("name") == "Generate OpenSSL DHParam"
         ]
         self.assertEqual(len(found), 1)
         size = found[0]["community.crypto.openssl_dhparam"]["size"]
