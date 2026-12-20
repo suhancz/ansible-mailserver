@@ -92,8 +92,12 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   ([run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983),
   no failed tasks, 2026-12-19 21:57 UTC); red on later commits: runs
   50556615300 (`86ceb5057`) and 50563926772 (`c23c751c1`) failed on fail2ban
-  and on the WireGuard port. Nothing after `c23c751c1` has run in a full
-  build. Done when a run of the head commit passes.
+  and on the WireGuard port. Runs 50570971964 and 50570976793 (`b2cbfa7`)
+  are red too: the WireGuard port and the deploy are fine there, and the only
+  failed unit is `fail2ban.service` (the postfixadmin filter without `<HOST>`,
+  fixed in `992df375f`; see the fail2ban item below). The run on `992df375f`
+  (50579183168, 50579187927) was not read. Done when a run of the head commit
+  passes.
 - [x] Raise `VERSION` to 2.8.0, only after the full build passes: done after run 50541466983; `main` is not touched, so nothing is released.
 - [ ] in progress: write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge. A draft is in `CHANGELOG.md`: its entries come from commit messages, these notes and the file list, not from the diffs; the owner reviews it and the entries marked (to check) need a look at the code. The entry on the
   boolean switches (2026-12-20) is written from the diffs.
@@ -124,6 +128,17 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
     `5bd2b5052` adds the end of `/var/log/fail2ban.log` and the log files of
     the stock jails to the diagnose output; no run has read it. The same run
     failed on the WireGuard port (fixed: 25472, `5bd2b5052`).
+  - Full build 50570971964 (`b2cbfa7`), read from the diagnose output: the
+    journal of fail2ban says "Server ready" and "Main process exited,
+    code=exited, status=255"; `fail2ban-client -t` passes; `/var/log/fail2ban.log`
+    has `ERROR No failure-id group in 'PostfixAdmin (user|admin) login failed
+    ...'` while the jail `postfixadmin` is created, then "Shutdown in
+    progress" and every jail stops. Cause: `files/fail2ban/postfixadmin.conf`
+    had the address as a hand-written IPv4 pattern without a group. Fixed in
+    `992df375f` (`<HOST>`) with `tests/test_fail2ban_filters.py`, which failed
+    on the old filter and passes now; the same test is on `feature/kolab`
+    (`64dc0c1d2`). Not proven until a full build shows `fail2ban.service`
+    running.
     Open: read the order of the other services. Done when the full build
     shows fail2ban running with every jail and the order is read.
 - [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created
