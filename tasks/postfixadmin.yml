@@ -28,7 +28,7 @@
   ansible.builtin.unarchive:
     src: "https://github.com/postfixadmin/postfixadmin/archive/refs/tags/{{ postfixadmin_tag }}.tar.gz"
     dest: /var/www/postfixadmin
-    remote_src: yes
+    remote_src: true
     extra_opts:
       - --strip-components=1
     creates: /var/www/postfixadmin/config.inc.php
@@ -41,7 +41,7 @@
     path: /var/www/postfixadmin/templates_c
     state: directory
     setype: httpd_sys_rw_content_t
-    recurse: yes
+    recurse: true
 - name: Create postfixadmin DB schema
   ansible.builtin.import_tasks: create_mariadb_schema.yml
   vars:
@@ -55,7 +55,7 @@
     host: localhost
     login_user: root
     login_password: "{{ mysql_root_password }}"
-  no_log: yes
+  no_log: true
 - name: Fill postfixadmin DB with data
   ansible.builtin.import_tasks: fill_mariadb_data.yml
   vars:
@@ -64,13 +64,13 @@
       user: postfixadmin
       password: "{{ postfixadmin_db_password }}"
   when: mariadb_schema_created.changed # noqa no-handler we want the database filled now, no time to wait for the handler
-  no_log: yes
+  no_log: true
   notify: Warn on passwords
 - name: Generate PostfixAdmin PHP password
   ansible.builtin.command: php -r 'echo password_hash("{{ postfixadmin_db_password }}", PASSWORD_DEFAULT);'
   register: postfixadmin_setup_password
   changed_when: postfixadmin_setup_password.rc == 0
-  no_log: yes
+  no_log: true
 - name: Create PostfixAdmin directories
   ansible.builtin.file:
     path: "{{ item }}"
@@ -78,7 +78,7 @@
     mode: u=rwX,og=rX
     owner: root
     group: root
-    recurse: yes
+    recurse: true
   loop:
     - /etc/postfix/sql
     - /etc/mail/postfixadmin
@@ -90,7 +90,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
 - name: Render PostfixAdmin fetchmail config template
   ansible.builtin.template:
     src: postfixadmin/fetchmail.conf.j2
@@ -98,7 +98,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
 - name: Make sure log file exists for fail2ban to work
   ansible.builtin.file:
     path: /var/log/php-fpm/www-error.log
@@ -114,5 +114,5 @@
     etype: user
     permissions: rwX
     state: present
-    recursive: yes
+    recursive: true
     default: true

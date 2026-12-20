@@ -21,7 +21,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   notify: Restart dovecot
 - name: Configure Dovecot Authentication Mechanism
   ansible.builtin.lineinfile:
@@ -32,7 +32,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { key: "auth_debug", value: "yes" }
     - { key: "auth_debug_passwords", value: "yes" }
@@ -49,7 +49,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { key: "ssl", value: "required" }
     - { key: "ssl_cert", value: "</etc/letsencrypt/certificates/{{ mailserver_domain }}.pem" }
@@ -62,13 +62,13 @@
   ansible.builtin.user:
     name: dovecot
     groups: mail,apache
-    append: yes
+    append: true
 - name: Upload complex Dovecot configs
   ansible.builtin.copy:
     dest: "/etc/dovecot/conf.d/{{ item }}"
     src: "dovecot/{{ item }}"
     mode: u=rw,og=r
-    backup: yes
+    backup: true
     owner: root
     group: root
   loop:
@@ -87,7 +87,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - dovecot-sql.conf.ext
     - report-ham.sieve
@@ -102,7 +102,7 @@
     owner: root
     group: root
     state: present
-    backup: yes
+    backup: true
   loop:
     - { comment: false, line: "!include auth-sql.conf.ext"}
     - { comment: true, line: "!include auth-system.conf.ext"}
@@ -110,6 +110,6 @@
 - name: Make sure Dovecot is running
   ansible.builtin.systemd_service:
     name: dovecot
-    daemon_reload: yes
-    enabled: yes
+    daemon_reload: true
+    enabled: true
     state: restarted

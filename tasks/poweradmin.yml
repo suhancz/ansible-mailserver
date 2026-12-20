@@ -15,7 +15,7 @@
   ansible.builtin.unarchive:
     src: "https://github.com/poweradmin/poweradmin/archive/v{{ poweradmin_version }}.tar.gz"
     dest: /var/www/
-    remote_src: yes
+    remote_src: true
   when: 'public_dns == "yes"'
 - name: Rename PowerAdmin directory
   tags:
@@ -34,7 +34,7 @@
     state: directory
     owner: apache
     group: apache
-    recurse: yes
+    recurse: true
   when: 'public_dns == "yes"'
 - name: Generate PowerAdmin session key
   tags:
@@ -42,7 +42,7 @@
     - poweradmin
   ansible.builtin.set_fact:
     poweradmin_session_key: "{{ poweradmin_session_key | default(lookup('password', '/tmp/ansible-mailserver-install.poweradmin_session_key chars=ascii_lowercase,ascii_uppercase,digits,@,#,$,%,^,*,(,),_,-,! length=46')) }}"
-  no_log: yes
+  no_log: true
   when: 'public_dns == "yes"'
 - name: "Add PowerAdmin user"
   tags:
@@ -55,7 +55,7 @@
     host: localhost
     login_user: root
     login_password: '{{ mysql_root_password }}'
-  no_log: yes
+  no_log: true
   when: 'public_dns == "yes"'
   notify: Warn on passwords
 - name: Fill PowerDNS DB with PowerAdmin data replacing Blowfish 2b ident with 2y
@@ -71,7 +71,7 @@
       - REPLACE INTO `perm_items` (`id`, `name`, `descr`) VALUES (1, 'Administrator', 'Administrator template with full rights.')
       - REPLACE INTO `users` (`id`, `username`, `password`, `fullname`, `email`, `description`, `perm_templ`, `active`, `use_ldap`) VALUES (1, 'admin', '{{ users | selectattr("name", "equalto", mailserver_admin_user) | map(attribute="password") | first | password_hash("blowfish") | replace("$2b$", "$2y$") }}', 'Administrator', 'hostmaster@{{ mailserver_domain }}', 'Administrator with full rights.', 1, 1, 0)
       - REPLACE INTO `perm_templ_items` (`id`, `templ_id`, `perm_id`) VALUES (1, 1, 53)
-  no_log: yes
+  no_log: true
   when: 'public_dns == "yes"'
   notify: Warn on passwords
 - name: Render PowerAdmin config
@@ -84,8 +84,8 @@
     mode: ug=rw,o=r
     owner: apache
     group: apache
-    backup: yes
-  no_log: yes
+    backup: true
+  no_log: true
   when: 'public_dns == "yes"'
 - name: Remove install directory
   tags:

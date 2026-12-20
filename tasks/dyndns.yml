@@ -8,7 +8,7 @@
     mode: u=rw,og=r
     owner: root
     group: root
-    backup: yes
+    backup: true
   loop:
     - { src: "httpd/clientip.conf.j2", dest: "/etc/httpd/conf.d/004-clientip.{{ mailserver_domain }}.conf" }
     - { src: "httpd/clientip-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/004-clientip.{{ mailserver_domain }}-le-ssl.conf" }
@@ -33,7 +33,7 @@
       - REPLACE INTO `perm_templ_items` (`id`, `templ_id`, `perm_id`) VALUES (4, 2, 41)
       - REPLACE INTO `users` (`id`, `username`, `password`, `fullname`, `email`, `description`, `perm_templ`, `active`, `use_ldap`) VALUES (2, 'dyndns', '{{ users | selectattr("name", "equalto", mailserver_admin_user) | map(attribute="password") | first | password_hash("blowfish") | replace("$2b$", "$2y$") }}', 'Dynamic DNS', 'dyndns@{{ mailserver_domain }}', 'User for dynamic DNS updates', 2, 1, 0)
       - "REPLACE INTO `zones` (`domain_id`, `owner`, `comment`, `zone_templ_id`) SELECT domains.id, users.id, '', 0 FROM domains, users WHERE domains.name = 'dyndns.{{ mailserver_domain }}' and users.username = 'dyndns'"
-  no_log: yes
+  no_log: true
 - name: Check if DynDNS .htaccess exists
   tags:
     - dyndns
@@ -52,7 +52,7 @@
       ansible.builtin.copy:
         src: /var/www/poweradmin/install/htaccess.dist
         dest: /var/www/poweradmin/.htaccess
-        remote_src: yes
+        remote_src: true
         owner: apache
         group: apache
         mode: ug=rw,o=r
@@ -69,7 +69,7 @@
     - name: Create DynDNS zones
       when: public_dns == "yes"
       ansible.builtin.command: "pdnsutil create-zone {{ user.name }}.dyndns.{{ mailserver_domain }} ns.{{ mailserver_domain }}"
-      become: yes
+      become: true
       become_user: pdns
       loop: "{{ users }}"
       loop_control:
@@ -80,7 +80,7 @@
     - name: Create DynDNS zones
       when: reset and (public_dns == "yes")
       ansible.builtin.command: "pdnsutil --force create-zone {{ user.name }}.dyndns.{{ mailserver_domain }} ns.{{ mailserver_domain }}"
-      become: yes
+      become: true
       become_user: pdns
       loop: "{{ users }}"
       loop_control:
@@ -90,7 +90,7 @@
 - name: Make sure DynDNS zones are master zones
   when: public_dns == "yes"
   ansible.builtin.command: "pdnsutil set-kind {{ user.name }}.dyndns.{{ mailserver_domain }} primary"
-  become: yes
+  become: true
   become_user: pdns
   loop: "{{ users }}"
   loop_control:
@@ -195,7 +195,7 @@
     query:
       - REPLACE INTO `users` (`username`, `password`, `fullname`, `email`, `description`, `perm_templ`, `active`, `use_ldap`) VALUES ('{{ user.name }}', '{{ user.password | password_hash("blowfish") | replace("$2b$", "$2y$") }}', 'Dynamic DNS for user {{ user.name }}', '{{ user.name }}@{{ mailserver_domain }}', 'DNS updates for user {{ user.name }}', 2, 1, 0)
       - "REPLACE INTO `zones` (`domain_id`, `owner`, `comment`, `zone_templ_id`) SELECT domains.id, users.id, '', 0 FROM domains, users WHERE domains.name = '{{ user.name }}.dyndns.{{ mailserver_domain }}' and users.username = '{{ user.name }}'"
-  no_log: yes
+  no_log: true
 - name: Generate generic BASH DynDNS clients
   tags:
     - dyndns
