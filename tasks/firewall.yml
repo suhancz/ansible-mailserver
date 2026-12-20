@@ -37,15 +37,16 @@
   when: mailserver_container | bool
   vars:
     firewall_parts: "{{ (port | string).split('/') }}"
-    firewall_is_port: >-
-      {{ (port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$') }}
+    firewall_port_pattern: '^[0-9]+(-[0-9]+)?/(tcp|udp)$'
     firewall_entry_xpath: >-
       {{ "/zone/port[@port='" ~ firewall_parts[0] ~ "'][@protocol='" ~
-      firewall_parts[-1] ~ "']" if firewall_is_port | bool else
+      firewall_parts[-1] ~ "']"
+      if (port | string) is match(firewall_port_pattern) else
       "/zone/service[@name='" ~ port ~ "']" }}
     firewall_entry_xml: >-
       {{ '<port port="' ~ firewall_parts[0] ~ '" protocol="' ~
-      firewall_parts[-1] ~ '"/>' if firewall_is_port | bool else
+      firewall_parts[-1] ~ '"/>'
+      if (port | string) is match(firewall_port_pattern) else
       '<service name="' ~ port ~ '"/>' }}
   block:
     - name: Start from the packaged public zone
