@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.8.3
+
+### Fixed
+
+- A second run over a server with signed DNS zones no longer fails at "Fail if the issue is not about DNSSEC being already enabled". The current `pdnsutil` says "already secure, remove keys with 'pdnsutil zone remove-key' if needed", and the task only knew the older text with `remove-zone-key`. It looks for "already secure" now (`tasks/dns_records.yml`).
+
+### Tests
+
+- New job "Certificate from Boulder" (`.github/workflows/tests-boulder.yml`, `tests/boulder_subject.sh`). It starts Boulder, the CA software of Let's Encrypt, issues a certificate with lego and checks that the subject has a Common Name and that the names are in the Subject Alternative Names. Pebble, which the other ACME tests use, drops the Common Name, so a certificate from Pebble has an empty subject and the tests could not show how a real Let's Encrypt certificate behaves. The job does not run the role and the other ACME jobs still use Pebble.
+
 ## 2.8.2
 
 ### Security

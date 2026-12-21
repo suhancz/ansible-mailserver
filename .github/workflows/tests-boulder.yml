@@ -1,0 +1,110 @@
+---
+# Issues a certificate from Boulder, the CA software of Let's Encrypt, with
+# lego, and checks the certificate the way Let's Encrypt issues it: a Common
+# Name that is one of the requested names, and the Subject Alternative Names.
+# Pebble drops the Common Name, so a certificate from Pebble has an empty
+# subject. This job is the first step of moving the ACME tests from Pebble to
+# Boulder; the other jobs still use Pebble.
+#
+# Boulder runs from its own docker-compose.yml. Its validation resolver
+# answers every name with FAKE_DNS, here the address of the Docker bridge on
+# the runner, where lego answers the http-01 challenge on port 5002 (the port
+# of the Boulder test configuration).
+#
+# The output of every step is kept in job.log; when the job fails, the end of
+# that file is posted as a comment on the pull request of the branch.
+name: Tests Boulder
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/tests-boulder.yml
+      - tests/boulder_subject.sh
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  boulder:
+    name: Certificate from Boulder
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      JOB_LOG: ${{ github.workspace }}/job.log
+    steps:
+      - name: Check out the role
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check out Boulder
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          git clone --depth 1 https://github.com/letsencrypt/boulder.git boulder
+          ls boulder
+          docker compose version
+          docker compose -f boulder/docker-compose.yml config --services
+
+      - name: Start Boulder
+        working-directory: boulder
+        timeout-minutes: 45
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
+          echo "bridge=${bridge}"
+          # The images of these services are not published; the compose file
+          # builds them (its own warning names the three)
+          docker compose pull --quiet --ignore-buildable || true
+          docker compose build bvitess boulder bsunlight
+          docker compose run --rm bsetup
+          docker compose run -d --name boulder-run --use-aliases \
+            -e FAKE_DNS="${bridge}" --service-ports boulder ./start.py
+          for _ in $(seq 1 120); do
+            if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 5
+          done
+          echo '--- Boulder did not answer on port 4001 in 10 minutes'
+          docker ps -a --format '{{.Names}} {{.Status}}'
+          docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
+          exit 1
+
+      - name: Install lego
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          GOBIN="${HOME}/bin" go install github.com/go-acme/lego/v4/cmd/lego@latest
+          echo "${HOME}/bin" >> "${GITHUB_PATH}"
+          "${HOME}/bin/lego" --version
+
+      - name: Issue the certificate and check its subject
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          bash tests/boulder_subject.sh http://localhost:4001/directory 5002
+
+      - name: Boulder log
+        if: failure()
+        working-directory: boulder
+        run: |
+          {
+            docker logs --tail 80 boulder-run 2>&1 | cut -c 1-300
+            docker compose logs --tail 15 bmariadb bproxysql 2>&1 | cut -c 1-200
+          } | tee -a "${JOB_LOG}" || true
+
+      - name: Post the end of the log on the pull request
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh pr list --head "${GITHUB_REF_NAME}" --json number -q '.[0].number')"
+          if [ -n "${number}" ]; then
+            {
+              echo "Tests Boulder failed on ${GITHUB_SHA}; end of the log:"
+              echo '```'
+              tail -n 150 "${JOB_LOG}" | cut -c 1-300
+              echo '```'
+            } > comment.md
+            gh pr comment "${number}" --body-file comment.md
+          fi
