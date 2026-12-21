@@ -87,6 +87,18 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertFalse(challenge.search("host._acme-challenge.vpn.example.test"))
         self.assertFalse(challenge.search("x_acme-challenge.vpn.example.test"))
 
+    def test_dns_over_https_is_off_and_guarded(self):
+        """DoH is off by default and the template adds it only when it is on."""
+        defaults = load("defaults/main.yml")
+        self.assertFalse(defaults["dnsdist_doh"])
+        self.assertNotEqual(defaults["dnsdist_doh_port"], 443)
+        self.assertEqual(defaults["dnsdist_doh_path"], "/dns-query")
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        start = text.index("{% if dnsdist_doh | bool %}")
+        end = text.index("{% endif %}\n\nsetACL")
+        self.assertIn("addDOHLocal(", text[start:end])
+        self.assertEqual(text.count("addDOHLocal("), 1)
+
 
 if __name__ == "__main__":
     unittest.main()

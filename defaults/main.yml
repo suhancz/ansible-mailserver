@@ -140,6 +140,21 @@ dnsdist_internal_networks:
   - ::1/128
   - fc00::/7
   - fe80::/10
+# DNS over HTTPS (RFC 8484) on DNSDist, next to the plain DNS on port 53. Off by
+# default. It answers like port 53 does: the same rules decide by the address
+# of the client (internal sources get the recursor, the others the
+# authoritative server only). It listens on the addresses of the server on
+# dnsdist_doh_port (port 443 is Apache's) and needs a certificate that the
+# clients trust for the name or address they use, which the role does not make:
+# dnsdist_doh_certificate (the PEM chain) and dnsdist_doh_key are paths of
+# files on the server, copied to /etc/dnsdist (DNSDist runs as the user
+# dnsdist, which cannot read /etc/letsencrypt). The copy is made at every run,
+# so a renewed certificate is picked up at the next run.
+dnsdist_doh: false
+dnsdist_doh_port: 8443
+dnsdist_doh_path: /dns-query
+dnsdist_doh_certificate: ""
+dnsdist_doh_key: ""
 helo_access:
   - key: "optimus-webapi-prod-2.localdomain"
     value: "OK"
