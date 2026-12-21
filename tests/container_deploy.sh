@@ -225,6 +225,13 @@ done
 # test container is fixed. The network gets an IPv6 subnet when Docker accepts
 # it (ip6tables may be missing on a runner).
 start_boulder() {
+	# The job starts Boulder before this script; say what is there when it is not
+	if ! docker inspect boulder-run >/dev/null 2>&1; then
+		echo '##### acme: boulder-run does not exist; containers on the runner:' >&2
+		docker ps -a --format '##### acme: {{.Names}} {{.Image}} {{.Status}}' >&2
+		return 1
+	fi
+	docker ps -a --format '##### boulder: {{.Names}} {{.Image}} {{.Status}}'
 	if docker network create --ipv6 --subnet "${acme_subnet}" \
 		--subnet "${acme_ipv6_subnet}" "${acme_net}"; then
 		ip6_args=(--ip6 "${host_ipv6}")

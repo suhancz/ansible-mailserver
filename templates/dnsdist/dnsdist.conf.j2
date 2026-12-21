@@ -24,7 +24,7 @@ addLocal('{{ wg_server_ipv4 }}:53')
 addLocal('[{{ wg_server_ipv6 }}]:53')
 {% endif %}
 
-{% if dnsdist_doh | bool %}
+{% if dnsdist_doh | default(false) | bool %}
 
 -- DNS over HTTPS, behind Apache (templates/httpd/domain-le-ssl.conf.j2): Apache
 -- ends the TLS and passes the query as plain HTTP/2 to this loopback port, with

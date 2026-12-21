@@ -11,7 +11,7 @@ SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
 SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
 Header always set Strict-Transport-Security "max-age=31536000"
 SSLUseStapling on
-{% if (dnsdist_doh | bool) and (public_dns | bool) %}
+{% if (dnsdist_doh | default(false) | bool) and (public_dns | default(false) | bool) %}
 
         # DNS over HTTPS: DNSDist answers on the loopback port (plain HTTP/2).
         # The address of the client is set here, not added to what the client

@@ -1,0 +1,64 @@
+---
+# Variables of the new role in the upgrade test (.github/workflows/
+# upgrade-test.yml). The 2.x machine was deployed with the variables of the 2.x
+# role (old/tests/extra_vars.yml: the domain example.test, Pebble as the ACME
+# server), so the new role gets the same domain and the same Pebble. The
+# container tests (tests/extra_vars.yml) use real-looking names and Boulder.
+# The passwords are placeholders of the test, so the secret scanners are told
+# inline: checkov:skip for Checkov and gitleaks:allow for Gitleaks.
+mailserver_hostname: testhost
+mailserver_domain: example.test
+mailserver_admin_user: alice
+mailserver_no_log: false
+users:
+  - name: alice
+    firstname: Alice
+    surname: Example
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
+    password: DummyPass-alice-1 # gitleaks:allow
+    display_name: Alice Example
+    aliases:
+      - alice@alt-one.test
+      - shop@example.test
+      - billing@alt-one.test
+      - list@alt-two.test
+    imap_dedup: true
+    vpn:
+      - name: Laptop
+      - name: Phone
+  - firstname: Ágnes
+    surname: Kovács
+    # checkov:skip=CKV_SECRET_6: placeholder password of the test
+    password: DummyPass-agnes-1 # gitleaks:allow
+custom_domains:
+  - alt-one.test
+  - alt-two.test
+  - alt-three.test
+undeliverable_exceptions:
+  - example.test
+  - alt-one.test
+  - partner.test
+  - bank.test
+production: false
+# 2048 bits: 4096 bits took more than 19 minutes of one CPU on the runner
+dhparam_size: 2048
+public_dns: "yes"
+# The test names are under the TLD test, which the container cannot prove
+# unsigned (no route to the root): a negative trust anchor stops the validation
+recursor_config_extra:
+  dnssec:
+    negative_trustanchors:
+      - name: test
+        reason: test names of the upgrade test
+# Pebble (172.30.0.2) validates the challenges as a public source, like Let's
+# Encrypt: the default list has 172.16.0.0/12, which holds the network of the
+# test, so this list leaves it out
+dnsdist_internal_networks:
+  - 127.0.0.0/8
+  - 10.0.0.0/8
+  - 192.168.0.0/16
+  - 169.254.0.0/16
+  - ::1/128
+  - fc00::/7
+  - fe80::/10
+default_surname: Example

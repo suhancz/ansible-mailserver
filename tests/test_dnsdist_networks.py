@@ -94,7 +94,7 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertNotEqual(defaults["dnsdist_doh_port"], 443)
         self.assertEqual(defaults["dnsdist_doh_path"], "/dns-query")
         text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
-        start = text.index("{% if dnsdist_doh | bool %}")
+        start = text.index("{% if dnsdist_doh | default(false) | bool %}")
         end = text.index("{% endif %}\n\nsetACL")
         self.assertIn("addDOHLocal(", text[start:end])
         self.assertEqual(text.count("addDOHLocal("), 1)
@@ -114,7 +114,8 @@ class DnsdistNetworksTest(unittest.TestCase):
         vhost = (ROOT / "templates/httpd/domain-le-ssl.conf.j2").read_text(
             encoding="utf-8"
         )
-        self.assertIn("{% if (dnsdist_doh | bool) and (public_dns | bool) %}", vhost)
+        self.assertIn("{% if (dnsdist_doh | default(false) | bool)", vhost)
+        self.assertIn("(public_dns | default(false) | bool) %}", vhost)
         self.assertIn("ProxyAddHeaders Off", vhost)
         self.assertIn("RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}", vhost)
         self.assertIn("ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}", vhost)
