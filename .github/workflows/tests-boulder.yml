@@ -10,6 +10,9 @@
 # answers every name with FAKE_DNS, here the address of the Docker bridge on
 # the runner, where lego answers the http-01 challenge on port 5002 (the port
 # of the Boulder test configuration).
+#
+# The output of every step is kept in job.log; when the job fails, the end of
+# that file is posted as a comment on the pull request of the branch.
 name: Tests Boulder
 
 on:
@@ -21,25 +24,34 @@ on:
 
 permissions:
   contents: read
+  pull-requests: write
 
 jobs:
   boulder:
     name: Certificate from Boulder
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      JOB_LOG: ${{ github.workspace }}/job.log
     steps:
       - name: Check out the role
         uses: actions/checkout@v4
 
       - name: Check out Boulder
-        run: git clone --depth 1 https://github.com/letsencrypt/boulder.git boulder
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          git clone --depth 1 https://github.com/letsencrypt/boulder.git boulder
+          ls boulder
+          docker compose version
+          docker compose -f boulder/docker-compose.yml config --services
 
       - name: Start Boulder
         working-directory: boulder
         timeout-minutes: 25
         run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
           bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
-          echo "bridge=${bridge}" >> "${GITHUB_ENV}"
+          echo "bridge=${bridge}"
           docker compose pull --quiet || true
           docker compose run --rm bsetup
           docker compose run -d --use-aliases -e FAKE_DNS="${bridge}" \
@@ -54,9 +66,27 @@ jobs:
           exit 1
 
       - name: Issue the certificate and check its subject
-        run: bash tests/boulder_subject.sh http://localhost:4001/directory 5002
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          bash tests/boulder_subject.sh http://localhost:4001/directory 5002
 
       - name: Boulder log
         if: failure()
         working-directory: boulder
-        run: docker compose logs --tail 200 || true
+        run: docker compose logs --tail 200 2>&1 | tee -a "${JOB_LOG}" || true
+
+      - name: Post the end of the log on the pull request
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          number="$(gh pr list --head "${GITHUB_REF_NAME}" --json number -q '.[0].number')"
+          if [ -n "${number}" ]; then
+            {
+              echo "Tests Boulder failed on ${GITHUB_SHA}; end of the log:"
+              echo '```'
+              tail -n 150 "${JOB_LOG}" | cut -c 1-300
+              echo '```'
+            } > comment.md
+            gh pr comment "${number}" --body-file comment.md
+          fi
