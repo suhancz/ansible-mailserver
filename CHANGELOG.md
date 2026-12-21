@@ -29,6 +29,13 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 
 - Not supported in place yet; see "Not finished".
 
+## 2.8.1
+
+### DH parameter size
+
+- The size of the DH parameters is the variable `dhparam_size`. The default stays 4096 bits, so a server is unchanged. The tests set 2048 bits, because generating 4096 bits took more than 19 minutes of one CPU on the runner and ended the ACME job at its time limit.
+- A test (`tests/test_dhparam_size.py`) checks the default and the size in the tests.
+
 ## 2.8.0
 
 Draft for the owner to review. The entries come from the commit messages, the notes in `todo/` and the list of changed files against `main`. They were not checked line by line against the diffs, so check each one before the release. Entries marked (to check) rest on filenames or notes only.
