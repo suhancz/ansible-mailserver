@@ -13,9 +13,10 @@ other="www.ci${suffix}.example.com"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
-docker run --rm --network host -v "${work}:/lego" goacme/lego:latest \
-	--server "${directory}" --accept-tos --email ci@example.com \
-	--path /lego --domains "${main}" --domains "${other}" \
+# lego runs on the host (the Docker image failed to mount the temporary
+# directory); it answers the http-01 challenge on the port of the host
+lego --server "${directory}" --accept-tos --email ci@example.com \
+	--path "${work}" --domains "${main}" --domains "${other}" \
 	--http --http.port ":${port}" run
 
 crt="${work}/certificates/${main}.crt"

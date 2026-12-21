@@ -72,6 +72,13 @@ jobs:
           docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
           exit 1
 
+      - name: Install lego
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          GOBIN="${HOME}/bin" go install github.com/go-acme/lego/v4/cmd/lego@latest
+          echo "${HOME}/bin" >> "${GITHUB_PATH}"
+          "${HOME}/bin/lego" --version
+
       - name: Issue the certificate and check its subject
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1

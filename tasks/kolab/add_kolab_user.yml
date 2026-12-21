@@ -218,8 +218,10 @@
             server_uri: "ldaps://{{ mailserver_domain }}/"
             bind_dn: "cn=Directory Manager"
             bind_pw: "{{ ldap_admin_password }}"
+            objectClass: "{{ ldap_user_attributes.objectClass }}"
             attributes: >-
-              {{ ldap_user_attributes |
+              {{ ldap_user_attributes | dict2items |
+              rejectattr('key', 'eq', 'objectClass') | items2dict |
               combine(kolab_posix_numbers, kolab_create_password) }}
           no_log: true
     - name: Add the POSIX numbers that the LDAP entry lacks
