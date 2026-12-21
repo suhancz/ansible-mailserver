@@ -185,12 +185,18 @@ class SavedClientKeysTest(unittest.TestCase):
         self.assertIn(
             'wg_saved_privatekey == ""', task_named("Generate private key")["when"]
         )
-        self.assertIn('wg_saved_psk == ""', task_named("Generate pre-shared key")["when"])
+        self.assertIn(
+            'wg_saved_psk == ""', task_named("Generate pre-shared key")["when"]
+        )
 
     def test_the_saved_config_is_read_for_clients_only(self):
         """The server has no client config; the secret tasks have no_log."""
-        self.assertIn('wg_name != "server"', task_named("Check the saved config")["when"])
-        self.assertIn('wg_name != "server"', task_named("Read the saved config")["when"])
+        self.assertIn(
+            'wg_name != "server"', task_named("Check the saved config")["when"]
+        )
+        self.assertIn(
+            'wg_name != "server"', task_named("Read the saved config")["when"]
+        )
         self.assertTrue(task_named("Read the saved config")["no_log"])
         self.assertTrue(task_named("Take the saved keys")["no_log"])
 
