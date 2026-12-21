@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.8.2
+
+### Security
+
+- The tests no longer call `eval` on rendered templates. `tests/test_wireguard_keys.py` and `tests/test_dkim_selector.py` use `ast.literal_eval`, which accepts only literals and never runs code (DevSkim DS189424, code scanning alerts 369, 328 and 287). The values came from the templates of the role and from fixed test data, so this hardens the tests only. The role itself does not change.
+
+## 2.8.1
+
+### DH parameter size
+
+- The size of the DH parameters is the variable `dhparam_size`. The default stays 4096 bits, so a server is unchanged. The tests set 2048 bits, because generating 4096 bits took more than 19 minutes of one CPU on the runner and ended the ACME job at its time limit.
+- A test (`tests/test_dhparam_size.py`) checks the default and the size in the tests.
+
 ## 2.8.0
 
 Draft for the owner to review. The entries come from the commit messages, the notes in `todo/` and the list of changed files against `main`. They were not checked line by line against the diffs, so check each one before the release. Entries marked (to check) rest on filenames or notes only.
