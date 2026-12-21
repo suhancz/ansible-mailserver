@@ -66,7 +66,32 @@
   ansible.builtin.command: "dsctl {{ mailserver_hostname }} start"
   register: start_ldap_server
   changed_when: start_ldap_server.rc == 0
+# 389-ds of EL8 crashes on a certificate with an empty subject (389ds issue
+# 4947; NSS does not support it). A certificate with only Subject Alternative
+# Names is valid and the other services use it, so the directory server keeps
+# the certificate it has. Pebble, the ACME server of the tests, drops the
+# Common Name and gives such a certificate; Let's Encrypt gives one with a
+# Common Name by default. When openssl cannot read the file, the import runs
+# and fails as before.
+- name: Read the subject of the main certificate
+  # yamllint disable-line rule:line-length
+  ansible.builtin.command: "openssl x509 -noout -subject -nameopt RFC2253 -in /etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem"
+  register: ldap_cert_subject
+  changed_when: false
+  failed_when: false
+- name: Say that the directory server keeps its certificate
+  when:
+    - ldap_cert_subject.rc == 0
+    - ldap_cert_subject.stdout | replace('subject=', '') | trim | length == 0
+  ansible.builtin.debug:
+    msg: >-
+      The main certificate has an empty subject, which the directory server
+      cannot use (389ds issue 4947): the directory server keeps its
+      certificate.
 - name: Import TLS certificate for LDAP
+  when: >-
+    ldap_cert_subject.rc != 0 or
+    (ldap_cert_subject.stdout | replace('subject=', '') | trim | length > 0)
   # yamllint disable-line rule:line-length
   ansible.builtin.command: "dsctl {{ mailserver_hostname }} tls import-server-key-cert /etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem /etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
   register: import_ldap_cert

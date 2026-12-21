@@ -6,6 +6,13 @@
 
 - A second run over a server with signed DNS zones no longer fails at "Fail if the issue is not about DNSSEC being already enabled". The current `pdnsutil` says "already secure, remove keys with 'pdnsutil zone remove-key' if needed", and the task only knew the older text with `remove-zone-key`. It looks for "already secure" now (`tasks/dns_records.yml`).
 
+- The directory server keeps its certificate when the main certificate has an empty subject (`tasks/ldap.yml`). 389-ds of EL8 crashes on such a certificate (389ds issue 4947); a certificate with only Subject Alternative Names is valid, so the other services use it. Let's Encrypt gives a Common Name by default, Pebble does not.
+- `openssh-server` is in the DNF list of the role (`files/dnf/base.txt`), so a container or a minimal machine has `sshd` and its configuration.
+
+### install.sh
+
+- New `install.sh` (with `install/playbook.yml` and `install/packages.yml`): installs the role on this machine or, with `--host`, over ssh, with the variable files of a directory. It installs the collections of `collections/requirements.yml` with `--upgrade` into `/usr/share/ansible/collections` and puts that directory first in `ANSIBLE_COLLECTIONS_PATH`, so that a machine with older collections in `~/.ansible/collections` uses the new ones. The Dockerfile and `docker/mailserver-converge.sh` are unchanged.
+
 ### Tests
 
 - New job "Certificate from Boulder" (`.github/workflows/tests-boulder.yml`, `tests/boulder_subject.sh`). It starts Boulder, the CA software of Let's Encrypt, issues a certificate with lego and checks that the subject has a Common Name and that the names are in the Subject Alternative Names. Pebble, which the other ACME tests use, drops the Common Name, so a certificate from Pebble has an empty subject and the tests could not show how a real Let's Encrypt certificate behaves. The job does not run the role and the other ACME jobs still use Pebble.
