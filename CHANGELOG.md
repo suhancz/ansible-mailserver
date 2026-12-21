@@ -9,6 +9,8 @@
 - The directory server keeps its certificate when the main certificate has an empty subject (`tasks/ldap.yml`). 389-ds of EL8 crashes on such a certificate (389ds issue 4947); a certificate with only Subject Alternative Names is valid, so the other services use it. Let's Encrypt gives a Common Name by default, Pebble does not.
 - `openssh-server` is in the DNF list of the role (`files/dnf/base.txt`), so a container or a minimal machine has `sshd` and its configuration.
 
+- The release workflow (`.github/workflows/release.yml`) as on `feature/kolab`: a manual run has no input any more (Checkov CKV_GHA_7) and publishes the `VERSION` of the selected ref; the workflow call still accepts a version. The token is read-only except in the job that creates the release.
+
 ### install.sh
 
 - New `install.sh`: installs the role on this machine or, with `--host`, over SSH, with the variable files of a directory. The playbooks that it runs are written by the script at runtime, so the repository has no playbook next to the role.
