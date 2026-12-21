@@ -4,7 +4,15 @@
 
 Owner request (2026-12-18): test both a fresh Kolab install and an upgrade in CI. The upgrade test builds a machine with the old role (Horde, Dovecot, PostfixAdmin), then applies the role of `feature/kolab` to it. Owner decision (2026-12-20, replaces the one of 2026-12-18): the old role is always the head of the 2.x line, `feature/release-2.x` (2.8.1 at this date), set in `OLD_ROLE_REF` of `.github/workflows/upgrade-test.yml`; it becomes `maintenance/2.x` when that branch exists (after 3.x is released, issue #77). It is not `main` and not a tag. The baseline job is blocking (no `continue-on-error`). The test, its tools and its configs are temporary: they are deleted in the last commit before the merge of PR #65, together with `TODO.md` and `todo/`.
 
-Only the baseline job ran (once, on `b7e555534`); nothing else below was run. Every statement about 2.x is read from the files of `origin/main` on 2026-12-18.
+## State of 2026-12-21 (handover)
+
+- Branch `feature/kolab`, PR #65. `origin/feature/kolab` was `655b986b53` (merge of `main` 2.8.2) before the push of this state; `main` is `e5c5210525` (2.8.2) and has no newer commit. Five commits sit on top: `e736d76770` (lint fixes of the merge), `038bbc2184` (diagnostics for a directory server that dies after the certificate import), `c39b1b2e8b` (the upgrade job), `fb290b3562` (the fresh host check) and `2741f5175b` (the 3.x to 3.x item below), then the commit of this note.
+- Checked here on 2026-12-21: the 314 unit tests of `tests/` pass (2 skipped); `yamllint` and `prettier` pass on `upgrade-test.yml`, `tests-container.yml` and this file. Not checked here: `shfmt` and `editorconfig-checker` on `tests/upgrade/check_fresh.sh` (not allowed or broken in the connector), and nothing of the workflows ran on a runner.
+- Not run yet: the upgrade job (restores the 2.x image of the baseline job, applies the role of this branch, publishes `probes/upgrade_upgrade.json`) and the fresh host check (`tests/upgrade/check_fresh.sh`, a step of `tests-container.yml`). The first runs decide whether they work. Expected first failures: the apply step at the certificate import (the directory server crash, see the diagnostics of `038bbc2184`); `tests/extra_vars.yml` of this branch may not fit the 2.x container; the DNS check of the fresh host check fails if the zone `vpn.example.test` has a wildcard record; the script has mode 644 (the step calls it with `bash`; set 755 with `git_chmod` when convenient).
+- The upgrade test runs on every pull request (`d48483ff33`). The task review quick test is named by what it checks (vhosts, DNSDist, certificate names and task files), with the old internal ID and `ci-results` path; splitting it by function is still open. Names of checks and commits state what they check, not that they follow a finding.
+- The three items of `todo/ci.md` about `continue-on-error` were out of date: the jobs are blocking since `1527f5c2aa`; only step-level `continue-on-error` is left (the restore step of `upgrade-test.yml`, the fail2ban sample step of `tests-container.yml`). What stays open there is a green run of each on the head commit.
+
+Only the baseline job had run (once, on `b7e555534`) when the rest of this file was written; nothing else below was run then. Every statement about 2.x is read from the files of `origin/main` on 2026-12-18.
 
 ## What was read about 2.x
 
