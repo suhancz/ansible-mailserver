@@ -16,12 +16,10 @@ name: Upgrade test (temporary)
 # commit in the registry (no input: Checkov CKV_GHA_7 wants none).
 # The log goes to the ci-results branch as probes/upgrade_baseline.log.
 
+# Runs for every pull request (not only when its own files change), so that it
+# is always one of the checks of the pull request.
 on: # yamllint disable-line rule:truthy
-  push:
-    branches: [feature/kolab]
-    paths:
-      - .github/workflows/upgrade-test.yml
-      - tests/upgrade/**
+  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -229,7 +227,11 @@ jobs:
   report:
     name: Publish the log on the ci-results branch
     needs: baseline
-    if: ${{ !cancelled() }}
+    # Pull requests from forks only get a read-only token; a cancelled
+    # (superseded) run publishes nothing
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -248,7 +250,7 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           set -eu
           bash tests/ci_log_layout.sh publish-files
