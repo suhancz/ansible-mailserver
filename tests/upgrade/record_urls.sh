@@ -32,4 +32,9 @@ domain="${2:-example.test}"
 			echo "${host}${path} -> ${code}"
 		done
 	done
-} 2>&1 | cut -c1-300 | sed "s/^/##### urls-${label}: /"
+} 2>&1 |
+	# The login redirects of Horde carry a time and a hash that change on every
+	# request, which would show in the diff before and after the upgrade
+	sed -E -e 's/%3F_t%3D[0-9]+%26_h%3D[A-Za-z0-9_-]+/%3F_t%3DT%26_h%3DH/' \
+		-e 's/horde_logout_token=.*$/horde_logout_token=X/' |
+	cut -c1-300 | sed "s/^/##### urls-${label}: /"

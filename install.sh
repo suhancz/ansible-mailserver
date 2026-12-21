@@ -312,6 +312,11 @@ if [ "${skip_tooling}" != true ]; then
 		install_tooling "${role_src}"
 		install_collections "${role_src}/collections/requirements.yml" \
 			/usr/share/ansible/collections
+		# A machine that ran the 2.x role has older collections in
+		# ~/.ansible/collections, which Ansible reads first; the ones just
+		# installed must win (the upgrade test stopped at
+		# community.general.dnf_config_manager)
+		export ANSIBLE_COLLECTIONS_PATH="/usr/share/ansible/collections:${ANSIBLE_COLLECTIONS_PATH:-${HOME}/.ansible/collections}"
 	fi
 fi
 
