@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.8.2
+
+### Security
+
+- The tests no longer call `eval` on rendered templates. `tests/test_wireguard_keys.py` and `tests/test_dkim_selector.py` use `ast.literal_eval`, which accepts only literals and never runs code (DevSkim DS189424, code scanning alerts 369, 328 and 287). The values came from the templates of the role and from fixed test data, so this hardens the tests only. The role itself does not change.
+
 ## 2.8.1
 
 ### DH parameter size
