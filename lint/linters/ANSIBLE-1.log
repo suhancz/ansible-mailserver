@@ -2,20 +2,74 @@ command: ansible-lint -c /github/workspace/.github/linters/.ansible-lint.yml # '
 exit: 0
 
 === stdout ===
-jinja[spacing]: Jinja2 spacing could be improved: {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }} {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }} {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} -> {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} (warning)
-tasks/mail/dkim.yml:27:20 Jinja2 template rewrite recommendation: `{%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}`.
+schema[meta]: $.galaxy_info.platforms[0].name 'AIX' was expected. See https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse_roles.html#using-role-dependencies[/] (warning) # ignored
+meta/main.yml:1  Returned errors will not include exact line numbers, but they will mention
+the schema name being used as a tag, like ``schema[playbook]``,
+``schema[tasks]``.
 
-jinja[spacing]: Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }} (warning)
-tasks/wireguard/main.yml:116:16 Jinja2 template rewrite recommendation: `{{ wg_server | combine(dict(privatekey="***" }}`.
+This rule is not skippable and stops further processing of the file.
+
+If incorrect schema was picked, you might want to either:
+
+* move the file to standard location, so its file is detected correctly.
+* use ``kinds:`` option in linter config to help it pick correct file type.
+[/]
 
 
 === stderr ===
 /usr/local/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 304: 'Not Modified'>
   _warnings.warn(self.warn_message, ResourceWarning)
-[DEPRECATION WARNING]: The `bool` filter coerced invalid value "{{ (mailserver_firewall_port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$') }}" (str) to False. This feature will be removed from ansible-core version 2.23.
+[DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
+[DEPRECATION WARNING]: Importing 'to_bytes' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
+[DEPRECATION WARNING]: Importing 'to_text' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
+[DEPRECATION WARNING]: The `ansible.module_utils.common._collections_compat` module is deprecated. This feature will be removed from ansible-core version 2.24. Use `collections.abc` from the Python standard library instead.
 WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
 WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
-WARNING  Listing 2 violation(s) that are fatal
-::warning file=tasks/mail/dkim.yml,line=27,col=20,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }} {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }} {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} -> {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}
-::warning file=tasks/wireguard/main.yml,line=116,col=16,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }}
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  Listing 1 violation(s) marked as ignored, likely already known
+::warning file=meta/main.yml,line=1,severity=VERY_HIGH,title=schema[meta]::$.galaxy_info.platforms[0].name 'AIX' was expected. See https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse_roles.html#using-role-dependencies
 
