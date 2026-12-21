@@ -8,6 +8,7 @@ that handles one has no_log. The tests read the file; nothing runs. PyYAML and
 Jinja2 are needed.
 """
 
+import ast
 import base64
 import pathlib
 import sys
@@ -39,7 +40,7 @@ def render(template, **variables):
     env = jinja2.Environment()
     env.filters["combine"] = lambda a, b: {**a, **b}
     text = env.from_string(template).render(**variables)
-    return eval(text)  # pylint: disable=eval-used
+    return ast.literal_eval(text)
 
 
 @unittest.skipIf(jinja2 is None, "Jinja2 is not installed")
