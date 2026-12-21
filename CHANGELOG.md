@@ -11,7 +11,7 @@
 
 ### install.sh
 
-- New `install.sh`: installs the role on this machine or, with `--host`, over ssh, with the variable files of a directory. The playbooks that it runs are written by the script at run time, so the repository has no playbook next to the role.
+- New `install.sh`: installs the role on this machine or, with `--host`, over SSH, with the variable files of a directory. The playbooks that it runs are written by the script at runtime, so the repository has no playbook next to the role.
   It installs the collections of `collections/requirements.yml` with `--upgrade` into `/usr/share/ansible/collections` and puts that directory first in `ANSIBLE_COLLECTIONS_PATH`, so that a machine with older collections in `~/.ansible/collections` uses the new ones.
   The Dockerfile and `docker/mailserver-converge.sh` are unchanged.
 
@@ -42,7 +42,7 @@ Draft for the owner to review. The entries come from the commit messages, the no
 
 - The role runs in a Docker container (`Dockerfile`, `docker/`, `docs/container.md`). A full build test deploys the whole role in such a container, with a test certificate authority (Pebble), and checks the mail ports 25, 587 and 993 and the certificate. The test passes (full build on `e0b39d2c9`).
 - The full build test also checks that MariaDB, Postfix, Dovecot, Apache, fail2ban, OpenDKIM and OpenDMARC run, that the WireGuard port is open, that the state sits on a volume with `secrets.yml`, and that the config mount is gone after the run.
-- New variables for the certificate authority: `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name`. They let the role get its certificates from another authority, for example a test one. The README describes them.
+- New variables for the certificate authority: `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name`. They let the role get its certificates from another authority, for example a test one. `README.md` describes them.
 - WireGuard client configs get their routes and addresses from one place. Both VPN address pools are numbered once, and the role refuses two clients with the same address.
 - WireGuard QR codes are made with the real `qrencode` (the configuration goes in through standard input). At the end of the run the role prints the QR code of every VPN client as text. Warning: a printed QR code contains the private key of the client, so it can end up in the console output and the journal. Set `wireguard_print_qr_codes: false` to turn the printing off.
 - Service jobs run from systemd units and timers: certificate renewal, the AIDE check, the daily Postfix report, imapsync and imapdedup. A failed unit sends a notification by mail.
