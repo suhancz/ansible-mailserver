@@ -21,12 +21,15 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   pdns-recursor:
     name: PowerDNS recursor test on AlmaLinux 8
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # The start of Boulder takes up to 45 minutes when its images are not in
+    # the registry yet
+    timeout-minutes: 85
     outputs:
       recursor: ${{ steps.recursor.outcome }}
     steps:
@@ -51,20 +54,13 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        # The script starts Pebble in every mode (same image as pebble_image
-        # in tests/container_deploy.sh). A pull that hangs is stopped after 90
-        # seconds and tried again.
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The script joins Boulder to its network in every mode, so Boulder
+        # runs in this job too, though only the views are checked here
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
       - name: Start the DNS service, check the recursor and the DNS views
         id: recursor
         shell: bash

@@ -2,36 +2,34 @@
 # Issues a certificate from Boulder, the CA software of Let's Encrypt, with
 # lego, and checks the certificate the way Let's Encrypt issues it: a Common
 # Name that is one of the requested names, and the Subject Alternative Names.
-# Pebble drops the Common Name, so a certificate from Pebble has an empty
-# subject. This job is the first step of moving the ACME tests from Pebble to
-# Boulder; the other jobs still use Pebble.
+# This job is the first of the ACME tests that moved from Pebble to Boulder
+# (Pebble drops the Common Name, so its certificates have an empty subject);
+# the deployment jobs use the same Boulder, started by the action
+# .github/actions/boulder.
 #
-# Boulder runs from its own docker-compose.yml. The challenge is dns-01, like
-# the one of the role: lego publishes the TXT record in chall-test-srv, the
-# test DNS server inside the Boulder container, through its management API on
-# port 8055, and the validation resolver of Boulder reads it from there. No
-# address of the runner is involved, so FAKE_DNS only has to be set.
+# The challenge is dns-01, like the one of the role: lego publishes the TXT
+# record in chall-test-srv, the test DNS server inside the Boulder container,
+# through its management API on port 8055, and the validation resolver of
+# Boulder reads it from there.
 #
-# The images that Boulder pulls and builds take most of the time of the job.
-# They are kept in the container registry of GitHub (ghcr.io), in one package,
-# as a small image that holds one archive of all the images (docker save). The
-# tag <commit of Boulder> is for every branch; the tag <branch>-<commit of
-# Boulder> says which branch made it. A run that had to build the images
-# publishes them and then deletes the older versions of its own branch.
+# This job publishes the images that Boulder pulls and builds (they take most
+# of the time of the job) in the container registry of GitHub (ghcr.io); see
+# the action for the tags.
 #
 # The output of every step is kept in job.log; when the job fails, the end of
 # that file is posted as a comment on the pull request of the branch.
 name: Tests Boulder
 
-# Only for pull requests that change the job or its script (and by hand): a
-# push alone does not show as a check on the pull request after later commits
-# that do not touch these files.
+# Only for pull requests that change the job, its action or its script (and by
+# hand): a push alone does not show as a check on the pull request after later
+# commits that do not touch these files.
 on:
   workflow_dispatch:
   pull_request:
     branches: [main]
     paths:
       - .github/workflows/tests-boulder.yml
+      - .github/actions/boulder/action.yml
       - tests/boulder_subject.sh
 
 concurrency:
@@ -60,137 +58,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Check out Boulder
-        id: boulder
-        run: |
-          exec > >(tee -a "${JOB_LOG}") 2>&1
-          git clone --depth 1 https://github.com/letsencrypt/boulder.git boulder
-          sha="$(git -C boulder rev-parse HEAD)"
-          # The name of the package and the tag of this branch: lower case,
-          # only letters, digits and hyphens
-          package="${GITHUB_REPOSITORY,,}-boulder-images"
-          slug="$(printf '%s' "${BRANCH}" | tr '[:upper:]' '[:lower:]' |
-            tr -c 'a-z0-9\n' '-' | cut -c 1-60)"
-          {
-            echo "sha=${sha}"
-            echo "package=${package}"
-            echo "image=ghcr.io/${package}"
-            echo "slug=${slug}"
-          } >> "${GITHUB_OUTPUT}"
-          ls boulder
-          docker compose version
-          docker compose -f boulder/docker-compose.yml config --services
-
-      - name: Log in to the registry
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          printf '%s' "${GH_TOKEN}" |
-            docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin
-
-      - name: Load the images of Boulder from the registry
-        id: images
-        env:
-          IMAGE: ${{ steps.boulder.outputs.image }}
-          SHA: ${{ steps.boulder.outputs.sha }}
-        run: |
-          exec > >(tee -a "${JOB_LOG}") 2>&1
-          if docker pull --quiet "${IMAGE}:${SHA}"; then
-            id="$(docker create "${IMAGE}:${SHA}" /none)"
-            docker cp "${id}:/boulder-images.tar.gz" boulder-images.tar.gz
-            docker rm "${id}"
-            docker rmi "${IMAGE}:${SHA}"
-            gunzip -c boulder-images.tar.gz | docker load
-            rm boulder-images.tar.gz
-            echo 'cached=true' >> "${GITHUB_OUTPUT}"
-          else
-            echo "No images of Boulder ${SHA} in the registry"
-            echo 'cached=false' >> "${GITHUB_OUTPUT}"
-          fi
-
       - name: Start Boulder
-        working-directory: boulder
         timeout-minutes: 45
-        env:
-          IMAGES_CACHED: ${{ steps.images.outputs.cached }}
-        run: |
-          exec > >(tee -a "${JOB_LOG}") 2>&1
-          bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
-          echo "bridge=${bridge}"
-          if [ "${IMAGES_CACHED}" = true ]; then
-            echo 'The images of Boulder come from the registry'
-          else
-            # The images of these services are not published; the compose
-            # file builds them (its own warning names the three)
-            docker compose pull --quiet --ignore-buildable || true
-            docker compose build bvitess boulder bsunlight
-          fi
-          docker compose run --rm bsetup
-          # Port 4431 is the TLS port of the ACME server, port 4001 the plain
-          # HTTP port (the check below) and port 8055 the management API of
-          # chall-test-srv; lego needs HTTPS. The options --service-ports and
-          # -p cannot be used together, so the ports are published with -p.
-          docker compose run -d --name boulder-run --use-aliases \
-            -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
-            boulder ./start.py
-          for _ in $(seq 1 120); do
-            if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
-              exit 0
-            fi
-            sleep 5
-          done
-          echo '--- Boulder did not answer on port 4001 in 10 minutes'
-          docker ps -a --format '{{.Names}} {{.Status}}'
-          docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
-          exit 1
-
-      # Only a run that had to pull and build the images publishes them, and
-      # only when Boulder started (a broken build is not kept). The images that
-      # are not on this machine (a service that did not start) are left out.
-      - name: Publish the images of Boulder
-        if: steps.images.outputs.cached != 'true'
-        working-directory: boulder
-        env:
-          GH_TOKEN: ${{ github.token }}
-          IMAGE: ${{ steps.boulder.outputs.image }}
-          PACKAGE: ${{ steps.boulder.outputs.package }}
-          SHA: ${{ steps.boulder.outputs.sha }}
-          SLUG: ${{ steps.boulder.outputs.slug }}
-        run: |
-          exec > >(tee -a "${JOB_LOG}") 2>&1
-          present=()
-          while read -r name; do
-            if docker image inspect "${name}" >/dev/null 2>&1; then
-              present+=("${name}")
-            fi
-          done < <(docker compose config --images | sort -u)
-          printf 'Images: %s\n' "${present[@]}"
-          mkdir ../cache-image
-          docker save "${present[@]}" | gzip -1 > ../cache-image/boulder-images.tar.gz
-          ls -l ../cache-image/boulder-images.tar.gz
-          printf 'FROM scratch\nCOPY boulder-images.tar.gz /\n' > ../cache-image/Dockerfile
-          docker build \
-            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
-            -t "${IMAGE}:${SHA}" -t "${IMAGE}:${SLUG}-${SHA}" ../cache-image
-          docker push "${IMAGE}:${SHA}"
-          docker push "${IMAGE}:${SLUG}-${SHA}"
-
-          # The upload worked: delete the older versions of this branch (the
-          # ones with a tag <branch>-<40 hex digits> other than the new one)
-          gh api --paginate \
-            "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${PACKAGE#*/}/versions" |
-            jq -r --arg slug "${SLUG}" --arg keep "${SLUG}-${SHA}" '
-              .[]
-              | select(any(.metadata.container.tags[]?;
-                  test("^" + $slug + "-[0-9a-f]{40}$")))
-              | select(any(.metadata.container.tags[]?; . == $keep) | not)
-              | .id' |
-            while read -r version; do
-              echo "Deleting the old version ${version}"
-              gh api -X DELETE \
-                "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${PACKAGE#*/}/versions/${version}" ||
-                echo "Could not delete the version ${version}"
-            done
+        uses: ./.github/actions/boulder
+        with:
+          publish: "true"
 
       - name: Install lego
         run: |
@@ -207,14 +79,14 @@ jobs:
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
           echo '127.0.0.1 boulder' | sudo tee -a /etc/hosts
-          export LEGO_CA_CERTIFICATES="${GITHUB_WORKSPACE}/boulder/test/certs/ipki/minica.pem"
+          export LEGO_CA_CERTIFICATES="${BOULDER_DIR}/test/certs/ipki/minica.pem"
           ls -l "${LEGO_CA_CERTIFICATES}"
           bash tests/boulder_subject.sh https://boulder:4431/directory http://localhost:8055
 
       - name: Boulder log
         if: failure()
-        working-directory: boulder
         run: |
+          cd "${BOULDER_DIR}"
           {
             docker logs --tail 80 boulder-run 2>&1 | cut -c 1-300
             docker compose logs --tail 15 bmariadb bproxysql 2>&1 | cut -c 1-200

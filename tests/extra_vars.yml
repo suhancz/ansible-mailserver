@@ -4,8 +4,10 @@
 # inline: checkov:skip for Checkov and gitleaks:allow for Gitleaks.
 # tests/container_deploy.sh reads mailserver_hostname and mailserver_domain
 # with sed: keep both as plain values on one line.
+# The names look like real ones, because the ACME test server is Boulder, which
+# issues only for names under a public TLD and not for example domains.
 mailserver_hostname: testhost
-mailserver_domain: example.test
+mailserver_domain: mailserver-ci.org
 mailserver_admin_user: alice
 mailserver_no_log: false
 users:
@@ -16,10 +18,10 @@ users:
     password: DummyPass-alice-1 # gitleaks:allow
     display_name: Alice Example
     aliases:
-      - alice@alt-one.test
-      - shop@example.test
-      - billing@alt-one.test
-      - list@alt-two.test
+      - alice@mailserver-ci.net
+      - shop@mailserver-ci.org
+      - billing@mailserver-ci.net
+      - list@mailserver-ci.com
     imap_dedup: true
     vpn:
       - name: Laptop
@@ -29,34 +31,40 @@ users:
     # checkov:skip=CKV_SECRET_6: placeholder password of the test
     password: DummyPass-agnes-1 # gitleaks:allow
 custom_domains:
-  - alt-one.test
-  - alt-two.test
-  - alt-three.test
+  - mailserver-ci.net
+  - mailserver-ci.com
+  - mailserver-ci.info
 undeliverable_exceptions:
-  - example.test
-  - alt-one.test
-  - partner.test
-  - bank.test
+  - mailserver-ci.org
+  - mailserver-ci.net
+  - partner-ci.net
+  - bank-ci.net
 production: false
 # The test generates its DH parameters with 2048 bits: 4096 bits took more than
 # 19 minutes of one CPU on the runner and ended the ACME job at its time limit.
 dhparam_size: 2048
 # The certificates come from lego with the pdns provider (DNS-01 against
-# Pebble). That needs the authoritative PowerDNS with its API on port 8081,
-# the zones of the test domains and DNSDist on port 53 for Pebble, and the
-# role sets them up only with public_dns "yes".
+# Boulder). That needs the authoritative PowerDNS with its API on port 8081,
+# the zones of the test domains and DNSDist on port 53 for the validators of
+# Boulder, and the role sets them up only with public_dns "yes".
 public_dns: "yes"
-# The test names are under the TLD test, which the container cannot prove
+# The test names are under real TLDs, which the container cannot prove
 # unsigned (no route to the root), so the recursor answers SERVFAIL with the
-# extended error 12 (NSEC Missing). A negative trust anchor for test stops its
-# validation there (todo/ci.md; whether a real server needs one is open,
-# todo/release.md).
+# extended error 12 (NSEC Missing). A negative trust anchor for every test
+# domain stops its validation there (todo/ci.md; whether a real server needs
+# one is open, todo/release.md).
 recursor_config_extra:
   dnssec:
     negative_trustanchors:
-      - name: test
+      - name: mailserver-ci.org
         reason: test names of the container deployment
-# Pebble (172.30.0.2) validates the challenges as a public source, like
+      - name: mailserver-ci.net
+        reason: test names of the container deployment
+      - name: mailserver-ci.com
+        reason: test names of the container deployment
+      - name: mailserver-ci.info
+        reason: test names of the container deployment
+# Boulder (172.30.0.2) validates the challenges as a public source, like
 # Let's Encrypt: DNSDist sends it to the authoritative server only and refuses
 # it the VPN names, apart from the challenge names. The default list has
 # 172.16.0.0/12, which holds the network of the test, so this list leaves it

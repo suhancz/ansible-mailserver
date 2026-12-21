@@ -8,7 +8,7 @@
 #
 # With the argument acme the script runs only the part of the role that issues
 # the certificates (the tags os, mariadb, dns and ssl, MAILSERVER_TAGS of
-# docker/mailserver-converge.sh) and checks that Pebble issued the certificate
+# docker/mailserver-converge.sh) and checks that Boulder issued the certificate
 # (job "ACME test" of .github/workflows/tests-acme.yml).
 #
 # With the argument recursor the script runs only the part of the role that sets
@@ -19,16 +19,20 @@
 # loopback or the server itself gets the VPN names and recursion, a source
 # outside gets the public names of the authoritative server only, REFUSED for
 # the VPN names and no recursion. The sources are addresses added to the
-# loopback of the test container and used with dig -b. Pebble starts in this
-# mode too, because start_container needs its network and CA file.
+# loopback of the test container and used with dig -b. Boulder joins the
+# network in this mode too, because start_container needs its network and CA
+# file.
 #
-# The certificates come from Pebble, the ACME test server of Let's Encrypt, in a
+# The certificates come from Boulder, the CA software of Let's Encrypt, in a
 # second container on a Docker network with fixed addresses: the test domains
-# cannot pass the validation of a real ACME server. Pebble validates the dns-01
-# challenge against the PowerDNS of the test container (-dnsserver) and lego
-# trusts the Pebble CA (lego_ca_certificates). The CA file is copied into the
-# new container before it starts; the Pebble CA is not in the system trust
-# store of the container.
+# cannot pass the validation of a real ACME server. The job starts Boulder
+# before this script (.github/actions/boulder, with BOULDER_DIR set). Its
+# validators read the dns-01 challenge from the DNSDist of the test container
+# through a DNS proxy, and lego trusts the CA of Boulder
+# (lego_ca_certificates). The CA file is copied into the new container before it
+# starts; the CA of Boulder is not in the system trust store of the container.
+# The test names look like real ones (tests/extra_vars.yml): Boulder refuses
+# names under a TLD that is not public.
 #
 # The network has an IPv6 subnet (a private fd00::/8 range, no route to the
 # internet), so the test container has an IPv6 address like a real server. When
@@ -67,11 +71,10 @@ host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
 domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
 host="${host}.${domain}"
 
-pebble_image=ghcr.io/letsencrypt/pebble:latest
 acme_net=ci-acme
 acme_subnet=172.30.0.0/24
 acme_ipv6_subnet=fd00:172:30::/64
-pebble_ip=172.30.0.2
+boulder_ip=172.30.0.2
 host_ip=172.30.0.10
 host_ipv6=fd00:172:30::10
 # The tags of the acme mode: what ssl.yml needs (packages, MariaDB for
@@ -85,17 +88,18 @@ recursor_tags=os,mariadb,dns
 vpn_zone="vpn.${domain}"
 vpn_host="dns-views.vpn.${domain}"
 vpn_ip=10.99.0.1
-# Set by start_pebble when the network has IPv6
+# Set by start_boulder when the network has IPv6
 ip6_args=()
-pebble_ca=/etc/pebble.minica.pem
-# The extra vars win over the variable file and over the set_fact of the role
-extra_vars="{\"mailserver_no_log\": false, \"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
+boulder_ca=/etc/boulder.minica.pem
+# The extra vars win over the variable file and over the set_fact of the role.
+# The certificate of the TLS port of Boulder is made for the name boulder.
+extra_vars="{\"mailserver_no_log\": false, \"acme_directory\": \"https://boulder:4431/directory\", \"lego_ca_certificates\": \"${boulder_ca}\", \"lego_ca_server_name\": \"boulder\"}"
 ca_file="$(mktemp)"
 converge_started=0
 
 # What the two hosts look like when something failed: the test container (the
 # PowerDNS recursor first, so that it is at the top of the events of the log)
-# and the Pebble container. Every line starts with "##### acme: " and is at most
+# and the Boulder container. Every line starts with "##### acme: " and is at most
 # 500 characters, which the JSON of the log keeps whole. Nothing here can fail
 # the script; it only prints. The function runs in a subshell (the
 # parentheses): its set +e and the removal of the trap must not reach the
@@ -133,31 +137,33 @@ diagnose_acme() (
 		docker exec "${name}" ss -ltnp 2>&1
 		echo 'testhost: UDP sockets (port 53)'
 		docker exec "${name}" ss -lunp 2>&1
-		echo 'pebble: log (last 60 lines)'
-		docker logs --tail 60 pebble 2>&1
-		echo 'pebble: state'
-		docker inspect pebble -f '{{.State.Status}} exit={{.State.ExitCode}}'
+		echo 'boulder: log (last 60 lines)'
+		docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
+		echo 'boulder: state'
+		docker inspect boulder-run -f '{{.State.Status}} exit={{.State.ExitCode}}'
+		echo 'boulder: DNS proxy of the validators (last 20 lines)'
+		docker logs --tail 20 boulder-doh 2>&1
 		echo 'network: containers and addresses'
 		docker network inspect "${acme_net}" \
 			-f '{{range .Containers}}{{.Name}}={{.IPv4Address}} {{.IPv6Address}} {{end}}'
-		echo 'pebble: certificate of the directory (subject, issuer, names)'
-		echo | openssl s_client -connect "${pebble_ip}:14000" \
-			-servername pebble 2>/dev/null |
+		echo 'boulder: certificate of the directory (subject, issuer, names)'
+		echo | openssl s_client -connect "${boulder_ip}:4431" \
+			-servername boulder 2>/dev/null |
 			openssl x509 -noout -subject -issuer -ext subjectAltName 2>&1
-		echo 'host: directory with the Pebble CA'
+		echo 'host: directory with the Boulder CA'
 		curl -sS --cacert "${ca_file}" \
-			--resolve "pebble:14000:${pebble_ip}" \
-			https://pebble:14000/dir 2>&1 | head -c 400
+			--resolve "boulder:4431:${boulder_ip}" \
+			https://boulder:4431/directory 2>&1 | head -c 400
 		echo
 		echo 'testhost: CA file'
-		docker exec "${name}" ls -l "${pebble_ca}" 2>&1
-		echo 'testhost: hosts file, line of pebble'
-		docker exec "${name}" grep pebble /etc/hosts 2>&1
-		echo 'testhost: name lookup of pebble'
-		docker exec "${name}" getent hosts pebble 2>&1
-		echo 'testhost: directory with the Pebble CA'
-		docker exec "${name}" curl -sS --cacert "${pebble_ca}" -o /dev/null \
-			-w 'http=%{http_code}\n' https://pebble:14000/dir 2>&1
+		docker exec "${name}" ls -l "${boulder_ca}" 2>&1
+		echo 'testhost: hosts file, line of boulder'
+		docker exec "${name}" grep boulder /etc/hosts 2>&1
+		echo 'testhost: name lookup of boulder'
+		docker exec "${name}" getent hosts boulder 2>&1
+		echo 'testhost: directory with the Boulder CA'
+		docker exec "${name}" curl -sS --cacert "${boulder_ca}" -o /dev/null \
+			-w 'http=%{http_code}\n' https://boulder:4431/directory 2>&1
 		echo 'testhost: resolv.conf'
 		docker exec "${name}" cat /etc/resolv.conf 2>&1
 		echo 'testhost: IPv4 routes'
@@ -212,10 +218,13 @@ for path in "${paths[@]}"; do
 	volume_args+=(-v "ci-$(echo "${path#/}" | tr '/' '-'):${path}")
 done
 
-# Pebble asks the DNS service of the test container for the TXT records of the
-# challenge, so the address of the test container is fixed. The network gets an
-# IPv6 subnet when Docker accepts it (ip6tables may be missing on a runner).
-start_pebble() {
+# Boulder (started by the job before this script, the container boulder-run,
+# with the DNS proxy boulder-doh of .github/actions/boulder) joins the network
+# of the test with the address 172.30.0.2: its validators ask the DNS service of
+# the test container for the TXT records of the challenge, so the address of the
+# test container is fixed. The network gets an IPv6 subnet when Docker accepts
+# it (ip6tables may be missing on a runner).
+start_boulder() {
 	if docker network create --ipv6 --subnet "${acme_subnet}" \
 		--subnet "${acme_ipv6_subnet}" "${acme_net}"; then
 		ip6_args=(--ip6 "${host_ipv6}")
@@ -223,12 +232,12 @@ start_pebble() {
 		echo '##### network: Docker refused the IPv6 subnet, IPv4 only'
 		docker network create --subnet "${acme_subnet}" "${acme_net}"
 	fi
-	docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
-		-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
-		-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
+	docker network connect --ip "${boulder_ip}" --alias boulder \
+		"${acme_net}" boulder-run
 	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
-		"https://${pebble_ip}:14000/dir"
-	docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
+		"https://${boulder_ip}:4431/directory"
+	cp "${BOULDER_DIR:?BOULDER_DIR is the directory of Boulder}/test/certs/ipki/minica.pem" \
+		"${ca_file}"
 	chmod 0644 "${ca_file}"
 }
 
@@ -257,7 +266,7 @@ start_container() {
 	docker create --name "${name}" --hostname "${host}" --privileged \
 		--network "${acme_net}" --ip "${host_ip}" \
 		${ip6_args[@]+"${ip6_args[@]}"} \
-		--add-host "pebble:${pebble_ip}" \
+		--add-host "boulder:${boulder_ip}" \
 		--cgroupns=host --shm-size=2g --ulimit core=-1 --stop-signal=SIGRTMIN+3 \
 		--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 		-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
@@ -265,7 +274,7 @@ start_container() {
 		-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
 		${tag_args[@]+"${tag_args[@]}"} \
 		"${volume_args[@]}" "${image}"
-	docker cp "${ca_file}" "${name}:${pebble_ca}"
+	docker cp "${ca_file}" "${name}:${boulder_ca}"
 	docker start "${name}"
 	# A crashed service leaves a core file in the container for the backtrace of
 	# diagnose_acme. The pattern is a setting of the kernel, shared with the
@@ -344,7 +353,7 @@ check_services() {
 }
 
 # The recursor mode: the three DNS services run, the recursor listens on port
-# 5301 and DNSDist on port 53, where Pebble asks for the TXT records of the
+# 5301 and DNSDist on port 53, where Boulder asks for the TXT records of the
 # challenge
 check_recursor() {
 	docker exec "${name}" systemctl is-active pdns pdns-recursor dnsdist
@@ -488,14 +497,20 @@ check_dns_views() {
 		'status: (NOERROR|NXDOMAIN)'
 }
 
-# The acme mode: lego has issued the certificate of the main domain, and Pebble
-# is the issuer
+# The acme mode: lego has issued the certificate of the main domain, and Boulder
+# is the issuer: the Common Name is the domain, as with Let's Encrypt (Pebble
+# dropped it), and the certificate is not self-signed
 check_certificate() {
-	local cert="/etc/letsencrypt/certificates/${domain}.crt" issuer
+	local cert="/etc/letsencrypt/certificates/${domain}.crt" subject issuer
 	docker exec "${name}" test -s "${cert}"
-	issuer="$(docker exec "${name}" openssl x509 -in "${cert}" -noout -issuer)"
+	subject="$(docker exec "${name}" openssl x509 -in "${cert}" -noout \
+		-subject -nameopt RFC2253)"
+	issuer="$(docker exec "${name}" openssl x509 -in "${cert}" -noout \
+		-issuer -nameopt RFC2253)"
+	echo "${subject}"
 	echo "${issuer}"
-	grep -qi pebble <<<"${issuer}"
+	grep -qx "subject=CN=${domain}" <<<"${subject}"
+	[ "${subject#subject=}" != "${issuer#issuer=}" ]
 }
 
 # Shows how Apache serves the Kolab web components: the snippets that the
@@ -555,7 +570,7 @@ markers=(
 mkdir -p config
 cp "${vars_file}" config/vars.yml
 
-start_pebble
+start_boulder
 start_container
 report_network
 wait_converged
@@ -567,15 +582,13 @@ if [ "${mode}" = recursor ]; then
 	echo 'The PowerDNS recursor runs and port 53 is served'
 	check_dns_views
 	echo 'The DNS views are as intended'
-	docker rm -f pebble
 	rm -f "${ca_file}"
 	exit 0
 fi
 
 if [ "${mode}" = acme ]; then
 	check_certificate
-	echo 'Pebble issued the certificate'
-	docker rm -f pebble
+	echo 'Boulder issued the certificate'
 	rm -f "${ca_file}"
 	exit 0
 fi
@@ -600,8 +613,8 @@ secrets_after="$(docker exec "${name}" \
 [ "${secrets_before}" = "${secrets_after}" ]
 echo 'The data and the generated passwords survived the new container'
 
-docker rm -f pebble
 # The network stays: the test container is still attached to it, and the job
-# reads the journal of the container afterwards. To clean up by hand:
-#   docker rm -f testhost && docker network rm ci-acme
+# reads the journal of the container afterwards. Boulder is not stopped: the
+# runner is discarded after the job. To clean up by hand:
+#   docker rm -f testhost boulder-doh boulder-run && docker network rm ci-acme
 rm -f "${ca_file}"

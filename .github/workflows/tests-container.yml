@@ -1,7 +1,7 @@
 ---
 name: Deployment in a container (reusable)
 
-# Deploys the role in a container built from the Dockerfile, with Pebble as the
+# Deploys the role in a container built from the Dockerfile, with Boulder as the
 # ACME server (tests/container_deploy.sh). Started by tests.yml; blocking.
 # The output deploy is the outcome of the deploy step.
 
@@ -14,6 +14,7 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   container:
@@ -26,7 +27,7 @@ jobs:
     # may take longer. Every step has a limit that fits a healthy run, so that
     # a hung step fails alone and the log is still published. The limit of the
     # job is the sum of the limits and a margin.
-    timeout-minutes: 90
+    timeout-minutes: 135
     outputs:
       deploy: ${{ steps.deploy.outcome }}
     steps:
@@ -65,20 +66,13 @@ jobs:
             df -h /
             docker system df
           } > result/disk.log 2>&1
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        # The same image as pebble_image in tests/container_deploy.sh. A pull
-        # that hangs is stopped after 90 seconds and tried again; the script
-        # then finds the image on the runner.
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
       - name: Deploy, recreate the container on its volumes and check the data
         id: deploy
         shell: bash

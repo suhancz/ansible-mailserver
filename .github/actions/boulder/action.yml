@@ -1,0 +1,191 @@
+---
+name: Start Boulder
+description: >-
+  Starts Boulder, the ACME server of Let's Encrypt, from its own
+  docker-compose.yml, in the container boulder-run. The images come from the
+  registry of GitHub (ghcr.io) when they are there, else they are built.
+
+# Used by .github/workflows/tests-boulder.yml (publishes the images) and by the
+# jobs that deploy the role (tests-acme.yml, tests-container.yml,
+# tests-pdns-recursor.yml), which read them. The caller checks out the role
+# first. The directory of Boulder is BOULDER_DIR (in GITHUB_ENV).
+#
+# The images are kept in one package, as a small image that holds one archive of
+# all the images (docker save). The tag <commit of Boulder> is for every
+# branch; the tag <branch>-<commit of Boulder> says which branch made it. A run
+# that had to build the images and may publish them does so, and then deletes
+# the older versions of its own branch.
+#
+# With doh-upstream (a host:port of a plain DNS server) the validators of
+# Boulder read their DNS from that server and not from chall-test-srv. They
+# speak DNS over HTTPS, so a proxy (dnsproxy) in the network of boulder-run
+# answers on ports 9443 and 9444 with the certificate that Boulder made for
+# chall-test-srv, and forwards to the server; Consul sends the validators to
+# these ports. The caller joins boulder-run to the network of the server.
+
+inputs:
+  publish:
+    description: Publish the images when they had to be built (true or false)
+    default: "false"
+  doh-upstream:
+    description: Plain DNS server (host:port) for the validators, or empty
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Check out Boulder
+      id: boulder
+      shell: bash
+      env:
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        dir="${RUNNER_TEMP}/boulder"
+        git clone --depth 1 https://github.com/letsencrypt/boulder.git "${dir}"
+        sha="$(git -C "${dir}" rev-parse HEAD)"
+        # The name of the package and the tag of this branch: lower case,
+        # only letters, digits and hyphens
+        package="${GITHUB_REPOSITORY,,}-boulder-images"
+        slug="$(printf '%s' "${BRANCH}" | tr '[:upper:]' '[:lower:]' |
+          tr -c 'a-z0-9\n' '-' | cut -c 1-60)"
+        {
+          echo "sha=${sha}"
+          echo "package=${package}"
+          echo "image=ghcr.io/${package}"
+          echo "slug=${slug}"
+        } >> "${GITHUB_OUTPUT}"
+        echo "BOULDER_DIR=${dir}" >> "${GITHUB_ENV}"
+        docker compose version
+        docker compose -f "${dir}/docker-compose.yml" config --services
+
+    - name: Log in to the registry
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # A failed login is not an error: the images are then built
+        printf '%s' "${GH_TOKEN}" |
+          docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin || true
+
+    - name: Load the images of Boulder from the registry
+      id: images
+      shell: bash
+      env:
+        IMAGE: ${{ steps.boulder.outputs.image }}
+        SHA: ${{ steps.boulder.outputs.sha }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        if docker pull --quiet "${IMAGE}:${SHA}"; then
+          id="$(docker create "${IMAGE}:${SHA}" /none)"
+          docker cp "${id}:/boulder-images.tar.gz" "${RUNNER_TEMP}/boulder-images.tar.gz"
+          docker rm "${id}"
+          docker rmi "${IMAGE}:${SHA}"
+          gunzip -c "${RUNNER_TEMP}/boulder-images.tar.gz" | docker load
+          rm "${RUNNER_TEMP}/boulder-images.tar.gz"
+          echo 'cached=true' >> "${GITHUB_OUTPUT}"
+        else
+          echo "No images of Boulder ${SHA} in the registry"
+          echo 'cached=false' >> "${GITHUB_OUTPUT}"
+        fi
+
+    - name: Start Boulder
+      shell: bash
+      env:
+        IMAGES_CACHED: ${{ steps.images.outputs.cached }}
+        DOH_UPSTREAM: ${{ inputs.doh-upstream }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        cd "${BOULDER_DIR}"
+        bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
+        echo "bridge=${bridge}"
+        if [ "${IMAGES_CACHED}" = true ]; then
+          echo 'The images of Boulder come from the registry'
+        else
+          # The images of these services are not published; the compose file
+          # builds them (its own warning names the three)
+          docker compose pull --quiet --ignore-buildable || true
+          docker compose build bvitess boulder bsunlight
+        fi
+        if [ -n "${DOH_UPSTREAM}" ]; then
+          # The two DoH services of Consul move to the ports of the proxy
+          sed -i -e 's/^\([[:space:]]*port[[:space:]]*=[[:space:]]*\)8343$/\19443/' \
+            -e 's/^\([[:space:]]*port[[:space:]]*=[[:space:]]*\)8443$/\19444/' \
+            test/consul/config.hcl
+          grep -n -B3 -e '= 9443' -e '= 9444' test/consul/config.hcl
+        fi
+        docker compose run --rm bsetup
+        # Port 4431 is the TLS port of the ACME server, port 4001 the plain
+        # HTTP port (the check below) and port 8055 the management API of
+        # chall-test-srv; lego needs HTTPS. The options --service-ports and -p
+        # cannot be used together, so the ports are published with -p.
+        docker compose run -d --name boulder-run --use-aliases \
+          -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
+          boulder ./start.py
+        if [ -n "${DOH_UPSTREAM}" ]; then
+          docker run -d --name boulder-doh --network container:boulder-run \
+            -v "${BOULDER_DIR}/test/certs/ipki/10.77.77.77:/certs:ro" \
+            adguard/dnsproxy:latest --listen 0.0.0.0 --port 0 \
+            --https-port 9443 --https-port 9444 \
+            --tls-crt /certs/cert.pem --tls-key /certs/key.pem \
+            --upstream "${DOH_UPSTREAM}"
+        fi
+        for _ in $(seq 1 120); do
+          if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
+            exit 0
+          fi
+          sleep 5
+        done
+        echo '--- Boulder did not answer on port 4001 in 10 minutes'
+        docker ps -a --format '{{.Names}} {{.Status}}'
+        docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
+        exit 1
+
+    # Only a run that had to pull and build the images publishes them, and
+    # only when Boulder started (a broken build is not kept). The images that
+    # are not on this machine (a service that did not start) are left out.
+    - name: Publish the images of Boulder
+      if: inputs.publish == 'true' && steps.images.outputs.cached != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        IMAGE: ${{ steps.boulder.outputs.image }}
+        PACKAGE: ${{ steps.boulder.outputs.package }}
+        SHA: ${{ steps.boulder.outputs.sha }}
+        SLUG: ${{ steps.boulder.outputs.slug }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        cd "${BOULDER_DIR}"
+        present=()
+        while read -r name; do
+          if docker image inspect "${name}" >/dev/null 2>&1; then
+            present+=("${name}")
+          fi
+        done < <(docker compose config --images | sort -u)
+        printf 'Images: %s\n' "${present[@]}"
+        mkdir "${RUNNER_TEMP}/cache-image"
+        docker save "${present[@]}" | gzip -1 > "${RUNNER_TEMP}/cache-image/boulder-images.tar.gz"
+        ls -l "${RUNNER_TEMP}/cache-image/boulder-images.tar.gz"
+        printf 'FROM scratch\nCOPY boulder-images.tar.gz /\n' > "${RUNNER_TEMP}/cache-image/Dockerfile"
+        docker build \
+          --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+          -t "${IMAGE}:${SHA}" -t "${IMAGE}:${SLUG}-${SHA}" "${RUNNER_TEMP}/cache-image"
+        docker push "${IMAGE}:${SHA}"
+        docker push "${IMAGE}:${SLUG}-${SHA}"
+
+        # The upload worked: delete the older versions of this branch (the
+        # ones with a tag <branch>-<40 hex digits> other than the new one)
+        gh api --paginate \
+          "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${PACKAGE#*/}/versions" |
+          jq -r --arg slug "${SLUG}" --arg keep "${SLUG}-${SHA}" '
+            .[]
+            | select(any(.metadata.container.tags[]?;
+                test("^" + $slug + "-[0-9a-f]{40}$")))
+            | select(any(.metadata.container.tags[]?; . == $keep) | not)
+            | .id' |
+          while read -r version; do
+            echo "Deleting the old version ${version}"
+            gh api -X DELETE \
+              "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${PACKAGE#*/}/versions/${version}" ||
+              echo "Could not delete the version ${version}"
+          done

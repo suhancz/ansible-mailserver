@@ -1,7 +1,7 @@
 ---
 name: ACME test (reusable)
 
-# Issues the certificates of the role with lego from Pebble, the ACME test
+# Issues the certificates of the role with lego from Boulder, the ACME test
 # server of Let's Encrypt, in a container built from the Dockerfile, without
 # the rest of the role (tests/container_deploy.sh acme: the tags os, mariadb,
 # dns and ssl). Much shorter than the deployment in tests-container.yml, so a
@@ -17,12 +17,15 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+  packages: read
 
 jobs:
   acme:
     name: ACME test on AlmaLinux 8
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # The start of Boulder takes up to 45 minutes when its images are not in
+    # the registry yet
+    timeout-minutes: 100
     outputs:
       acme: ${{ steps.acme.outcome }}
     steps:
@@ -47,20 +50,14 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        # The same image as pebble_image in tests/container_deploy.sh. A pull
-        # that hangs is stopped after 90 seconds and tried again.
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
-      - name: Issue the certificate from Pebble
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
+      - name: Issue the certificate from Boulder
         id: acme
         shell: bash
         timeout-minutes: 40
@@ -105,7 +102,7 @@ jobs:
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
               -e 'Error:' -e '##### ' -e 'mailserver-converge' \
-              -e 'Pebble issued' result/masked.log | tail -n 120 || true
+              -e 'Boulder issued' result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
             cat result/masked.log
