@@ -8,6 +8,7 @@ Jinja2, with the filters and tests that Ansible adds, and run them on sample
 data; nothing else runs. PyYAML and Jinja2 are needed.
 """
 
+import ast
 import base64
 import os
 import pathlib
@@ -87,7 +88,7 @@ def old_names(rrsets):
         domain_item="example.test",
         dkim_selector=int(NEW),
     )
-    return eval(result)  # pylint: disable=eval-used  # a list of strings
+    return ast.literal_eval(result)  # a list of strings
 
 
 @unittest.skipIf(jinja2 is None, "Jinja2 is not installed")
@@ -133,7 +134,7 @@ class DkimSelectorTest(unittest.TestCase):
         template = task["ansible.builtin.uri"]["body"]["rrsets"]
         names = [f"{OLD}._domainkey.example.test.", "20200101._domainkey.example.test."]
         rendered = render(template, old_dkim_names=names)
-        result = eval(rendered)  # pylint: disable=eval-used
+        result = ast.literal_eval(rendered)
         self.assertEqual(
             [{"name": n, "type": "TXT", "changetype": "DELETE"} for n in names],
             result,
