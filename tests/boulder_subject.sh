@@ -10,8 +10,11 @@ set -euo pipefail
 directory="${1:?directory URL}"
 challsrv="${2:?management URL of chall-test-srv}"
 suffix="$(date +%s)"
-main="ci${suffix}.example.com"
-other="www.ci${suffix}.example.com"
+# Not under example.com: the linter of Boulder (certlint, in pkimetal) refuses
+# a certificate for a name under an example domain, and the test DNS server of
+# Boulder answers for every name.
+main="ci${suffix}.mailserver-ci.org"
+other="www.ci${suffix}.mailserver-ci.org"
 work="$(mktemp -d)"
 trap 'rm -rf "${work}"' EXIT
 
