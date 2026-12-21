@@ -145,6 +145,7 @@ check_filters() {
 mongodb_login_line() {
 	local line stamp
 	stamp="$(date -u +%Y-%m-%dT%H:%M:%S.000+00:00)"
+	# shellcheck disable=SC2016
 	line='{"t":{"$date":"'"${stamp}"'"},"s":"I","c":"ACCESS","id":20249,'
 	line+='"ctx":"conn187","msg":"Authentication failed","attr":{'
 	line+='"mechanism":"SCRAM-SHA-256","principalName":"ci-nosuchuser",'
@@ -158,6 +159,7 @@ mongodb_login_line() {
 # failed login that follows it (counted). Two lines match and one is missed.
 check_mongodb_sample() {
 	local line unknown
+	# shellcheck disable=SC2016
 	unknown='{"t":{"$date":"2024-04-30T13:54:00.634+02:00"},"s":"I", '
 	unknown+='"c":"ACCESS", "id":20251, "ctx":"conn117","msg":"Supported SASL '
 	unknown+='mechanisms requested for unknown user","attr":{"user":{'

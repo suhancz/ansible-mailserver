@@ -42,4 +42,4 @@ Open:
 - [ ] Disable anonymous binds and check the vendor advisory for the `selfdn` bypass (the ACIs here do not use `selfdn`); owner is the DN `uid=<user>,ou=people,<suffix>` as in `ldap/sudo_ssh.yml`, so users elsewhere in the tree are not matched.
 - [ ] Role-level settings (`listen_port`, `mtu`, `allowed_ips`, `nameservers`) stay in the inventory; decide whether they belong in LDAP.
 - [ ] A GUI for peer management must use LDAP as its source (see the item above), or be read-only.
-- [ ] README, a changelog entry and the 2.8 branch: the key persistence from the file is on `feature/release-2.8` too; the LDAP part is on Kolab only.
+- [ ] Readme, a changelog entry and the 2.8 branch: the key persistence from the file is on `feature/release-2.8` too; the LDAP part is on Kolab only.

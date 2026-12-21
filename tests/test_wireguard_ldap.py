@@ -14,6 +14,8 @@ schema are not tried on a directory server. They check that:
 - the order of the tasks is: subtree, read, server key, save.
 """
 
+# pylint: disable=duplicate-code
+# The Jinja environment of the key tests is the same in test_wireguard_keys
 import base64
 import pathlib
 import re
@@ -141,7 +143,9 @@ class AciTest(unittest.TestCase):
 
     def test_everybody_else_is_denied(self):
         """The deny rule names both keys, excludes the admin and the owner."""
-        aci = next(a for a in self.acis() if a.split("; ")[1].startswith('acl "WireGuard keys'))
+        aci = next(
+            a for a in self.acis() if a.split("; ")[1].startswith('acl "WireGuard keys')
+        )
         self.assertIn("deny (all)", aci)
         for key in KEYS:
             self.assertIn(key, aci)
@@ -263,8 +267,7 @@ class KeyOrderTest(unittest.TestCase):
     """Inventory, then LDAP, then the config file, then a new key."""
 
     CONFIG = (
-        "[Interface]\nPrivateKey = FILEPRIVATE=\n\n"
-        "[Peer]\nPresharedKey = FILEPSK=\n"
+        "[Interface]\nPrivateKey = FILEPRIVATE=\n\n[Peer]\nPresharedKey = FILEPSK=\n"
     )
 
     def saved(self, name, ldap, with_file=True):

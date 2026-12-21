@@ -139,6 +139,7 @@ rebuild() (
 		dnf -y builddep "${srpm}"
 		timeout 1500 rpmbuild --rebuild --define "_topdir ${top}" "${srpm}"
 		# shellcheck disable=SC2012
+		# shellcheck disable=SC2010
 		rpms="$(ls "${top}"/RPMS/*/*.rpm | grep -v -e debuginfo -e debugsource)"
 		echo "${rpms}"
 		# shellcheck disable=SC2086
@@ -151,6 +152,7 @@ rebuild() (
 # Writes and reads back a Kolab event with the extension
 ext_call() (
 	php -m | grep -i kolab
+	# shellcheck disable=SC2016
 	php -r '
 @include_once "kolabformat.php";
 if (!extension_loaded("kolabformat")) { echo "kolabformat is not loaded\n"; exit(2); }
