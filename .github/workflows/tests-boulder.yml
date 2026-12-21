@@ -40,24 +40,50 @@ jobs:
           persist-credentials: false
 
       - name: Check out Boulder
+        id: boulder
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
           git clone --depth 1 https://github.com/letsencrypt/boulder.git boulder
+          echo "sha=$(git -C boulder rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
           ls boulder
           docker compose version
           docker compose -f boulder/docker-compose.yml config --services
 
+      # The images that Boulder pulls and builds take most of the time of the
+      # job. They are kept per commit of Boulder as one archive in the cache of
+      # GitHub Actions. A cache made on a branch is not seen by other
+      # branches, but everything sees the cache of the default branch.
+      - name: Restore the images of Boulder
+        id: images
+        uses: actions/cache/restore@v4
+        with:
+          path: boulder-images.tar.gz
+          key: boulder-images-${{ steps.boulder.outputs.sha }}
+
+      - name: Load the images of Boulder
+        if: steps.images.outputs.cache-hit == 'true'
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          gunzip -c boulder-images.tar.gz | docker load
+          docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}'
+
       - name: Start Boulder
         working-directory: boulder
         timeout-minutes: 45
+        env:
+          IMAGES_CACHED: ${{ steps.images.outputs.cache-hit }}
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
           bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
           echo "bridge=${bridge}"
-          # The images of these services are not published; the compose file
-          # builds them (its own warning names the three)
-          docker compose pull --quiet --ignore-buildable || true
-          docker compose build bvitess boulder bsunlight
+          if [ "${IMAGES_CACHED}" = true ]; then
+            echo 'The images of Boulder come from the cache'
+          else
+            # The images of these services are not published; the compose
+            # file builds them (its own warning names the three)
+            docker compose pull --quiet --ignore-buildable || true
+            docker compose build bvitess boulder bsunlight
+          fi
           docker compose run --rm bsetup
           docker compose run -d --name boulder-run --use-aliases \
             -e FAKE_DNS="${bridge}" --service-ports boulder ./start.py
@@ -71,6 +97,31 @@ jobs:
           docker ps -a --format '{{.Names}} {{.Status}}'
           docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
           exit 1
+
+      # Only a job that had to pull and build the images saves them, and only
+      # when Boulder started (a broken build is not kept). The images that are
+      # not on this machine (a service that did not start) are left out.
+      - name: Pack the images of Boulder
+        if: steps.images.outputs.cache-hit != 'true'
+        working-directory: boulder
+        run: |
+          exec > >(tee -a "${JOB_LOG}") 2>&1
+          present=()
+          while read -r image; do
+            if docker image inspect "${image}" >/dev/null 2>&1; then
+              present+=("${image}")
+            fi
+          done < <(docker compose config --images | sort -u)
+          printf 'Images: %s\n' "${present[@]}"
+          docker save "${present[@]}" | gzip -1 > ../boulder-images.tar.gz
+          ls -l ../boulder-images.tar.gz
+
+      - name: Save the images of Boulder
+        if: steps.images.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: boulder-images.tar.gz
+          key: boulder-images-${{ steps.boulder.outputs.sha }}
 
       - name: Install lego
         run: |
