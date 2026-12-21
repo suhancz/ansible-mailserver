@@ -118,6 +118,12 @@ diagnose_directory_server() {
 		ls -l "${instance_dir}" 2>&1
 		echo "--- diagnostics: server certificate"
 		dsctl "${instance}" tls show-server-cert 2>&1 | head -n 25
+		echo "--- diagnostics: subject and names of the new certificate (an empty subject crashes ns-slapd, 389ds issue 4947)"
+		openssl x509 -noout -subject -ext subjectAltName -in "${leaf}" 2>&1
+		echo "--- diagnostics: kernel messages about ns-slapd"
+		{ dmesg 2>&1 || journalctl -k --no-pager 2>&1; } | grep -i -e segfault -e ns-slapd | tail -n 5
+		echo "--- diagnostics: ns-slapd in the foreground with function trace (last 40 lines, 20 s)"
+		timeout 20 ns-slapd -D "${instance_dir}" -d 1 2>&1 | tail -n 40
 		echo "--- diagnostics: last crash"
 		coredumpctl --no-pager list 2>&1 | tail -n 3
 		echo "--- diagnostics: details of the last crash (coredumpctl info)"
