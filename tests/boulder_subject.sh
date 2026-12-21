@@ -15,7 +15,7 @@ trap 'rm -rf "${work}"' EXIT
 
 # lego runs on the host (the Docker image failed to mount the temporary
 # directory); it answers the http-01 challenge on the port of the host
-lego --server "${directory}" --accept-tos --email ci@example.com \
+lego --server "${directory}" --accept-tos --email ci@letsencrypt.org \
 	--path "${work}" --domains "${main}" --domains "${other}" \
 	--http --http.port ":${port}" run
 
