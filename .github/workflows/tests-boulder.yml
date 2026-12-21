@@ -1,0 +1,62 @@
+---
+# Issues a certificate from Boulder, the CA software of Let's Encrypt, with
+# lego, and checks the certificate the way Let's Encrypt issues it: a Common
+# Name that is one of the requested names, and the Subject Alternative Names.
+# Pebble drops the Common Name, so a certificate from Pebble has an empty
+# subject. This job is the first step of moving the ACME tests from Pebble to
+# Boulder; the other jobs still use Pebble.
+#
+# Boulder runs from its own docker-compose.yml. Its validation resolver
+# answers every name with FAKE_DNS, here the address of the Docker bridge on
+# the runner, where lego answers the http-01 challenge on port 5002 (the port
+# of the Boulder test configuration).
+name: Tests Boulder
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/tests-boulder.yml
+      - tests/boulder_subject.sh
+
+permissions:
+  contents: read
+
+jobs:
+  boulder:
+    name: Certificate from Boulder
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Check out the role
+        uses: actions/checkout@v4
+
+      - name: Check out Boulder
+        run: git clone --depth 1 https://github.com/letsencrypt/boulder.git boulder
+
+      - name: Start Boulder
+        working-directory: boulder
+        timeout-minutes: 25
+        run: |
+          bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
+          echo "bridge=${bridge}" >> "${GITHUB_ENV}"
+          docker compose pull --quiet || true
+          docker compose run --rm bsetup
+          docker compose run -d --use-aliases -e FAKE_DNS="${bridge}" \
+            --service-ports boulder ./start.py
+          for _ in $(seq 1 120); do
+            if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 5
+          done
+          docker compose logs --tail 100
+          exit 1
+
+      - name: Issue the certificate and check its subject
+        run: bash tests/boulder_subject.sh http://localhost:4001/directory 5002
+
+      - name: Boulder log
+        if: failure()
+        working-directory: boulder
+        run: docker compose logs --tail 200 || true
