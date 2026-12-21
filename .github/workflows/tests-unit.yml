@@ -295,7 +295,8 @@ jobs:
           TEST_PREFIX: |
             microdnf() {
               for attempt in 1 2 3; do
-                timeout 240 /usr/bin/microdnf "$@" && return 0
+                echo "microdnf attempt ${attempt} at $(date -u +%T)"
+                timeout 120 /usr/bin/microdnf "$@" && return 0
                 echo "microdnf attempt ${attempt} failed" >&2
               done
               return 1

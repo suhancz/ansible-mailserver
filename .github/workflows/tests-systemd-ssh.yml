@@ -105,7 +105,9 @@ jobs:
           {
             ssh-keygen -q -t ed25519 -N '' -f "$RUNNER_TEMP/key"
             docker exec testhost bash -euxc \
-              "dnf -y install openssh-server python3.12 tar bzip2 findutils
+              "printf 'fastestmirror=True\nmax_parallel_downloads=10\nminrate=100k\ntimeout=30\nretries=10\n' >> /etc/dnf/dnf.conf
+               date -u +%T
+               dnf -y install openssh-server python3.12 tar bzip2 findutils
                ${PREPARE}
                ssh-keygen -A
                mkdir -p -m 0700 /root/.ssh
