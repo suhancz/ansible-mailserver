@@ -115,8 +115,11 @@ jobs:
             docker compose build bvitess boulder bsunlight
           fi
           docker compose run --rm bsetup
+          # Port 4431 is the TLS port of the ACME server; the compose file
+          # publishes only the plain HTTP port 4001, and lego needs HTTPS
           docker compose run -d --name boulder-run --use-aliases \
-            -e FAKE_DNS="${bridge}" --service-ports boulder ./start.py
+            -e FAKE_DNS="${bridge}" --service-ports -p 4431:4431 \
+            boulder ./start.py
           for _ in $(seq 1 120); do
             if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
               exit 0
