@@ -57,15 +57,17 @@ jobs:
           docker compose pull --quiet --ignore-buildable || true
           docker compose build bvitess boulder bsunlight
           docker compose run --rm bsetup
-          docker compose run -d --use-aliases -e FAKE_DNS="${bridge}" \
-            --service-ports boulder ./start.py
+          docker compose run -d --name boulder-run --use-aliases \
+            -e FAKE_DNS="${bridge}" --service-ports boulder ./start.py
           for _ in $(seq 1 120); do
             if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
               exit 0
             fi
             sleep 5
           done
-          docker compose logs --tail 100
+          echo '--- Boulder did not answer on port 4001 in 10 minutes'
+          docker ps -a --format '{{.Names}} {{.Status}}'
+          docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
           exit 1
 
       - name: Issue the certificate and check its subject
@@ -76,7 +78,11 @@ jobs:
       - name: Boulder log
         if: failure()
         working-directory: boulder
-        run: docker compose logs --tail 200 2>&1 | tee -a "${JOB_LOG}" || true
+        run: |
+          {
+            docker logs --tail 80 boulder-run 2>&1 | cut -c 1-300
+            docker compose logs --tail 15 bmariadb bproxysql 2>&1 | cut -c 1-200
+          } | tee -a "${JOB_LOG}" || true
 
       - name: Post the end of the log on the pull request
         if: failure()
