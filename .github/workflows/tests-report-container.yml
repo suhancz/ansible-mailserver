@@ -39,8 +39,7 @@ jobs:
         shell: bash
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The job result is always success (continue-on-error), so the
-          # outcome of the deploy step says what happened
+          # The outcome of the deploy step of the container job
           DEPLOY_RESULT: ${{ inputs.deploy_result }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
@@ -56,8 +55,7 @@ jobs:
           fi
           mkdir publish-files
           {
-            echo "result of the container deployment: ${DEPLOY_RESULT:-none}" \
-              '(not blocking yet)'
+            echo "result of the container deployment: ${DEPLOY_RESULT:-none}"
             echo "tested commit: ${COMMIT_SHA}"
             echo "branch: ${BRANCH_NAME}"
             echo "event: ${EVENT_NAME}"

@@ -9,9 +9,8 @@ name: PowerDNS recursor test (reusable)
 # outside gets the public names only. Split off from tests-acme.yml, where
 # the recursor failed to start and its journal was far down in a long log.
 # The log is masked by tests/mask_log.sh and published on the ci-results
-# branch as test-pdns-recursor by tests-report.yml. Started by tests.yml; not
-# blocking yet. The output recursor is the outcome of the test step, because
-# the result of the job is always success (continue-on-error).
+# branch as test-pdns-recursor by tests-report.yml. Started by tests.yml; blocking.
+# The output recursor is the outcome of the test step.
 
 on: # yamllint disable-line rule:truthy
   workflow_call:
@@ -25,15 +24,11 @@ permissions:
 
 jobs:
   pdns-recursor:
-    name: PowerDNS recursor test on AlmaLinux 8 (not blocking yet)
+    name: PowerDNS recursor test on AlmaLinux 8
     runs-on: ubuntu-latest
     timeout-minutes: 40
     outputs:
       recursor: ${{ steps.recursor.outcome }}
-    # Not blocking yet: the DNS service has not passed this test yet.
-    # Before the merge of the pull request: remove continue-on-error
-    # (todo/ci.md)
-    continue-on-error: true
     steps:
       - name: Check out the repository
         uses: actions/checkout@main

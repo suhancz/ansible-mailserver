@@ -1,21 +1,20 @@
 name: Tests
 
 # The jobs are in reusable workflows, one file per category, which this file
-# starts with uses:
+# starts with uses. All of them are blocking:
 # - tests-unit.yml: the quick tests (users, role, unit, backups, kolab-aliases,
 #   httpd-redirects, dns-records)
 # - tests-systemd.yml: the tests in a container with systemd as PID 1
-# - tests-systemd-ssh.yml: the same tests over ssh (not blocking yet)
+# - tests-systemd-ssh.yml: the same tests over ssh
 # - tests-acme.yml: the certificates from Pebble, the ACME test server, without
-#   the rest of the role (not blocking yet)
+#   the rest of the role
 # - tests-pdns-recursor.yml: the DNS service of the role in a container, with
-#   the recursor checked alone (not blocking yet)
+#   the recursor checked alone
 # - tests-sssd.yml: SSSD, sudo rules, SSH keys and password changes against a
-#   real directory server (blocking)
-# - tests-vpn.yml: the VPN routing in network namespaces on the runner (not
-#   blocking yet)
+#   real directory server
+# - tests-vpn.yml: the VPN routing in network namespaces on the runner
 # - tests-container.yml: the deployment in a container with Pebble as the ACME
-#   server (not blocking yet)
+#   server
 # - tests-report.yml, tests-report-container.yml: publish the logs on the
 #   ci-results branch
 # A new run of the same event and branch cancels the run in progress; the
@@ -57,83 +56,26 @@ jobs:
     name: Quick tests
     uses: ./.github/workflows/tests-unit.yml
 
-  unit:
-    name: Unit tests of the scripts and the task files on AlmaLinux 8
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Run the unit tests in a minimal AlmaLinux 8 container
-        shell: bash
-        # The same controller packages and Python packages as the other
-        # jobs (files/dnf/controller.txt and
-        # files/python/requirements-controller.txt, which has PyYAML). The
-        # tests read the files and run the scripts of tests/; nothing is
-        # deployed.
-        env:
-          TEST_SCRIPT: |
-            microdnf -y install $(grep -v -e '^#' -e '^$' files/dnf/controller.txt)
-            python3.12 -m pip install --upgrade pip
-            python3.12 -m pip install -r files/python/requirements-controller.txt
-            python3.12 -m unittest discover -s tests -v
-        run: |
-          mkdir -p result
-          docker run --rm -v "$PWD:/roles/ansible_mailserver:ro" \
-            -w /roles/ansible_mailserver almalinux:8-minimal \
-            bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: unit
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e FAIL -e ERROR -e Traceback -e 'Error:' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-unit-result
-          path: result/test-unit.log
-          if-no-files-found: error
-
   systemd:
     name: Systemd tests
     uses: ./.github/workflows/tests-systemd.yml
 
   systemd-ssh:
-    name: Systemd tests over ssh (not blocking yet)
+    name: Systemd tests over ssh
     uses: ./.github/workflows/tests-systemd-ssh.yml
 
   acme:
-    name: ACME test (not blocking yet)
+    name: ACME test
     # Starts at once, in parallel with the other jobs. The report job waits
-    # for it, so its log is published with the others; its result does not
-    # count in the result of all tests (not blocking yet).
+    # for it, so its log is published with the others; its result counts in
+    # the result of all tests (blocking).
     uses: ./.github/workflows/tests-acme.yml
 
   pdns-recursor:
-    name: PowerDNS recursor test (not blocking yet)
+    name: PowerDNS recursor test
     # Starts at once, in parallel with the other jobs. The report job waits
-    # for it, so its masked log is published with the others; its result does
-    # not count in the result of all tests (not blocking yet).
+    # for it, so its masked log is published with the others; its result
+    # counts in the result of all tests (blocking).
     uses: ./.github/workflows/tests-pdns-recursor.yml
 
   sssd:
@@ -144,94 +86,24 @@ jobs:
     uses: ./.github/workflows/tests-sssd.yml
 
   vpn-routing:
-    name: VPN routing test (not blocking yet)
+    name: VPN routing test
     # Starts at once, in parallel with the other jobs. The report job waits
-    # for it, so its masked log is published with the others; its result does
-    # not count in the result of all tests (not blocking yet).
+    # for it, so its masked log is published with the others; its result
+    # counts in the result of all tests (blocking).
     uses: ./.github/workflows/tests-vpn.yml
 
   container:
-    name: Deployment in a container (not blocking yet)
-    # The long job. It starts at once, in parallel with the other jobs, and no
-    # other job waits for it: the report job needs only the tests, and the log
-    # of this job is published by report-container.
+    name: Deployment in a container
+    # The long job (blocking). It starts at once, in parallel with the other
+    # jobs, and no other job waits for it: the report job needs only the
+    # tests, and the log of this job is published by report-container.
     uses: ./.github/workflows/tests-container.yml
-
-  vpn-routing:
-    name: VPN routing test
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Load the kernel modules of the runner
-        shell: bash
-        timeout-minutes: 2
-        # The container uses the kernel of the runner
-        run: |
-          for module in wireguard nf_tables nft_nat nft_masq iptable_nat \
-            ip6table_nat; do
-            sudo modprobe "${module}" || true
-          done
-      - name: Unload the AppArmor profile of wg-quick on the runner
-        shell: bash
-        timeout-minutes: 2
-        # The profile of Ubuntu's wireguard-tools also confines wg-quick in the
-        # container; the servers run AlmaLinux and have no such profile. The
-        # runner is discarded after the job.
-        run: |
-          profile=/etc/apparmor.d/wg-quick
-          if [ -e "${profile}" ]; then
-            sudo apparmor_parser -R "${profile}"
-          fi
-      - name: Test the VPN routing
-        shell: bash
-        timeout-minutes: 12
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
-            ghcr.io/almalinux/almalinux:8 bash tests/vpn_routing_container.sh 2>&1 |
-            tee result/full.log
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: vpn-routing
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures ==='
-            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-vpn-routing-result
-          path: result/test-vpn-routing.log
-          if-no-files-found: error
 
   report:
     name: Publish the logs on the ci-results branch
     # Does not wait for the container job. It waits for the ssh job, the ACME
     # job, the recursor job, the SSSD job and the VPN job, which are short, so
-    # that their logs are published too; the results of the ssh, ACME, recursor
-    # and VPN jobs do not count in the result of all tests (not blocking yet,
-    # their logs say what happened). The result of the SSSD job counts.
+    # that their logs are published too. The results of all of them count.
     needs:
       - tests
       - systemd
@@ -253,7 +125,11 @@ jobs:
       test_result: >-
         ${{ (needs.tests.result == 'success' &&
         needs.systemd.result == 'success' &&
-        needs.sssd.result == 'success') && 'success' || 'failure' }}
+        needs.systemd-ssh.result == 'success' &&
+        needs.acme.result == 'success' &&
+        needs.pdns-recursor.result == 'success' &&
+        needs.sssd.result == 'success' &&
+        needs.vpn-routing.result == 'success') && 'success' || 'failure' }}
 
   report-container:
     name: Publish the container log on the ci-results branch
