@@ -25,18 +25,13 @@ addLocal('[{{ wg_server_ipv6 }}]:53')
 {% endif %}
 
 {% if dnsdist_doh | bool %}
-{% set doh_addresses = ['127.0.0.1', '[::1]', ansible_default_ipv4.address] %}
-{% if own_ipv6 | length > 0 %}
-{% set doh_addresses = doh_addresses + ['[' ~ own_ipv6 ~ ']'] %}
-{% endif %}
-{% if wireguard is defined %}
-{% set doh_addresses = doh_addresses + [wg_server_ipv4, '[' ~ wg_server_ipv6 ~ ']'] %}
-{% endif %}
 
--- DNS over HTTPS: the same rules below apply to its queries
-{% for address in doh_addresses %}
-addDOHLocal('{{ address }}:{{ dnsdist_doh_port }}', '/etc/dnsdist/doh.crt', '/etc/dnsdist/doh.key', '{{ dnsdist_doh_path }}')
-{% endfor %}
+-- DNS over HTTPS, behind Apache (templates/httpd/domain-le-ssl.conf.j2): Apache
+-- ends the TLS and passes the query as plain HTTP/2 to this loopback port, with
+-- the address of the client in X-Forwarded-For, which DNSDist uses as the source
+-- of the query, so the rules below apply to the real client. Nothing but
+-- Apache may reach this port: anyone who could would choose its own source.
+addDOHLocal('127.0.0.1:{{ dnsdist_doh_port }}', nil, nil, '{{ dnsdist_doh_path }}', {trustForwardedForHeader=true})
 {% endif %}
 
 setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access

@@ -88,7 +88,7 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertFalse(challenge.search("x_acme-challenge.vpn.example.test"))
 
     def test_dns_over_https_is_off_and_guarded(self):
-        """DoH is off by default and the template adds it only when it is on."""
+        """DoH is off by default and only in the block that the switch guards."""
         defaults = load("defaults/main.yml")
         self.assertFalse(defaults["dnsdist_doh"])
         self.assertNotEqual(defaults["dnsdist_doh_port"], 443)
@@ -98,6 +98,26 @@ class DnsdistNetworksTest(unittest.TestCase):
         end = text.index("{% endif %}\n\nsetACL")
         self.assertIn("addDOHLocal(", text[start:end])
         self.assertEqual(text.count("addDOHLocal("), 1)
+
+    def test_dns_over_https_is_behind_apache_on_the_loopback(self):
+        """DNSDist listens on 127.0.0.1 without TLS and trusts the header.
+
+        A listener that anyone could reach would let the client choose its own
+        source address through X-Forwarded-For, so the listener is on the
+        loopback and Apache sets the header from the address of the client.
+        """
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        listener = re.search(r"^addDOHLocal\((.*)\)$", text, re.MULTILINE).group(1)
+        self.assertTrue(listener.startswith("'127.0.0.1:"), listener)
+        self.assertIn("nil, nil", listener)
+        self.assertIn("trustForwardedForHeader=true", listener)
+        vhost = (ROOT / "templates/httpd/domain-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("{% if (dnsdist_doh | bool) and (public_dns | bool) %}", vhost)
+        self.assertIn("ProxyAddHeaders Off", vhost)
+        self.assertIn("RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}", vhost)
+        self.assertIn("ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}", vhost)
 
 
 if __name__ == "__main__":
