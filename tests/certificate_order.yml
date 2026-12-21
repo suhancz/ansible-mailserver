@@ -114,8 +114,10 @@
           - "reload_script.index('import_issuers &&') < reload_script.index('import-server-key-cert')"
           - "reload_script.index('import-ca') < reload_script.index('import-server-key-cert')"
           - "reload_script.index('openssl x509') < reload_script.index('systemctl stop')"
-          - "reload_script.count('systemctl stop') == 1"
-          - "reload_script.count('systemctl start') == 1"
+          # The second stop and start are the rollback after a start that failed
+          - "reload_script.count('systemctl stop') == 2"
+          - "reload_script.count('systemctl start') == 2"
+          - "reload_script.index('has an empty subject') < reload_script.index('systemctl stop')"
         quiet: true
     - name: The reload script handles the other services after the directory server
       ansible.builtin.assert:
