@@ -125,6 +125,18 @@ jobs:
             docker compose build bvitess boulder bsunlight
           fi
           docker compose run --rm bsetup
+          # The validation authorities of Boulder refuse private addresses in
+          # DNS answers unless dnsAllowLoopbackAddresses is set, and FAKE_DNS
+          # is the private address of the Docker bridge (issue 8250 of
+          # Boulder). The field is set in every config that has a DNS
+          # timeout, the VA and the remote VAs.
+          for file in $(grep -l '"dnsTimeout"' test/config/*.json); do
+            jq 'with_entries(if (.value | type) == "object" and (.value | has("dnsTimeout"))
+              then .value.dnsAllowLoopbackAddresses = true else . end)' \
+              "${file}" > "${file}.new"
+            mv "${file}.new" "${file}"
+            echo "dnsAllowLoopbackAddresses is set in ${file}"
+          done
           # Port 4431 is the TLS port of the ACME server, port 4001 the plain
           # HTTP port; lego needs HTTPS. The options --service-ports and -p
           # cannot be used together, so both ports are published with -p.
