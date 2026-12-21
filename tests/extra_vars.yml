@@ -19,6 +19,9 @@ custom_domains:
 # The certificates come from lego with the pdns provider (DNS-01 against
 # Pebble); the role sets up the public DNS service only with public_dns true
 public_dns: true
+# The test generates its DH parameters with 2048 bits: 4096 bits took more than
+# 19 minutes of one CPU on the runner and ended the ACME job at its time limit.
+dhparam_size: 2048
 # The test names are under the TLD test, which the container cannot prove
 # unsigned (no route to the root), so the recursor answers SERVFAIL with the
 # extended error 12 (NSEC Missing). A negative trust anchor for test stops its
