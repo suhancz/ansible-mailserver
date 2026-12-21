@@ -142,6 +142,15 @@ update_directory_server() {
 		rm -rf "${backup}" "${chain}" "${leaf}"
 		return 1
 	fi
+	# 389-ds of EL8 crashes on a certificate with an empty subject (389ds issue
+	# 4947; NSS does not support it). A certificate with only Subject
+	# Alternative Names is valid, so it is used by the other services, and the
+	# directory server keeps the certificate it has.
+	if [ -z "$(openssl x509 -noout -subject -nameopt RFC2253 -in "${leaf}" | sed -e 's/^subject=//')" ]; then
+		echo "The certificate ${cert} has an empty subject, which the directory server cannot use (389ds issue 4947): the directory server keeps its certificate" >&2
+		rm -rf "${backup}" "${chain}" "${leaf}"
+		return 0
+	fi
 	if ! backup_nss || ! systemctl stop "dirsrv@${instance}"; then
 		rm -rf "${backup}" "${chain}" "${leaf}"
 		return 1
