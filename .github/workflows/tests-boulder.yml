@@ -30,7 +30,7 @@ jobs:
   boulder:
     name: Certificate from Boulder
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     env:
       JOB_LOG: ${{ github.workspace }}/job.log
     steps:
@@ -47,12 +47,15 @@ jobs:
 
       - name: Start Boulder
         working-directory: boulder
-        timeout-minutes: 25
+        timeout-minutes: 45
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
           bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
           echo "bridge=${bridge}"
-          docker compose pull --quiet || true
+          # The images of these services are not published; the compose file
+          # builds them (its own warning names the three)
+          docker compose pull --quiet --ignore-buildable || true
+          docker compose build bvitess boulder bsunlight
           docker compose run --rm bsetup
           docker compose run -d --use-aliases -e FAKE_DNS="${bridge}" \
             --service-ports boulder ./start.py
