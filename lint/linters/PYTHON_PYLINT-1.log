@@ -1,25 +1,7 @@
-command: pylint --rcfile /action/lib/.automation/.python-lint /github/workspace/files/misc/ascii_name.py /github/workspace/files/httpd/userhost_map.py /github/workspace/filter_plugins/mailserver_addresses.py /github/workspace/filter_plugins/mailserver_lists.py /github/workspace/filter_plugins/mailserver_users.py /github/workspace/filter_plugins/wireguard_config.py /github/workspace/files/ldap/passwd_to_ldif.py /github/workspace/filter_plugins/dyndns_client.py /github/workspace/tests/check_links.py /github/workspace/tests/extract_tasks.py /github/workspace/tests/test_ci_log_layout.py /github/workspace/tests/test_dhparam_size.py /github/workspace/tests/test_dkim_wait.py /github/workspace/tests/test_dynamic_include_tags.py /github/workspace/tests/test_dyndns_client.py /github/workspace/tests/test_firewall_entry.py /github/workspace/tests/test_lego_cname.py /github/workspace/tests/test_ftp.py /github/workspace/tests/test_mailserver_addresses.py /github/workspace/tests/test_kolab_patches.py /github/workspace/tests/test_mailserver_lists.py /github/workspace/tests/test_all_dynamic_includes.py /github/workspace/tests/test_ldap_first.py /github/workspace/tests/test_mailserver_users.py /github/workspace/tests/test_ascii_name.py /github/workspace/tests/test_ldaps_only.py /github/workspace/tests/test_certificate_before_consumers.py /github/workspace/tests/test_mongodb_filter.py /github/workspace/tests/test_numbers_lock.py /github/workspace/tests/test_check_links.py /github/workspace/tests/test_systemd_hardening.py /github/workspace/tests/test_passwd_to_ldif.py /github/workspace/tests/test_task_tags.py /github/workspace/tests/test_print_failures.py /github/workspace/tests/test_userhost_map.py /github/workspace/tests/test_service_order.py /github/workspace/tests/test_wireguard_keys.py /github/workspace/tests/test_static_import_tags.py /github/workspace/tests/test_wireguard_ldap.py /github/workspace/tests/sssd_passwd.py
-exit: 8
+command: pylint --rcfile /action/lib/.automation/.python-lint /github/workspace/tests/test_wireguard_ldap.py
+exit: 0
 
 === stdout ===
-************* Module sssd_passwd
-tests/sssd_passwd.py:1:0: R0801: Similar lines in 2 files
-==test_wireguard_keys:[108:122]
-==test_wireguard_ldap:[267:280]
-    )
-
-    @staticmethod
-    def environment():
-        """A Jinja environment with the filters of Ansible and of the role."""
-        sys.path.insert(0, str(ROOT / "filter_plugins"))
-        try:
-            # pylint: disable-next=import-outside-toplevel,import-error
-            from wireguard_config import parse_wireguard_config
-        finally:
-            sys.path.pop(0)
-        env = jinja2.Environment()
-        env.filters["b64decode"] = lambda v: base64.b64decode(v).decode()
-        env.filters["parse_wireguard_config"] = parse_wireguard_config (duplicate-code)
 
 ------------------------------------
 Your code has been rated at 10.00/10
