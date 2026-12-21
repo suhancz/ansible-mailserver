@@ -1,0 +1,127 @@
+"""Tests of the setup of the ACME tests: the names, Boulder and the DNS address.
+
+The jobs that run tests/container_deploy.sh get their certificates from Boulder.
+Boulder refuses names under a TLD that is not public and under example
+domains, so the container tests use real-looking names. The upgrade test
+deploys the 2.x role first, with its own names and Pebble, so it keeps the old
+variables. The tests read the files; nothing runs. Run: python3 -m unittest
+discover -s tests -v (PyYAML is needed).
+"""
+
+import pathlib
+import re
+import unittest
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PUBLIC_TLDS = ("org", "net", "com", "info")
+DEPLOY_WORKFLOWS = (
+    "full-build.yml",
+    "tests-acme.yml",
+    "tests-container.yml",
+    "tests-pdns-recursor.yml",
+)
+
+
+def load(relative):
+    """The YAML of a file of the repository."""
+    return yaml.safe_load((ROOT / relative).read_text(encoding="utf-8"))
+
+
+def read(relative):
+    """The text of a file of the repository."""
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+def domains_of(variables):
+    """The mail domain and the custom domains of a variable file."""
+    return [variables["mailserver_domain"]] + variables["custom_domains"]
+
+
+class ContainerTestNamesTest(unittest.TestCase):
+    """Boulder issues for the names of the container tests."""
+
+    def test_the_domains_end_in_a_public_tld(self):
+        """A name under test or another unknown TLD is refused by Boulder."""
+        for domain in domains_of(load("tests/extra_vars.yml")):
+            with self.subTest(domain=domain):
+                self.assertIn(domain.split(".")[-1], PUBLIC_TLDS)
+
+    def test_no_domain_is_an_example_domain(self):
+        """The linter of Boulder refuses names under an example domain."""
+        for domain in domains_of(load("tests/extra_vars.yml")):
+            with self.subTest(domain=domain):
+                self.assertNotIn("example", domain.split("."))
+
+    def test_the_aliases_use_domains_of_the_test(self):
+        """An alias outside the domains of the test would have no zone."""
+        variables = load("tests/extra_vars.yml")
+        known = set(domains_of(variables))
+        for user in variables["users"]:
+            for alias in user.get("aliases", []):
+                with self.subTest(alias=alias):
+                    self.assertIn(alias.split("@")[1], known)
+
+
+class UpgradeTestNamesTest(unittest.TestCase):
+    """The upgrade test applies the new role to the machine of the 2.x role."""
+
+    def test_the_upgrade_variables_keep_the_domain_of_the_2x_machine(self):
+        """The 2.x machine is deployed with example.test and Pebble."""
+        variables = load("tests/upgrade/extra_vars.yml")
+        self.assertEqual(variables["mailserver_domain"], "example.test")
+        self.assertNotEqual(
+            variables["mailserver_domain"],
+            load("tests/extra_vars.yml")["mailserver_domain"],
+        )
+
+    def test_the_workflow_applies_the_upgrade_variables(self):
+        """The new role gets the upgrade variables, not those of Boulder."""
+        text = read(".github/workflows/upgrade-test.yml")
+        self.assertIn("tests/upgrade/extra_vars.yml testhost:", text)
+        self.assertNotIn("cp tests/extra_vars.yml", text)
+
+
+class BoulderWiringTest(unittest.TestCase):
+    """The jobs start Boulder and point its validators at the test container."""
+
+    def test_every_deploy_job_starts_boulder_with_the_dns_of_the_container(self):
+        """doh-upstream is the address of DNSDist in tests/container_deploy.sh."""
+        script = read("tests/container_deploy.sh")
+        host_ip = re.search(r"^host_ip=(\S+)", script, re.MULTILINE).group(1)
+        for name in DEPLOY_WORKFLOWS:
+            with self.subTest(workflow=name):
+                text = read(f".github/workflows/{name}")
+                self.assertIn("uses: ./.github/actions/boulder", text)
+                self.assertIn(f"doh-upstream: {host_ip}:53", text)
+
+    def test_the_deploy_jobs_do_not_start_pebble(self):
+        """Pebble is gone from the jobs that run the deployment script."""
+        for name in DEPLOY_WORKFLOWS:
+            with self.subTest(workflow=name):
+                self.assertNotIn("pebble", read(f".github/workflows/{name}").lower())
+        self.assertNotIn(
+            "docker run -d --name pebble", read("tests/container_deploy.sh")
+        )
+
+    def test_only_the_boulder_job_publishes_the_images(self):
+        """The deploy jobs read the cache and have no right to write it."""
+        for name in DEPLOY_WORKFLOWS:
+            with self.subTest(workflow=name):
+                text = read(f".github/workflows/{name}")
+                self.assertNotIn('publish: "true"', text)
+                self.assertNotIn("packages: write", text)
+        self.assertIn('publish: "true"', read(".github/workflows/tests-boulder.yml"))
+
+    def test_the_proxy_listens_where_consul_sends_the_validators(self):
+        """The ports of the proxy are the ports that the Consul services get."""
+        action = read(".github/actions/boulder/action.yml")
+        for port in ("9443", "9444"):
+            with self.subTest(port=port):
+                self.assertEqual(action.count(f"--https-port {port}"), 1)
+                self.assertIn(f"\\1{port}/", action)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -2,7 +2,7 @@
 name: Full build
 
 # Builds the image from the Dockerfile, deploys the whole role in a container
-# with Pebble as the ACME server (tests/container_deploy.sh) and checks the
+# with Boulder as the ACME server (tests/container_deploy.sh) and checks the
 # services. The masked log goes to the branch ci-results as
 # container/container.json (tests/publish_ci_log.sh). This is the test that has
 # to pass before the release is made (VERSION).
@@ -16,6 +16,7 @@ on:  # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: >-
@@ -28,8 +29,9 @@ jobs:
     name: Full build in a container on AlmaLinux 8
     runs-on: ubuntu-latest
     # A step has its own limit that fits a healthy run, so that a hung step
-    # fails alone and the log is still published
-    timeout-minutes: 100
+    # fails alone and the log is still published. The start of Boulder takes
+    # up to 45 minutes when its images are not in the registry yet.
+    timeout-minutes: 145
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -56,17 +58,13 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
       - name: Deploy the role and check the services
         shell: bash
         timeout-minutes: 70
@@ -162,12 +160,14 @@ jobs:
 
   acme:
     name: ACME test on AlmaLinux 8
-    # Issues the certificates with lego from Pebble without the rest of the
+    # Issues the certificates with lego from Boulder without the rest of the
     # role (tests/container_deploy.sh acme: the tags os, mariadb, dns and ssl).
     # Much shorter than the full build, so a failure of the ACME part shows
     # early and alone, and the two runs can be compared.
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # The start of Boulder takes up to 45 minutes when its images are not in
+    # the registry yet
+    timeout-minutes: 100
     # Blocking, like the full build above: both have to pass for the release
     steps:
       - name: Check out the repository
@@ -191,18 +191,14 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
-      - name: Issue the certificate from Pebble
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
+      - name: Issue the certificate from Boulder
         id: acme
         shell: bash
         timeout-minutes: 40
@@ -237,7 +233,7 @@ jobs:
           {
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' -e 'Pebble issued' \
+              -e 'Error:' -e 'mailserver-converge' -e 'Boulder issued' \
               result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
