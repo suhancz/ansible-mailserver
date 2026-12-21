@@ -79,8 +79,8 @@ State in progress, done 4, in progress 0, to do 13:
 State not started, done 0, in progress 0, to do 18:
 [migration: in-place 2.x to 3.x upgrade, Horde to Kolab, redirects](todo/migration.md)
 
-State in progress, done 0, in progress 1, to do 9 (temporary, deleted before the merge; the old version is the released 2.8):
-[upgrade-test: fresh install and 2.x to 3.x tests in CI, Dockerizing main (temporary)](todo/upgrade-test.md)
+State in progress, done 0, in progress 1, to do 9 (the tests stay after the release, owner, 2026-12-21; the old version is the head of the 2.x line):
+[upgrade-test: fresh install, 2.x to 3.x and 3.x to 3.x tests in CI, Dockerizing main](todo/upgrade-test.md)
 
 State not started, done 0, in progress 0, to do 7:
 [network-admin: DynDNS names, PowerAdmin, WireGuard GUI and LDAP source](todo/network-admin.md)

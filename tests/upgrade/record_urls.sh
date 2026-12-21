@@ -4,7 +4,7 @@
 # HTTP status of the candidate addresses. Run it inside the test container,
 # before and after the upgrade: record_urls.sh before|after. It only prints
 # (every line starts with "##### urls-<label>: ") and never fails.
-# TEMPORARY: deleted before the merge of PR #65 (todo/upgrade-test.md).
+# Part of the permanent upgrade test (todo/upgrade-test.md).
 set +e
 label="${1:-before}"
 domain="${2:-example.test}"

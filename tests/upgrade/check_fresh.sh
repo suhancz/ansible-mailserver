@@ -6,8 +6,8 @@
 # depends on them was made. The facts are gone when the deployment ends, so the
 # script checks the inputs of the detections and what the facts decide.
 # Run it on the runner after tests/container_deploy.sh, from the root of the
-# repository; the container is testhost. Temporary: removed with the upgrade
-# test (todo/upgrade-test.md).
+# repository; the container is testhost. Part of the permanent upgrade test
+# (todo/upgrade-test.md).
 set -uo pipefail
 
 name="${1:-testhost}"
