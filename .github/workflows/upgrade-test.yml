@@ -318,6 +318,11 @@ jobs:
           extra+=' "acme_directory": "https://pebble:14000/dir",'
           extra+=' "lego_ca_certificates": "/etc/pebble.minica.pem",'
           extra+=' "lego_ca_server_name": "pebble"}'
+          # The saved container has a lego account of the Pebble of the build
+          # of the image; this job starts a new Pebble, which does not know
+          # it (accountDoesNotExist). Let's Encrypt keeps its accounts, so
+          # only the test needs a new one.
+          docker exec testhost rm -rf /etc/letsencrypt/accounts
           echo '##### upgrade: install.sh of the new role starts' |
             tee -a result/full.log
           docker exec \
