@@ -6,10 +6,11 @@
 # subject. This job is the first step of moving the ACME tests from Pebble to
 # Boulder; the other jobs still use Pebble.
 #
-# Boulder runs from its own docker-compose.yml. Its validation resolver
-# answers every name with FAKE_DNS, here the address of the Docker bridge on
-# the runner, where lego answers the http-01 challenge on port 5002 (the port
-# of the Boulder test configuration).
+# Boulder runs from its own docker-compose.yml. The challenge is dns-01, like
+# the one of the role: lego publishes the TXT record in chall-test-srv, the
+# test DNS server inside the Boulder container, through its management API on
+# port 8055, and the validation resolver of Boulder reads it from there. No
+# address of the runner is involved, so FAKE_DNS only has to be set.
 #
 # The images that Boulder pulls and builds take most of the time of the job.
 # They are kept in the container registry of GitHub (ghcr.io), in one package,
@@ -125,23 +126,12 @@ jobs:
             docker compose build bvitess boulder bsunlight
           fi
           docker compose run --rm bsetup
-          # The validation authorities of Boulder refuse private addresses in
-          # DNS answers unless dnsAllowLoopbackAddresses is set, and FAKE_DNS
-          # is the private address of the Docker bridge (issue 8250 of
-          # Boulder). The field is set in every config that has a DNS
-          # timeout, the VA and the remote VAs.
-          for file in $(grep -l '"dnsTimeout"' test/config/*.json); do
-            jq 'with_entries(if (.value | type) == "object" and (.value | has("dnsTimeout"))
-              then .value.dnsAllowLoopbackAddresses = true else . end)' \
-              "${file}" > "${file}.new"
-            mv "${file}.new" "${file}"
-            echo "dnsAllowLoopbackAddresses is set in ${file}"
-          done
           # Port 4431 is the TLS port of the ACME server, port 4001 the plain
-          # HTTP port; lego needs HTTPS. The options --service-ports and -p
-          # cannot be used together, so both ports are published with -p.
+          # HTTP port (the check below) and port 8055 the management API of
+          # chall-test-srv; lego needs HTTPS. The options --service-ports and
+          # -p cannot be used together, so the ports are published with -p.
           docker compose run -d --name boulder-run --use-aliases \
-            -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 \
+            -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
             boulder ./start.py
           for _ in $(seq 1 120); do
             if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
@@ -219,7 +209,7 @@ jobs:
           echo '127.0.0.1 boulder' | sudo tee -a /etc/hosts
           export LEGO_CA_CERTIFICATES="${GITHUB_WORKSPACE}/boulder/test/certs/ipki/minica.pem"
           ls -l "${LEGO_CA_CERTIFICATES}"
-          bash tests/boulder_subject.sh https://boulder:4431/directory 5002
+          bash tests/boulder_subject.sh https://boulder:4431/directory http://localhost:8055
 
       - name: Boulder log
         if: failure()
