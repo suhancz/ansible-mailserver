@@ -2,56 +2,20 @@
  "source": "unit/certificate-order.log",
  "meta": {
   "result of all tests": "failure",
-  "tested commit": "c4a061231e9e03e84c2074bd909ccc09c3b55f2b",
+  "tested commit": "5a598d1ed7bdb020f167b068e0eb897c4bbd9af1",
   "branch": "feature/kolab",
   "event": "push",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/50872029675"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/50884820090"
  },
  "summary": {
-  "failed": true,
-  "failed_tasks": [
-   "The reload script handles the directory server in a safe order"
-  ],
-  "failures": [
-   {
-    "line": 150,
-    "section": "Full log (masked)",
-    "kind": "fatal",
-    "host": "localhost",
-    "what": "FAILED",
-    "task": "The reload script handles the directory server in a safe order",
-    "msg": "Assertion failed",
-    "text": "fatal: [localhost]: FAILED! => {\"assertion\": \"reload_script.count('systemctl stop') == 1\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"Assertion failed\"}"
-   },
-   {
-    "line": 153,
-    "section": "Full log (masked)",
-    "kind": "recap",
-    "host": "localhost",
-    "ok": 6,
-    "changed": 0,
-    "unreachable": 0,
-    "failed": 1,
-    "skipped": 0,
-    "rescued": 0,
-    "ignored": 0,
-    "text": "localhost                  : ok=6    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   "
-   },
-   {
-    "line": 142,
-    "section": "Full log (masked)",
-    "kind": "error",
-    "task": "The reload script handles the directory server in a safe order",
-    "text": "[ERROR]: Task failed: Action failed: Assertion failed"
-   }
-  ],
+  "failed": false,
+  "failed_tasks": [],
+  "failures": [],
   "events": {
-   "task": 7,
-   "error": 1,
-   "fatal": 1,
+   "task": 9,
    "recap": 1
   },
-  "lines": 154,
+  "lines": 150,
   "dropped_sections": [
    "Excerpt: failures and recap"
   ],
@@ -59,49 +23,49 @@
  },
  "events": [
   {
-   "line": 123,
+   "line": 121,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "The files that the checks read are valid",
    "text": "TASK [The files that the checks read are valid] ********************************"
   },
   {
-   "line": 126,
+   "line": 124,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "No lego command asks for OCSP Must-Staple",
    "text": "TASK [No lego command asks for OCSP Must-Staple] *******************************"
   },
   {
-   "line": 129,
+   "line": 127,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "The ssl.yml file installs scripts and configuration before it requests the certificate",
    "text": "TASK [The ssl.yml file installs scripts and configuration before it requests the certificate] ***"
   },
   {
-   "line": 132,
+   "line": 130,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "The ssl.yml file applies the certificate to the services right after it is requested",
    "text": "TASK [The ssl.yml file applies the certificate to the services right after it is requested] ***"
   },
   {
-   "line": 135,
+   "line": 133,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "The directory server gets the certificate first in the LDAP tasks",
    "text": "TASK [The directory server gets the certificate first in the LDAP tasks] *******"
   },
   {
-   "line": 138,
+   "line": 136,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "The certificate.yml file looks, reads and compares before it runs the script",
    "text": "TASK [The certificate.yml file looks, reads and compares before it runs the script] ***"
   },
   {
-   "line": 141,
+   "line": 139,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "The reload script handles the directory server in a safe order",
@@ -110,33 +74,30 @@
   {
    "line": 142,
    "section": "Full log (masked)",
-   "kind": "error",
-   "task": "The reload script handles the directory server in a safe order",
-   "text": "[ERROR]: Task failed: Action failed: Assertion failed"
+   "kind": "task",
+   "name": "The reload script handles the other services after the directory server",
+   "text": "TASK [The reload script handles the other services after the directory server] ***"
   },
   {
-   "line": 150,
+   "line": 145,
    "section": "Full log (masked)",
-   "kind": "fatal",
-   "host": "localhost",
-   "what": "FAILED",
-   "task": "The reload script handles the directory server in a safe order",
-   "msg": "Assertion failed",
-   "text": "fatal: [localhost]: FAILED! => {\"assertion\": \"reload_script.count('systemctl stop') == 1\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"Assertion failed\"}"
+   "kind": "task",
+   "name": "The configuration gives the script what it reads and the hook is the script",
+   "text": "TASK [The configuration gives the script what it reads and the hook is the script] ***"
   },
   {
-   "line": 153,
+   "line": 149,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "localhost",
-   "ok": 6,
+   "ok": 9,
    "changed": 0,
    "unreachable": 0,
-   "failed": 1,
+   "failed": 0,
    "skipped": 0,
    "rescued": 0,
    "ignored": 0,
-   "text": "localhost                  : ok=6    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   "
+   "text": "localhost                  : ok=9    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   "
   }
  ],
  "sections": [
@@ -153,9 +114,9 @@
     "+ microdnf -y install python3.12 python3.12-pip",
     "+ for attempt in 1 2 3",
     "++ date -u +%T",
-    "microdnf attempt 1 at 18:42:45",
-    "+ echo 'microdnf attempt 1 at 18:42:45'",
+    "+ echo 'microdnf attempt 1 at 20:00:18'",
     "+ timeout 120 /usr/bin/microdnf -y install python3.12 python3.12-pip",
+    "microdnf attempt 1 at 20:00:18",
     "Downloading metadata...",
     "Downloading metadata...",
     "Downloading metadata...",
@@ -225,23 +186,23 @@
     "  Obtaining dependency information for pycparser from https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl.metadata",
     "  Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)",
     "Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 13.2 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 115.2 MB/s eta 0:00:00",
     "Downloading ansible_core-2.21.7-py3-none-any.whl (2.4 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 17.2 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 157.8 MB/s eta 0:00:00",
     "Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 17.8 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 63.1 MB/s eta 0:00:00",
     "Downloading pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (848 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 21.3 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 157.6 MB/s eta 0:00:00",
     "Downloading resolvelib-1.2.1-py3-none-any.whl (18 kB)",
     "Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl (4.9 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 21.0 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 160.5 MB/s eta 0:00:00",
     "Downloading packaging-26.4-py3-none-any.whl (140 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 19.2 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 62.4 MB/s eta 0:00:00",
     "Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 30.1 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 91.3 MB/s eta 0:00:00",
     "Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)",
     "Downloading pycparser-3.12-py3-none-any.whl (62 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 40.1 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 31.0 MB/s eta 0:00:00",
     "Installing collected packages: resolvelib, PyYAML, pycparser, pip, packaging, MarkupSafe, jinja2, cffi, cryptography, ansible-core",
     "Successfully installed MarkupSafe-3.0.4 PyYAML-6.0.5 ansible-core-2.21.7 cffi-2.1.1 cryptography-51.0.1 jinja2-3.1.6 packaging-26.4 pip-26.3.1 pycparser-3.12 resolvelib-1.2.1",
     "WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv",
@@ -271,18 +232,16 @@
     "ok: [localhost] => {\"changed\": false, \"msg\": \"All assertions passed\"}",
     "",
     "TASK [The reload script handles the directory server in a safe order] **********",
-    "[ERROR]: Task failed: Action failed: Assertion failed",
-    "Origin: /roles/ansible_mailserver/tests/certificate_order.yml:106:7",
+    "ok: [localhost] => {\"changed\": false, \"msg\": \"All assertions passed\"}",
     "",
-    "104           - \"(certificate_tasks | from_yaml)[2].when is search('stat.exists')\"",
-    "105         quiet: true",
-    "106     - name: The reload script handles the directory server in a safe order",
-    "          ^ column 7",
+    "TASK [The reload script handles the other services after the directory server] ***",
+    "ok: [localhost] => {\"changed\": false, \"msg\": \"All assertions passed\"}",
     "",
-    "fatal: [localhost]: FAILED! => {\"assertion\": \"reload_script.count('systemctl stop') == 1\", \"changed\": false, \"evaluated_to\": false, \"msg\": \"Assertion failed\"}",
+    "TASK [The configuration gives the script what it reads and the hook is the script] ***",
+    "ok: [localhost] => {\"changed\": false, \"msg\": \"All assertions passed\"}",
     "",
     "PLAY RECAP *********************************************************************",
-    "localhost                  : ok=6    changed=0    unreachable=0    failed=1    skipped=0    rescued=0    ignored=0   ",
+    "localhost                  : ok=9    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   ",
     ""
    ]
   }
