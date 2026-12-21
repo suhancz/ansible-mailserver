@@ -11,11 +11,15 @@
 
 ### install.sh
 
-- New `install.sh` (with `install/playbook.yml` and `install/packages.yml`): installs the role on this machine or, with `--host`, over ssh, with the variable files of a directory. It installs the collections of `collections/requirements.yml` with `--upgrade` into `/usr/share/ansible/collections` and puts that directory first in `ANSIBLE_COLLECTIONS_PATH`, so that a machine with older collections in `~/.ansible/collections` uses the new ones. The Dockerfile and `docker/mailserver-converge.sh` are unchanged.
+- New `install.sh`: installs the role on this machine or, with `--host`, over ssh, with the variable files of a directory. The playbooks that it runs are written by the script at run time, so the repository has no playbook next to the role.
+  It installs the collections of `collections/requirements.yml` with `--upgrade` into `/usr/share/ansible/collections` and puts that directory first in `ANSIBLE_COLLECTIONS_PATH`, so that a machine with older collections in `~/.ansible/collections` uses the new ones.
+  The Dockerfile and `docker/mailserver-converge.sh` are unchanged.
 
 ### Tests
 
-- New job "Certificate from Boulder" (`.github/workflows/tests-boulder.yml`, `tests/boulder_subject.sh`). It starts Boulder, the CA software of Let's Encrypt, issues a certificate with lego and checks that the subject has a Common Name and that the names are in the Subject Alternative Names. Pebble, which the other ACME tests use, drops the Common Name, so a certificate from Pebble has an empty subject and the tests could not show how a real Let's Encrypt certificate behaves. The job does not run the role and the other ACME jobs still use Pebble.
+- New job "Certificate from Boulder" (`.github/workflows/tests-boulder.yml`, `tests/boulder_subject.sh`). It starts Boulder, the CA software of Let's Encrypt, issues a certificate with lego and checks that the subject has a Common Name and that the names are in the Subject Alternative Names.
+  Pebble, which the other ACME tests use, drops the Common Name, so a certificate from Pebble has an empty subject and the tests could not show how a real Let's Encrypt certificate behaves.
+  The job does not run the role and the other ACME jobs still use Pebble. The images of Boulder are kept in the container registry of GitHub and shared by the branches.
 
 ## 2.8.2
 

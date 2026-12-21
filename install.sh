@@ -332,8 +332,29 @@ if [ "${packages_only}" = true ]; then
 	if [ "${container}" = true ]; then
 		packages_args+=(-e '{"mailserver_container": true}')
 	fi
+	# The playbook is written here and not kept as a file of the repository: a
+	# playbook next to the role makes ansible-lint look for the role in the
+	# folder of the playbook
+	cat >"${work}/packages.yml" <<'PLAYBOOK'
+---
+# The packages of the role without the configuration (install.sh
+# --packages-only): the package tasks that a server runs, so that the
+# repositories, the DNF packages of files/dnf and the Python packages of
+# files/python are installed where the role puts them. No service is
+# configured or started.
+- name: Install the repositories and the packages of the role
+  hosts: all
+  gather_facts: true
+  vars:
+    mailserver_package_state: latest
+  tasks:
+    - name: Run the package tasks of the role
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: packages.yml
+PLAYBOOK
 	ansible-playbook -i "localhost," -c local "${packages_args[@]}" \
-		"${role_src}/install/packages.yml"
+		"${work}/packages.yml"
 	dnf clean all
 	exit 0
 fi
@@ -422,8 +443,43 @@ else
 	run_args=(-i "localhost," -c local)
 fi
 
+# The playbook is written here and not kept as a file of the repository: a
+# playbook next to the role makes ansible-lint look for the role in the folder
+# of the playbook. The variables come from every *.yml, *.yaml and *.json file
+# in mailserver_install_config_dir (Ansible Vault files work too), after the
+# optional file of generated passwords, so a value that the administrator sets
+# wins. They are read on the machine that runs Ansible, not on the target. The
+# two pre_tasks have tags: always, so that they also run when only some tags of
+# the role run.
+cat >"${work}/playbook.yml" <<'PLAYBOOK'
+---
+- name: Install the mail server with the role
+  hosts: all
+  gather_facts: true
+  pre_tasks:
+    - name: Load the file of generated passwords
+      ansible.builtin.include_vars:
+        file: "{{ mailserver_install_secrets_file }}"
+      when: mailserver_install_secrets_file is defined
+      no_log: true
+      tags: always
+    - name: Load the variable files of the administrator
+      ansible.builtin.include_vars:
+        dir: "{{ mailserver_install_config_dir }}"
+        depth: 1
+        extensions:
+          - yml
+          - yaml
+          - json
+      when: mailserver_install_has_files | bool
+      no_log: true
+      tags: always
+  roles:
+    - ansible_mailserver
+PLAYBOOK
+
 ansible-playbook "${run_args[@]}" "${args[@]}" \
-	"${role_src}/install/playbook.yml"
+	"${work}/playbook.yml"
 
 if [ "${remove_config}" = true ] && [ -d "${config_dir}" ]; then
 	echo "Removing the variable files of ${config_dir}"

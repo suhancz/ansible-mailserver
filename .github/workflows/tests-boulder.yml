@@ -146,9 +146,9 @@ jobs:
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
           present=()
-          while read -r image; do
-            if docker image inspect "${image}" >/dev/null 2>&1; then
-              present+=("${image}")
+          while read -r name; do
+            if docker image inspect "${name}" >/dev/null 2>&1; then
+              present+=("${name}")
             fi
           done < <(docker compose config --images | sort -u)
           printf 'Images: %s\n' "${present[@]}"

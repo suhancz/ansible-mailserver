@@ -58,11 +58,50 @@ jobs:
           # Full git history is needed to get a proper list of changed files
           fetch-depth: 0
           persist-credentials: false
+      - name: Fetch the merge commit of the pull request
+        # Super-Linter reads GITHUB_SHA, which is the merge commit that GitHub
+        # builds for a pull request. The checkout above is the exact head
+        # commit, so the merge commit is not in it and Super-Linter stops.
+        if: ${{ github.event_name == 'pull_request' }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          header="AUTHORIZATION: basic $(
+            printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0
+          )"
+          git -c http.extraheader="$header" fetch --no-tags origin "$MERGE_SHA"
+          git cat-file -e "$MERGE_SHA^{commit}"
+      # The latest Super-Linter (as on feature/kolab) writes the JSON worker
+      # results, from which one log file per linter run is published; version 5
+      # did not, so lint/index.json was empty.
       - name: Lint Code Base
-        uses: super-linter/super-linter@v5
+        uses: super-linter/super-linter@latest
         env:
           VALIDATE_ALL_CODEBASE: false
           DEFAULT_BRANCH: main
+          # The read-only token of pull requests cannot comment (HTTP 403)
+          ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: false
+          # Linters that version 5 did not have and that this branch has no
+          # configuration for
+          FAIL_ON_CONFLICTING_TOOLS_ENABLED: false
+          VALIDATE_GITHUB_ACTIONS_ZIZMOR: false
+          VALIDATE_TRIVY: false
+          VALIDATE_CHECKOV: false
+          VALIDATE_SPELL_CODESPELL: false
+          VALIDATE_BIOME_FORMAT: false
+          VALIDATE_BIOME_LINT: false
+          VALIDATE_PYTHON_RUFF: false
+          VALIDATE_PYTHON_RUFF_FORMAT: false
+          VALIDATE_YAML_PRETTIER: false
+          VALIDATE_MARKDOWN_PRETTIER: false
+          VALIDATE_JSON_PRETTIER: false
+          VALIDATE_CSS_PRETTIER: false
+          VALIDATE_HTML_PRETTIER: false
+          VALIDATE_JAVASCRIPT_PRETTIER: false
+          VALIDATE_TYPESCRIPT_PRETTIER: false
           # The package lists hold package names (php-horde-Horde-Pdf), not
           # text; textlint asks for "PDF" and its exclude option is not applied
           FILTER_REGEX_EXCLUDE: .*/files/dnf/.*
