@@ -238,7 +238,7 @@ install_tooling() {
 }
 
 install_collections() {
-	ansible-galaxy collection install -r "$1" -p "$2"
+	ansible-galaxy collection install --upgrade -r "$1" -p "$2"
 }
 
 # Remote mode: the target gets the same packages as the machine that runs

@@ -1,6 +1,9 @@
+# Decisions and findings
+
 [Index](TODO.md)
 
 Moved from the index on 2026-12-18 without changes (the index was 50 KB).
+
 ## Decisions of the owner
 
 - Cyrus mail data backup: take a snapshot and back that up, no downtime ([backups](todo/backups.md))

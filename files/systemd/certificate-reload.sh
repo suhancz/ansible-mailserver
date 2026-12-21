@@ -161,6 +161,15 @@ update_directory_server() {
 		status=1
 		journalctl -u "dirsrv@${instance}" -n 30 --no-pager >&2 || true
 		diagnose_directory_server
+		# A directory server that does not start is worse than one with the old
+		# certificate: put the old database back and start it again. The
+		# exit code stays 1, so that the renewal reports the failure.
+		echo "The directory server does not start with the new certificate, the old certificate database is put back" >&2
+		systemctl stop "dirsrv@${instance}" >&2 || true
+		cp -a "${backup}/." "${instance_dir}/" || true
+		systemctl reset-failed "dirsrv@${instance}" >&2 || true
+		systemctl start "dirsrv@${instance}" >&2 ||
+			journalctl -u "dirsrv@${instance}" -n 30 --no-pager >&2 || true
 	fi
 	rm -rf "${backup}" "${chain}" "${leaf}"
 	return "${status}"
