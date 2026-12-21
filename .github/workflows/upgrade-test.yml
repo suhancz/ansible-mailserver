@@ -43,6 +43,11 @@ jobs:
     permissions:
       contents: read
       packages: write
+    # The upgrade job starts from this image; the job ends successfully only
+    # when the image is in the registry (restored from it, or saved by the
+    # last step that writes it)
+    outputs:
+      image: ${{ steps.saved.outputs.image }}
     steps:
       - name: Check out feature/kolab (the tests)
         uses: actions/checkout@main
@@ -162,12 +167,11 @@ jobs:
           docker cp tests/upgrade/record_urls.sh testhost:/root/record_urls.sh
           docker exec testhost bash /root/record_urls.sh \
             before "${domain}" 2>&1 | tee -a result/full.log
-      # A failure here only costs the next run its saved container
+      # The upgrade job starts from this image: a failed save fails the job
       - name: Save the deployed container for this 2.x commit
         if: >-
           ${{ steps.saved.outputs.hit != 'true' ||
           steps.restore.outcome == 'failure' }}
-        continue-on-error: true
         shell: bash
         timeout-minutes: 30
         env:
@@ -224,9 +228,190 @@ jobs:
           path: result/probe-upgrade_baseline.log
           if-no-files-found: error
 
+  # Step 2: the machine of the baseline job, upgraded with the role of this
+  # branch. The container is started from the image that the baseline job
+  # saved (tests/upgrade/baseline_image.sh restore), so the 2.x role is not
+  # deployed again; the job needs the baseline job and uses its output. The
+  # role of feature/kolab is copied into the container and run with its own
+  # install.sh, like an administrator would run it on a 2.x server; the
+  # addresses are recorded before and after.
+  upgrade:
+    name: Upgrade the 2.x machine with the role of feature/kolab
+    needs: baseline
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Check out feature/kolab (the tests and the new role)
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Check out the 2.x role (OLD_ROLE_REF)
+        uses: actions/checkout@main
+        with:
+          ref: ${{ env.OLD_ROLE_REF }}
+          path: old
+          persist-credentials: false
+      - name: Log in to the registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pull the image of the ACME test server
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for attempt in 1 2 3; do
+            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
+              exit 0
+            fi
+            echo "Pull attempt ${attempt} failed"
+          done
+          exit 1
+      - name: Start the saved container of the 2.x role
+        shell: bash
+        timeout-minutes: 30
+        env:
+          IMAGE: ${{ needs.baseline.outputs.image }}
+        run: |
+          set -o pipefail
+          mkdir -p result
+          echo "##### upgrade: container ${IMAGE}" | tee result/full.log
+          docker pull "${IMAGE}" 2>&1 | tee -a result/full.log
+          bash tests/upgrade/baseline_image.sh restore "${IMAGE}" 2>&1 |
+            tee -a result/full.log
+      - name: Record the addresses of the 2.x machine
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          domain="$(sed -n 's/^mailserver_domain: *//p' \
+            old/tests/extra_vars.yml)"
+          docker cp tests/upgrade/record_urls.sh testhost:/root/record_urls.sh
+          docker exec testhost bash /root/record_urls.sh \
+            before "${domain}" 2>&1 | tee -a result/full.log
+      - name: Copy the role of feature/kolab into the container
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          tar -c --exclude=./old --exclude=./result --exclude=./.git . |
+            docker exec -i testhost bash -c \
+              'rm -rf /opt/new-role && mkdir -p /opt/new-role &&
+              tar -x -C /opt/new-role'
+          docker exec testhost mkdir -p /root/upgrade-config
+          docker cp tests/extra_vars.yml testhost:/root/upgrade-config/vars.yml
+      - name: Apply the role of feature/kolab to the 2.x machine
+        id: apply
+        shell: bash
+        timeout-minutes: 80
+        # install.sh of the new role installs its own tooling and collections
+        # (no --skip-tooling), takes the passwords that the 2.x machine
+        # generated from the state volume, and gets Pebble as the ACME server
+        # through extra vars, like tests/container_deploy.sh
+        run: |
+          set -o pipefail
+          extra='{"mailserver_no_log": false,'
+          extra+=' "acme_directory": "https://pebble:14000/dir",'
+          extra+=' "lego_ca_certificates": "/etc/pebble.minica.pem",'
+          extra+=' "lego_ca_server_name": "pebble"}'
+          echo '##### upgrade: install.sh of the new role starts' |
+            tee -a result/full.log
+          docker exec \
+            -e ANSIBLE_CALLBACKS_ENABLED=ansible.posix.profile_tasks \
+            -e PROFILE_TASKS_TASK_OUTPUT_LIMIT=50 \
+            -e "MAILSERVER_EXTRA_VARS=${extra}" testhost \
+            bash /opt/new-role/install.sh --container \
+            --config /root/upgrade-config \
+            --secrets-file /var/lib/mailserver-state/secrets.yml 2>&1 |
+            tee -a result/full.log
+      - name: Check the services of the upgraded machine
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          set -o pipefail
+          out="$(for unit in mariadb postfix cyrus-imapd httpd pdns \
+            pdns-recursor dnsdist dirsrv@testhost; do
+            if docker exec testhost systemctl is-active --quiet "${unit}"; then
+              echo "##### upgrade: service ${unit}: ok"
+            else
+              echo "##### upgrade: service ${unit}: NOT active"
+            fi
+          done)"
+          echo "${out}" | tee -a result/full.log
+          ! grep -q 'NOT active' <<<"${out}"
+      - name: Record the addresses after the upgrade and compare
+        if: ${{ always() }}
+        shell: bash
+        timeout-minutes: 10
+        run: |
+          mkdir -p result
+          domain="$(sed -n 's/^mailserver_domain: *//p' \
+            old/tests/extra_vars.yml)"
+          docker cp tests/upgrade/record_urls.sh testhost:/root/record_urls.sh
+          docker exec testhost bash /root/record_urls.sh \
+            after "${domain}" 2>&1 | tee -a result/full.log || true
+          before="$(grep -F '##### urls-before: ' result/full.log |
+            sed 's/^##### urls-before: //' | grep -- ' -> ' | sort -u || true)"
+          after="$(grep -F '##### urls-after: ' result/full.log |
+            sed 's/^##### urls-after: //' | grep -- ' -> ' | sort -u || true)"
+          {
+            echo '##### urls-diff: before (<) and after (>) the upgrade'
+            diff <(echo "${before}") <(echo "${after}") |
+              sed 's/^/##### urls-diff: /' || true
+          } 2>&1 | tee -a result/full.log
+      - name: Add the logs of the new role and the journal to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== certificate-reload.log (whole) ==='
+            docker exec testhost cat /var/log/certificate-reload.log || true
+            echo
+            echo '=== failures of the journal of the new run ==='
+            docker exec testhost journalctl --no-pager -o cat -n 300 |
+              bash tests/print_failures.sh \
+                'failures of the last 300 journal lines' || true
+            echo
+            echo '=== journal of the container (last 100 lines) ==='
+            docker exec testhost journalctl --no-pager -n 100 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Events and recap ==='
+            grep -n -e '##### upgrade' -e '##### urls-diff' -e fatal: \
+              -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR -e 'Error:' \
+              result/masked.log | tail -n 200 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > result/probe-upgrade_upgrade.log
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: probe-upgrade-upgrade
+          path: result/probe-upgrade_upgrade.log
+          if-no-files-found: error
+
   report:
     name: Publish the log on the ci-results branch
-    needs: baseline
+    needs: [baseline, upgrade]
     # Pull requests from forks only get a read-only token; a cancelled
     # (superseded) run publishes nothing
     if: >-
@@ -241,11 +426,12 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
-      - name: Download the log
+      - name: Download the logs
         uses: actions/download-artifact@main
         with:
-          name: probe-upgrade-baseline
+          pattern: probe-upgrade-*
           path: publish-files
+          merge-multiple: true
       - name: Add the log to the ci-results branch history
         shell: bash
         env:
@@ -255,4 +441,4 @@ jobs:
           set -eu
           bash tests/ci_log_layout.sh publish-files
           bash tests/publish_ci_log.sh publish-files \
-            "Upgrade test baseline (2.x deploy) of ${COMMIT_SHA}"
+            "Upgrade test (2.x deploy and upgrade) of ${COMMIT_SHA}"
