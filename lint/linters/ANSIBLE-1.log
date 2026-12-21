@@ -1,0 +1,21 @@
+command: ansible-lint -c /github/workspace/.github/linters/.ansible-lint.yml # ''
+exit: 0
+
+=== stdout ===
+jinja[spacing]: Jinja2 spacing could be improved: {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }} {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }} {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} -> {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} (warning)
+tasks/mail/dkim.yml:27:20 Jinja2 template rewrite recommendation: `{%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}`.
+
+jinja[spacing]: Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }} (warning)
+tasks/wireguard/main.yml:116:16 Jinja2 template rewrite recommendation: `{{ wg_server | combine(dict(privatekey="***" }}`.
+
+
+=== stderr ===
+/usr/local/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 304: 'Not Modified'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+[DEPRECATION WARNING]: The `bool` filter coerced invalid value "{{ (mailserver_firewall_port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$') }}" (str) to False. This feature will be removed from ansible-core version 2.23.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  Listing 2 violation(s) that are fatal
+::warning file=tasks/mail/dkim.yml,line=27,col=20,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }} {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }} {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} -> {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}
+::warning file=tasks/wireguard/main.yml,line=116,col=16,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }}
+

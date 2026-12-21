@@ -1,0 +1,30 @@
+command: shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/docker/mailserver-converge.sh /github/workspace/files/backup-has-data.sh /github/workspace/files/systemd/certificate-deliver.sh /github/workspace/files/httpd/userhome_acl.sh /github/workspace/files/systemd/certificate-issue.sh /github/workspace/files/systemd/certificate-reload.sh /github/workspace/files/ldap/extract_user_data_to_migrate.sh /github/workspace/files/ldap/numbers_lock.sh /github/workspace/install.sh /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/templates/dyndns/dynamic_dns_client.sh.j2 /github/workspace/tests/ci_log_layout.sh /github/workspace/tests/container_deploy.sh /github/workspace/tests/dyndns_integration.sh /github/workspace/tests/kolab_patches.sh /github/workspace/tests/manticore-dropin.sh /github/workspace/tests/envfile_unquoted.sh /github/workspace/tests/print_failures.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/probes/kolab_fresh_install.sh /github/workspace/tests/fail2ban_samples.sh /github/workspace/tests/probes/php_matrix.sh /github/workspace/tests/lint_rendered.sh /github/workspace/tests/scripts/newest_archive.sh /github/workspace/tests/scripts/vmail_diag.sh /github/workspace/tests/scripts/vsftpd_diag.sh /github/workspace/tests/sssd_attributes.sh /github/workspace/tests/sssd_groups.sh /github/workspace/tests/sssd_integration.sh /github/workspace/tests/upgrade/baseline_image.sh /github/workspace/tests/upgrade/check_fresh.sh /github/workspace/tests/systemd-hardening.sh /github/workspace/tests/upgrade/record_urls.sh
+exit: 1
+
+=== stdout ===
+
+In /github/workspace/tests/fail2ban_samples.sh line 148:
+	line='{"t":{"$date":"'"${stamp}"'"},"s":"I","c":"ACCESS","id":20249,'
+             ^---------------^ SC2016 (info): Expressions don't expand in single quotes, use double quotes for that.
+
+
+In /github/workspace/tests/fail2ban_samples.sh line 161:
+	unknown='{"t":{"$date":"2024-04-30T13:54:00.634+02:00"},"s":"I", '
+                ^-- SC2016 (info): Expressions don't expand in single quotes, use double quotes for that.
+
+
+In /github/workspace/tests/probes/php_matrix.sh line 142:
+		rpms="$(ls "${top}"/RPMS/*/*.rpm | grep -v -e debuginfo -e debugsource)"
+                        ^-- SC2010 (warning): Don't use ls | grep. Use a glob or a for loop with a condition to allow non-alphanumeric filenames.
+
+
+In /github/workspace/tests/probes/php_matrix.sh line 154:
+	php -r '
+               ^-- SC2016 (info): Expressions don't expand in single quotes, use double quotes for that.
+
+For more information:
+  https://www.shellcheck.net/wiki/SC2010 -- Don't use ls | grep. Use a glob o...
+  https://www.shellcheck.net/wiki/SC2016 -- Expressions don't expand in singl...
+
+=== stderr ===
+
