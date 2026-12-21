@@ -198,13 +198,16 @@ jobs:
           "${HOME}/bin/lego" --version
 
       # lego accepts only an HTTPS directory, so it talks to the TLS port 4431
-      # of Boulder and trusts the test CA of Boulder (test/certs/ipki/minica.pem)
+      # of Boulder and trusts the test CA of Boulder (test/certs/ipki/minica.pem).
+      # The certificate of that port is made for the name boulder only
+      # (test/certs/generate.sh), so the name boulder points to this machine.
       - name: Issue the certificate and check its subject
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
+          echo '127.0.0.1 boulder' | sudo tee -a /etc/hosts
           export LEGO_CA_CERTIFICATES="${GITHUB_WORKSPACE}/boulder/test/certs/ipki/minica.pem"
           ls -l "${LEGO_CA_CERTIFICATES}"
-          bash tests/boulder_subject.sh https://localhost:4431/directory 5002
+          bash tests/boulder_subject.sh https://boulder:4431/directory 5002
 
       - name: Boulder log
         if: failure()
