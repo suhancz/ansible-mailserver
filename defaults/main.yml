@@ -151,6 +151,16 @@ dnsdist_internal_networks:
 dnsdist_doh: false
 dnsdist_doh_port: 8053
 dnsdist_doh_path: /dns-query
+# Apache comes after the certificate (lego) in the role, so on the first
+# deployment DNSDist answers DoH itself on port 443 of the server until Apache
+# is configured, with a self-signed certificate that the role makes (a CA that
+# is to trust it, as the one of the CI tests does, gets the files in advance:
+# the role leaves existing files alone). It is on only while the certificate of
+# the server does not exist; the role then switches it off before Apache starts
+# (tasks/dns/dnsdist_doh_switch.yml) and the path is served by Apache as
+# described above.
+dnsdist_doh_early_certificate: /etc/dnsdist/doh-early.pem
+dnsdist_doh_early_key: /etc/dnsdist/doh-early.key
 helo_access:
   - key: "optimus-webapi-prod-2.localdomain"
     value: "OK"

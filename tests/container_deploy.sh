@@ -148,10 +148,13 @@ diagnose_acme() (
 		docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
 		echo 'boulder: state'
 		docker inspect boulder-run -f '{{.State.Status}} exit={{.State.ExitCode}}'
-		echo 'boulder: DNS proxy of the validators (start, then the challenge and CAA queries)'
-		docker logs --tail 12 boulder-doh 2>&1 | cut -c 1-300
-		docker logs boulder-doh 2>&1 | grep -i -e '_acme-challenge' -e ' CAA' |
-			tail -n 150 | cut -c 1-300
+		echo 'boulder: DoH of DNSDist, certificate on port 443 and the static resolvers of the validators'
+		echo | openssl s_client -connect "${host_ip}:443" 2>&1 |
+			openssl x509 -noout -subject -issuer -ext subjectAltName 2>&1
+		grep -h -A1 dnsStaticResolvers "${RUNNER_TEMP}"/boulder/test/config*/va.json \
+			"${RUNNER_TEMP}"/boulder/test/config*/remoteva-*.json 2>&1
+		docker logs boulder-run 2>&1 | grep -i -e 'dns-query' -e 'x509' -e 'resolver' |
+			tail -n 40 | cut -c 1-300
 		echo 'network: containers and addresses'
 		docker network inspect "${acme_net}" \
 			-f '{{range .Containers}}{{.Name}}={{.IPv4Address}} {{.IPv6Address}} {{end}}'
@@ -298,6 +301,11 @@ start_container() {
 		"${volume_args[@]}" "${image}"
 	docker cp "${ca_file}" "${name}:${boulder_ca}"
 	docker cp tests/watch_challenge_txt.sh "${name}:/usr/local/bin/watch-challenge-txt"
+	# The self-signed certificate of the DoH of DNSDist, which the validators of
+	# Boulder trust (.github/actions/boulder); the paths are in
+	# tests/extra_vars.yml. The role leaves existing files alone.
+	docker cp "${RUNNER_TEMP}/doh-early/cert.pem" "${name}:/etc/dnsdist-doh-early.pem"
+	docker cp "${RUNNER_TEMP}/doh-early/key.pem" "${name}:/etc/dnsdist-doh-early.key"
 	docker start "${name}"
 	# Writes the changes of the TXT records of the challenge names to a file,
 	# which diagnose_acme prints; it starts to ask when dig is installed

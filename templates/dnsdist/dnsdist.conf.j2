@@ -32,6 +32,15 @@ addLocal('[{{ wg_server_ipv6 }}]:53')
 -- of the query, so the rules below apply to the real client. Nothing but
 -- Apache may reach this port: anyone who could would choose its own source.
 addDOHLocal('127.0.0.1:{{ dnsdist_doh_port }}', nil, nil, '{{ dnsdist_doh_path }}', {trustForwardedForHeader=true})
+{% if dnsdist_doh_early | default(false) | bool %}
+
+-- Apache is not there yet (the first deployment, before the certificate of the
+-- server exists), so DNSDist answers DoH itself on port 443 of the server, with
+-- a self-signed certificate. A client sees the real address of its peer, so
+-- there is no forwarded header to trust. tasks/dns/dnsdist_doh_switch.yml takes
+-- this listener away before Apache starts, and Apache serves the path then.
+addDOHLocal('{{ ansible_default_ipv4.address }}:443', '{{ dnsdist_doh_early_certificate }}', '{{ dnsdist_doh_early_key }}', '{{ dnsdist_doh_path }}')
+{% endif %}
 {% endif %}
 
 setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access

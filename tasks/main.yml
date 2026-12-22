@@ -75,6 +75,15 @@
   tags:
     - ssl
     - security
+# DNSDist answered DoH itself until the certificate existed; Apache takes the
+# port now (the handlers of Kolab restart it next)
+- name: Switch the DoH of DNSDist to Apache
+  ansible.builtin.import_tasks: dns/dnsdist_doh_switch.yml
+  when: public_dns | bool
+  tags:
+    - ssl
+    - security
+    - dns
 - name: Set up Kolab
   ansible.builtin.import_tasks: kolab/main.yml
   tags:

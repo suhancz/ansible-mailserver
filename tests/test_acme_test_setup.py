@@ -126,16 +126,16 @@ class BoulderWiringTest(unittest.TestCase):
                 self.assertNotIn("GITHUB_ENV", text)
                 self.assertNotIn("${BOULDER_DIR:", text)
 
-    def test_the_proxy_logs_the_queries_of_the_validators(self):
-        """A failed validation is read from the queries and answers of the proxy."""
-        self.assertIn(
-            "adguard/dnsproxy:latest --verbose",
-            read(".github/actions/boulder/action.yml"),
-        )
-        self.assertIn(
-            "docker logs boulder-doh 2>&1 | grep",
-            read("tests/container_deploy.sh"),
-        )
+    def test_no_dns_proxy_stands_between_the_validators_and_dnsdist(self):
+        """The validators ask the DoH of the role, not a proxy."""
+        for relative in (
+            ".github/actions/boulder/action.yml",
+            "tests/container_deploy.sh",
+        ):
+            with self.subTest(file=relative):
+                text = read(relative)
+                self.assertNotIn("dnsproxy", text.replace("No DNS proxy", ""))
+                self.assertNotIn("docker run -d --name boulder-doh", text)
 
     def test_the_diagnosis_lines_carry_their_topic(self):
         """The log is split by topic, so every line of the diagnosis has one."""
@@ -156,13 +156,29 @@ class BoulderWiringTest(unittest.TestCase):
         self.assertIn("/var/log/challenge-txt.log", text)
         self.assertIn("_acme-challenge.dyndns.${domain}", text)
 
-    def test_the_proxy_listens_where_consul_sends_the_validators(self):
-        """The ports of the proxy are the ports that the Consul services get."""
+    def test_boulder_trusts_the_self_signed_certificate_of_the_doh(self):
+        """The certificate joins the CA file of Boulder before it starts."""
         action = read(".github/actions/boulder/action.yml")
-        for port in ("9443", "9444"):
-            with self.subTest(port=port):
-                self.assertEqual(action.count(f"--https-port {port}"), 1)
-                self.assertIn(f"\\1{port}/", action)
+        bsetup = action.index("docker compose run --rm bsetup")
+        start = action.index("docker compose run -d --name boulder-run")
+        trust = action.index(">> test/certs/ipki/minica.pem")
+        resolvers = action.index("dnsStaticResolvers = [$server]")
+        self.assertLess(bsetup, trust)
+        self.assertLess(trust, start)
+        self.assertLess(resolvers, start)
+        self.assertIn('"${doh_host}:443"', action)
+
+    def test_the_container_gets_the_certificate_that_boulder_trusts(self):
+        """The files of the job are the ones that the variables of the test name."""
+        variables = load("tests/extra_vars.yml")
+        script = read("tests/container_deploy.sh")
+        self.assertTrue(variables["dnsdist_doh"])
+        for variable, source in (
+            ("dnsdist_doh_early_certificate", "doh-early/cert.pem"),
+            ("dnsdist_doh_early_key", "doh-early/key.pem"),
+        ):
+            with self.subTest(variable=variable):
+                self.assertIn(f'{source}" "${{name}}:{variables[variable]}"', script)
 
 
 if __name__ == "__main__":

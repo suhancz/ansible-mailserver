@@ -16,12 +16,16 @@ description: >-
 # that had to build the images and may publish them does so, and then deletes
 # the older versions of its own branch.
 #
-# With doh-upstream (a host:port of a plain DNS server) the validators of
-# Boulder read their DNS from that server and not from chall-test-srv. They
-# speak DNS over HTTPS, so a proxy (dnsproxy) in the network of boulder-run
-# answers on ports 9443 and 9444 with the certificate that Boulder made for
-# chall-test-srv, and forwards to the server; Consul sends the validators to
-# these ports. The caller joins boulder-run to the network of the server.
+# With doh-upstream (the host:port of the DNS service of the test container)
+# the validators of Boulder read their DNS from the DNS over HTTPS of that
+# host, port 443, and not from chall-test-srv (they speak DoH only). That is the
+# DoH of the DNSDist of the role, which answers it itself with a self-signed
+# certificate until Apache is there (dnsdist_doh_early). The job makes that
+# certificate and its key in ${RUNNER_TEMP}/doh-early (cert.pem, key.pem; the
+# script of the deployment puts them into the test container), adds the
+# certificate to the CA file of Boulder (test/certs/ipki/minica.pem), which the
+# validators trust, and sets dnsStaticResolvers in their configuration. The
+# caller joins boulder-run to the network of the host.
 
 inputs:
   publish:
@@ -107,14 +111,31 @@ runs:
           docker compose pull --quiet --ignore-buildable || true
           docker compose build bvitess boulder bsunlight
         fi
-        if [ -n "${DOH_UPSTREAM}" ]; then
-          # The two DoH services of Consul move to the ports of the proxy
-          sed -i -e 's/^\([[:space:]]*port[[:space:]]*=[[:space:]]*\)8343$/\19443/' \
-            -e 's/^\([[:space:]]*port[[:space:]]*=[[:space:]]*\)8443$/\19444/' \
-            test/consul/config.hcl
-          grep -n -B3 -e '= 9443' -e '= 9444' test/consul/config.hcl
-        fi
         docker compose run --rm bsetup
+        if [ -n "${DOH_UPSTREAM}" ]; then
+          doh_host="${DOH_UPSTREAM%:*}"
+          doh_dir="${RUNNER_TEMP}/doh-early"
+          mkdir -p "${doh_dir}"
+          # The certificate of the DoH of DNSDist: the address of the host is
+          # the name that the validators connect to
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+            -keyout "${doh_dir}/key.pem" -out "${doh_dir}/cert.pem" \
+            -subj "/CN=${doh_host}" -addext "subjectAltName=IP:${doh_host}"
+          # The validators trust the CA file that bsetup made; the certificate
+          # joins it
+          printf '\n' >> test/certs/ipki/minica.pem
+          cat "${doh_dir}/cert.pem" >> test/certs/ipki/minica.pem
+          # A static resolver (host:port, asked over DoH) replaces the lookup
+          # of the DoH services in Consul
+          for cfg in test/config*/va.json test/config*/remoteva-*.json; do
+            [ -f "${cfg}" ] || continue
+            jq --arg server "${doh_host}:443" \
+              '.va |= (del(.dnsProvider) | .dnsStaticResolvers = [$server])' \
+              "${cfg}" > "${cfg}.new"
+            mv "${cfg}.new" "${cfg}"
+          done
+          grep -n -A1 dnsStaticResolvers test/config*/va.json test/config*/remoteva-*.json
+        fi
         # Port 4431 is the TLS port of the ACME server, port 4001 the plain
         # HTTP port (the check below) and port 8055 the management API of
         # chall-test-srv; lego needs HTTPS. The options --service-ports and -p
@@ -122,14 +143,7 @@ runs:
         docker compose run -d --name boulder-run --use-aliases \
           -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
           boulder ./start.py
-        if [ -n "${DOH_UPSTREAM}" ]; then
-          docker run -d --name boulder-doh --network container:boulder-run \
-            -v "${BOULDER_DIR}/test/certs/ipki/10.77.77.77:/certs:ro" \
-            adguard/dnsproxy:latest --verbose --listen 0.0.0.0 --port 0 \
-            --https-port 9443 --https-port 9444 \
-            --tls-crt /certs/cert.pem --tls-key /certs/key.pem \
-            --upstream "${DOH_UPSTREAM}"
-        fi
+        # No DNS proxy: the validators ask the DoH of the role itself
         for _ in $(seq 1 120); do
           if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
             exit 0

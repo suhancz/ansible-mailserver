@@ -1,4 +1,66 @@
 ---
+# DNS over HTTPS (dnsdist_doh) is served by Apache, which the role configures
+# after the certificate. Until the certificate of the server exists, DNSDist
+# answers DoH itself on port 443 (dnsdist_doh_early), and tasks/dns/
+# dnsdist_doh_switch.yml turns that off before Apache starts. The role runs this
+# file again for the switch, and the fact is false then because the
+# certificate exists.
+- name: Look for the certificate of the server before DNSDist is configured
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+  register: dnsdist_main_certificate
+  when: public_dns | bool
+- name: Decide whether DNSDist answers DoH itself until Apache is there
+  ansible.builtin.set_fact:
+    dnsdist_doh_early: >-
+      {{ (dnsdist_doh | default(false) | bool) and (public_dns | bool) and
+      not (dnsdist_main_certificate.stat.exists | default(false)) }}
+- name: Open the firewall for DoH of DNSDist on port 443
+  when: dnsdist_doh_early | bool
+  ansible.builtin.include_tasks: security/firewall.yml
+  vars:
+    mailserver_firewall_port: https
+# A file that is there is left alone: a CA that is to trust the certificate
+# (the tests of CI) makes the files first. The names of the server and its
+# address are in the certificate, because a client that does not look the name
+# up asks the address.
+- name: Make the self-signed certificate of the DoH of DNSDist
+  when: dnsdist_doh_early | bool
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - rsa:2048
+      - -nodes
+      - -days
+      - "3650"
+      - -keyout
+      - "{{ dnsdist_doh_early_key }}"
+      - -out
+      - "{{ dnsdist_doh_early_certificate }}"
+      - -subj
+      - "/CN={{ mailserver_hostname }}.{{ mailserver_domain }}"
+      - -addext
+      - >-
+        subjectAltName=DNS:{{ mailserver_hostname }}.{{ mailserver_domain }},DNS:{{
+        mailserver_domain }},IP:{{ ansible_default_ipv4.address }}
+    creates: "{{ dnsdist_doh_early_key }}"
+- name: Set the owners of the files of the DoH of DNSDist
+  when: dnsdist_doh_early | bool
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ dnsdist_doh_early_certificate }}"
+      group: root
+      mode: u=rw,go=r
+    - path: "{{ dnsdist_doh_early_key }}"
+      group: dnsdist
+      mode: u=rw,g=r,o=
 - name: Configure DNSDist
   ansible.builtin.template:
     src: dnsdist/dnsdist.conf.j2

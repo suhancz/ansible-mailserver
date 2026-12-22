@@ -99,7 +99,33 @@ class DnsdistNetworksTest(unittest.TestCase):
         start = text.index("{% if dnsdist_doh | default(false) | bool %}")
         end = text.index("{% endif %}\n\nsetACL")
         self.assertIn("addDOHLocal(", text[start:end])
-        self.assertEqual(text.count("addDOHLocal("), 1)
+        self.assertEqual(text.count("addDOHLocal("), 2)
+        self.assertEqual(text[start:end].count("addDOHLocal("), 2)
+
+    def test_dnsdist_answers_doh_itself_only_until_apache_is_there(self):
+        """Port 443 of DNSDist exists only while the certificate does not.
+
+        Apache binds port 443 later, so the listener is only in the block of
+        the early fact, which is false once the certificate of the server
+        exists, and the role switches it off before the handlers of Kolab
+        restart Apache.
+        """
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        start = text.index("{% if dnsdist_doh_early | default(false) | bool %}")
+        block = text[start : text.index("{% endif %}", start)]
+        self.assertIn(":443'", block)
+        self.assertIn("dnsdist_doh_early_certificate", block)
+        self.assertNotIn("trustForwardedForHeader", block)
+        tasks = (ROOT / "tasks/dns/dnsdist.yml").read_text(encoding="utf-8")
+        self.assertIn("not (dnsdist_main_certificate.stat.exists", tasks)
+        self.assertIn('creates: "{{ dnsdist_doh_early_key }}"', tasks)
+        main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+        self.assertLess(
+            main.index("security/ssl.yml"), main.index("dns/dnsdist_doh_switch.yml")
+        )
+        self.assertLess(
+            main.index("dns/dnsdist_doh_switch.yml"), main.index("kolab/main.yml")
+        )
 
     def test_dns_over_https_is_behind_apache_on_the_loopback(self):
         """DNSDist listens on 127.0.0.1 without TLS and trusts the header.

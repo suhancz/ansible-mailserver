@@ -48,6 +48,14 @@ dhparam_size: 2048
 # the zones of the test domains and DNSDist on port 53 for the validators of
 # Boulder, and the role sets them up only with public_dns "yes".
 public_dns: "yes"
+# The validators of Boulder speak DNS over HTTPS only. Until Apache is there the
+# DNSDist of the test answers it on port 443 with a self-signed certificate that
+# the job made before it started Boulder, so that Boulder trusts it (the job puts
+# the files into the container, tests/container_deploy.sh); Apache takes over
+# after the certificate.
+dnsdist_doh: true
+dnsdist_doh_early_certificate: /etc/dnsdist-doh-early.pem
+dnsdist_doh_early_key: /etc/dnsdist-doh-early.key
 # The test names are under real TLDs, which the container cannot prove
 # unsigned (no route to the root), so the recursor answers SERVFAIL with the
 # extended error 12 (NSEC Missing). A negative trust anchor for every test
