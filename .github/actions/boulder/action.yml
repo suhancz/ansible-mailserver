@@ -125,7 +125,7 @@ runs:
         if [ -n "${DOH_UPSTREAM}" ]; then
           docker run -d --name boulder-doh --network container:boulder-run \
             -v "${BOULDER_DIR}/test/certs/ipki/10.77.77.77:/certs:ro" \
-            adguard/dnsproxy:latest --listen 0.0.0.0 --port 0 \
+            adguard/dnsproxy:latest --verbose --listen 0.0.0.0 --port 0 \
             --https-port 9443 --https-port 9444 \
             --tls-crt /certs/cert.pem --tls-key /certs/key.pem \
             --upstream "${DOH_UPSTREAM}"

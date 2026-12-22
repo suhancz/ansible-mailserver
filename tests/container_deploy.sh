@@ -141,8 +141,10 @@ diagnose_acme() (
 		docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
 		echo 'boulder: state'
 		docker inspect boulder-run -f '{{.State.Status}} exit={{.State.ExitCode}}'
-		echo 'boulder: DNS proxy of the validators (last 20 lines)'
-		docker logs --tail 20 boulder-doh 2>&1
+		echo 'boulder: DNS proxy of the validators (start, then the challenge and CAA queries)'
+		docker logs --tail 12 boulder-doh 2>&1 | cut -c 1-300
+		docker logs boulder-doh 2>&1 | grep -i -e '_acme-challenge' -e ' CAA' |
+			tail -n 150 | cut -c 1-300
 		echo 'network: containers and addresses'
 		docker network inspect "${acme_net}" \
 			-f '{{range .Containers}}{{.Name}}={{.IPv4Address}} {{.IPv6Address}} {{end}}'

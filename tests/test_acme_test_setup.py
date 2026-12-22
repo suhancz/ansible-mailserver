@@ -126,6 +126,17 @@ class BoulderWiringTest(unittest.TestCase):
                 self.assertNotIn("GITHUB_ENV", text)
                 self.assertNotIn("${BOULDER_DIR:", text)
 
+    def test_the_proxy_logs_the_queries_of_the_validators(self):
+        """A failed validation is read from the queries and answers of the proxy."""
+        self.assertIn(
+            "adguard/dnsproxy:latest --verbose",
+            read(".github/actions/boulder/action.yml"),
+        )
+        self.assertIn(
+            "docker logs boulder-doh 2>&1 | grep",
+            read("tests/container_deploy.sh"),
+        )
+
     def test_the_proxy_listens_where_consul_sends_the_validators(self):
         """The ports of the proxy are the ports that the Consul services get."""
         action = read(".github/actions/boulder/action.yml")
