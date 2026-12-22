@@ -4,6 +4,21 @@
     acme_directory: "https://acme-{{ 'staging-' \
       if production is not defined or not production \
       else '' }}v02.api.letsencrypt.org/directory"
+# The state of the certificate and of DoH before lego runs goes to the log of
+# the deploy, so that a failed issue can be read from the report
+- name: Look for the certificate of the server before lego runs
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+  register: ssl_main_certificate_before
+- name: Log the state of the certificate and of DoH before lego runs
+  ansible.builtin.debug:
+    msg: >-
+      certificate of {{ mailserver_domain }} exists:
+      {{ ssl_main_certificate_before.stat.exists }};
+      DNSDist answers DoH itself:
+      {{ dns_over_https_temporary | default(false) | bool }};
+      ACME directory: {{ acme_directory }};
+      public_dns: {{ public_dns | bool }}
 - name: Create Certbot config directories
   ansible.builtin.file:
     state: directory

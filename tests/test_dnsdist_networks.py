@@ -122,7 +122,13 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn("dns_over_https_temporary_certificate", block)
         self.assertNotIn("trustForwardedForHeader", block)
         tasks = (ROOT / "tasks/dns/dnsdist.yml").read_text(encoding="utf-8")
-        self.assertIn("not (dnsdist_main_certificate.stat.exists", tasks)
+        self.assertIn("not (dnsdist_doh_switched | default(false) | bool)", tasks)
+        self.assertNotIn("letsencrypt", tasks)
+        switch = (ROOT / "tasks/dns/dnsdist_doh_switch.yml").read_text(encoding="utf-8")
+        self.assertLess(
+            switch.index("dnsdist_doh_switched: true"),
+            switch.index("include_tasks: dns/dnsdist.yml"),
+        )
         self.assertIn("dns_over_https_before_certificate | default(false)", tasks)
         self.assertIn('creates: "{{ dns_over_https_temporary_key }}"', tasks)
         main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")

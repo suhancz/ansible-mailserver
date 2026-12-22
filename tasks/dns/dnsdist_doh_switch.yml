@@ -5,11 +5,12 @@
 # can bind the port, and Apache serves the path with the certificate of the
 # server from then on (templates/httpd/domain-le-ssl.conf.j2). The rendering of
 # the configuration runs again; the fact dns_over_https_temporary is false in it
-# because the certificate exists now, so the switch is remembered in a fact of
-# its own first.
+# because dnsdist_doh_switched is true, so the switch is remembered in a fact
+# of its own first.
 - name: Remember whether DNSDist answers DoH itself
   ansible.builtin.set_fact:
     dnsdist_doh_switch_needed: "{{ dns_over_https_temporary | default(false) | bool }}"
+    dnsdist_doh_switched: true
 - name: Render the configuration of DNSDist without the DoH listener of its own
   when: dnsdist_doh_switch_needed | bool
   ansible.builtin.include_tasks: dns/dnsdist.yml

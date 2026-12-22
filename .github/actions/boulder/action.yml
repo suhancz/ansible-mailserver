@@ -99,6 +99,9 @@ runs:
         DOH_UPSTREAM: ${{ inputs.doh-upstream }}
       run: |
         exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        # The line and the command of a failure are in the log, so that the
+        # report says which step of the start failed, not only that it did
+        trap 'echo "--- the start failed at line ${LINENO}: ${BASH_COMMAND}"' ERR
         BOULDER_DIR="${RUNNER_TEMP}/boulder"
         cd "${BOULDER_DIR}"
         bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
@@ -149,15 +152,35 @@ runs:
           -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
           boulder ./start.py
         # No DNS proxy: the validators ask the DoH of the role itself
-        for _ in $(seq 1 120); do
+        state() {
+          docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}}' boulder-run 2>&1
+        }
+        for i in $(seq 1 120); do
           if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
+            echo "--- Boulder answered on port 4001 after $((i * 5)) seconds"
             exit 0
+          fi
+          # A container that has stopped will not start answering
+          if [ "$(docker inspect -f '{{.State.Running}}' boulder-run 2>/dev/null)" != true ]; then
+            echo "--- the container boulder-run is not running: $(state)"
+            break
+          fi
+          if [ $((i % 12)) -eq 0 ]; then
+            echo "--- waiting for Boulder, $((i * 5)) seconds: $(state)"
+            docker logs --tail 5 boulder-run 2>&1 | cut -c 1-300
           fi
           sleep 5
         done
-        echo '--- Boulder did not answer on port 4001 in 10 minutes'
+        echo '--- Boulder did not answer on port 4001'
+        echo "--- state: $(state)"
         docker ps -a --format '{{.Names}} {{.Status}}'
-        docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
+        if [ -n "${DOH_UPSTREAM}" ]; then
+          echo '--- the validators of Boulder use these static resolvers'
+          grep -n -B2 -A2 dnsStaticResolvers test/config*/va.json test/config*/remoteva-*.json || true
+          echo "--- the CA file of Boulder has $(grep -c 'BEGIN CERTIFICATE' test/certs/ipki/minica.pem) certificates"
+        fi
+        echo '--- the output of boulder-run'
+        docker logs --tail 300 boulder-run 2>&1 | cut -c 1-300
         exit 1
 
     # The output of the start goes to the log of the job only, and a start
@@ -174,7 +197,7 @@ runs:
           mkdir -p "${GITHUB_WORKSPACE}/result"
           {
             echo '##### boulder: the start failed; the end of its output follows'
-            tail -n 200 "${log}" | cut -c 1-300 | sed 's/^/##### boulder: /'
+            tail -n 400 "${log}" | cut -c 1-300 | sed 's/^/##### boulder: /'
           } >> "${GITHUB_WORKSPACE}/result/full.log"
         fi
 

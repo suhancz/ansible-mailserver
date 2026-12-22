@@ -4,19 +4,16 @@
 # DNSDist answers DoH itself on port 443 until the certificate of the server
 # exists (dns_over_https_temporary), and tasks/dns/dnsdist_doh_switch.yml turns
 # that off before Apache starts. The role runs this file again for the switch,
-# and the fact is false then because the certificate exists.
-- name: Look for the certificate of the server before DNSDist is configured
-  ansible.builtin.stat:
-    path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
-  register: dnsdist_main_certificate
-  when: public_dns | bool
+# and the fact dnsdist_doh_switched is true then. This file does not look at
+# the certificate: nothing before tasks/security/ssl.yml may use it (the test
+# test_certificate_before_consumers), and the variable is for a first deploy.
 - name: Decide whether DNSDist answers DoH itself until Apache is there
   ansible.builtin.set_fact:
     dns_over_https_temporary: >-
       {{ (dns_over_https | default(false) | bool) and
       (dns_over_https_before_certificate | default(false) | bool) and
       (public_dns | bool) and
-      not (dnsdist_main_certificate.stat.exists | default(false)) }}
+      not (dnsdist_doh_switched | default(false) | bool) }}
 - name: Open the firewall for DoH of DNSDist on port 443
   when: dns_over_https_temporary | bool
   ansible.builtin.include_tasks: security/firewall.yml
