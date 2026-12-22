@@ -21,6 +21,14 @@
 - name: Make the DNS services start in order
   ansible.builtin.import_tasks: dns/dropins.yml
   when: public_dns | bool
+# The restarts that the configuration tasks above asked for happen here, once,
+# before the services are started below: a handler that ran after the start
+# would restart a service that has just started (the recursor was started at
+# 19:28:48 and restarted at 19:28:52 in CI). The handlers restart pdns, the
+# recursor and DNSDist in that order and wait for the port of each.
+- name: Apply the pending restarts before the DNS services are started
+  ansible.builtin.meta: flush_handlers
+  when: public_dns | bool
 - name: Make sure PowerDNS is running
   ansible.builtin.systemd_service:
     name: pdns

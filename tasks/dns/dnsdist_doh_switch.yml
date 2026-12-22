@@ -19,3 +19,9 @@
   ansible.builtin.systemd_service:
     name: dnsdist
     state: restarted
+- name: Wait until DNSDist listens again
+  when: dnsdist_doh_switch_needed | bool
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 53
+    timeout: 60

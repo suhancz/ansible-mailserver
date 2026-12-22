@@ -107,18 +107,40 @@
     daemon_reload: true
     enabled: true
     state: restarted
+# Each restart is followed by a wait for the port of the service, so that the
+# next service in the chain (the recursor forwards to pdns, DNSDist asks both)
+# finds it listening. A handler that listens to the name of another one runs
+# right after it, in the order of this file.
+- name: Wait until pdns listens after a restart
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 5300
+    timeout: 60
+  listen: Restart pdns
 - name: Restart pdns-recursor
   ansible.builtin.systemd_service:
     name: pdns-recursor
     daemon_reload: true
     enabled: true
     state: restarted
+- name: Wait until the recursor listens after a restart
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 5301
+    timeout: 60
+  listen: Restart pdns-recursor
 - name: Restart dnsdist
   ansible.builtin.systemd_service:
     name: dnsdist
     daemon_reload: true
     enabled: true
     state: restarted
+- name: Wait until DNSDist listens after a restart
+  ansible.builtin.wait_for:
+    host: 127.0.0.1
+    port: 53
+    timeout: 60
+  listen: Restart dnsdist
 - name: Restart php-fpm
   when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
