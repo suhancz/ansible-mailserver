@@ -42,7 +42,7 @@ server:
     log-replies: yes
     verbosity: 1
 EOF
-	for tld in $(printf '%s\n' ${ZONES} | sed 's/.*\.//' | sort -u); do
+	for tld in $(printf '%s\n' "${ZONES}" | tr -s '[:space:]' '\n' | sed 's/.*\.//' | sort -u); do
 		cat <<EOF
     local-zone: "${tld}." transparent
     local-data: "${tld}. 60 IN SOA ns.nic.${tld}. hostmaster.nic.${tld}. 1 3600 600 86400 60"
@@ -56,6 +56,6 @@ stub-zone:
     stub-addr: ${UPSTREAM_IP}@53
 EOF
 	done
-} > "${conf}"
+} >"${conf}"
 unbound-checkconf "${conf}"
 exec unbound -d -c "${conf}"
