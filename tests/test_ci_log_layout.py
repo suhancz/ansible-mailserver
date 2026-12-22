@@ -62,6 +62,42 @@ class CiLogLayoutTest(unittest.TestCase):
             found = sorted(str(path.relative_to(root)) for path in root.rglob("*.log"))
             self.assertEqual(found, ["lint.log", "lint/a.log", "other.log"])
 
+    def test_the_diagnosis_of_a_log_goes_to_files_by_topic(self):
+        """The lines of a topic move to <name>.<topic>.log, the rest stays."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "test-acme.log").write_text(
+                "##### progress: 30 s\n"
+                "##### acme-dns: a\n"
+                "##### acme-boulder: b\n"
+                "##### acme-dns: c\n"
+            )
+            self.layout(root)
+            self.assertEqual(
+                (root / "acme/acme.dns.log").read_text(),
+                "##### acme-dns: a\n##### acme-dns: c\n",
+            )
+            self.assertEqual(
+                (root / "acme/acme.boulder.log").read_text(),
+                "##### acme-boulder: b\n",
+            )
+            main = (root / "acme/acme.log").read_text()
+            self.assertIn("##### progress: 30 s", main)
+            self.assertNotIn("acme-dns: a", main)
+            self.assertIn("##### diagnosis: in acme.<topic>.log", main)
+
+    def test_a_second_run_does_not_split_the_topic_files_again(self):
+        """The files of the topics are not split into files of files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "test-container.log").write_text("##### acme-host: a\n")
+            self.layout(root)
+            self.layout(root)
+            found = sorted(str(path.relative_to(root)) for path in root.rglob("*.log"))
+            self.assertEqual(
+                found, ["container/container.host.log", "container/container.log"]
+            )
+
     def test_empty_directory_passes(self):
         """A directory without logs is not an error."""
         with tempfile.TemporaryDirectory() as tmp:

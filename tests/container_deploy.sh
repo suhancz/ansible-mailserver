@@ -70,6 +70,13 @@ vars_file=tests/extra_vars.yml
 host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
 domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
 host="${host}.${domain}"
+# The challenge names that tests/watch_challenge_txt.sh follows in the test
+# container: the mail domain, the custom domains and their vpn names, and dyndns
+custom_domains="$(awk '/^custom_domains:/ {f = 1; next} f && /^  - / {print $2; next} {f = 0}' "${vars_file}")"
+challenge_names="_acme-challenge.dyndns.${domain}"
+for challenge_domain in ${domain} ${custom_domains}; do
+	challenge_names="${challenge_names} _acme-challenge.${challenge_domain} _acme-challenge.vpn.${challenge_domain}"
+done
 
 acme_net=ci-acme
 acme_subnet=172.30.0.0/24
@@ -182,6 +189,8 @@ diagnose_acme() (
 					grep -E 'status:|TXT|timed out'
 			done
 		done
+		echo 'testhost: TXT of the challenge names in pdns over time (the changes, with the time)'
+		docker exec "${name}" tail -n 200 /var/log/challenge-txt.log 2>&1
 		echo 'testhost: directory server, journal of the last 40 lines'
 		docker exec "${name}" bash -c \
 			'inst=$(ls -d /etc/dirsrv/slapd-* 2>/dev/null | head -n 1 | sed "s,.*/slapd-,,"); journalctl -u "dirsrv@${inst}" --no-pager -n 40 2>&1'
@@ -203,7 +212,11 @@ diagnose_acme() (
 		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
 			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
-	} 2>&1 | cut -c1-480 | sed 's/^/##### acme: /'
+	} 2>&1 | cut -c1-480 | awk '
+		/^(boulder|network|host): / || /^testhost: (CA file|hosts file|name lookup|directory with the Boulder|resolv\.conf|IPv[46])/ { topic = "boulder" }
+		/^testhost: (pdns|dnsdist|packages|TCP|UDP|TXT)/ { topic = "dns" }
+		/^testhost: (directory server|Kolab|error logs|crashes|backtrace|msg)/ { topic = "host" }
+		{ print "##### acme-" (topic == "" ? "dns" : topic) ": " $0 }'
 )
 trap diagnose_acme ERR
 
@@ -284,7 +297,12 @@ start_container() {
 		${tag_args[@]+"${tag_args[@]}"} \
 		"${volume_args[@]}" "${image}"
 	docker cp "${ca_file}" "${name}:${boulder_ca}"
+	docker cp tests/watch_challenge_txt.sh "${name}:/usr/local/bin/watch-challenge-txt"
 	docker start "${name}"
+	# Writes the changes of the TXT records of the challenge names to a file,
+	# which diagnose_acme prints; it starts to ask when dig is installed
+	docker exec -d "${name}" bash -c \
+		"bash /usr/local/bin/watch-challenge-txt ${challenge_names} > /var/log/challenge-txt.log 2>&1"
 	# A crashed service leaves a core file in the container for the backtrace of
 	# diagnose_acme. The pattern is a setting of the kernel, shared with the
 	# runner, which is thrown away after the job; a failure here changes nothing.

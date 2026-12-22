@@ -137,6 +137,25 @@ class BoulderWiringTest(unittest.TestCase):
             read("tests/container_deploy.sh"),
         )
 
+    def test_the_diagnosis_lines_carry_their_topic(self):
+        """The log is split by topic, so every line of the diagnosis has one."""
+        text = read("tests/container_deploy.sh")
+        for topic in ("dns", "boulder", "host"):
+            with self.subTest(topic=topic):
+                self.assertIn(f'topic = "{topic}"', text)
+        self.assertNotIn("sed 's/^/##### acme: /'", text)
+
+    def test_the_challenge_records_are_watched_in_the_test_container(self):
+        """The watcher asks pdns only, and its file is part of the diagnosis."""
+        script = read("tests/watch_challenge_txt.sh")
+        self.assertIn("-p 5300", script)
+        self.assertNotIn("5301", script)
+        self.assertNotIn(":53 ", script)
+        text = read("tests/container_deploy.sh")
+        self.assertIn("watch-challenge-txt", text)
+        self.assertIn("/var/log/challenge-txt.log", text)
+        self.assertIn("_acme-challenge.dyndns.${domain}", text)
+
     def test_the_proxy_listens_where_consul_sends_the_validators(self):
         """The ports of the proxy are the ports that the Consul services get."""
         action = read(".github/actions/boulder/action.yml")

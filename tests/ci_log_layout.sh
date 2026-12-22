@@ -58,3 +58,23 @@ for file in "$dir"/*.log; do
 	mkdir -p "$dir/$folder"
 	mv "$file" "$dir/$folder/$stem.log"
 done
+
+# The diagnosis that tests/container_deploy.sh prints on a failure has lines
+# "##### acme-<topic>: " (dns, boulder, host). They move to their own file
+# <name>.<topic>.log next to the log, so that the log of the run stays short and
+# every file is small enough to read whole. The log keeps the other lines and
+# one line that says where the rest went.
+for file in "$dir"/*/*.log; do
+	[ -f "$file" ] || continue
+	grep -q '^##### acme-[a-z]*: ' "$file" || continue
+	# A file of a topic that an earlier run made is not split again
+	case "$file" in *.dns.log | *.boulder.log | *.host.log) continue ;; esac
+	stem="${file%.log}"
+	topics="$(grep -o '^##### acme-[a-z]*: ' "$file" | sed 's/^##### acme-//; s/: $//' | sort -u)"
+	for topic in $topics; do
+		grep "^##### acme-${topic}: " "$file" >"${stem}.${topic}.log"
+	done
+	grep -v '^##### acme-[a-z]*: ' "$file" >"${file}.rest" || true
+	echo "##### diagnosis: in $(basename "$stem").<topic>.log, topics: $(echo "$topics" | tr '\n' ' ')" >>"${file}.rest"
+	mv "${file}.rest" "$file"
+done
