@@ -129,6 +129,30 @@
     port: 5301
     timeout: 60
   listen: Restart pdns-recursor
+# DNSDist asks the recursor for the SOA of the mail domain in its health check
+# and marks it down at start when the answer is not there yet, so DNSDist is
+# restarted only after the recursor has answered that question. dig, because
+# the module nameserver_info cannot ask a port other than 53.
+- name: Wait until the recursor answers after a restart
+  ansible.builtin.command:
+    argv:
+      - dig
+      - +time=2
+      - +tries=1
+      - +noall
+      - +comments
+      - "@127.0.0.1"
+      - -p
+      - "5301"
+      - SOA
+      - "{{ mailserver_domain }}"
+  register: recursor_answer
+  until: "'status: NOERROR' in recursor_answer.stdout"
+  retries: 60
+  delay: 3
+  changed_when: false
+  when: public_dns | bool
+  listen: Restart pdns-recursor
 - name: Restart dnsdist
   ansible.builtin.systemd_service:
     name: dnsdist
@@ -141,6 +165,34 @@
     port: 53
     timeout: 60
   listen: Restart dnsdist
+# The last step after any restart of the three: the whole chain answers. The
+# question goes through DNSDist from the loopback, which is an internal source,
+# so DNSDist sends it to the recursor, which forwards it to pdns. It fails
+# only when a backend of DNSDist stays marked down after the services are up.
+# The next tasks of the play run only after this one.
+- name: Wait until pdns, the recursor and DNSDist are all up and answering
+  ansible.builtin.command:
+    argv:
+      - dig
+      - +time=2
+      - +tries=1
+      - +noall
+      - +comments
+      - "@127.0.0.1"
+      - -p
+      - "53"
+      - SOA
+      - "{{ mailserver_domain }}"
+  register: dns_chain_answer
+  until: "'status: NOERROR' in dns_chain_answer.stdout"
+  retries: 60
+  delay: 3
+  changed_when: false
+  when: public_dns | bool
+  listen:
+    - Restart pdns
+    - Restart pdns-recursor
+    - Restart dnsdist
 - name: Restart php-fpm
   when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
