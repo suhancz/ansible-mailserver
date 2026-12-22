@@ -40,7 +40,6 @@ Counts: 25 Read, 17 Changed, Written or Run by, 54 Not named.
 | `tasks/dns/poweradmin.yml`                             | Named (the `mv` is kept as a command)                                         |
 | `tasks/dns/poweradmin_check.yml`                       | Not named                                                                     |
 | `tasks/dns/propagate_dkim_txt_records.yml`             | Not named                                                                     |
-| `tasks/dns/propagate_ssl_txt_records.yml`              | Not named                                                                     |
 | `tasks/dns/record_fqdn.yml`                            | Not named                                                                     |
 | `tasks/dns/record_state.yml`                           | Not named                                                                     |
 | `tasks/dns/wait_for_dns.yml`                           | Changed 38c6cb99 (diagnosis)                                                  |
@@ -91,8 +90,6 @@ Counts: 25 Read, 17 Changed, Written or Run by, 54 Not named.
 | `tasks/security/aide.yml`                              | Not named                                                                     |
 | `tasks/security/aide_update.yml`                       | Not named                                                                     |
 | `tasks/security/antivirus.yml`                         | Read 2026-12-09; changed 4b705fbc                                             |
-| `tasks/security/certificates_to_issue.yml`             | Not named                                                                     |
-| `tasks/security/changed_certificates.yml`              | Not named                                                                     |
 | `tasks/security/fail2ban.yml`                          | Read, then read again for the fixes                                           |
 | `tasks/security/firewall.yml`                          | Read 2026-12-09; changed 4b705fbc                                             |
 | `tasks/security/lego_names.yml`                        | Not named                                                                     |
