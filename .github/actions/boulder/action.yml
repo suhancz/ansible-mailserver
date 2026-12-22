@@ -115,6 +115,10 @@ runs:
           docker compose build bvitess boulder bsunlight
         fi
         docker compose run --rm bsetup
+        # bsetup runs as root in its container and makes the files of
+        # test/certs; the runner appends the certificate of the DoH to the CA
+        # file and rewrites the configurations below, so they are the runner's
+        sudo chown -R "$(id -u):$(id -g)" test/certs test/config*
         if [ -n "${DOH_UPSTREAM}" ]; then
           doh_host="${DOH_UPSTREAM%:*}"
           doh_dir="${RUNNER_TEMP}/doh-early"
