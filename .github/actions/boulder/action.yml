@@ -8,7 +8,7 @@ description: >-
 # Used by .github/workflows/tests-boulder.yml (publishes the images) and by the
 # jobs that deploy the role (tests-acme.yml, tests-container.yml,
 # tests-pdns-recursor.yml), which read them. The caller checks out the role
-# first. The directory of Boulder is BOULDER_DIR (in GITHUB_ENV).
+# first. The directory of Boulder is ${RUNNER_TEMP}/boulder.
 #
 # The images are kept in one package, as a small image that holds one archive of
 # all the images (docker save). The tag <commit of Boulder> is for every
@@ -55,7 +55,6 @@ runs:
           echo "image=ghcr.io/${package}"
           echo "slug=${slug}"
         } >> "${GITHUB_OUTPUT}"
-        echo "BOULDER_DIR=${dir}" >> "${GITHUB_ENV}"
         docker compose version
         docker compose -f "${dir}/docker-compose.yml" config --services
 
@@ -96,6 +95,7 @@ runs:
         DOH_UPSTREAM: ${{ inputs.doh-upstream }}
       run: |
         exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        BOULDER_DIR="${RUNNER_TEMP}/boulder"
         cd "${BOULDER_DIR}"
         bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
         echo "bridge=${bridge}"
@@ -155,7 +155,7 @@ runs:
         SLUG: ${{ steps.boulder.outputs.slug }}
       run: |
         exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
-        cd "${BOULDER_DIR}"
+        cd "${RUNNER_TEMP}/boulder"
         present=()
         while read -r name; do
           if docker image inspect "${name}" >/dev/null 2>&1; then

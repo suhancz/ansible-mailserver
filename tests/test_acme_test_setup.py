@@ -114,6 +114,18 @@ class BoulderWiringTest(unittest.TestCase):
                 self.assertNotIn("packages: write", text)
         self.assertIn('publish: "true"', read(".github/workflows/tests-boulder.yml"))
 
+    def test_the_directory_of_boulder_is_not_passed_through_the_env_file(self):
+        """A write to GITHUB_ENV is a finding of zizmor; the path is fixed."""
+        for relative in (
+            ".github/actions/boulder/action.yml",
+            ".github/workflows/tests-boulder.yml",
+            "tests/container_deploy.sh",
+        ):
+            with self.subTest(file=relative):
+                text = read(relative)
+                self.assertNotIn("GITHUB_ENV", text)
+                self.assertNotIn("${BOULDER_DIR:", text)
+
     def test_the_proxy_listens_where_consul_sends_the_validators(self):
         """The ports of the proxy are the ports that the Consul services get."""
         action = read(".github/actions/boulder/action.yml")

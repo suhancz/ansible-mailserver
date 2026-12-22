@@ -79,14 +79,14 @@ jobs:
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
           echo '127.0.0.1 boulder' | sudo tee -a /etc/hosts
-          export LEGO_CA_CERTIFICATES="${BOULDER_DIR}/test/certs/ipki/minica.pem"
+          export LEGO_CA_CERTIFICATES="${RUNNER_TEMP}/boulder/test/certs/ipki/minica.pem"
           ls -l "${LEGO_CA_CERTIFICATES}"
           bash tests/boulder_subject.sh https://boulder:4431/directory http://localhost:8055
 
       - name: Boulder log
         if: failure()
         run: |
-          cd "${BOULDER_DIR}"
+          cd "${RUNNER_TEMP}/boulder"
           {
             docker logs --tail 80 boulder-run 2>&1 | cut -c 1-300
             docker compose logs --tail 15 bmariadb bproxysql 2>&1 | cut -c 1-200

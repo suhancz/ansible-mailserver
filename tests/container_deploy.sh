@@ -26,7 +26,7 @@
 # The certificates come from Boulder, the CA software of Let's Encrypt, in a
 # second container on a Docker network with fixed addresses: the test domains
 # cannot pass the validation of a real ACME server. The job starts Boulder
-# before this script (.github/actions/boulder, with BOULDER_DIR set). Its
+# before this script (.github/actions/boulder, in ${RUNNER_TEMP}/boulder). Its
 # validators read the dns-01 challenge from the DNSDist of the test container
 # through a DNS proxy, and lego trusts the CA of Boulder
 # (lego_ca_certificates). The CA file is copied into the new container before it
@@ -243,7 +243,7 @@ start_boulder() {
 		"${acme_net}" boulder-run
 	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
 		"https://${boulder_ip}:4431/directory"
-	cp "${BOULDER_DIR:?BOULDER_DIR is the directory of Boulder}/test/certs/ipki/minica.pem" \
+	cp "${RUNNER_TEMP:?RUNNER_TEMP is the temporary directory of the runner}/boulder/test/certs/ipki/minica.pem" \
 		"${ca_file}"
 	chmod 0644 "${ca_file}"
 }
