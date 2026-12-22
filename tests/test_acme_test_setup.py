@@ -157,6 +157,20 @@ class BoulderWiringTest(unittest.TestCase):
         self.assertIn('error("no va or rva in the configuration")', action)
         self.assertNotIn("'.va |= (del(.dnsProvider)", action)
 
+    def test_a_failed_start_of_boulder_reaches_the_published_log(self):
+        """The jobs do not set JOB_LOG, so the start was written to /dev/null.
+
+        The test script never ran when the start failed, and the report held
+        only 'No such container: testhost'. The output of the start has a file
+        of its own now, and a failed start adds its end to result/full.log.
+        """
+        action = read(".github/actions/boulder/action.yml")
+        self.assertNotIn("JOB_LOG:-/dev/null", action)
+        self.assertIn("${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}", action)
+        self.assertIn("if: ${{ failure() }}", action)
+        self.assertIn("##### boulder: ", action)
+        self.assertIn("${GITHUB_WORKSPACE}/result/full.log", action)
+
     def test_every_way_of_dns_is_tested_from_the_vpn_and_from_outside(self):
         """UDP, TCP and DoH run the same views, and DoH on every name.
 

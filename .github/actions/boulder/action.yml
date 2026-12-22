@@ -44,7 +44,7 @@ runs:
       env:
         BRANCH: ${{ github.head_ref || github.ref_name }}
       run: |
-        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
         dir="${RUNNER_TEMP}/boulder"
         git clone --depth 1 https://github.com/letsencrypt/boulder.git "${dir}"
         sha="$(git -C "${dir}" rev-parse HEAD)"
@@ -78,7 +78,7 @@ runs:
         IMAGE: ${{ steps.boulder.outputs.image }}
         SHA: ${{ steps.boulder.outputs.sha }}
       run: |
-        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
         if docker pull --quiet "${IMAGE}:${SHA}"; then
           id="$(docker create "${IMAGE}:${SHA}" /none)"
           docker cp "${id}:/boulder-images.tar.gz" "${RUNNER_TEMP}/boulder-images.tar.gz"
@@ -98,7 +98,7 @@ runs:
         IMAGES_CACHED: ${{ steps.images.outputs.cached }}
         DOH_UPSTREAM: ${{ inputs.doh-upstream }}
       run: |
-        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
         BOULDER_DIR="${RUNNER_TEMP}/boulder"
         cd "${BOULDER_DIR}"
         bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
@@ -160,6 +160,24 @@ runs:
         docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
         exit 1
 
+    # The output of the start goes to the log of the job only, and a start
+    # that fails stops the job before the test script makes the log that the
+    # report publishes (result/full.log). The end of that output is added to
+    # it here, every line with the tag boulder. A job that sets JOB_LOG (the
+    # Boulder job) keeps its own log.
+    - name: Add the output of a failed start to the log of the report
+      if: ${{ failure() }}
+      shell: bash
+      run: |
+        log="${RUNNER_TEMP}/boulder-start.log"
+        if [ -z "${JOB_LOG:-}" ] && [ -s "${log}" ]; then
+          mkdir -p "${GITHUB_WORKSPACE}/result"
+          {
+            echo '##### boulder: the start failed; the end of its output follows'
+            tail -n 200 "${log}" | cut -c 1-300 | sed 's/^/##### boulder: /'
+          } >> "${GITHUB_WORKSPACE}/result/full.log"
+        fi
+
     # Only a run that had to pull and build the images publishes them, and
     # only when Boulder started (a broken build is not kept). The images that
     # are not on this machine (a service that did not start) are left out.
@@ -173,7 +191,7 @@ runs:
         SHA: ${{ steps.boulder.outputs.sha }}
         SLUG: ${{ steps.boulder.outputs.slug }}
       run: |
-        exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
         cd "${RUNNER_TEMP}/boulder"
         present=()
         while read -r name; do
