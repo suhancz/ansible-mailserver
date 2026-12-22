@@ -126,21 +126,6 @@ class BoulderWiringTest(unittest.TestCase):
                 self.assertNotIn("GITHUB_ENV", text)
                 self.assertNotIn("${BOULDER_DIR:", text)
 
-    def test_the_proxy_asks_the_test_server_only_for_the_test_domains(self):
-        """Boulder asks for the CAA of the TLD too; the test server refuses it.
-
-        Only the domains of the vars file go to the server (an upstream
-        [/domain/]address of dnsproxy); every other name goes to a public
-        resolver, as the resolver of Let's Encrypt would do.
-        """
-        action = read(".github/actions/boulder/action.yml")
-        self.assertIn('--upstream "[/${domain}/]${DOH_UPSTREAM}"', action)
-        self.assertIn('--upstream "${DOH_PUBLIC_DNS}"', action)
-        self.assertIn("mailserver_domain", action)
-        self.assertIn("custom_domains", action)
-        variables = load("tests/extra_vars.yml")
-        self.assertTrue(domains_of(variables))
-
     def test_the_proxy_listens_where_consul_sends_the_validators(self):
         """The ports of the proxy are the ports that the Consul services get."""
         action = read(".github/actions/boulder/action.yml")

@@ -64,18 +64,9 @@ recursor_config_extra:
         reason: test names of the container deployment
       - name: mailserver-ci.info
         reason: test names of the container deployment
-# Boulder (172.30.0.2) validates the challenges as a public source, like
-# Let's Encrypt: DNSDist sends it to the authoritative server only and refuses
-# it the VPN names, apart from the challenge names. The default list has
-# 172.16.0.0/12, which holds the network of the test, so this list leaves it
-# out. The views test (tests/container_deploy.sh) still has its LAN sources in
-# 10.0.0.0/8 and fc00::/7.
-dnsdist_internal_networks:
-  - 127.0.0.0/8
-  - 10.0.0.0/8
-  - 192.168.0.0/16
-  - 169.254.0.0/16
-  - ::1/128
-  - fc00::/7
-  - fe80::/10
+# Boulder (172.30.0.2) is an internal source of DNSDist, as the default list
+# has 172.16.0.0/12: its validators ask for the CAA records of the TLD (org,
+# com), which only the recursor can answer, and the role under test is the
+# resolver that does it. The views test (tests/container_deploy.sh) has its own
+# LAN and outside sources on the loopback of the container.
 default_surname: Example

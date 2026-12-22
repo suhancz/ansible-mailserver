@@ -30,14 +30,6 @@ inputs:
   doh-upstream:
     description: Plain DNS server (host:port) for the validators, or empty
     default: ""
-  doh-vars:
-    description: >-
-      Variable file of the role (relative to the repository) whose
-      mailserver_domain and custom_domains the doh-upstream answers
-    default: tests/extra_vars.yml
-  doh-public-dns:
-    description: Public resolver that answers every other name of the validators
-    default: 1.1.1.1
 
 runs:
   using: composite
@@ -101,8 +93,6 @@ runs:
       env:
         IMAGES_CACHED: ${{ steps.images.outputs.cached }}
         DOH_UPSTREAM: ${{ inputs.doh-upstream }}
-        DOH_VARS: ${{ inputs.doh-vars }}
-        DOH_PUBLIC_DNS: ${{ inputs.doh-public-dns }}
       run: |
         exec > >(tee -a "${JOB_LOG:-/dev/null}") 2>&1
         BOULDER_DIR="${RUNNER_TEMP}/boulder"
@@ -133,23 +123,12 @@ runs:
           -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
           boulder ./start.py
         if [ -n "${DOH_UPSTREAM}" ]; then
-          # Let's Encrypt resolves names itself and asks a server only for
-          # its own zones; Boulder asks the one server for everything, also
-          # for the CAA records of the TLD (org, com), which the server of
-          # the test refuses. So only the domains of the test go to that
-          # server, and any other name to a public resolver.
-          upstreams=()
-          while read -r domain; do
-            upstreams+=(--upstream "[/${domain}/]${DOH_UPSTREAM}")
-          done < <(yq -r '[.mailserver_domain] + (.custom_domains // []) | .[]' \
-            "${GITHUB_WORKSPACE}/${DOH_VARS}")
-          printf 'Upstream arguments: %s\n' "${upstreams[*]}"
           docker run -d --name boulder-doh --network container:boulder-run \
             -v "${BOULDER_DIR}/test/certs/ipki/10.77.77.77:/certs:ro" \
             adguard/dnsproxy:latest --listen 0.0.0.0 --port 0 \
             --https-port 9443 --https-port 9444 \
             --tls-crt /certs/cert.pem --tls-key /certs/key.pem \
-            "${upstreams[@]}" --upstream "${DOH_PUBLIC_DNS}"
+            --upstream "${DOH_UPSTREAM}"
         fi
         for _ in $(seq 1 120); do
           if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
