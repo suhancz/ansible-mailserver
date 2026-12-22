@@ -55,8 +55,22 @@ for unit in dnsdist pdns-recursor pdns; do
 	in_container journalctl -u "${unit}" --no-pager -n 25 -o cat
 done
 
-echo 'Boulder: lines about the challenge names and DNS problems (last 80)' | say
-docker logs boulder-run 2>&1 |
+echo "the time of these diagnostics: $(date -u +%Y-%m-%dT%H:%M:%SZ)" | say
+echo 'lego: the DNS-01 steps with their times (last 80)' | say
+docker exec "${container}" journalctl -u mailserver-converge --no-pager \
+	-o short-iso 2>/dev/null |
+	grep -i -E 'acme:|propagat|dns-01|cleanup|present' |
+	tail -n 80 | cut -c 1-300 | say || true
+
+# The validation results of Boulder are long JSON lines: whole, they name the
+# error and the resolver that answered, so they are not cut short. The other
+# lines stay at 300 characters.
+echo 'Boulder: validation results (whole lines, last 12)' | say
+docker logs boulder-run 2>&1 | grep 'Validation result JSON=' |
+	tail -n 12 | cut -c 1-3000 | say || true
+echo 'Boulder: other lines about the challenge names and DNS problems (last 80)' | say
+docker logs boulder-run 2>&1 | grep -v 'Validation result JSON=' |
 	grep -i -E 'acme-challenge|dns problem|incorrect txt|negative cache|rva|remote' |
+	grep -v 'Starting service' |
 	tail -n 80 | cut -c 1-300 | say || true
 exit 0
