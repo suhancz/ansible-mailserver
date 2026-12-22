@@ -145,6 +145,18 @@ class BoulderWiringTest(unittest.TestCase):
                 self.assertIn(f'topic = "{topic}"', text)
         self.assertNotIn("sed 's/^/##### acme: /'", text)
 
+    def test_the_static_resolver_goes_under_the_key_of_each_boulder_config(self):
+        """va.json has the key va, remoteva-*.json has rva (checked in Boulder).
+
+        A resolver written under va into a remote validator adds a key that
+        Boulder refuses, and the validator keeps asking Consul.
+        """
+        action = read(".github/actions/boulder/action.yml")
+        self.assertIn('if has("va") then .va |= fix', action)
+        self.assertIn('elif has("rva") then .rva |= fix', action)
+        self.assertIn('error("no va or rva in the configuration")', action)
+        self.assertNotIn("'.va |= (del(.dnsProvider)", action)
+
     def test_every_way_of_dns_is_tested_from_the_vpn_and_from_outside(self):
         """UDP, TCP and DoH run the same views, and DoH on every name.
 

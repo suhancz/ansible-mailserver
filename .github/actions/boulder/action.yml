@@ -126,11 +126,16 @@ runs:
           printf '\n' >> test/certs/ipki/minica.pem
           cat "${doh_dir}/cert.pem" >> test/certs/ipki/minica.pem
           # A static resolver (host:port, asked over DoH) replaces the lookup
-          # of the DoH services in Consul
+          # of the DoH services in Consul. The top-level key of va.json is va,
+          # that of the remote validators (remoteva-*.json) is rva; a file with
+          # neither is an error, not a new key that Boulder would refuse.
           for cfg in test/config*/va.json test/config*/remoteva-*.json; do
             [ -f "${cfg}" ] || continue
-            jq --arg server "${doh_host}:443" \
-              '.va |= (del(.dnsProvider) | .dnsStaticResolvers = [$server])' \
+            jq --arg server "${doh_host}:443" '
+              def fix: del(.dnsProvider) | .dnsStaticResolvers = [$server];
+              if has("va") then .va |= fix
+              elif has("rva") then .rva |= fix
+              else error("no va or rva in the configuration") end' \
               "${cfg}" > "${cfg}.new"
             mv "${cfg}.new" "${cfg}"
           done
