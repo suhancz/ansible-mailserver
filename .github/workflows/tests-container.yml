@@ -132,6 +132,14 @@ jobs:
             echo '=== image build (last 40 lines, UTC times) ==='
             tail -n 40 result/build.log
           } >> result/full.log 2>&1
+      # What the DNS hops and Boulder say about the challenge names, for a
+      # failed issue of the certificates (tests/acme_diagnostics.sh)
+      - name: Add the DNS and Boulder diagnostics to the log
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          bash tests/acme_diagnostics.sh testhost >> result/full.log 2>&1 || true
       - name: Add the journal of the container to the log
         if: ${{ always() }}
         shell: bash
