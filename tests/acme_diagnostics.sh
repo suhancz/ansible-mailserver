@@ -59,7 +59,7 @@ echo "the time of these diagnostics: $(date -u +%Y-%m-%dT%H:%M:%SZ)" | say
 echo 'lego: the DNS-01 steps with their times (last 80)' | say
 docker exec "${container}" journalctl -u mailserver-converge --no-pager \
 	-o short-iso 2>/dev/null |
-	grep -i -E 'acme:|propagat|dns-01|cleanup|present' |
+	grep -E '\[(INFO|WARN)\] |Could not obtain' |
 	tail -n 80 | cut -c 1-300 | say || true
 
 # The validation results of Boulder are long JSON lines: whole, they name the
