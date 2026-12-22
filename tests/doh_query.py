@@ -77,12 +77,9 @@ def rdata_text(message, rtype, start, length):
     return f"({length} bytes)"
 
 
-def show(message):
-    """Print the header comments and the answers of a message."""
-    ident, flags, questions, answers, _authority, _extra = struct.unpack(
-        ">HHHHHH", message[:12]
-    )
-    names = [
+def flag_names(flags):
+    """The names of the header flags that dig prints."""
+    return [
         word
         for bit, word in (
             (0x8000, "qr"),
@@ -93,23 +90,35 @@ def show(message):
         )
         if flags & bit
     ]
+
+
+def print_record(message, offset):
+    """Print one answer record; returns the offset after it."""
+    owner, offset = read_name(message, offset)
+    rtype, _klass, ttl, length = struct.unpack(">HHIH", message[offset : offset + 10])
+    offset += 10
+    text = rdata_text(message, rtype, offset, length)
+    print(f"{owner}\t{ttl}\tIN\t{NAMES.get(rtype, rtype)}\t{text}")
+    return offset + length
+
+
+def show(message):
+    """Print the header comments and the answers of a message."""
+    ident, flags, questions, answers, _authority, _extra = struct.unpack(
+        ">HHHHHH", message[:12]
+    )
     print(
         f";; ->>HEADER<<- opcode: QUERY, status: {RCODES.get(flags & 15, flags & 15)}, id: {ident}"
     )
-    print(f";; flags: {' '.join(names)}; QUERY: {questions}, ANSWER: {answers}")
+    print(
+        f";; flags: {' '.join(flag_names(flags))}; QUERY: {questions}, ANSWER: {answers}"
+    )
     offset = 12
     for _ in range(questions):
         _name, offset = read_name(message, offset)
         offset += 4
     for _ in range(answers):
-        owner, offset = read_name(message, offset)
-        rtype, _klass, ttl, length = struct.unpack(
-            ">HHIH", message[offset : offset + 10]
-        )
-        offset += 10
-        text = rdata_text(message, rtype, offset, length)
-        offset += length
-        print(f"{owner}\t{ttl}\tIN\t{NAMES.get(rtype, rtype)}\t{text}")
+        offset = print_record(message, offset)
 
 
 if __name__ == "__main__":
