@@ -180,10 +180,7 @@ class UnitDependencyTest(unittest.TestCase):
 
     def test_the_certificate_units_wait_for_the_dns_services(self):
         """lego asks DNSDist, the recursor and pdns: all three are wanted."""
-        units = (
-            "files/systemd/certificate-issue.service",
-            "templates/systemd/certificate-renewal.service.j2",
-        )
+        units = ("templates/systemd/certificate-renewal.service.j2",)
         for relative in units:
             conf = text(relative)
             for unit in (

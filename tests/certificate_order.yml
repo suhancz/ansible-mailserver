@@ -27,8 +27,6 @@
       {{ lookup('ansible.builtin.file', root_dir ~ '/files/systemd/certificate-reload.sh') }}
     renewal_script: >-
       {{ lookup('ansible.builtin.file', root_dir ~ '/files/systemd/certificate-renewal.sh') }}
-    issue_script: >-
-      {{ lookup('ansible.builtin.file', root_dir ~ '/files/systemd/certificate-issue.sh') }}
     renewal_conf: >-
       {{ lookup('ansible.builtin.file', root_dir ~ '/templates/systemd/certificate-renewal.conf.j2') }}
   tasks:
@@ -44,10 +42,8 @@
         that:
           - "chr_quote ~ '--must-staple' ~ chr_quote not in ssl"
           - "'--must-staple' not in renewal_script"
-          - "'--must-staple' not in issue_script"
           - "'--must-staple' not in certificate_tasks"
           - "'--pem' in renewal_script"
-          - "'--pem' in issue_script"
         quiet: true
       vars:
         chr_quote: "'"
@@ -64,7 +60,7 @@
       ansible.builtin.assert:
         that:
           - "ssl.index('name: Generate LetsEncrypt certificates') < ssl.index('name: Apply the new main certificate to the services')"
-          - "ssl.index('name: Apply the new main certificate to the services') < ssl.index('name: Count the certificates that were issued')"
+          - "ssl.index('name: Apply the new main certificate to the services') < ssl.index('name: Create symlink to the full certificate chain')"
           - >-
             (ssl | from_yaml | selectattr('name', 'equalto',
             'Apply the new main certificate to the services') | first)
