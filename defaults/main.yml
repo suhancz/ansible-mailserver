@@ -154,12 +154,15 @@ dnsdist_internal_networks:
 # 127.0.0.1 only.
 dns_over_https: true
 dns_over_https_path: /dns-query
-# The name of the DoH endpoint: https://<dns_over_https_subdomain>.<domain>/dns-query,
-# a vhost of its own that uses the wildcard certificate and the wildcard record
-# of the zone. Empty for no such vhost.
+# The address of DoH is the path on the host name and on the names of the host
+# name's vhost (the mail domain, the custom domains and <hostname>.vpn.<domain>),
+# for example https://<hostname>.<domain>/dns-query. On by default.
+dns_over_https_on_main_domain: true
+# A vhost of its own for the names <dns_over_https_subdomain>.<domain> of the mail
+# domain and of every custom domain (they use the wildcard certificate and the
+# wildcard record of their zones). It rewrites a request for the root to the path
+# and proxies it like the host name does. Empty for no such vhost.
 dns_over_https_subdomain: doh
-# Also serve the path on the host name of the server, https://<hostname>.<domain>/dns-query
-dns_over_https_on_main_domain: false
 dnsdist_doh_port: 8053
 # Apache comes after the certificate (lego) in the role, so on the first
 # deployment there is no DoH while the certificate is requested. An ACME server

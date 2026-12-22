@@ -174,7 +174,8 @@ class DnsdistNetworksTest(unittest.TestCase):
         sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
             encoding="utf-8"
         )
-        self.assertNotIn("RewriteRule", sub)
+        self.assertNotIn("RewriteRule ^ ", sub)
+        self.assertIn("RewriteRule ^/$ {{ dns_over_https_path }} [PT,L]", sub)
         self.assertRegex(sub, r"(?m)^\s*ServerName ")
 
     def test_the_doh_snippet_is_a_file_of_its_own_for_two_vhosts(self):
@@ -196,10 +197,42 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", sub)
         defaults = load("defaults/main.yml")
         self.assertEqual(defaults["dns_over_https_subdomain"], "doh")
-        self.assertFalse(defaults["dns_over_https_on_main_domain"])
+        self.assertTrue(defaults["dns_over_https_on_main_domain"])
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("custom_domains", sub)
+        self.assertIn("ServerAlias", sub)
         tasks = (ROOT / "tasks/httpd/main.yml").read_text(encoding="utf-8")
         self.assertIn("dest: /etc/httpd/snippets/dns-over-https.inc", tasks)
         self.assertIn("(dns_over_https_subdomain | length > 0)", tasks)
+
+    def test_vpn_clients_get_the_recursor_and_the_others_the_public_names(self):
+        """The rules of port 53 decide for DoH too, by the address of the peer.
+
+        Apache sets the address of the peer as the source (X-Forwarded-For), a
+        client of the VPN has an address in the VPN pools, which are internal,
+        so it gets the recursor and the VPN names; every other source gets the
+        authoritative server, and the VPN names are refused to it.
+        """
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        self.assertIn("wireguard.ipv4_pool, wireguard.ipv6_pool", text)
+        listener = text.index("addDOHLocal('127.0.0.1:")
+        rules = text.index("addAction(")
+        self.assertLess(listener, rules)
+        self.assertIn(
+            "addAction(AndRule({NotRule(NetmaskGroupRule(internal_nets)), "
+            "SuffixMatchNodeRule(vpn_names)}), RCodeAction(DNSRCode.REFUSED))",
+            text,
+        )
+        self.assertIn(
+            "addAction(NetmaskGroupRule(internal_nets), PoolAction('recursor'))", text
+        )
+        self.assertIn("addAction(AllRule(), PoolAction('auth'))", text)
+        snippet = (ROOT / "templates/httpd/dns-over-https.inc.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("expr=%{REMOTE_ADDR}", snippet)
 
 
 if __name__ == "__main__":
