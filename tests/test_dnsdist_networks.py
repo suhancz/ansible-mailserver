@@ -153,6 +153,30 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn("RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}", snippet)
         self.assertIn("ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}", snippet)
 
+    def test_the_catch_all_vhost_does_not_take_the_doh_name(self):
+        """The redirect of every other name stays out of the DoH vhost.
+
+        The wildcard vhost redirects whatever name no other vhost claims. It
+        has no ServerName or ServerAlias of its own (they are commented out),
+        and the DoH vhost names its host, so Apache gives the name to the DoH
+        vhost whatever the order of the files.
+        """
+        catch_all = (ROOT / "templates/httpd/wildcard-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        for line in catch_all.splitlines():
+            with self.subTest(line=line):
+                self.assertFalse(
+                    re.match(r"\s*Server(Name|Alias)\b", line),
+                    "the catch-all names a host",
+                )
+        self.assertIn("RewriteRule ^ ", catch_all)
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("RewriteRule", sub)
+        self.assertRegex(sub, r"(?m)^\s*ServerName ")
+
     def test_the_doh_snippet_is_a_file_of_its_own_for_two_vhosts(self):
         """The subdomain has a vhost, the main domain only includes the file.
 
