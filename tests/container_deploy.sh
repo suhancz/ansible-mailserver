@@ -108,8 +108,9 @@ ca_file="$(mktemp)"
 converge_started=0
 
 # What the two hosts look like when something failed: the test container (the
-# PowerDNS recursor first, so that it is at the top of the events of the log)
-# and the Boulder container. Every line starts with "##### acme: " and is at most
+# status of the NS and TXT answers of every DNS hop first, then the PowerDNS
+# recursor, so that they are at the top of the events of the log) and the
+# Boulder container. Every line starts with "##### acme: " and is at most
 # 500 characters, which the JSON of the log keeps whole. Nothing here can fail
 # the script; it only prints. The function runs in a subshell (the
 # parentheses): its set +e and the removal of the trap must not reach the
@@ -119,6 +120,17 @@ diagnose_acme() (
 	trap - ERR
 	set +e
 	{
+		echo 'testhost: TXT and NS of the challenge names from pdns, the recursor and DNSDist (the status of each hop first)'
+		for challenge in "_acme-challenge.${domain}" "_acme-challenge.vpn.${domain}" "_acme-challenge.dyndns.${domain}"; do
+			for endpoint in 127.0.0.1:5300 127.0.0.1:5301 "${host_ip}:53"; do
+				for rrtype in NS TXT; do
+					echo "${rrtype} ${challenge} at ${endpoint}"
+					docker exec "${name}" dig "@${endpoint%:*}" -p "${endpoint##*:}" \
+						+time=3 +tries=1 +noall +comments +answer "${rrtype}" "${challenge}" 2>&1 |
+						grep -E 'status:|TXT| NS |timed out'
+				done
+			done
+		done
 		echo 'testhost: pdns-recursor status'
 		docker exec "${name}" systemctl status pdns-recursor --no-pager -l 2>&1 |
 			tail -n 12
@@ -186,15 +198,6 @@ diagnose_acme() (
 		echo 'testhost: IPv6 addresses and routes'
 		docker exec "${name}" ip -6 addr show scope global 2>&1
 		docker exec "${name}" ip -6 route 2>&1
-		echo 'testhost: TXT of the challenge names from pdns, the recursor and DNSDist'
-		for challenge in "_acme-challenge.${domain}" "_acme-challenge.vpn.${domain}" "_acme-challenge.dyndns.${domain}"; do
-			for endpoint in 127.0.0.1:5300 127.0.0.1:5301 "${host_ip}:53"; do
-				echo "${challenge} at ${endpoint}"
-				docker exec "${name}" dig "@${endpoint%:*}" -p "${endpoint##*:}" \
-					+time=3 +tries=1 +noall +comments +answer TXT "${challenge}" 2>&1 |
-					grep -E 'status:|TXT|timed out'
-			done
-		done
 		echo 'testhost: TXT of the challenge names in pdns over time (the changes, with the time)'
 		docker exec "${name}" tail -n 200 /var/log/challenge-txt.log 2>&1
 		echo 'testhost: directory server, journal of the last 40 lines'
