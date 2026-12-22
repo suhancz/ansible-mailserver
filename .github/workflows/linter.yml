@@ -19,10 +19,7 @@ name: Lint Code Base
 # repair-script-modes commits the fixes to the branch (one commit for the modes,
 # one for the line endings) and starts this workflow again; the lint job only
 # runs when modes and line endings are correct. A file that is only sourced or
-# read has no shebang and stays 100644. When the branch is protected (main) and
-# refuses the push, the job pushes the fixes to the branch
-# repair/file-modes-<commit>, opens a pull request to the protected branch and
-# starts the linter on the new branch.
+# read has no shebang and stays 100644.
 #
 # Lint log: the lint job saves the log and the JSON worker results of
 # Super-Linter. tests/split_lint_log.py masks them with tests/mask_log.sh and
@@ -176,9 +173,6 @@ jobs:
     permissions:
       contents: write
       actions: write
-      # The pull request for a protected branch (the repository setting
-      # "Allow GitHub Actions to create and approve pull requests" must be on)
-      pull-requests: write
     steps:
       - name: Check out the exact commit that was checked
         uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
@@ -225,32 +219,11 @@ jobs:
             echo 'No changes to commit.'
             exit 0
           fi
-          if git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"; then
-            # Pushes with the workflow token start no workflows, so start the
-            # linter
-            gh workflow run linter.yml \
-              --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH"
-            exit 0
-          fi
-          # A protected branch (main) refuses the push of the bot. The fixes go
-          # to a branch of their own and into a pull request to the protected
-          # branch, where the checks run and the owner merges it.
-          repair_branch="repair/file-modes-${CHECKED_SHA::10}"
-          echo "Push to ${TARGET_BRANCH} refused; using ${repair_branch}"
-          git push --force "$remote" "HEAD:refs/heads/$repair_branch"
-          if [[ -z "$(gh pr list --repo "$GITHUB_REPOSITORY" \
-            --head "$repair_branch" --base "$TARGET_BRANCH" \
-            --json number --jq '.[].number')" ]]; then
-            gh pr create --repo "$GITHUB_REPOSITORY" \
-              --base "$TARGET_BRANCH" --head "$repair_branch" \
-              --title 'Apply file modes and line endings' \
-              --body "$(printf '%s ' \
-                "File modes and line endings of ${CHECKED_SHA}" \
-                'did not follow the shebang check and .gitattributes.' \
-                "${TARGET_BRANCH} is protected, so the fixes are here.")"
-          fi
+          git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"
+          # Pushes with the workflow token start no workflows, so start the
+          # linter
           gh workflow run linter.yml \
-            --repo "$GITHUB_REPOSITORY" --ref "$repair_branch"
+            --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH"
 
   lint:
     name: Lint Code Base
