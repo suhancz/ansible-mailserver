@@ -178,6 +178,15 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn("RewriteRule ^/$ {{ dns_over_https_path }} [PT,L]", sub)
         self.assertRegex(sub, r"(?m)^\s*ServerName ")
 
+    def test_the_vpn_job_checks_port_443_over_the_tunnel(self):
+        """A client of the VPN reaches Apache and is seen with its VPN address."""
+        script = (ROOT / "tests/vpn_routing.sh").read_text(encoding="utf-8")
+        self.assertIn('vpn_tcp_echo.py" serve "${server_vpn4}" 443', script)
+        self.assertIn('vpn_tcp_echo.py" serve "${server_vpn6}" 443', script)
+        self.assertIn("DNS over HTTPS (IPv4), as its VPN address", script)
+        self.assertIn("DNS over HTTPS (IPv6), as its VPN address", script)
+        self.assertTrue((ROOT / "tests/vpn_tcp_echo.py").is_file())
+
     def test_the_doh_snippet_is_a_file_of_its_own_for_two_vhosts(self):
         """The subdomain has a vhost, the main domain only includes the file.
 

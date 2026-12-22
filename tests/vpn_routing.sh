@@ -84,6 +84,18 @@ ask_seen() {
 	}
 }
 
+# The same for TCP: the port 443 of Apache, where a client of the VPN asks for DNS
+# over HTTPS. The server sees the VPN address of the client, which Apache hands
+# to DNSDist as the source of the query (the VPN pools are internal there).
+ask_tcp_seen() {
+	local ns="$1" address="$2" port="$3" expected="$4" answer
+	answer="$(nsx "${ns}" python3 "${repo}/tests/vpn_tcp_echo.py" ask "${address}" "${port}")" || return 1
+	[ "${answer}" = "seen ${expected}" ] || {
+		echo "answer: ${answer}, expected: seen ${expected}"
+		return 1
+	}
+}
+
 filter_check() {
 	PYTHONPATH="${repo}/filter_plugins" python3 - <<'PY'
 import ipaddress
@@ -301,6 +313,10 @@ nsx "${srv}" python3 "${repo}/tests/vpn_udp_echo.py" serve "${server_vpn4}" 53 &
 pids+=("$!")
 nsx "${srv}" python3 "${repo}/tests/vpn_udp_echo.py" serve "${server_vpn6}" 53 &
 pids+=("$!")
+nsx "${srv}" python3 "${repo}/tests/vpn_tcp_echo.py" serve "${server_vpn4}" 443 &
+pids+=("$!")
+nsx "${srv}" python3 "${repo}/tests/vpn_tcp_echo.py" serve "${server_vpn6}" 443 &
+pids+=("$!")
 check "client a starts its tunnel" nsx "${ca}" wg-quick up "${work}/ca-run/wg0.conf"
 check "client b starts its tunnel" nsx "${cb}" wg-quick up "${work}/cb-run/wg0.conf"
 
@@ -313,6 +329,10 @@ for client in "${ca}" "${cb}"; do
 	check "${client} reaches the server (IPv6)" ping_to "${client}" "${server_vpn6}"
 	check "${client} reaches port 53 of the server (IPv4)" ask_seen "${client}" "${server_vpn4}" 53 "$([ "${client}" = "${ca}" ] && echo 10.42.42.2 || echo 10.42.42.3)"
 	check "${client} reaches port 53 of the server (IPv6)" ask_seen "${client}" "${server_vpn6}" 53 "$([ "${client}" = "${ca}" ] && echo fd00::10:42:2 || echo fd00::10:42:3)"
+	client_vpn4="$([ "${client}" = "${ca}" ] && echo 10.42.42.2 || echo 10.42.42.3)"
+	client_vpn6="$([ "${client}" = "${ca}" ] && echo fd00::10:42:2 || echo fd00::10:42:3)"
+	check "${client} reaches port 443 of the server, DNS over HTTPS (IPv4), as its VPN address" ask_tcp_seen "${client}" "${server_vpn4}" 443 "${client_vpn4}"
+	check "${client} reaches port 443 of the server, DNS over HTTPS (IPv6), as its VPN address" ask_tcp_seen "${client}" "${server_vpn6}" 443 "${client_vpn6}"
 	check "${client} reaches an Internet host through the server (NAT)" ask_seen "${client}" "${internet_ip}" 7 "${server_ip}"
 done
 
