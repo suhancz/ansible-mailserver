@@ -172,10 +172,11 @@ class BoulderWiringTest(unittest.TestCase):
         """The files of the job are the ones that the variables of the test name."""
         variables = load("tests/extra_vars.yml")
         script = read("tests/container_deploy.sh")
-        self.assertTrue(variables["dnsdist_doh"])
+        self.assertTrue(variables["dns_over_https"])
+        self.assertTrue(variables["dns_over_https_before_certificate"])
         for variable, source in (
-            ("dnsdist_doh_early_certificate", "doh-early/cert.pem"),
-            ("dnsdist_doh_early_key", "doh-early/key.pem"),
+            ("dns_over_https_temporary_certificate", "doh-early/cert.pem"),
+            ("dns_over_https_temporary_key", "doh-early/key.pem"),
         ):
             with self.subTest(variable=variable):
                 self.assertIn(f'{source}" "${{name}}:{variables[variable]}"', script)

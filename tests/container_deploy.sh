@@ -304,8 +304,8 @@ start_container() {
 	# The self-signed certificate of the DoH of DNSDist, which the validators of
 	# Boulder trust (.github/actions/boulder); the paths are in
 	# tests/extra_vars.yml. The role leaves existing files alone.
-	docker cp "${RUNNER_TEMP}/doh-early/cert.pem" "${name}:/etc/dnsdist-doh-early.pem"
-	docker cp "${RUNNER_TEMP}/doh-early/key.pem" "${name}:/etc/dnsdist-doh-early.key"
+	docker cp "${RUNNER_TEMP}/doh-early/cert.pem" "${name}:/etc/dnsdist-doh-temporary.pem"
+	docker cp "${RUNNER_TEMP}/doh-early/key.pem" "${name}:/etc/dnsdist-doh-temporary.key"
 	docker start "${name}"
 	# Writes the changes of the TXT records of the challenge names to a file,
 	# which diagnose_acme prints; it starts to ask when dig is installed

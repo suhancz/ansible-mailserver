@@ -1,0 +1,17 @@
+# Managed by Ansible. The DNS over HTTPS name of the server:
+# https://{{ dns_over_https_subdomain }}.{{ mailserver_domain }}{{ dns_over_https_path }}. It is a name of the wildcard
+# certificate and of the wildcard record of the zone, so it needs no record of
+# its own.
+<IfModule mod_ssl.c>
+<VirtualHost *:443>
+        ServerName {{ dns_over_https_subdomain }}.{{ mailserver_domain }}
+
+        DocumentRoot /var/www/html/
+
+Include /etc/letsencrypt/options-ssl-apache.conf
+SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
+SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
+Header always set Strict-Transport-Security "max-age=31536000"
+Include /etc/httpd/snippets/dns-over-https.inc
+</VirtualHost>
+</IfModule>

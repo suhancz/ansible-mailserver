@@ -89,14 +89,19 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertFalse(challenge.search("host._acme-challenge.vpn.example.test"))
         self.assertFalse(challenge.search("x_acme-challenge.vpn.example.test"))
 
-    def test_dns_over_https_is_off_and_guarded(self):
-        """DoH is off by default and only in the block that the switch guards."""
+    def test_dns_over_https_is_on_by_default_and_guarded(self):
+        """A real server serves DoH, in the block that the switch guards.
+
+        The temporary listener of DNSDist (before the certificate exists) is a
+        switch of its own and off by default: Let's Encrypt asks on port 53.
+        """
         defaults = load("defaults/main.yml")
-        self.assertFalse(defaults["dnsdist_doh"])
+        self.assertTrue(defaults["dns_over_https"])
+        self.assertFalse(defaults["dns_over_https_before_certificate"])
         self.assertNotEqual(defaults["dnsdist_doh_port"], 443)
-        self.assertEqual(defaults["dnsdist_doh_path"], "/dns-query")
+        self.assertEqual(defaults["dns_over_https_path"], "/dns-query")
         text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
-        start = text.index("{% if dnsdist_doh | default(false) | bool %}")
+        start = text.index("{% if dns_over_https | default(false) | bool %}")
         end = text.index("{% endif %}\n\nsetACL")
         self.assertIn("addDOHLocal(", text[start:end])
         self.assertEqual(text.count("addDOHLocal("), 2)
@@ -111,14 +116,15 @@ class DnsdistNetworksTest(unittest.TestCase):
         restart Apache.
         """
         text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
-        start = text.index("{% if dnsdist_doh_early | default(false) | bool %}")
+        start = text.index("{% if dns_over_https_temporary | default(false) | bool %}")
         block = text[start : text.index("{% endif %}", start)]
         self.assertIn(":443'", block)
-        self.assertIn("dnsdist_doh_early_certificate", block)
+        self.assertIn("dns_over_https_temporary_certificate", block)
         self.assertNotIn("trustForwardedForHeader", block)
         tasks = (ROOT / "tasks/dns/dnsdist.yml").read_text(encoding="utf-8")
         self.assertIn("not (dnsdist_main_certificate.stat.exists", tasks)
-        self.assertIn('creates: "{{ dnsdist_doh_early_key }}"', tasks)
+        self.assertIn("dns_over_https_before_certificate | default(false)", tasks)
+        self.assertIn('creates: "{{ dns_over_https_temporary_key }}"', tasks)
         main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
         self.assertLess(
             main.index("security/ssl.yml"), main.index("dns/dnsdist_doh_switch.yml")
@@ -139,14 +145,37 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertTrue(listener.startswith("'127.0.0.1:"), listener)
         self.assertIn("nil, nil", listener)
         self.assertIn("trustForwardedForHeader=true", listener)
-        vhost = (ROOT / "templates/httpd/domain-le-ssl.conf.j2").read_text(
+        snippet = (ROOT / "templates/httpd/dns-over-https.inc.j2").read_text(
             encoding="utf-8"
         )
-        self.assertIn("{% if (dnsdist_doh | default(false) | bool)", vhost)
-        self.assertIn("(public_dns | default(false) | bool) %}", vhost)
-        self.assertIn("ProxyAddHeaders Off", vhost)
-        self.assertIn("RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}", vhost)
-        self.assertIn("ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}", vhost)
+        self.assertIn("<Location {{ dns_over_https_path }}>", snippet)
+        self.assertIn("ProxyAddHeaders Off", snippet)
+        self.assertIn("RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}", snippet)
+        self.assertIn("ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}", snippet)
+
+    def test_the_doh_snippet_is_a_file_of_its_own_for_two_vhosts(self):
+        """The subdomain has a vhost, the main domain only includes the file.
+
+        The snippet is in a directory that Apache does not read by itself, so it
+        serves only the vhosts that include it.
+        """
+        main = (ROOT / "templates/httpd/domain-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("ProxyPass", main)
+        self.assertIn("(dns_over_https_on_main_domain | default(false) | bool)", main)
+        self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", main)
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("ServerName {{ dns_over_https_subdomain }}.", sub)
+        self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", sub)
+        defaults = load("defaults/main.yml")
+        self.assertEqual(defaults["dns_over_https_subdomain"], "doh")
+        self.assertFalse(defaults["dns_over_https_on_main_domain"])
+        tasks = (ROOT / "tasks/httpd/main.yml").read_text(encoding="utf-8")
+        self.assertIn("dest: /etc/httpd/snippets/dns-over-https.inc", tasks)
+        self.assertIn("(dns_over_https_subdomain | length > 0)", tasks)
 
 
 if __name__ == "__main__":

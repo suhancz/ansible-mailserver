@@ -11,16 +11,11 @@ SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
 SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
 Header always set Strict-Transport-Security "max-age=31536000"
 SSLUseStapling on
-{% if (dnsdist_doh | default(false) | bool) and (public_dns | default(false) | bool) %}
+{% if (dns_over_https | default(false) | bool) and (public_dns | default(false) | bool) and (dns_over_https_on_main_domain | default(false) | bool) %}
 
-        # DNS over HTTPS: DNSDist answers on the loopback port (plain HTTP/2).
-        # The address of the client is set here, not added to what the client
-        # sent, because DNSDist trusts the header and treats it as the source.
-        <Location {{ dnsdist_doh_path }}>
-                ProxyAddHeaders Off
-                RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}
-                ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}{{ dnsdist_doh_path }}
-        </Location>
+        # DNS over HTTPS also at this name (the snippet is rendered by
+        # tasks/httpd/main.yml)
+        Include /etc/httpd/snippets/dns-over-https.inc
 {% endif %}
 </VirtualHost>
 </IfModule>

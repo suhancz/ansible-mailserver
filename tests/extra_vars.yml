@@ -53,9 +53,10 @@ public_dns: "yes"
 # the job made before it started Boulder, so that Boulder trusts it (the job puts
 # the files into the container, tests/container_deploy.sh); Apache takes over
 # after the certificate.
-dnsdist_doh: true
-dnsdist_doh_early_certificate: /etc/dnsdist-doh-early.pem
-dnsdist_doh_early_key: /etc/dnsdist-doh-early.key
+dns_over_https: true
+dns_over_https_before_certificate: true
+dns_over_https_temporary_certificate: /etc/dnsdist-doh-temporary.pem
+dns_over_https_temporary_key: /etc/dnsdist-doh-temporary.key
 # The test names are under real TLDs, which the container cannot prove
 # unsigned (no route to the root), so the recursor answers SERVFAIL with the
 # extended error 12 (NSEC Missing). A negative trust anchor for every test
