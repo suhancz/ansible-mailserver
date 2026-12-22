@@ -145,6 +145,31 @@ class BoulderWiringTest(unittest.TestCase):
                 self.assertIn(f'topic = "{topic}"', text)
         self.assertNotIn("sed 's/^/##### acme: /'", text)
 
+    def test_every_way_of_dns_is_tested_from_the_vpn_and_from_outside(self):
+        """UDP, TCP and DoH run the same views, and DoH on every name.
+
+        The views ask from a source that is internal (the VPN pools are) and
+        from a public one. The recursor mode covers UDP, TCP and the DoH of
+        DNSDist itself; the deployment covers the DoH of Apache at the path on
+        the mail domain, the custom domains and the host name, and at the
+        subdomain of each domain.
+        """
+        script = read("tests/container_deploy.sh")
+        for call in (
+            'check_views_over udp 10.99.0.7 198.51.100.7 "${host_ip}"',
+            'check_views_over tcp 10.99.0.7 198.51.100.7 "${host_ip}"',
+            'check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"',
+            'check_views_over tcp fd99::7 2001:db8::7 "${host_ipv6}"',
+        ):
+            with self.subTest(call=call):
+                self.assertIn(call, script)
+        self.assertIn("check_doh_views\necho 'DNS over HTTPS answers", script)
+        self.assertIn('"doh.${domain_name}|/"', script)
+        self.assertIn('"${domain_name}|/dns-query"', script)
+        self.assertIn('doh_url="https://${host}/dns-query"', script)
+        self.assertIn("docker cp tests/doh_query.py", script)
+        self.assertTrue((ROOT / "tests/doh_query.py").is_file())
+
     def test_the_challenge_records_are_watched_in_the_test_container(self):
         """The watcher asks pdns only, and its file is part of the diagnosis."""
         script = read("tests/watch_challenge_txt.sh")

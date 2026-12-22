@@ -301,6 +301,7 @@ start_container() {
 		"${volume_args[@]}" "${image}"
 	docker cp "${ca_file}" "${name}:${boulder_ca}"
 	docker cp tests/watch_challenge_txt.sh "${name}:/usr/local/bin/watch-challenge-txt"
+	docker cp tests/doh_query.py "${name}:/usr/local/bin/doh-query"
 	# The self-signed certificate of the DoH of DNSDist, which the validators of
 	# Boulder trust (.github/actions/boulder); the paths are in
 	# tests/extra_vars.yml. The role leaves existing files alone.
@@ -398,9 +399,33 @@ check_recursor() {
 
 # One answer of dig, from the source address given: the header comments (status
 # and flags) and the answer section. A dig that gets no answer fails the test.
+# The transport of the checks: udp, tcp (dig +tcp) or doh (a POST of the
+# message to doh_url, from the source address, to the address that is the
+# server; doh_name is the name of the URL when it is not that address, so that
+# Apache picks the vhost). The same checks run for each of them.
+view_transport=udp
+doh_url=''
+doh_name=''
+
 dig_view() {
-	docker exec "${name}" dig -b "$1" "@$2" +time=5 +tries=2 +noall \
-		+comments +answer "$3" "$4" 2>&1
+	local resolve=''
+	case "${view_transport}" in
+	doh)
+		if [ -n "${doh_name}" ]; then
+			resolve="--resolve ${doh_name}:443:$2"
+		fi
+		docker exec "${name}" bash -c \
+			"python3.12 /usr/local/bin/doh-query build '$3' '$4' | curl -sk --http2 --max-time 10 --interface '$1' ${resolve} -H 'content-type: application/dns-message' --data-binary @- '${doh_url}' | python3.12 /usr/local/bin/doh-query show" 2>&1
+		;;
+	tcp)
+		docker exec "${name}" dig +tcp -b "$1" "@$2" +time=5 +tries=2 +noall \
+			+comments +answer "$3" "$4" 2>&1
+		;;
+	*)
+		docker exec "${name}" dig -b "$1" "@$2" +time=5 +tries=2 +noall \
+			+comments +answer "$3" "$4" 2>&1
+		;;
+	esac
 }
 
 show_view() {
@@ -478,6 +503,54 @@ check_view_set() {
 	expect "outside ${outside} gets no recursion" "${out}" 'status: REFUSED'
 }
 
+# The views over one transport (udp, tcp or doh): the first argument, then the
+# arguments of check_view_set
+check_views_over() {
+	view_transport="$1"
+	shift
+	echo "##### dns-views: --- ${view_transport} ${doh_url} ---"
+	check_view_set "$@"
+	view_transport=udp
+}
+
+# The VPN name and the challenge name of the test, in the zone vpn.<domain> of
+# the authoritative server, and the two source addresses on the loopback
+prepare_views() {
+	docker exec "${name}" bash -c \
+		"pdnsutil list-zone '${vpn_zone}' >/dev/null 2>&1 || pdnsutil create-zone '${vpn_zone}' 'ns.${domain}.'"
+	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" "${vpn_host}." \
+		A 3600 "${vpn_ip}"
+	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" \
+		"_acme-challenge.${vpn_zone}." TXT 60 '"views-test"'
+	docker exec "${name}" ip addr add 10.99.0.7/32 dev lo || true
+	docker exec "${name}" ip addr add 198.51.100.7/32 dev lo || true
+}
+
+# The deployment mode: Apache serves DoH with the certificate of the server, at
+# the path on the host name and on the mail domain and the custom domains, and
+# at the root of the subdomain of each of them. The views are the same as for
+# plain DNS: a source in the VPN pool style (internal) gets the recursor and the
+# VPN name, a public source the authoritative server only. Apache sets the
+# source of the query from the peer address, which the checks choose with
+# curl --interface. The certificate is not checked (curl -k); the names pick
+# the vhosts (--resolve).
+check_doh_views() {
+	local domain_name target path
+	prepare_views
+	for domain_name in "${domain}" ${custom_domains}; do
+		for target in "${domain_name}|/dns-query" \
+			"doh.${domain_name}|/"; do
+			doh_name="${target%%|*}"
+			path="${target#*|}"
+			doh_url="https://${doh_name}${path}"
+			check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"
+		done
+	done
+	doh_name="${host}"
+	doh_url="https://${host}/dns-query"
+	check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"
+}
+
 # The DNS views of the recursor mode. The test creates the VPN name in the
 # zone vpn.<domain> of the authoritative server, puts the source addresses on
 # the loopback of the container (a LAN address, an address that is in no
@@ -507,7 +580,13 @@ check_dns_views() {
 		done
 	docker exec "${name}" ip addr add 10.99.0.7/32 dev lo
 	docker exec "${name}" ip addr add 198.51.100.7/32 dev lo
-	check_view_set 10.99.0.7 198.51.100.7 "${host_ip}"
+	check_views_over udp 10.99.0.7 198.51.100.7 "${host_ip}"
+	check_views_over tcp 10.99.0.7 198.51.100.7 "${host_ip}"
+	# Apache is not there in this mode: DNSDist answers DoH itself, on port 443
+	# of the address, with its temporary certificate, and sees the real peer
+	doh_url="https://${host_ip}/dns-query"
+	doh_name=''
+	check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"
 	out="$(docker exec "${name}" dig @127.0.0.1 +time=5 +tries=2 +noall \
 		+comments +answer "${vpn_host}" A 2>&1)"
 	show_view 'loopback asks for the VPN name' "${out}"
@@ -519,7 +598,8 @@ check_dns_views() {
 	if [ "${#ip6_args[@]}" -gt 0 ]; then
 		docker exec "${name}" ip -6 addr add fd99::7/128 dev lo
 		docker exec "${name}" ip -6 addr add 2001:db8::7/128 dev lo
-		check_view_set fd99::7 2001:db8::7 "${host_ipv6}"
+		check_views_over udp fd99::7 2001:db8::7 "${host_ipv6}"
+		check_views_over tcp fd99::7 2001:db8::7 "${host_ipv6}"
 		out="$(docker exec "${name}" dig @::1 +time=5 +tries=2 +noall \
 			+comments +answer "${vpn_host}" A 2>&1)"
 		show_view 'IPv6 loopback asks for the VPN name' "${out}"
@@ -629,6 +709,8 @@ if [ "${mode}" = acme ]; then
 fi
 
 check_services
+check_doh_views
+echo 'DNS over HTTPS answers as intended on every name'
 report_kolab_web
 docker exec "${name}" touch "${markers[@]}"
 secrets_before="$(docker exec "${name}" \
