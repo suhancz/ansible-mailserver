@@ -53,7 +53,19 @@ public_dns: "yes"
 # extended error 12 (NSEC Missing). A negative trust anchor for every test
 # domain stops its validation there (todo/ci.md; whether a real server needs
 # one is open, todo/release.md).
+# Boulder asks the recursor (its address is in the default internal networks
+# of DNSDist), and the challenge records are written after the names were
+# looked up (the nameservers, the SOA checks of lego): the recursor kept the
+# earlier answer (the wildcard SPF record, NXDOMAIN, no TXT record) and gave it
+# to the validators. So it keeps answers for the least time that it accepts,
+# 15 seconds.
 recursor_config_extra:
+  recordcache:
+    max_ttl: 15
+    max_negative_ttl: 15
+  packetcache:
+    ttl: 15
+    negative_ttl: 15
   dnssec:
     negative_trustanchors:
       - name: mailserver-ci.org

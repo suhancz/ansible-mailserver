@@ -44,6 +44,19 @@ class RecursorDnssecTest(unittest.TestCase):
         self.assertEqual(sorted(anchor["name"] for anchor in anchors), sorted(domains))
         self.assertTrue(all(anchor["reason"] for anchor in anchors))
 
+    def test_the_container_test_keeps_answers_for_the_least_time(self):
+        """Boulder asks the recursor after the challenge records are written.
+
+        An answer from before (the wildcard SPF record, NXDOMAIN, no TXT
+        record) must not outlive the records: 15 seconds is the least that
+        the recursor accepts for recordcache.max_ttl.
+        """
+        extra = load("tests/extra_vars.yml")["recursor_config_extra"]
+        self.assertEqual(extra["recordcache"]["max_ttl"], 15)
+        self.assertEqual(extra["recordcache"]["max_negative_ttl"], 15)
+        self.assertEqual(extra["packetcache"]["ttl"], 15)
+        self.assertEqual(extra["packetcache"]["negative_ttl"], 15)
+
     def test_the_test_domains_are_not_example_domains(self):
         """Boulder refuses names under a TLD that is not public and under example."""
         variables = load("tests/extra_vars.yml")
