@@ -48,11 +48,11 @@ dhparam_size: 2048
 # the zones of the test domains and DNSDist on port 53 for the validators of
 # Boulder, and the role sets them up only with public_dns "yes".
 public_dns: "yes"
-# The validators of Boulder speak DNS over HTTPS only. Until Apache is there the
-# DNSDist of the test answers it on port 443 with a self-signed certificate that
-# the job made before it started Boulder, so that Boulder trusts it (the job puts
-# the files into the container, tests/container_deploy.sh); Apache takes over
-# after the certificate.
+# The DNS over HTTPS of the role is tested here, not used by the validators of
+# Boulder (they ask the resolver below). Until Apache is there the DNSDist of
+# the test answers it on port 443 with a self-signed certificate that the job
+# made before it started Boulder (the job puts the files into the container,
+# tests/container_deploy.sh); Apache takes over after the certificate.
 dns_over_https: true
 dns_over_https_before_certificate: true
 dns_over_https_temporary_certificate: /etc/dnsdist-doh-temporary.pem
@@ -62,12 +62,13 @@ dns_over_https_temporary_key: /etc/dnsdist-doh-temporary.key
 # extended error 12 (NSEC Missing). A negative trust anchor for every test
 # domain stops its validation there (todo/ci.md; whether a real server needs
 # one is open, todo/release.md).
-# Boulder asks the recursor (its address is in the default internal networks
-# of DNSDist), and the challenge records are written after the names were
-# looked up (the nameservers, the SOA checks of lego): the recursor kept the
-# earlier answer (the wildcard SPF record, NXDOMAIN, no TXT record) and gave it
-# to the validators. So it keeps answers for the least time that it accepts,
-# 15 seconds.
+# The validators of Boulder do not ask the recursor any more (see the resolver
+# below), but the lookups of lego and of the test still do. The challenge
+# records are written after the names were looked up (the nameservers, the SOA
+# checks of lego): the recursor kept the earlier answer (the wildcard SPF
+# record, NXDOMAIN, no TXT record) and gave it to the validators, which was the
+# failure of the earlier runs. So it keeps answers for the least time that it
+# accepts, 15 seconds.
 recursor_config_extra:
   recordcache:
     max_ttl: 15
@@ -85,9 +86,20 @@ recursor_config_extra:
         reason: test names of the container deployment
       - name: mailserver-ci.info
         reason: test names of the container deployment
-# Boulder (172.30.0.2) is an internal source of DNSDist, as the default list
-# has 172.16.0.0/12: its validators ask for the CAA records of the TLD (org,
-# com), which only the recursor can answer, and the role under test is the
-# resolver that does it. The views test (tests/container_deploy.sh) has its own
-# LAN and outside sources on the loopback of the container.
+# The resolver of the validators of Boulder (172.30.0.3, tests/boulder-resolver)
+# is a public source of DNSDist, like the resolver of Let's Encrypt: the default
+# list has 172.16.0.0/12, which holds the network of the test, so this list
+# leaves it out. The resolver answers the CAA records of the TLD (org, com) by
+# itself and asks the authoritative server of the role for the zones of the
+# test. The test container (172.30.0.10) is added to the list by the template.
+# The views test (tests/container_deploy.sh) has its own LAN and outside sources
+# on the loopback of the container.
+dnsdist_internal_networks:
+  - 127.0.0.0/8
+  - 10.0.0.0/8
+  - 192.168.0.0/16
+  - 169.254.0.0/16
+  - ::1/128
+  - fc00::/7
+  - fe80::/10
 default_surname: Example

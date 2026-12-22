@@ -82,6 +82,9 @@ acme_net=ci-acme
 acme_subnet=172.30.0.0/24
 acme_ipv6_subnet=fd00:172:30::/64
 boulder_ip=172.30.0.2
+# The resolver of the validators of Boulder (tests/boulder-resolver); the same
+# address is in .github/actions/boulder/action.yml
+resolver_ip=172.30.0.3
 host_ip=172.30.0.10
 host_ipv6=fd00:172:30::10
 # The tags of the acme mode: what ssl.yml needs (packages, MariaDB for
@@ -259,6 +262,19 @@ start_boulder() {
 	fi
 	docker network connect --ip "${boulder_ip}" --alias boulder \
 		"${acme_net}" boulder-run
+	# The resolver of the validators (tests/boulder-resolver; the image and the
+	# certificate come from .github/actions/boulder): Unbound on this network.
+	# DNSDist sees it as a public source, so it reaches the authoritative server
+	# only, as the resolver of Let's Encrypt does. The test container does not
+	# have to be up: Unbound asks it only when a validator asks.
+	docker run -d --name boulder-resolver --network "${acme_net}" \
+		--ip "${resolver_ip}" \
+		-e "RESOLVER_IP=${resolver_ip}" -e "UPSTREAM_IP=${host_ip}" \
+		-e "ZONES=${domain} ${custom_domains}" \
+		-v "${RUNNER_TEMP:?}/resolver:/conf:ro" \
+		boulder-resolver:ci
+	curl -ks --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null \
+		"https://${resolver_ip}/dns-query"
 	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
 		"https://${boulder_ip}:4431/directory"
 	cp "${RUNNER_TEMP:?RUNNER_TEMP is the temporary directory of the runner}/boulder/test/certs/ipki/minica.pem" \

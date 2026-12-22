@@ -17,15 +17,19 @@ description: >-
 # the older versions of its own branch.
 #
 # With doh-upstream (the host:port of the DNS service of the test container)
-# the validators of Boulder read their DNS from the DNS over HTTPS of that
-# host, port 443, and not from chall-test-srv (they speak DoH only). That is the
-# DoH of the DNSDist of the role, which answers it itself with a self-signed
-# certificate until Apache is there (dns_over_https_before_certificate). The job makes that
-# certificate and its key in ${RUNNER_TEMP}/doh-early (cert.pem, key.pem; the
-# script of the deployment puts them into the test container), adds the
-# certificate to the CA file of Boulder (test/certs/ipki/minica.pem), which the
-# validators trust, and sets dnsStaticResolvers in their configuration. The
-# caller joins boulder-run to the network of the host.
+# the validators of Boulder read their DNS over HTTPS (they speak DoH only)
+# from the resolver of tests/boulder-resolver, port 443, and not from
+# chall-test-srv and not from the DNSDist of the role: for DNSDist the resolver
+# is a public source, like the resolver of Let's Encrypt. The job makes two
+# certificates with their keys: one for the early DoH of DNSDist, which answers
+# it itself with a self-signed certificate until Apache is there
+# (dns_over_https_before_certificate), in ${RUNNER_TEMP}/doh-early, and one for
+# the resolver, in ${RUNNER_TEMP}/resolver (cert.pem, key.pem; the script of
+# the deployment puts the first into the test container and starts the resolver
+# with the second). Both certificates join the CA file of Boulder
+# (test/certs/ipki/minica.pem), which the validators trust, and
+# dnsStaticResolvers in their configuration names the resolver. The caller
+# joins boulder-run to the network of the host.
 
 inputs:
   publish:
@@ -92,6 +96,36 @@ runs:
           echo 'cached=false' >> "${GITHUB_OUTPUT}"
         fi
 
+    # The image of the resolver that the validators ask (tests/boulder-resolver):
+    # one image in its own package, tagged with the hash of the files of that
+    # directory. A job that has the doh-upstream needs it; a job that may
+    # publish (the Boulder job) makes sure that it is in the registry, so the
+    # other jobs pull it. The image also gets the fixed name boulder-resolver:ci,
+    # which tests/container_deploy.sh starts (the env file of the job is not used).
+    - name: Get the image of the resolver
+      if: ${{ inputs.doh-upstream != '' || inputs.publish == 'true' }}
+      shell: bash
+      env:
+        PUBLISH: ${{ inputs.publish }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        dir="${GITHUB_WORKSPACE}/tests/boulder-resolver"
+        hash="$(cat "${dir}"/* | sha256sum | cut -c 1-16)"
+        image="ghcr.io/${GITHUB_REPOSITORY,,}-boulder-resolver"
+        if docker pull --quiet "${image}:${hash}"; then
+          echo "The image of the resolver comes from the registry: ${image}:${hash}"
+        else
+          echo "No image ${image}:${hash} in the registry; building it"
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            -t "${image}:${hash}" "${dir}"
+          if [ "${PUBLISH}" = true ]; then
+            docker push "${image}:${hash}" ||
+              echo 'Could not publish the image of the resolver'
+          fi
+        fi
+        docker tag "${image}:${hash}" boulder-resolver:ci
+
     - name: Start Boulder
       shell: bash
       env:
@@ -132,13 +166,27 @@ runs:
           # joins it
           printf '\n' >> test/certs/ipki/minica.pem
           cat "${doh_dir}/cert.pem" >> test/certs/ipki/minica.pem
+          # The validators ask the resolver of tests/boulder-resolver (Unbound,
+          # started by the deployment script on the network of the test), not
+          # DNSDist: the resolver is a public source for DNSDist, like the
+          # resolver of Let's Encrypt. It has a certificate of its own for its
+          # address, which the validators trust too. The address is the one in
+          # tests/container_deploy.sh (resolver_ip).
+          resolver_ip=172.30.0.3
+          resolver_dir="${RUNNER_TEMP}/resolver"
+          mkdir -p "${resolver_dir}"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+            -keyout "${resolver_dir}/key.pem" -out "${resolver_dir}/cert.pem" \
+            -subj "/CN=${resolver_ip}" -addext "subjectAltName=IP:${resolver_ip}"
+          printf '\n' >> test/certs/ipki/minica.pem
+          cat "${resolver_dir}/cert.pem" >> test/certs/ipki/minica.pem
           # A static resolver (host:port, asked over DoH) replaces the lookup
           # of the DoH services in Consul. The top-level key of va.json is va,
           # that of the remote validators (remoteva-*.json) is rva; a file with
           # neither is an error, not a new key that Boulder would refuse.
           for cfg in test/config*/va.json test/config*/remoteva-*.json; do
             [ -f "${cfg}" ] || continue
-            jq --arg server "${doh_host}:443" '
+            jq --arg server "${resolver_ip}:443" '
               def fix: del(.dnsProvider) | .dnsStaticResolvers = [$server];
               if has("va") then .va |= fix
               elif has("rva") then .rva |= fix

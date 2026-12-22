@@ -62,6 +62,10 @@ docker exec "${container}" journalctl -u mailserver-converge --no-pager \
 	grep -E '\[(INFO|WARN)\] |Could not obtain' |
 	tail -n 80 | cut -c 1-300 | say || true
 
+# The resolver that the validators of Boulder ask (Unbound, tests/boulder-resolver):
+# its log shows which names Boulder asked and which answers it got
+echo 'Boulder: the log of the resolver of the validators (last 60)' | say
+docker logs --tail 60 boulder-resolver 2>&1 | cut -c 1-300 | say || true
 # The validation results of Boulder are long JSON lines: whole, they name the
 # error and the resolver that answered, so they are not cut short. The other
 # lines stay at 300 characters.

@@ -3,9 +3,10 @@
 DNSDist sends the sources of dnsdist_internal_networks to the recursor; every
 other source is public and reaches only the authoritative server. The default
 list holds the local and private ranges, so the internet is public. In the
-container test Boulder (the ACME server) sits at 172.30.0.2, a private address,
-so it is an internal source: the recursor answers its validators, including the
-CAA lookups of the TLD that the authoritative server refuses.
+container test the network of the test is a private range that the test leaves
+out of the list: the resolver of the validators of Boulder (172.30.0.3) is a
+public source and reaches only the authoritative server, like the resolver of
+Let's Encrypt (tests/extra_vars.yml).
 
 The tests read the files; nothing runs. Run: python3 -m unittest discover -s
 tests -v (PyYAML is needed).
@@ -53,18 +54,30 @@ class DnsdistNetworksTest(unittest.TestCase):
         for address in ("8.8.8.8", "198.51.100.7", "2001:db8::7", "2606:4700::1"):
             self.assertFalse(covers(networks, address), address)
 
-    def test_boulder_is_internal_in_the_container_test(self):
-        """Boulder asks the recursor, which can answer the CAA of the TLD.
+    def test_the_resolver_of_boulder_is_public_in_the_container_test(self):
+        """The validators ask a resolver that DNSDist sees as the Internet.
 
         Boulder looks up the CAA records of every name up to the TLD (org,
-        com). The authoritative server refuses those names, so its validators
-        must be an internal source. The container test keeps the default list.
+        com), which the authoritative server refuses. So its validators ask a
+        resolver of their own (tests/boulder-resolver) that answers the TLD
+        itself and asks the role for the zones of the test, as the resolver of
+        Let's Encrypt does. The list of the container test leaves out the
+        network of the test, so that resolver and Boulder are public sources,
+        and keeps the loopback and the LAN of the views test internal.
         """
         text = (ROOT / "tests/container_deploy.sh").read_text(encoding="utf-8")
         boulder = re.search(r"^boulder_ip=(\S+)", text, re.MULTILINE).group(1)
-        self.assertNotIn("dnsdist_internal_networks", load("tests/extra_vars.yml"))
-        networks = load("defaults/main.yml")["dnsdist_internal_networks"]
-        self.assertTrue(covers(networks, boulder), boulder)
+        resolver = re.search(r"^resolver_ip=(\S+)", text, re.MULTILINE).group(1)
+        networks = load("tests/extra_vars.yml")["dnsdist_internal_networks"]
+        self.assertFalse(covers(networks, resolver), resolver)
+        self.assertFalse(covers(networks, boulder), boulder)
+        self.assertTrue(covers(networks, "127.0.0.1"))
+        self.assertTrue(covers(networks, "10.99.0.7"))
+        self.assertFalse(covers(networks, "198.51.100.7"))
+        action = (ROOT / ".github/actions/boulder/action.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn(f"resolver_ip={resolver}", action)
 
     def test_the_template_has_no_fixed_list(self):
         """The template reads the variable and has no list of its own."""

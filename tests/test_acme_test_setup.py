@@ -87,7 +87,7 @@ class BoulderWiringTest(unittest.TestCase):
     """The jobs start Boulder and point its validators at the test container."""
 
     def test_every_deploy_job_starts_boulder_with_the_dns_of_the_container(self):
-        """doh-upstream is the address of DNSDist in tests/container_deploy.sh."""
+        """doh-upstream is the host of the test container (the DNS service of the role)."""
         script = read("tests/container_deploy.sh")
         host_ip = re.search(r"^host_ip=(\S+)", script, re.MULTILINE).group(1)
         for name in DEPLOY_WORKFLOWS:
@@ -127,7 +127,7 @@ class BoulderWiringTest(unittest.TestCase):
                 self.assertNotIn("${BOULDER_DIR:", text)
 
     def test_no_dns_proxy_stands_between_the_validators_and_dnsdist(self):
-        """The validators ask the DoH of the role, not a proxy."""
+        """No dnsproxy container stands in front of the validators; they ask the resolver."""
         for relative in (
             ".github/actions/boulder/action.yml",
             "tests/container_deploy.sh",
@@ -217,7 +217,8 @@ class BoulderWiringTest(unittest.TestCase):
         self.assertLess(bsetup, trust)
         self.assertLess(trust, start)
         self.assertLess(resolvers, start)
-        self.assertIn('"${doh_host}:443"', action)
+        self.assertIn('"${resolver_ip}:443"', action)
+        self.assertNotIn('"${doh_host}:443"', action)
 
     def test_the_container_gets_the_certificate_that_boulder_trusts(self):
         """The files of the job are the ones that the variables of the test name."""
