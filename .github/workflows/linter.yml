@@ -162,6 +162,14 @@ jobs:
   repair-script-modes:
     name: Repair and commit executable permissions
     needs: check-permissions
+    # A push run and a run that this job started on the same branch are in
+    # different groups of the workflow, so two repairs could race for the
+    # branch; one repair at a time per branch, none is cancelled
+    concurrency:
+      group: >-
+        repair-file-modes-${{ github.repository }}-${{
+        github.head_ref || github.ref_name }}
+      cancel-in-progress: false
     if: >-
       ${{ (needs.check-permissions.outputs.correct == 'false' ||
       needs.check-permissions.outputs.eol_correct == 'false') &&
@@ -191,13 +199,23 @@ jobs:
           remote="https://x-access-token:${GH_TOKEN}"
           remote="${remote}@github.com/${GITHUB_REPOSITORY}.git"
           test "$(git rev-parse HEAD)" = "$CHECKED_SHA"
-          git fetch "$remote" "refs/heads/$TARGET_BRANCH"
-          if [[ "$(git rev-parse FETCH_HEAD)" != "$CHECKED_SHA" ]]; then
+          # True when the branch is no longer at the checked commit: another
+          # run or a person pushed first, and a newer run takes over
+          branch_moved() {
+            git fetch "$remote" "refs/heads/$TARGET_BRANCH"
+            [[ "$(git rev-parse FETCH_HEAD)" != "$CHECKED_SHA" ]]
+          }
+          if branch_moved; then
             echo 'The branch moved after the check; a newer run takes over.'
             exit 0
           fi
           committed=false
           REPAIR_SCRIPT_MODES=1 python3 -c "$SCRIPT_MODE_CODE"
+          # Look at the branch again just before the first commit
+          if branch_moved; then
+            echo 'The branch moved before the commit; a newer run takes over.'
+            exit 0
+          fi
           if ! git diff --cached --quiet; then
             git diff --cached --numstat \
               | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
@@ -218,7 +236,16 @@ jobs:
             echo 'No changes to commit.'
             exit 0
           fi
-          git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"
+          # A push that loses the race for the branch is not a failure of the
+          # repair: the other run has pushed its fixes, and a newer run checks
+          # the result
+          if ! git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"; then
+            if branch_moved; then
+              echo 'The branch moved during the push; a newer run takes over.'
+              exit 0
+            fi
+            exit 1
+          fi
           # Pushes with the workflow token start no workflows, so start the
           # linter
           gh workflow run linter.yml \
