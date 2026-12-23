@@ -321,12 +321,18 @@ diagnose() (
 		echo 'testhost: Apache DoH snippet and the modules of the proxy'
 		docker exec "${name}" bash -c \
 			'grep -v "^#" /etc/httpd/snippets/dns-over-https.inc; httpd -M 2>&1 | grep -E "proxy|http2|rewrite|headers|ssl"' 2>&1
+		echo 'testhost: debug logging of Apache for http2 and proxy, on for the requests below'
+		docker exec "${name}" bash -c \
+			"echo 'LogLevel warn http2:trace2 proxy_http2:trace2 proxy:trace2' > /etc/httpd/conf.d/zz-debug-log.conf; : > /var/log/httpd/error_log; systemctl reload httpd; sleep 2; systemctl is-active httpd" 2>&1
 		echo 'testhost: one DoH request from the default source, curl -v (last 25 lines)'
 		docker exec "${name}" bash -c \
 			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --connect-timeout 5 --max-time 10 --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25; ls -l /tmp/doh-body; head -c 200 /tmp/doh-body | od -c | head -n 6" 2>&1
 		echo 'testhost: the same from the source of the views test (curl -v, last 25 lines)'
 		docker exec "${name}" bash -c \
 			"rm -f /tmp/doh-body; python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --connect-timeout 5 --max-time 10 --interface ${lan_source} --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25" 2>&1
+		echo 'testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off'
+		docker exec "${name}" bash -c \
+			"grep -E 'http2|proxy|h2_|AH0' /var/log/httpd/error_log | grep -v stapling | cut -c1-300 | tail -n 60; rm -f /etc/httpd/conf.d/zz-debug-log.conf; systemctl reload httpd" 2>&1
 		echo 'testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)'
 		docker exec "${name}" bash -c \
 			"for p in 443 53; do timeout 5 curl -s -o /dev/null --interface ${lan_source} --connect-timeout 4 telnet://${host_ip}:\${p} && echo \"port \${p}: connect ok\" || echo \"port \${p}: connect failed (\$?)\"; done; ip -o addr show lo; ip route get ${host_ip} from ${lan_source} 2>&1" 2>&1
