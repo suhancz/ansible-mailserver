@@ -177,37 +177,14 @@
   register: enable_copr_repo
   changed_when: enable_copr_repo.rc == 0
 # mod_http2 (with mod_proxy_http2, which DNS over HTTPS uses to reach DNSDist)
-# is 1.15.7 in the httpd:2.4 module of EL8. The Raven repository has 2.0.x (not
-# an official repository, no warranty). Only that package is taken from it
-# (includepkgs), so httpd stays the one of the distribution, and
-# module_hotfixes lets it replace the package of the module. mod_http2 is in
-# files/dnf/base.txt; the repository is set up before that list is installed.
-- name: Install the Raven repository
+# is 1.15.7 in the httpd:2.4 module of EL8; the Raven repository has 2.0.x.
+# mod_http2 is in files/dnf/base.txt, installed after this repository is set up.
+- name: Set up Raven repository
   tags:
     - always
   ansible.builtin.dnf:
     name: "https://pkgs.sysadmins.ws/el{{ ansible_distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_distribution_major_version }}.noarch.rpm"
     disable_gpg_check: true
-- name: Accept the Raven GPG key
-  tags:
-    - always
-  ansible.builtin.rpm_key:
-    state: present
-    key: /etc/pki/rpm-gpg/RPM-GPG-KEY-raven
-- name: Limit the Raven repository to mod_http2
-  tags:
-    - always
-  community.general.ini_file:
-    path: /etc/yum.repos.d/raven.repo
-    section: "{{ item.section }}"
-    option: "{{ item.option }}"
-    value: "{{ item.value }}"
-    no_extra_spaces: true
-    mode: u=rw,og=r
-  loop:
-    - { section: raven, option: includepkgs, value: mod_http2 }
-    - { section: raven-modular, option: includepkgs, value: mod_http2 }
-    - { section: raven-modular, option: module_hotfixes, value: 1 }
 # The packages are in files/dnf/base.txt, which the Docker image and the CI
 # jobs read as well (grep -v '^#' files/dnf/base.txt)
 - name: Install packages
