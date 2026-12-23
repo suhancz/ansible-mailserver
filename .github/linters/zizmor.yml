@@ -3,14 +3,16 @@ rules:
   # No tool is pinned to a version or a commit: always the latest
   unpinned-uses:
     disable: true
-  # tests.yml calls its reusable workflows as ./.github/workflows/NAME.yml.
-  # zizmor prefers GitHub's self-repository syntax $/.github/workflows/NAME.yml,
-  # but actionlint does not accept it yet ("ref is missing"), so switching
-  # would fail the actionlint run. Remove this exception and switch the calls
-  # to $/ when a released actionlint supports it:
+  # tests.yml calls its reusable workflows as ./.github/workflows/NAME.yml, and
+  # full-build.yml uses the action ./.github/actions/boulder. zizmor prefers
+  # GitHub's self-repository syntax $/.github/..., but actionlint does not
+  # accept it yet ("ref is missing"), so switching would fail the actionlint
+  # run. Remove this exception and switch the calls to $/ when a released
+  # actionlint supports it:
   # https://github.com/rhysd/actionlint/issues/711
   # https://github.com/rhysd/actionlint/pull/732
   # https://github.com/rhysd/actionlint/issues/780
   self-repository:
     ignore:
+      - full-build.yml
       - tests.yml

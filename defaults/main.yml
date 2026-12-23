@@ -139,8 +139,8 @@ dns_over_https_temporary_certificate: /etc/dnsdist/doh-temporary.pem
 dns_over_https_temporary_key: /etc/dnsdist/doh-temporary.key
 forgotten_mariadb_root_password: false
 helo_access:
-  - { key: "optimus-webapi-prod-2.localdomain", value: "OK"}
-  - { key: "va-massmail-02.rakutenmarketing.com", value: "OK"}
+  - { key: "optimus-webapi-prod-2.localdomain", value: "OK" }
+  - { key: "va-massmail-02.rakutenmarketing.com", value: "OK" }
 postgrey_whitelist_clients:
   - facebook.com
   - bounce.twitter.com
@@ -149,24 +149,44 @@ postgrey_whitelist_clients:
 rbl_override:
   - { key: "verifier.port25.com", value: "OK" }
 spamassassin_rules:
-  - { type: "score", key: "MISSING_FROM", value: "5.0"}
-  - { type: "score", key: "MISSING_DATE", value: "5.0"}
-  - { type: "score", key: "MISSING_HEADERS", value: "3.0"}
-  - { type: "score", key: "PDS_FROM_2_EMAILS", value: "3.0"}
-  - { type: "score", key: "EMPTY_MESSAGE", value: "5.0"}
-  - { type: "score", key: "FREEMAIL_DISPTO", value: "2.0"}
-  - { type: "score", key: "FREEMAIL_FORGED_REPLYTO", value: "3.5"}
-  - { type: "score", key: "DKIM_ADSP_NXDOMAIN", value: "5.0"}
-  - { type: "score", key: "FORGED_GMAIL_RCVD", value: "2.5"}
-  - { type: "header", key: "FROM_SAME_AS_TO", value: 'ALL=~/\nFrom: ([^\n]+)\nTo: \1/sm'}
-  - { type: "describe", key: "FROM_SAME_AS_TO", value: "From address is the same as To address."}
-  - { type: "score", key: "FROM_SAME_AS_TO", value: "2.0"}
-  - { type: "header", key: "EMPTY_RETURN_PATH", value: "ALL =~ /<>/i"}
-  - { type: "describe", key: "EMPTY_RETURN_PATH", value: "empty address in the Return Path header."}
-  - { type: "score", key: "EMPTY_RETURN_PATH", value: "3.0"}
-  - { type: "header", key: "CUSTOM_DMARC_FAIL", value: "Authentication-Results =~ /dmarc=fail/"}
-  - { type: "describe", key: "CUSTOM_DMARC_FAIL", value: "This email failed DMARC check"}
-  - { type: "score", key: "CUSTOM_DMARC_FAIL", value: "3.0"}
+  - { type: "score", key: "MISSING_FROM", value: "5.0" }
+  - { type: "score", key: "MISSING_DATE", value: "5.0" }
+  - { type: "score", key: "MISSING_HEADERS", value: "3.0" }
+  - { type: "score", key: "PDS_FROM_2_EMAILS", value: "3.0" }
+  - { type: "score", key: "EMPTY_MESSAGE", value: "5.0" }
+  - { type: "score", key: "FREEMAIL_DISPTO", value: "2.0" }
+  - { type: "score", key: "FREEMAIL_FORGED_REPLYTO", value: "3.5" }
+  - { type: "score", key: "DKIM_ADSP_NXDOMAIN", value: "5.0" }
+  - { type: "score", key: "FORGED_GMAIL_RCVD", value: "2.5" }
+  - {
+      type: "header",
+      key: "FROM_SAME_AS_TO",
+      value: 'ALL=~/\nFrom: ([^\n]+)\nTo: \1/sm',
+    }
+  - {
+      type: "describe",
+      key: "FROM_SAME_AS_TO",
+      value: "From address is the same as To address.",
+    }
+  - { type: "score", key: "FROM_SAME_AS_TO", value: "2.0" }
+  - { type: "header", key: "EMPTY_RETURN_PATH", value: "ALL =~ /<>/i" }
+  - {
+      type: "describe",
+      key: "EMPTY_RETURN_PATH",
+      value: "empty address in the Return Path header.",
+    }
+  - { type: "score", key: "EMPTY_RETURN_PATH", value: "3.0" }
+  - {
+      type: "header",
+      key: "CUSTOM_DMARC_FAIL",
+      value: "Authentication-Results =~ /dmarc=fail/",
+    }
+  - {
+      type: "describe",
+      key: "CUSTOM_DMARC_FAIL",
+      value: "This email failed DMARC check",
+    }
+  - { type: "score", key: "CUSTOM_DMARC_FAIL", value: "3.0" }
   - type: "body"
     key: "BE_POLITE"
     # noqa jinja[spacing] some pipes here are for regex purposes and not for Jinja2
@@ -184,27 +204,59 @@ spamassassin_rules:
       {%- endfor %}
       {{- domains | join('|') -}}
       )/i
-  - { type: "describe", key: "BE_POLITE", value: "This email doesn't use a proper name for the recipient" }
+  - {
+      type: "describe",
+      key: "BE_POLITE",
+      value: "This email doesn't use a proper name for the recipient",
+    }
   - { type: "score", key: "BE_POLITE", value: "5.0" }
-  - { type: "body", key: "GOOD_EMAIL", value: "/(debian|ubuntu|linux mint|centos|red hat|RHEL|OpenSUSE|Fedora|Arch Linux|Raspberry Pi|Kali Linux)/i" }
-  - { type: "describe", key: "GOOD_EMAIL", value: "I don't think spammer would include these words in the email body." }
+  - {
+      type: "body",
+      key: "GOOD_EMAIL",
+      value: "/(debian|ubuntu|linux mint|centos|red hat|RHEL|OpenSUSE|Fedora|Arch Linux|Raspberry Pi|Kali Linux)/i",
+    }
+  - {
+      type: "describe",
+      key: "GOOD_EMAIL",
+      value: "I don't think spammer would include these words in the email body.",
+    }
   - { type: "score", key: "GOOD_EMAIL", value: "-4.0" }
-  - { type: "body", key: "BOUNCE_MSG", value: "/(Undelivered Mail Returned to Sender|Undeliverable|Auto-Reply|Automatic reply)/i" }
-  - { type: "describe", key: "BOUNCE_MSG", value: "Undelivered mail notifications or auto-reply messages" }
+  - {
+      type: "body",
+      key: "BOUNCE_MSG",
+      value: "/(Undelivered Mail Returned to Sender|Undeliverable|Auto-Reply|Automatic reply)/i",
+    }
+  - {
+      type: "describe",
+      key: "BOUNCE_MSG",
+      value: "Undelivered mail notifications or auto-reply messages",
+    }
   - { type: "score", key: "BOUNCE_MSG", value: "-1.5" }
   - { type: "body", key: "__RESUME", value: "/(C.V|Resume)/i" }
   - { type: "meta", key: "RESUME_VIRUS", value: "(__RESUME && __MIME_BASE64)" }
-  - { type: "describe", key: "RESUME_VIRUS", value: "The attachment contains virus." }
+  - {
+      type: "describe",
+      key: "RESUME_VIRUS",
+      value: "The attachment contains virus.",
+    }
   - { type: "score", key: "RESUME_VIRUS", value: "5.5" }
-  - { type: "rawbody", key: "__MIME_BASE64", value: "eval:check_for_mime('mime_base64_count')" }
-  - { type: "describe", key: "__MIME_BASE64", value: "Includes a base64 attachment" }
+  - {
+      type: "rawbody",
+      key: "__MIME_BASE64",
+      value: "eval:check_for_mime('mime_base64_count')",
+    }
+  - {
+      type: "describe",
+      key: "__MIME_BASE64",
+      value: "Includes a base64 attachment",
+    }
   - { type: "header", key: "__AT_IN_FROM", value: 'From =~ /\@/' }
   - { type: "meta", key: "NO_AT_IN_FROM", value: "!__AT_IN_FROM" }
   - { type: "score", key: "NO_AT_IN_FROM", value: "4.0" }
   - { type: "header", key: "__DOT_IN_FROM", value: 'From =~ /\./' }
   - { type: "meta", key: "NO_DOT_IN_FROM", value: "!__DOT_IN_FROM" }
   - { type: "score", key: "NO_DOT_IN_FROM", value: "4.0" }
-  - { type: "allow_user_rules", key: "1", value: "# Allow user rules"}
+  - { type: "allow_user_rules", key: "1", value: "# Allow user rules" }
   - type: "header"
     key: "SUBJECT_SPAM"
     # noqa jinja[spacing] some pipes here are as plain text and not for Jinja2
@@ -222,7 +274,11 @@ spamassassin_rules:
       {%- endfor %}
       {{- domains | join('|') -}}
       )/i
-  - { type: "describe", key: "SUBJECT_SPAM", value: "Subject contains my email address."}
+  - {
+      type: "describe",
+      key: "SUBJECT_SPAM",
+      value: "Subject contains my email address.",
+    }
   - { type: "score", key: "SUBJECT_SPAM", value: "4.0" }
   - type: "header"
     key: "__DOMAIN_IN_TO"
@@ -239,32 +295,118 @@ spamassassin_rules:
   - { type: "score", key: "NO_DOMAIN_IN_TO", value: "3.0" }
 default_dns_records:
   - { type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
-  - { name: "{{ mailserver_hostname }}", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "{{ mailserver_hostname }}", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
+  - {
+      type: "AAAA",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+    }
+  - {
+      name: "{{ mailserver_hostname }}",
+      type: "A",
+      content: "{{ ansible_default_ipv4.address }}",
+    }
+  - {
+      name: "{{ mailserver_hostname }}",
+      type: "AAAA",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+    }
   - { name: "ns", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "ns", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
-  - { type: "MX", content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
+  - {
+      name: "ns",
+      type: "AAAA",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+    }
+  - {
+      type: "MX",
+      content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}",
+    }
   - { type: "TXT", content: "v=spf1 mx ~all" }
-  - { name: "mail", type: "MX", content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
-  - { name: "mail2", type: "MX", content: "5 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
-  - { name: "smtp", type: "MX", content: "10 {{ mailserver_hostname }}.{{ mailserver_domain }}" }
+  - {
+      name: "mail",
+      type: "MX",
+      content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}",
+    }
+  - {
+      name: "mail2",
+      type: "MX",
+      content: "5 {{ mailserver_hostname }}.{{ mailserver_domain }}",
+    }
+  - {
+      name: "smtp",
+      type: "MX",
+      content: "10 {{ mailserver_hostname }}.{{ mailserver_domain }}",
+    }
   - { name: "mail", type: "A", content: "{{ ansible_default_ipv4.address }}" }
   - { name: "mail2", type: "A", content: "{{ ansible_default_ipv4.address }}" }
   - { name: "smtp", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "mail", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
-  - { name: "mail2", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
-  - { name: "smtp", type: "AAAA", content: "{{ ansible_default_ipv6.address | default('') }}" }
+  - {
+      name: "mail",
+      type: "AAAA",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+    }
+  - {
+      name: "mail2",
+      type: "AAAA",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+    }
+  - {
+      name: "smtp",
+      type: "AAAA",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+    }
   - { type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
-  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
-  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
-  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
-  - { type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
-  - { name: "mail", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
-  - { name: "mail2", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
-  - { name: "smtp", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
-  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
-  - { name: "{{ mailserver_hostname }}", type: "PTR", content: "{{ ansible_default_ipv6.address | default('') }}", append: true }
+  - {
+      name: "mail",
+      type: "PTR",
+      content: "{{ ansible_default_ipv4.address }}",
+      append: true,
+    }
+  - {
+      name: "mail2",
+      type: "PTR",
+      content: "{{ ansible_default_ipv4.address }}",
+      append: true,
+    }
+  - {
+      name: "smtp",
+      type: "PTR",
+      content: "{{ ansible_default_ipv4.address }}",
+      append: true,
+    }
+  - {
+      type: "PTR",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+      append: true,
+    }
+  - {
+      name: "mail",
+      type: "PTR",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+      append: true,
+    }
+  - {
+      name: "mail2",
+      type: "PTR",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+      append: true,
+    }
+  - {
+      name: "smtp",
+      type: "PTR",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+      append: true,
+    }
+  - {
+      name: "{{ mailserver_hostname }}",
+      type: "PTR",
+      content: "{{ ansible_default_ipv4.address }}",
+      append: true,
+    }
+  - {
+      name: "{{ mailserver_hostname }}",
+      type: "PTR",
+      content: "{{ ansible_default_ipv6.address | default('') }}",
+      append: true,
+    }
 httpd_pam_deny_users:
   - root
 # The routes of a VPN client (templates/wireguard/client.conf.j2), used when
