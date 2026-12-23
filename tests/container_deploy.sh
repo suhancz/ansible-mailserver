@@ -40,12 +40,12 @@
 # .github/workflows/full-build.yml): a source in the LAN gets the VPN
 # name and recursion, a source outside gets the public names of the
 # authoritative server only, REFUSED for the VPN names and no recursion. The
-# views are asked over UDP, TCP and DNS over HTTPS. There is no Apache in this
-# mode, so the role runs with dns_over_https_before_certificate and DNSDist
-# answers DoH itself on port 443 with its temporary certificate; the check
-# also shows that DNSDist keeps that listener when Apache is not there. The
-# sources are addresses added to the loopback of the test container and used
-# with dig -b (curl --interface for DoH). Boulder is not started in this mode.
+# views are asked over UDP and TCP; DoH is tested in the full mode, behind
+# Apache. There is no Apache in this mode, and the task that hands port 443 to
+# Apache is tagged dns, so it runs here and removes the early DoH listener of
+# DNSDist: the check is that port 443 is free afterwards. The sources are
+# addresses added to the loopback of the test container and used with dig -b.
+# Boulder is not started in this mode.
 set -Eeuo pipefail
 
 mode="${1:-full}"
@@ -98,10 +98,8 @@ resolver_ip=172.30.0.3
 boulder_ca=/etc/boulder.minica.pem
 # The certificate of the TLS port of Boulder is made for the name boulder
 extra_vars="{\"acme_directory\": \"https://boulder:4431/directory\", \"lego_ca_certificates\": \"${boulder_ca}\", \"lego_ca_server_name\": \"boulder\"}"
-# Without Apache (the recursor mode) DNSDist answers DoH itself on port 443
-if [ "${mode}" = recursor ]; then
-	extra_vars="${extra_vars%\}}, \"dns_over_https_before_certificate\": true}"
-fi
+# The DoH variables of tests/extra_vars.yml (early DoH of DNSDist until Apache
+# is there) apply to every mode
 ca_file="$(mktemp)"
 failed=0
 
@@ -207,19 +205,22 @@ check_recursor() {
 			check_failed "port-${port}-udp" "nothing listens on ${port}/udp"
 		fi
 	done
+	# The task that hands port 443 to Apache (tasks/dnsdist_doh_switch.yml) is
+	# tagged dns, so it runs in this mode too and takes the early DoH listener
+	# of DNSDist away; there is no Apache here, so nothing may hold the port.
+	# DoH is tested in the full mode, behind Apache.
 	if docker exec "${name}" bash -c "ss -ltnH 'sport = :443' | grep -q ."; then
-		echo '##### port 443/tcp (DoH of DNSDist): ok'
+		check_failed port-443-free 'something listens on port 443 after the handoff'
 	else
-		check_failed port-443-tcp 'DNSDist does not answer DoH on port 443'
+		echo '##### port 443/tcp is free after the handoff: ok'
 	fi
-	docker cp tests/doh_query.py "${name}:/usr/local/bin/doh-query"
 	docker exec "${name}" bash -c \
 		"pdnsutil list-zone '${vpn_zone}' >/dev/null 2>&1 || pdnsutil create-zone '${vpn_zone}' 'ns.${domain}.'"
 	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" "${vpn_host}." \
 		A 3600 "${vpn_ip}"
 	docker exec "${name}" ip addr add "${lan_source}/32" dev lo || true
 	docker exec "${name}" ip addr add "${outside_source}/32" dev lo || true
-	for transport in udp tcp doh; do
+	for transport in udp tcp; do
 		echo "##### dns-views: --- ${transport} ---"
 		check_views "${transport}"
 	done
@@ -314,8 +315,21 @@ diagnose() (
 		docker exec "${name}" getent hosts boulder 2>&1
 		echo 'testhost: port 443 (who listens) and the DoH of DNSDist'
 		docker exec "${name}" ss -ltnp 'sport = :443' 2>&1
+		docker exec "${name}" ss -ltnp 'sport = :8053' 2>&1
 		docker exec "${name}" bash -c \
-			'ls /etc/httpd/conf.d | grep -i doh; grep -v "^ *--" /etc/dnsdist/dnsdist.conf | grep -i -e doh -e 443' 2>&1
+			'ls /etc/httpd/conf.d /etc/httpd/snippets | grep -i doh; grep -v "^ *--" /etc/dnsdist/dnsdist.conf | grep -i -e doh -e 443' 2>&1
+		echo 'testhost: Apache DoH snippet and the modules of the proxy'
+		docker exec "${name}" bash -c \
+			'grep -v "^#" /etc/httpd/snippets/dns-over-https.inc; httpd -M 2>&1 | grep -E "proxy|http2|rewrite|headers|ssl"' 2>&1
+		echo 'testhost: one DoH request, with the headers (curl -v)'
+		docker exec "${name}" bash -c \
+			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --max-time 10 --interface ${lan_source} --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | grep -E '^[<>*] (HTTP|content|server|location|Connected|ALPN|TLSv|using)'; head -c 300 /tmp/doh-body | od -c | head -n 8" 2>&1
+		echo 'testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)'
+		docker exec "${name}" bash -c \
+			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -sS --http2-prior-knowledge --max-time 10 -H 'content-type: application/dns-message' -H 'X-Forwarded-For: ${lan_source}' --data-binary @- http://127.0.0.1:8053/dns-query | python3 /usr/local/bin/doh-query show" 2>&1
+		echo 'testhost: error log of Apache (last 25 lines) and journal of DNSDist (last 15 lines)'
+		docker exec "${name}" bash -c 'tail -n 25 /var/log/httpd/error_log' 2>&1
+		docker exec "${name}" journalctl -u dnsdist --no-pager -n 15 2>&1
 		diagnose_network
 	} 2>&1 | cut -c1-480 | sed 's/^/##### diagnose: /'
 )
