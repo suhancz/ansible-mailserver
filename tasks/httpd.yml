@@ -46,10 +46,22 @@
     group: root
     backup: true
   loop:
-    - { src: "httpd/domain.conf.j2", dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}.conf" }
-    - { src: "httpd/domain-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}-le-ssl.conf" }
-    - { src: "httpd/wildcard.conf.j2", dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}.conf" }
-    - { src: "httpd/wildcard-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf" }
+    - {
+        src: "httpd/domain.conf.j2",
+        dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}.conf",
+      }
+    - {
+        src: "httpd/domain-le-ssl.conf.j2",
+        dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}-le-ssl.conf",
+      }
+    - {
+        src: "httpd/wildcard.conf.j2",
+        dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}.conf",
+      }
+    - {
+        src: "httpd/wildcard-le-ssl.conf.j2",
+        dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf",
+      }
   notify: Restart httpd
 # DNS over HTTPS: the snippet with the proxy to DNSDist is a file of its own. It
 # is included by the vhost of the subdomain (dns_over_https_subdomain, a name of
