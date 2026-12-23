@@ -162,12 +162,18 @@ jobs:
 
   acme:
     name: ACME test on AlmaLinux 8
-    # Issues the certificates with lego from Pebble without the rest of the
-    # role (tests/container_deploy.sh acme: the tags os, mariadb, dns and ssl).
-    # Much shorter than the full build, so a failure of the ACME part shows
-    # early and alone, and the two runs can be compared.
+    # Issues the certificates with lego from Boulder, the CA software of Let's
+    # Encrypt, without the rest of the role (tests/container_deploy.sh acme: the
+    # tags os, mariadb, dns and ssl). Much shorter than the full build, so a
+    # failure of the ACME part shows early and alone, and the two runs can be
+    # compared. The full build still uses Pebble.
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # The start of Boulder takes up to 45 minutes when its images are not in
+    # the registry yet
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      packages: read
     # Blocking, like the full build above: both have to pass for the release
     steps:
       - name: Check out the repository
@@ -191,18 +197,15 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
-      - name: Issue the certificate from Pebble
+      - name: Start Boulder, the ACME test server
+        # Up to 45 minutes when its images are not in the registry yet. The
+        # validators ask the resolver of tests/boulder-resolver, which asks
+        # the DNS service of the test container (172.30.0.10)
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
+      - name: Issue the certificate from Boulder
         id: acme
         shell: bash
         timeout-minutes: 40
@@ -237,7 +240,8 @@ jobs:
           {
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' -e 'Pebble issued' \
+              -e 'Error:' -e 'mailserver-converge' -e 'Boulder issued' \
+              -e '##### ' \
               result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='

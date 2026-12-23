@@ -63,6 +63,9 @@ vars_file=tests/extra_vars.yml
 host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
 domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
 host="${host}.${domain}"
+# The custom domains of the variable file, for the zones of the resolver of
+# Boulder
+custom_domains="$(awk '/^custom_domains:/ {f = 1; next} f && /^  - / {print $2; next} {f = 0}' "${vars_file}")"
 # The VPN name of the DNS views, in the zone vpn.<domain> of the authoritative
 # server, and the two sources: one in the private ranges (internal for DNSDist)
 # and one outside them
@@ -78,7 +81,20 @@ acme_subnet=172.30.0.0/24
 pebble_ip=172.30.0.2
 host_ip=172.30.0.10
 pebble_ca=/etc/pebble.minica.pem
-extra_vars="{\"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
+# Boulder (the acme mode) takes the address of Pebble; the two never run
+# together. The resolver of its validators (tests/boulder-resolver) has the
+# address that is also in .github/actions/boulder/action.yml.
+boulder_ip=172.30.0.2
+resolver_ip=172.30.0.3
+boulder_ca=/etc/boulder.minica.pem
+# The certificate of the TLS port of Boulder is made for the name boulder
+if [ "${mode}" = acme ]; then
+	ca_target="${boulder_ca}"
+	extra_vars="{\"acme_directory\": \"https://boulder:4431/directory\", \"lego_ca_certificates\": \"${boulder_ca}\", \"lego_ca_server_name\": \"boulder\"}"
+else
+	ca_target="${pebble_ca}"
+	extra_vars="{\"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
+fi
 # Without Apache (the recursor mode) DNSDist answers DoH itself on port 443
 if [ "${mode}" = recursor ]; then
 	extra_vars="${extra_vars%\}}, \"dns_over_https_before_certificate\": true}"
@@ -281,6 +297,9 @@ diagnose() (
 		docker exec "${name}" ss -ltn 2>&1
 		echo 'pebble: log (last 40 lines)'
 		docker logs --tail 40 pebble 2>&1
+		echo 'boulder: log (last 60 lines) and the resolver of its validators'
+		docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
+		docker logs --tail 30 boulder-resolver 2>&1 | cut -c 1-300
 		echo 'testhost: CA file and name of pebble'
 		docker exec "${name}" ls -l "${pebble_ca}" 2>&1
 		docker exec "${name}" getent hosts pebble 2>&1
@@ -290,15 +309,45 @@ diagnose() (
 trap diagnose ERR
 
 docker network create --subnet "${acme_subnet}" "${acme_net}"
-# The recursor mode needs no ACME server; its CA file stays empty
-if [ "${mode}" != recursor ]; then
+# The recursor mode needs no ACME server; its CA file stays empty. The acme
+# mode uses Boulder, which the job started before this script
+# (.github/actions/boulder, the container boulder-run); the full mode still
+# uses Pebble.
+case "${mode}" in
+acme)
+	if ! docker inspect boulder-run >/dev/null 2>&1; then
+		echo '##### acme: boulder-run does not exist; containers on the runner:' >&2
+		docker ps -a --format '##### acme: {{.Names}} {{.Image}} {{.Status}}' >&2
+		exit 1
+	fi
+	docker network connect --ip "${boulder_ip}" --alias boulder \
+		"${acme_net}" boulder-run
+	# The resolver of the validators (tests/boulder-resolver; the image and the
+	# certificate come from .github/actions/boulder): Unbound on this network.
+	# DNSDist sees it as a public source, so it reaches the authoritative
+	# server only, as the resolver of Let's Encrypt does. The test container
+	# does not have to be up: Unbound asks it only when a validator asks.
+	docker run -d --name boulder-resolver --network "${acme_net}" \
+		--ip "${resolver_ip}" \
+		-e "RESOLVER_IP=${resolver_ip}" -e "UPSTREAM_IP=${host_ip}" \
+		-e "ZONES=${domain} ${custom_domains}" \
+		-v "${RUNNER_TEMP:?}/resolver:/conf:ro" \
+		boulder-resolver:ci
+	curl -ks --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null \
+		"https://${resolver_ip}/dns-query"
+	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
+		"https://${boulder_ip}:4431/directory"
+	cp "${RUNNER_TEMP}/boulder/test/certs/ipki/minica.pem" "${ca_file}"
+	;;
+full)
 	docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
 		-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
 		-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
 	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
 		"https://${pebble_ip}:14000/dir"
 	docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
-fi
+	;;
+esac
 chmod 0644 "${ca_file}"
 
 mkdir -p config
@@ -324,7 +373,7 @@ if [ -e /etc/apparmor.d/wg-quick ]; then
 fi
 docker create --name "${name}" --hostname "${host}" --privileged \
 	--network "${acme_net}" --ip "${host_ip}" \
-	--add-host "pebble:${pebble_ip}" \
+	--add-host "pebble:${pebble_ip}" --add-host "boulder:${boulder_ip}" \
 	--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
 	--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 	-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
@@ -333,7 +382,17 @@ docker create --name "${name}" --hostname "${host}" --privileged \
 	-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
 	${tag_args[@]+"${tag_args[@]}"} \
 	"${image}"
-docker cp "${ca_file}" "${name}:${pebble_ca}"
+docker cp "${ca_file}" "${name}:${ca_target}"
+# The self-signed certificate of the DoH of DNSDist, which the validators of
+# Boulder trust (.github/actions/boulder); the paths are in
+# tests/extra_vars.yml. The role leaves existing files alone. Without them (the
+# other modes) the role makes its own.
+if [ "${mode}" = acme ]; then
+	docker cp "${RUNNER_TEMP:?}/doh-early/cert.pem" \
+		"${name}:/etc/dnsdist-doh-temporary.pem"
+	docker cp "${RUNNER_TEMP}/doh-early/key.pem" \
+		"${name}:/etc/dnsdist-doh-temporary.key"
+fi
 docker start "${name}"
 echo "##### deploy: started, waiting up to ${wait_minutes} minutes"
 
@@ -376,15 +435,21 @@ fi
 # The acme mode stops here: the part of the role that was run issued the
 # certificate, and Pebble is the issuer
 if [ "${mode}" = acme ]; then
+	# Boulder keeps the Common Name, as Let's Encrypt does (Pebble drops it):
+	# the subject is the domain, and the certificate is not self-signed
+	subject="$(docker exec "${name}" bash -c \
+		'openssl x509 -noout -subject -nameopt RFC2253 -in /etc/letsencrypt/live/*/fullchain.pem')"
 	issuer="$(docker exec "${name}" bash -c \
-		'openssl x509 -noout -issuer -in /etc/letsencrypt/live/*/fullchain.pem')"
+		'openssl x509 -noout -issuer -nameopt RFC2253 -in /etc/letsencrypt/live/*/fullchain.pem')"
+	echo "##### certificate: ${subject}"
 	echo "##### certificate: ${issuer}"
-	if ! grep -qi pebble <<<"${issuer}"; then
-		check_failed certificate "the issuer is not Pebble: ${issuer}"
+	if [ "${subject}" != "subject=CN=${domain}" ] ||
+		[ "${subject#subject=}" = "${issuer#issuer=}" ]; then
+		check_failed certificate "subject or issuer is wrong: ${subject}; ${issuer}"
 		diagnose
 		exit 1
 	fi
-	echo 'Pebble issued the certificate'
+	echo 'Boulder issued the certificate'
 	exit 0
 fi
 
