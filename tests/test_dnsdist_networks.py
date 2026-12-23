@@ -87,6 +87,173 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertFalse(challenge.search("host._acme-challenge.vpn.example.test"))
         self.assertFalse(challenge.search("x_acme-challenge.vpn.example.test"))
 
+    def test_dns_over_https_is_on_by_default_and_guarded(self):
+        """A real server serves DoH, in the block that the switch guards.
+
+        The temporary listener of DNSDist (before the certificate exists) is a
+        switch of its own and off by default: Let's Encrypt asks on port 53.
+        """
+        defaults = load("defaults/main.yml")
+        self.assertTrue(defaults["dns_over_https"])
+        self.assertFalse(defaults["dns_over_https_before_certificate"])
+        self.assertNotEqual(defaults["dnsdist_doh_port"], 443)
+        self.assertEqual(defaults["dns_over_https_path"], "/dns-query")
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        start = text.index("{% if dns_over_https | default(false) | bool %}")
+        end = text.index("{% endif %}\n\nsetACL")
+        self.assertIn("addDOHLocal(", text[start:end])
+        self.assertEqual(text.count("addDOHLocal("), 2)
+        self.assertEqual(text[start:end].count("addDOHLocal("), 2)
+
+    def test_dnsdist_answers_doh_itself_only_until_apache_is_there(self):
+        """Port 443 of DNSDist exists only while the certificate does not.
+
+        Apache binds port 443 later, so the listener is only in the block of
+        the early fact, which is false once the certificate of the server
+        exists, and the role switches it off before Apache starts.
+        """
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        start = text.index("{% if dns_over_https_temporary | default(false) | bool %}")
+        block = text[start : text.index("{% endif %}", start)]
+        self.assertIn(":443'", block)
+        self.assertIn("dns_over_https_temporary_certificate", block)
+        self.assertNotIn("trustForwardedForHeader", block)
+        tasks = (ROOT / "tasks/dnsdist.yml").read_text(encoding="utf-8")
+        self.assertIn("not (dnsdist_doh_switched | default(false) | bool)", tasks)
+        self.assertNotIn("letsencrypt", tasks)
+        switch = (ROOT / "tasks/dnsdist_doh_switch.yml").read_text(encoding="utf-8")
+        self.assertLess(
+            switch.index("dnsdist_doh_switched: true"),
+            switch.index("include_tasks: dnsdist.yml"),
+        )
+        self.assertIn("dns_over_https_before_certificate | default(false)", tasks)
+        self.assertIn('creates: "{{ dns_over_https_temporary_key }}"', tasks)
+        main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+        self.assertLess(
+            main.index("import_tasks: ssl.yml"),
+            main.index("import_tasks: dnsdist_doh_switch.yml"),
+        )
+        self.assertLess(
+            main.index("import_tasks: dnsdist_doh_switch.yml"),
+            main.index("import_tasks: httpd.yml"),
+        )
+
+    def test_dns_over_https_is_behind_apache_on_the_loopback(self):
+        """DNSDist listens on 127.0.0.1 without TLS and trusts the header.
+
+        A listener that anyone could reach would let the client choose its own
+        source address through X-Forwarded-For, so the listener is on the
+        loopback and Apache sets the header from the address of the client.
+        """
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        listener = re.search(r"^addDOHLocal\((.*)\)$", text, re.MULTILINE).group(1)
+        self.assertTrue(listener.startswith("'127.0.0.1:"), listener)
+        self.assertIn("nil, nil", listener)
+        self.assertIn("trustForwardedForHeader=true", listener)
+        snippet = (ROOT / "templates/httpd/dns-over-https.inc.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("<Location {{ dns_over_https_path }}>", snippet)
+        self.assertIn("ProxyAddHeaders Off", snippet)
+        self.assertIn("RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}", snippet)
+        self.assertIn("ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}", snippet)
+
+    def test_dnsdist_never_takes_port_443_from_apache(self):
+        """The DoH snippet of Apache decides; the switch follows the Apache tasks.
+
+        A run of the DNS tasks alone must not clash with Apache, and must keep
+        the listener of DNSDist where there is no Apache (the recursor mode).
+        """
+        tasks = (ROOT / "tasks/dnsdist.yml").read_text(encoding="utf-8")
+        httpd = (ROOT / "tasks/httpd.yml").read_text(encoding="utf-8")
+        snippet = "/etc/httpd/snippets/dns-over-https.inc"
+        self.assertIn(f"dest: {snippet}", httpd)
+        self.assertIn(f"path: {snippet}", tasks)
+        self.assertIn("not dnsdist_doh_apache_snippet.stat.exists", tasks)
+        main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+        start = main.index("name: Hand port 443 from DNSDist to Apache")
+        block = main[start : main.index("- name:", start + 1)]
+        for tag in ("dns", "httpd"):
+            self.assertIn(f"- {tag}\n", block)
+
+    def test_the_catch_all_vhost_does_not_take_the_doh_name(self):
+        """The redirect of every other name stays out of the DoH vhost.
+
+        The wildcard vhost redirects whatever name no other vhost claims. It
+        has no ServerName or ServerAlias of its own (they are commented out),
+        and the DoH vhost names its host, so Apache gives the name to the DoH
+        vhost whatever the order of the files.
+        """
+        catch_all = (ROOT / "templates/httpd/wildcard-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        for line in catch_all.splitlines():
+            with self.subTest(line=line):
+                self.assertFalse(
+                    re.match(r"\s*Server(Name|Alias)\b", line),
+                    "the catch-all names a host",
+                )
+        self.assertIn("RewriteRule ^ ", catch_all)
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("RewriteRule ^ ", sub)
+        self.assertIn("RewriteRule ^/$ {{ dns_over_https_path }} [PT,L]", sub)
+        self.assertRegex(sub, r"(?m)^\s*ServerName ")
+
+    def test_the_doh_snippet_is_a_file_of_its_own_for_two_vhosts(self):
+        """The subdomain has a vhost, the main domain only includes the file.
+
+        The snippet is in a directory that Apache does not read by itself, so it
+        serves only the vhosts that include it.
+        """
+        main = (ROOT / "templates/httpd/domain-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("ProxyPass", main)
+        self.assertIn("(dns_over_https_on_main_domain | default(false) | bool)", main)
+        self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", main)
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("ServerName {{ dns_over_https_subdomain }}.", sub)
+        self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", sub)
+        defaults = load("defaults/main.yml")
+        self.assertEqual(defaults["dns_over_https_subdomain"], "doh")
+        self.assertTrue(defaults["dns_over_https_on_main_domain"])
+        self.assertIn("custom_domains", sub)
+        self.assertIn("ServerAlias", sub)
+        tasks = (ROOT / "tasks/httpd.yml").read_text(encoding="utf-8")
+        self.assertIn("dest: /etc/httpd/snippets/dns-over-https.inc", tasks)
+        self.assertIn("(dns_over_https_subdomain | length > 0)", tasks)
+
+    def test_vpn_clients_get_the_recursor_and_the_others_the_public_names(self):
+        """The rules of port 53 decide for DoH too, by the address of the peer.
+
+        Apache sets the address of the peer as the source (X-Forwarded-For), a
+        client of the VPN has an address in the VPN pools, which are internal,
+        so it gets the recursor and the VPN names; every other source gets the
+        authoritative server, and the VPN names are refused to it.
+        """
+        text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
+        self.assertIn("wireguard.ipv4_pool, wireguard.ipv6_pool", text)
+        listener = text.index("addDOHLocal('127.0.0.1:")
+        rules = text.index("addAction(")
+        self.assertLess(listener, rules)
+        self.assertIn(
+            "addAction(AndRule({NotRule(NetmaskGroupRule(internal_nets)), "
+            "SuffixMatchNodeRule(vpn_names)}), RCodeAction(DNSRCode.REFUSED))",
+            text,
+        )
+        self.assertIn(
+            "addAction(NetmaskGroupRule(internal_nets), PoolAction('recursor'))", text
+        )
+        self.assertIn("addAction(AllRule(), PoolAction('auth'))", text)
+        snippet = (ROOT / "templates/httpd/dns-over-https.inc.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("expr=%{REMOTE_ADDR}", snippet)
+
 
 if __name__ == "__main__":
     unittest.main()
