@@ -321,9 +321,18 @@ diagnose() (
 		echo 'testhost: Apache DoH snippet and the modules of the proxy'
 		docker exec "${name}" bash -c \
 			'grep -v "^#" /etc/httpd/snippets/dns-over-https.inc; httpd -M 2>&1 | grep -E "proxy|http2|rewrite|headers|ssl"' 2>&1
-		echo 'testhost: one DoH request, with the headers (curl -v)'
+		echo 'testhost: one DoH request from the default source, curl -v (last 25 lines)'
 		docker exec "${name}" bash -c \
-			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --max-time 10 --interface ${lan_source} --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | grep -E '^[<>*] (HTTP|content|server|location|Connected|ALPN|TLSv|using)'; head -c 300 /tmp/doh-body | od -c | head -n 8" 2>&1
+			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --connect-timeout 5 --max-time 10 --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25; ls -l /tmp/doh-body; head -c 200 /tmp/doh-body | od -c | head -n 6" 2>&1
+		echo 'testhost: the same from the source of the views test (curl -v, last 25 lines)'
+		docker exec "${name}" bash -c \
+			"rm -f /tmp/doh-body; python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --connect-timeout 5 --max-time 10 --interface ${lan_source} --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25" 2>&1
+		echo 'testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)'
+		docker exec "${name}" bash -c \
+			"for p in 443 53; do timeout 5 curl -s -o /dev/null --interface ${lan_source} --connect-timeout 4 telnet://${host_ip}:\${p} && echo \"port \${p}: connect ok\" || echo \"port \${p}: connect failed (\$?)\"; done; ip -o addr show lo; ip route get ${host_ip} from ${lan_source} 2>&1" 2>&1
+		echo 'testhost: firewall rules that mention port 443 or drop packets'
+		docker exec "${name}" bash -c \
+			'(nft list ruleset 2>&1 | grep -n -E "443|https|drop|reject|policy" | head -n 40); (firewall-cmd --list-all 2>&1 | head -n 20); (iptables -S 2>&1 | head -n 20)' 2>&1
 		echo 'testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)'
 		docker exec "${name}" bash -c \
 			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -sS --http2-prior-knowledge --max-time 10 -H 'content-type: application/dns-message' -H 'X-Forwarded-For: ${lan_source}' --data-binary @- http://127.0.0.1:8053/dns-query | python3 /usr/local/bin/doh-query show" 2>&1
