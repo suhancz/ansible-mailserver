@@ -251,9 +251,104 @@ jobs:
           path: result/test-acme.log
           if-no-files-found: error
 
+  pdns-recursor:
+    name: PowerDNS recursor test on AlmaLinux 8
+    # Runs the part of the role that sets up the DNS service (the tags os,
+    # mariadb and dns, tests/container_deploy.sh recursor) and checks that
+    # pdns, pdns-recursor and DNSDist run, that the ports 5301, 53 and 443
+    # (DoH of DNSDist, there is no Apache here) are served, and the DNS views
+    # over UDP, TCP and DoH: a source in the LAN gets the VPN names and
+    # recursion, a source outside gets the public names only. No ACME server is
+    # needed. Blocking, like the jobs above.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Set up Buildx for the layer cache
+        uses: docker/setup-buildx-action@v3
+      - name: Expose the cache service of GitHub Actions to the build
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Build the image
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha,scope=image \
+            --cache-to type=gha,scope=image,mode=max \
+            -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Start the DNS service, check the recursor and the DNS views
+        id: recursor
+        shell: bash
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh recursor 2>&1 | tee result/full.log
+      - name: Add the journals of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== pdns-recursor.service (last 100 lines) ==='
+            docker exec testhost journalctl -u pdns-recursor \
+              --no-pager -n 100 || true
+            echo
+            echo '=== dnsdist.service (last 100 lines) ==='
+            docker exec testhost journalctl -u dnsdist \
+              --no-pager -n 100 || true
+            echo
+            echo '=== pdns.service (last 50 lines) ==='
+            docker exec testhost journalctl -u pdns \
+              --no-pager -n 50 || true
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: pdns-recursor
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e '##### ' -e 'mailserver-converge' \
+              -e 'pdns-recursor' -e 'dnsdist' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-pdns-recursor-result
+          path: result/test-pdns-recursor.log
+          if-no-files-found: error
+
   report:
     name: Publish the log on the ci-results branch
-    needs: [container, acme]
+    needs: [container, acme, pdns-recursor]
     # Also after a cancellation: a new push to the branch cancels the run that
     # is still going (the concurrency group above), and with !cancelled() the
     # log of that run, which may have failed already, was never published.

@@ -22,9 +22,9 @@ for file in "$dir"/*.log; do
 		folder=systemd
 		stem="${base#test-}"
 		;;
-	test-acme)
+	test-acme | test-pdns-recursor)
 		folder=container
-		stem=acme
+		stem="${base#test-}"
 		;;
 	test-container | test-container-certificate-reload)
 		folder=container

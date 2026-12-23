@@ -21,13 +21,27 @@
 # docker/mailserver-converge.sh) and checks that Pebble issued the certificate
 # (job "ACME test" of .github/workflows/full-build.yml). It is much shorter
 # than the full build, so a failure of the ACME part shows early and alone.
+#
+# With the argument recursor the script runs only the part of the role that sets
+# up the DNS service (the tags os, mariadb and dns) and checks that pdns,
+# pdns-recursor and DNSDist run, that the ports 5301 and 53 are served, and the
+# DNS views (job "PowerDNS recursor test" of
+# .github/workflows/tests-pdns-recursor.yml): a source in the LAN gets the VPN
+# name and recursion, a source outside gets the public names of the
+# authoritative server only, REFUSED for the VPN names and no recursion. The
+# views are asked over UDP, TCP and DNS over HTTPS. There is no Apache in this
+# mode, so the role runs with dns_over_https_before_certificate and DNSDist
+# answers DoH itself on port 443 with its temporary certificate; the check
+# also shows that DNSDist keeps that listener when Apache is not there. The
+# sources are addresses added to the loopback of the test container and used
+# with dig -b (curl --interface for DoH). Pebble is not started in this mode.
 set -Eeuo pipefail
 
 mode="${1:-full}"
 case "${mode}" in
-full | acme) ;;
+full | acme | recursor) ;;
 *)
-	echo "usage: $0 [full|acme]" >&2
+	echo "usage: $0 [full|acme|recursor]" >&2
 	exit 2
 	;;
 esac
@@ -36,16 +50,27 @@ image=ansible-mailserver:ci
 name=testhost
 # The limit of the wait for the configuration; the acme mode is short
 wait_minutes=60
-if [ "${mode}" = acme ]; then
-	wait_minutes=35
-fi
+case "${mode}" in
+acme) wait_minutes=35 ;;
+recursor) wait_minutes=18 ;;
+esac
 # The tags of the acme mode: what ssl.yml needs (packages, MariaDB for
 # PowerDNS, the DNS service, lego)
 acme_tags=os,mariadb,dns,ssl
+# The tags of the recursor mode: the same without lego
+recursor_tags=os,mariadb,dns
 vars_file=tests/extra_vars.yml
 host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
 domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
 host="${host}.${domain}"
+# The VPN name of the DNS views, in the zone vpn.<domain> of the authoritative
+# server, and the two sources: one in the private ranges (internal for DNSDist)
+# and one outside them
+vpn_zone="vpn.${domain}"
+vpn_host="dns-views.vpn.${domain}"
+vpn_ip=10.99.0.1
+lan_source=10.99.0.7
+outside_source=198.51.100.7
 
 pebble_image=ghcr.io/letsencrypt/pebble:latest
 acme_net=ci-acme
@@ -54,6 +79,10 @@ pebble_ip=172.30.0.2
 host_ip=172.30.0.10
 pebble_ca=/etc/pebble.minica.pem
 extra_vars="{\"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
+# Without Apache (the recursor mode) DNSDist answers DoH itself on port 443
+if [ "${mode}" = recursor ]; then
+	extra_vars="${extra_vars%\}}, \"dns_over_https_before_certificate\": true}"
+fi
 ca_file="$(mktemp)"
 failed=0
 
@@ -63,6 +92,110 @@ services=(mariadb postfix dovecot httpd fail2ban opendkim opendmarc)
 check_failed() {
 	echo "##### $1: FAILED $2"
 	failed=1
+}
+
+# One answer from DNSDist at the address of the container, from a source
+# address: the header comments (status and flags) and the answer section. The
+# transport is udp, tcp or doh (a POST of the message to DNSDist on port 443,
+# which in the recursor mode answers DoH itself; curl -k, the certificate is
+# the temporary one of the role). The error of a failed request stays in the
+# output, and the checks fail on the missing answer.
+ask() {
+	local transport="$1" source="$2" qname="$3" qtype="$4"
+	case "${transport}" in
+	doh)
+		docker exec "${name}" bash -c \
+			"python3 /usr/local/bin/doh-query build '${qname}' '${qtype}' | curl -skS --http2 --max-time 10 --interface '${source}' -H 'content-type: application/dns-message' --data-binary @- 'https://${host_ip}/dns-query' | python3 /usr/local/bin/doh-query show; true" 2>&1
+		;;
+	tcp)
+		docker exec "${name}" dig +tcp -b "${source}" "@${host_ip}" +time=5 \
+			+tries=2 +noall +comments +answer "${qname}" "${qtype}" 2>&1
+		;;
+	*)
+		docker exec "${name}" dig -b "${source}" "@${host_ip}" +time=5 \
+			+tries=2 +noall +comments +answer "${qname}" "${qtype}" 2>&1
+		;;
+	esac
+	# A dig without an answer is a failed check, not a failed script
+	return 0
+}
+
+# The checks of the views: the label, the output of ask and a regular
+# expression that has to be in it (view_has) or not (view_lacks). A failed
+# check names itself, so that the summary of the JSON log shows it.
+view_has() {
+	if grep -Eq -- "$3" <<<"$2"; then
+		echo "##### dns-views: ok $1"
+	else
+		check_failed "dns-views" "$1: expected $3, got: $(tr '\n' ' ' <<<"$2" | cut -c1-300)"
+	fi
+}
+
+view_lacks() {
+	if grep -Eq -- "$3" <<<"$2"; then
+		check_failed "dns-views" "$1: unexpected $3"
+	else
+		echo "##### dns-views: ok $1"
+	fi
+}
+
+# The views over one transport: a LAN source gets the VPN name from the
+# recursor (the ra flag); an outside source gets the public zone from the
+# authoritative server (the aa flag, no ra), is refused the VPN name and gets
+# no recursion for another domain
+check_views() {
+	local transport="$1" out
+	out="$(ask "${transport}" "${lan_source}" "${vpn_host}" A)"
+	view_has "${transport}: the LAN gets the VPN name" "${out}" "${vpn_ip}"
+	view_has "${transport}: the LAN is answered by the recursor" "${out}" \
+		'flags:[a-z ]* ra[ ;]'
+	out="$(ask "${transport}" "${outside_source}" "${domain}" SOA)"
+	view_has "${transport}: outside gets the public zone" "${out}" 'status: NOERROR'
+	view_has "${transport}: outside gets an authoritative answer" "${out}" \
+		'flags:[a-z ]* aa[ ;]'
+	view_lacks "${transport}: outside gets no recursion flag" "${out}" \
+		'flags:[a-z ]* ra[ ;]'
+	out="$(ask "${transport}" "${outside_source}" "${vpn_host}" A)"
+	view_has "${transport}: outside is refused the VPN name" "${out}" \
+		'status: REFUSED'
+	out="$(ask "${transport}" "${outside_source}" example.com A)"
+	view_has "${transport}: outside gets no recursion" "${out}" 'status: REFUSED'
+}
+
+# The recursor mode: the three DNS services run, the recursor listens on port
+# 5301 and DNSDist on port 53 and, without Apache, on port 443 (DoH); then the
+# views over UDP, TCP and DoH
+check_recursor() {
+	local port transport
+	if docker exec "${name}" systemctl is-active --quiet pdns pdns-recursor dnsdist; then
+		echo '##### dns services: ok'
+	else
+		check_failed dns-services 'pdns, pdns-recursor or dnsdist is not active'
+	fi
+	for port in 5300 5301 53; do
+		if docker exec "${name}" bash -c \
+			"ss -lunH 'sport = :${port}' | grep -q ."; then
+			echo "##### port ${port}/udp: ok"
+		else
+			check_failed "port-${port}-udp" "nothing listens on ${port}/udp"
+		fi
+	done
+	if docker exec "${name}" bash -c "ss -ltnH 'sport = :443' | grep -q ."; then
+		echo '##### port 443/tcp (DoH of DNSDist): ok'
+	else
+		check_failed port-443-tcp 'DNSDist does not answer DoH on port 443'
+	fi
+	docker cp tests/doh_query.py "${name}:/usr/local/bin/doh-query"
+	docker exec "${name}" bash -c \
+		"pdnsutil list-zone '${vpn_zone}' >/dev/null 2>&1 || pdnsutil create-zone '${vpn_zone}' 'ns.${domain}.'"
+	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" "${vpn_host}." \
+		A 3600 "${vpn_ip}"
+	docker exec "${name}" ip addr add "${lan_source}/32" dev lo || true
+	docker exec "${name}" ip addr add "${outside_source}/32" dev lo || true
+	for transport in udp tcp doh; do
+		echo "##### dns-views: --- ${transport} ---"
+		check_views "${transport}"
+	done
 }
 
 # The network between Pebble and the test container, for the log: why can
@@ -157,12 +290,15 @@ diagnose() (
 trap diagnose ERR
 
 docker network create --subnet "${acme_subnet}" "${acme_net}"
-docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
-	-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
-	-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
-curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
-	"https://${pebble_ip}:14000/dir"
-docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
+# The recursor mode needs no ACME server; its CA file stays empty
+if [ "${mode}" != recursor ]; then
+	docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
+		-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
+		-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
+	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
+		"https://${pebble_ip}:14000/dir"
+	docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
+fi
 chmod 0644 "${ca_file}"
 
 mkdir -p config
@@ -171,9 +307,10 @@ cp "${vars_file}" config/extra_vars.yml
 # The container is created, gets the CA file and then starts, so the file is
 # there when lego runs
 tag_args=()
-if [ "${mode}" = acme ]; then
-	tag_args=(-e "MAILSERVER_TAGS=${acme_tags}")
-fi
+case "${mode}" in
+acme) tag_args=(-e "MAILSERVER_TAGS=${acme_tags}") ;;
+recursor) tag_args=(-e "MAILSERVER_TAGS=${recursor_tags}") ;;
+esac
 # The container uses the kernel of the runner, and wg-quick@wg0 of the role
 # needs the WireGuard module there. Ubuntu's AppArmor profile of wg-quick also
 # confines wg-quick in the container; the servers run AlmaLinux and have no
@@ -223,6 +360,18 @@ if [ "${state}" != active ]; then
 	exit 1
 fi
 echo '##### deploy: the role ran through'
+
+# The recursor mode stops here: the DNS part of the role ran, and its three
+# services and the views are checked
+if [ "${mode}" = recursor ]; then
+	check_recursor
+	if [ "${failed}" -ne 0 ]; then
+		diagnose
+		exit 1
+	fi
+	echo '##### recursor test: ok'
+	exit 0
+fi
 
 # The acme mode stops here: the part of the role that was run issued the
 # certificate, and Pebble is the issuer
