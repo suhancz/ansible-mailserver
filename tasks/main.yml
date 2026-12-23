@@ -81,15 +81,19 @@
     - poweradmin
     - wireguard
     - webdav
+# Redis before amavisd: tasks/antivirus.yml restarts amavisd, which keeps its
+# state in Redis (tasks/redis.yml waits until Redis answers)
+- name: Configure Redis
+  ansible.builtin.import_tasks: redis.yml
+  tags:
+    - redis
+    - antivirus
 - name: Set up SPAMAssassin
   ansible.builtin.import_tasks: spamassassin.yml
   tags: spamassassin
 - name: Configure Antivirus
   ansible.builtin.import_tasks: antivirus.yml
   tags: antivirus
-- name: Configure Redis
-  ansible.builtin.import_tasks: redis.yml
-  tags: redis
 - name: Configure Postfix
   ansible.builtin.import_tasks: postfix.yml
   tags: postfix

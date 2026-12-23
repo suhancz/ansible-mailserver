@@ -1,7 +1,72 @@
 ---
-- name: Make sure Redis is running
+# Redis comes before amavisd (tasks/main.yml): amavisd keeps its state in
+# Redis on 127.0.0.1:6379 and is restarted in tasks/antivirus.yml. The full
+# build logged "Can't connect to a redis server ... Connection timed out" from
+# amavisd when Redis was not up yet. The play waits until Redis listens and
+# answers PING; on a failure it logs the state of Redis, the sockets, the
+# memory and the OOM lines of the kernel before it stops.
+- name: Make sure Redis is running and answers
+  block:
+    - name: Make sure Redis is running
+      ansible.builtin.systemd_service:
+        name: redis
+        daemon_reload: true
+        enabled: true
+        state: started
+    - name: Wait until Redis listens on the loopback
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 6379
+        timeout: 60
+    - name: Wait until Redis answers PING
+      ansible.builtin.command: redis-cli -h 127.0.0.1 -p 6379 ping
+      register: redis_ping
+      until: redis_ping.stdout == 'PONG'
+      retries: 30
+      delay: 2
+      changed_when: false
+  rescue:
+    - name: Collect the state of Redis, the sockets, the memory and the OOM lines
+      ansible.builtin.shell: |
+        systemctl status redis --no-pager -l
+        journalctl -u redis --no-pager -n 40
+        ss -ltnp 'sport = :6379'
+        free -m
+        uptime
+        dmesg 2>/dev/null | grep -i -E 'oom|out of memory|killed process' | tail -n 20
+        true
+      register: redis_diagnostics
+      changed_when: false
+      failed_when: false
+    - name: Stop because Redis does not answer
+      ansible.builtin.fail:
+        msg: "Redis does not answer on 127.0.0.1:6379: {{ redis_diagnostics.stdout }}"
+- name: Record the memory and the load after Redis is up
+  ansible.builtin.shell: free -m; uptime
+  register: redis_load
+  changed_when: false
+- name: Show the memory and the load
+  ansible.builtin.debug:
+    var: redis_load.stdout_lines
+# The services that use Redis start after it. Wants=, not Requires=: a restart
+# of Redis must not restart or stop amavisd.
+- name: Create the drop-in directory of amavisd
+  ansible.builtin.file:
+    path: /etc/systemd/system/amavisd.service.d
+    state: directory
+    mode: u=rwx,og=rx
+    owner: root
+    group: root
+- name: Make amavisd start after Redis
+  ansible.builtin.copy:
+    content: |
+      [Unit]
+      After=redis.service
+      Wants=redis.service
+    dest: /etc/systemd/system/amavisd.service.d/after-redis.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Read the new drop-in of amavisd
   ansible.builtin.systemd_service:
-    name: redis
     daemon_reload: true
-    enabled: true
-    state: started
