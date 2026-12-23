@@ -2,8 +2,9 @@
 name: Full build
 
 # Builds the image from the Dockerfile, deploys the whole role in a container
-# with Pebble as the ACME server (tests/container_deploy.sh) and checks the
-# services. The masked log goes to the branch ci-results as
+# with Boulder as the ACME server (tests/container_deploy.sh) and checks the
+# services, the ports and DNS over HTTPS (Apache owns port 443 after the
+# certificate). The masked log goes to the branch ci-results as
 # container/container.json (tests/publish_ci_log.sh). This is the test that has
 # to pass before the release is made (VERSION).
 
@@ -29,7 +30,10 @@ jobs:
     runs-on: ubuntu-latest
     # A step has its own limit that fits a healthy run, so that a hung step
     # fails alone and the log is still published
-    timeout-minutes: 100
+    timeout-minutes: 140
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -56,17 +60,12 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
+      - name: Start Boulder, the ACME test server
+        # Up to 45 minutes when its images are not in the registry yet
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
       - name: Deploy the role and check the services
         shell: bash
         timeout-minutes: 70

@@ -1,16 +1,27 @@
 #!/bin/bash
 # Full build of the 2.x role in a container: deploys the role in the image of
-# the Dockerfile with Pebble as the ACME server, and checks the services after
-# the configuration. Never run this on a real server. Run it from the root of
-# the repository, with Docker, after building the image:
+# the Dockerfile with Boulder as the ACME server, and checks the services, the
+# ports and DNS over HTTPS after the configuration. Never run this on a real
+# server. Run it from the root of the repository, with Docker, after building
+# the image and starting Boulder (.github/actions/boulder, which the jobs of
+# .github/workflows/full-build.yml use):
 #   docker build -t ansible-mailserver:ci . && bash tests/container_deploy.sh
 #
-# The certificates come from Pebble, the ACME test server of Let's Encrypt, in
-# a second container on a Docker network with fixed addresses: the test
-# domains cannot pass the validation of a real ACME server. Pebble validates
-# the dns-01 challenge against the PowerDNS of the test container (-dnsserver)
-# and lego trusts the Pebble CA (lego_ca_certificates). The CA file is copied
-# into the container before it starts.
+# The certificates come from Boulder, the CA software of Let's Encrypt, in a
+# second container on a Docker network with fixed addresses: the test domains
+# cannot pass the validation of a real ACME server. The validators of Boulder
+# read the dns-01 challenge from the DNS service of the test container through
+# a resolver of their own (tests/boulder-resolver), a public source for
+# DNSDist like the resolver of Let's Encrypt, and lego trusts the CA of Boulder
+# (lego_ca_certificates). The CA file is copied into the container before it
+# starts. The test names look like real ones (tests/extra_vars.yml): Boulder
+# refuses names under a TLD that is not public.
+#
+# In the full mode Apache serves DNS over HTTPS after the certificate, and the
+# script checks that Apache, not DNSDist, owns port 443 then, and that the
+# views (LAN source: VPN names and recursion; outside source: public names of
+# the authoritative server only) are the same over DoH on every name of the
+# role as over plain DNS.
 #
 # Lines that start with "##### " are events of the log (tests/ci_log_to_json.py).
 # A line "##### name: FAILED ..." is a failed check; it is also in the summary
@@ -18,7 +29,7 @@
 #
 # With the argument acme the script runs only the part of the role that issues
 # the certificates (the tags os, mariadb, dns and ssl, MAILSERVER_TAGS of
-# docker/mailserver-converge.sh) and checks that Pebble issued the certificate
+# docker/mailserver-converge.sh) and checks that Boulder issued the certificate
 # (job "ACME test" of .github/workflows/full-build.yml). It is much shorter
 # than the full build, so a failure of the ACME part shows early and alone.
 #
@@ -26,7 +37,7 @@
 # up the DNS service (the tags os, mariadb and dns) and checks that pdns,
 # pdns-recursor and DNSDist run, that the ports 5301 and 53 are served, and the
 # DNS views (job "PowerDNS recursor test" of
-# .github/workflows/tests-pdns-recursor.yml): a source in the LAN gets the VPN
+# .github/workflows/full-build.yml): a source in the LAN gets the VPN
 # name and recursion, a source outside gets the public names of the
 # authoritative server only, REFUSED for the VPN names and no recursion. The
 # views are asked over UDP, TCP and DNS over HTTPS. There is no Apache in this
@@ -34,7 +45,7 @@
 # answers DoH itself on port 443 with its temporary certificate; the check
 # also shows that DNSDist keeps that listener when Apache is not there. The
 # sources are addresses added to the loopback of the test container and used
-# with dig -b (curl --interface for DoH). Pebble is not started in this mode.
+# with dig -b (curl --interface for DoH). Boulder is not started in this mode.
 set -Eeuo pipefail
 
 mode="${1:-full}"
@@ -75,26 +86,18 @@ vpn_ip=10.99.0.1
 lan_source=10.99.0.7
 outside_source=198.51.100.7
 
-pebble_image=ghcr.io/letsencrypt/pebble:latest
 acme_net=ci-acme
 acme_subnet=172.30.0.0/24
-pebble_ip=172.30.0.2
 host_ip=172.30.0.10
-pebble_ca=/etc/pebble.minica.pem
-# Boulder (the acme mode) takes the address of Pebble; the two never run
-# together. The resolver of its validators (tests/boulder-resolver) has the
-# address that is also in .github/actions/boulder/action.yml.
+# Boulder (started by the job before this script, the container boulder-run)
+# joins the network of the test with this address. The resolver of its
+# validators (tests/boulder-resolver) has the address that is also in
+# .github/actions/boulder/action.yml.
 boulder_ip=172.30.0.2
 resolver_ip=172.30.0.3
 boulder_ca=/etc/boulder.minica.pem
 # The certificate of the TLS port of Boulder is made for the name boulder
-if [ "${mode}" = acme ]; then
-	ca_target="${boulder_ca}"
-	extra_vars="{\"acme_directory\": \"https://boulder:4431/directory\", \"lego_ca_certificates\": \"${boulder_ca}\", \"lego_ca_server_name\": \"boulder\"}"
-else
-	ca_target="${pebble_ca}"
-	extra_vars="{\"acme_directory\": \"https://pebble:14000/dir\", \"lego_ca_certificates\": \"${pebble_ca}\", \"lego_ca_server_name\": \"pebble\"}"
-fi
+extra_vars="{\"acme_directory\": \"https://boulder:4431/directory\", \"lego_ca_certificates\": \"${boulder_ca}\", \"lego_ca_server_name\": \"boulder\"}"
 # Without Apache (the recursor mode) DNSDist answers DoH itself on port 443
 if [ "${mode}" = recursor ]; then
 	extra_vars="${extra_vars%\}}, \"dns_over_https_before_certificate\": true}"
@@ -103,7 +106,7 @@ ca_file="$(mktemp)"
 failed=0
 
 # The services that have to run after the configuration
-services=(mariadb postfix dovecot httpd fail2ban opendkim opendmarc)
+services=(mariadb postfix dovecot httpd fail2ban opendkim opendmarc pdns pdns-recursor dnsdist)
 
 check_failed() {
 	echo "##### $1: FAILED $2"
@@ -116,12 +119,20 @@ check_failed() {
 # which in the recursor mode answers DoH itself; curl -k, the certificate is
 # the temporary one of the role). The error of a failed request stays in the
 # output, and the checks fail on the missing answer.
+# doh_url is the URL of the DoH service and doh_name its host name, when it is
+# not the address of the container: curl --resolve points the name at the
+# address, so that Apache picks the virtual host.
+doh_url="https://${host_ip}/dns-query"
+doh_name=''
 ask() {
-	local transport="$1" source="$2" qname="$3" qtype="$4"
+	local transport="$1" source="$2" qname="$3" qtype="$4" resolve=''
 	case "${transport}" in
 	doh)
+		if [ -n "${doh_name}" ]; then
+			resolve="--resolve ${doh_name}:443:${host_ip}"
+		fi
 		docker exec "${name}" bash -c \
-			"python3 /usr/local/bin/doh-query build '${qname}' '${qtype}' | curl -skS --http2 --max-time 10 --interface '${source}' -H 'content-type: application/dns-message' --data-binary @- 'https://${host_ip}/dns-query' | python3 /usr/local/bin/doh-query show; true" 2>&1
+			"python3 /usr/local/bin/doh-query build '${qname}' '${qtype}' | curl -skS --http2 --max-time 10 --interface '${source}' ${resolve} -H 'content-type: application/dns-message' --data-binary @- '${doh_url}' | python3 /usr/local/bin/doh-query show; true" 2>&1
 		;;
 	tcp)
 		docker exec "${name}" dig +tcp -b "${source}" "@${host_ip}" +time=5 \
@@ -214,12 +225,12 @@ check_recursor() {
 	done
 }
 
-# The network between Pebble and the test container, for the log: why can
-# Pebble not reach DNSDist at host_ip:53 ("no route to host"), while lego in
+# The network between Boulder and the test container, for the log: why can
+# the resolver of the validators not reach DNSDist at host_ip:53, while lego in
 # the test container does. Every command only prints; none of them can fail
 # the script. A new container on the same network asks DNSDist over UDP and
-# TCP, so that a rule that only blocks the address of Pebble can be told from
-# one that blocks everything.
+# TCP, so that a rule that only blocks one address can be told from one that
+# blocks everything.
 diagnose_network() {
 	echo 'network: containers and addresses'
 	docker network inspect "${acme_net}" \
@@ -262,11 +273,11 @@ diagnose_network() {
 				grep -E 'status:|TXT|timed out'
 		done
 	done
-	echo 'probe: a new container on the network of Pebble asks DNSDist (UDP, TCP)'
+	echo 'probe: a new container on the network of the test asks DNSDist (UDP, TCP)'
 	docker run --rm --network "${acme_net}" --entrypoint bash "${image}" -c \
 		"dig @${host_ip} +time=3 +tries=1 +noall +comments SOA ${domain} 2>&1 | grep -E 'status:|timed out|unreachable'; dig @${host_ip} +tcp +time=3 +tries=1 +noall +comments SOA ${domain} 2>&1 | grep -E 'status:|timed out|unreachable|refused'; ip neigh show" 2>&1
-	echo 'pebble: state'
-	docker inspect pebble -f '{{.State.Status}} exit={{.State.ExitCode}}' 2>&1
+	echo 'boulder: state'
+	docker inspect boulder-run -f '{{.State.Status}} exit={{.State.ExitCode}}' 2>&1
 }
 
 # What the test container looks like when something failed
@@ -295,26 +306,27 @@ diagnose() (
 		docker exec "${name}" journalctl -u wg-quick@wg0 --no-pager -n 30 -o cat 2>&1
 		echo 'testhost: sockets'
 		docker exec "${name}" ss -ltn 2>&1
-		echo 'pebble: log (last 40 lines)'
-		docker logs --tail 40 pebble 2>&1
 		echo 'boulder: log (last 60 lines) and the resolver of its validators'
 		docker logs --tail 60 boulder-run 2>&1 | cut -c 1-300
 		docker logs --tail 30 boulder-resolver 2>&1 | cut -c 1-300
-		echo 'testhost: CA file and name of pebble'
-		docker exec "${name}" ls -l "${pebble_ca}" 2>&1
-		docker exec "${name}" getent hosts pebble 2>&1
+		echo 'testhost: CA file and name of boulder'
+		docker exec "${name}" ls -l "${boulder_ca}" 2>&1
+		docker exec "${name}" getent hosts boulder 2>&1
+		echo 'testhost: port 443 (who listens) and the DoH of DNSDist'
+		docker exec "${name}" ss -ltnp 'sport = :443' 2>&1
+		docker exec "${name}" bash -c \
+			'ls /etc/httpd/conf.d | grep -i doh; grep -v "^ *--" /etc/dnsdist/dnsdist.conf | grep -i -e doh -e 443' 2>&1
 		diagnose_network
 	} 2>&1 | cut -c1-480 | sed 's/^/##### diagnose: /'
 )
 trap diagnose ERR
 
 docker network create --subnet "${acme_subnet}" "${acme_net}"
-# The recursor mode needs no ACME server; its CA file stays empty. The acme
-# mode uses Boulder, which the job started before this script
-# (.github/actions/boulder, the container boulder-run); the full mode still
-# uses Pebble.
+# The recursor mode needs no ACME server; its CA file stays empty. The other
+# modes use Boulder, which the job started before this script
+# (.github/actions/boulder, the container boulder-run).
 case "${mode}" in
-acme)
+acme | full)
 	if ! docker inspect boulder-run >/dev/null 2>&1; then
 		echo '##### acme: boulder-run does not exist; containers on the runner:' >&2
 		docker ps -a --format '##### acme: {{.Names}} {{.Image}} {{.Status}}' >&2
@@ -338,14 +350,6 @@ acme)
 	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
 		"https://${boulder_ip}:4431/directory"
 	cp "${RUNNER_TEMP}/boulder/test/certs/ipki/minica.pem" "${ca_file}"
-	;;
-full)
-	docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
-		-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
-		-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
-	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
-		"https://${pebble_ip}:14000/dir"
-	docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
 	;;
 esac
 chmod 0644 "${ca_file}"
@@ -373,7 +377,7 @@ if [ -e /etc/apparmor.d/wg-quick ]; then
 fi
 docker create --name "${name}" --hostname "${host}" --privileged \
 	--network "${acme_net}" --ip "${host_ip}" \
-	--add-host "pebble:${pebble_ip}" --add-host "boulder:${boulder_ip}" \
+	--add-host "boulder:${boulder_ip}" \
 	--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
 	--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 	-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
@@ -382,12 +386,12 @@ docker create --name "${name}" --hostname "${host}" --privileged \
 	-e "MAILSERVER_EXTRA_VARS=${extra_vars}" \
 	${tag_args[@]+"${tag_args[@]}"} \
 	"${image}"
-docker cp "${ca_file}" "${name}:${ca_target}"
+docker cp "${ca_file}" "${name}:${boulder_ca}"
 # The self-signed certificate of the DoH of DNSDist, which the validators of
 # Boulder trust (.github/actions/boulder); the paths are in
 # tests/extra_vars.yml. The role leaves existing files alone. Without them (the
-# other modes) the role makes its own.
-if [ "${mode}" = acme ]; then
+# recursor mode) the role makes its own.
+if [ "${mode}" != recursor ]; then
 	docker cp "${RUNNER_TEMP:?}/doh-early/cert.pem" \
 		"${name}:/etc/dnsdist-doh-temporary.pem"
 	docker cp "${RUNNER_TEMP}/doh-early/key.pem" \
@@ -433,7 +437,7 @@ if [ "${mode}" = recursor ]; then
 fi
 
 # The acme mode stops here: the part of the role that was run issued the
-# certificate, and Pebble is the issuer
+# certificate, and Boulder is the issuer
 if [ "${mode}" = acme ]; then
 	# Boulder keeps the Common Name, as Let's Encrypt does (Pebble drops it):
 	# the subject is the domain, and the certificate is not self-signed
@@ -520,13 +524,65 @@ else
 	check_failed config-unmounted '/config is still mounted after the run'
 fi
 
-# The certificate of Pebble is installed for the host name
+# The certificate of Boulder is installed for the host name
 if docker exec "${name}" bash -c \
 	"ls /etc/letsencrypt/live/*/fullchain.pem >/dev/null 2>&1"; then
 	echo '##### certificate: ok'
 else
 	check_failed certificate 'no certificate in /etc/letsencrypt/live'
 fi
+
+# Port 443 after the handoff: until the certificate existed DNSDist answered
+# DoH there (dns_over_https_before_certificate); now Apache owns the port and
+# DNSDist is behind it on the loopback port. Both on 443 would have stopped one
+# of them from starting, so this is the check that the switch worked in a
+# running server and not only in the files.
+check_port_443() {
+	local listeners
+	listeners="$(docker exec "${name}" ss -ltnpH 'sport = :443' 2>&1 || true)"
+	echo "##### port 443: ${listeners//$'\n'/ ; }"
+	if grep -q httpd <<<"${listeners}" && ! grep -q dnsdist <<<"${listeners}"; then
+		echo '##### port 443 is Apache, not DNSDist: ok'
+	else
+		check_failed port-443-owner 'port 443 does not belong to Apache alone'
+	fi
+	if docker exec "${name}" bash -c \
+		"ss -ltnH 'sport = :8053' | grep -q 127.0.0.1"; then
+		echo '##### DoH of DNSDist on 127.0.0.1:8053: ok'
+	else
+		check_failed port-8053 'DNSDist does not listen on 127.0.0.1:8053'
+	fi
+}
+
+# DNS over HTTPS by Apache on every name of the role: the path on the host
+# name, on the mail domain and on the custom domains, and the root of doh.<name>
+# of the domains (templates/httpd). The views are those of plain DNS: Apache
+# passes the address of the peer (curl --interface) to DNSDist. The names pick
+# the vhosts (curl --resolve); the certificate is not checked (curl -k).
+check_doh_names() {
+	local domain_name target
+	docker cp tests/doh_query.py "${name}:/usr/local/bin/doh-query"
+	docker exec "${name}" bash -c \
+		"pdnsutil list-zone '${vpn_zone}' >/dev/null 2>&1 || pdnsutil create-zone '${vpn_zone}' 'ns.${domain}.'"
+	docker exec "${name}" pdnsutil replace-rrset "${vpn_zone}" "${vpn_host}." \
+		A 3600 "${vpn_ip}"
+	docker exec "${name}" ip addr add "${lan_source}/32" dev lo || true
+	docker exec "${name}" ip addr add "${outside_source}/32" dev lo || true
+	for target in "${host}|/dns-query" \
+		$(for domain_name in ${domain} ${custom_domains}; do
+			echo "${domain_name}|/dns-query" "doh.${domain_name}|/"
+		done); do
+		doh_name="${target%%|*}"
+		doh_url="https://${doh_name}${target#*|}"
+		echo "##### dns-views: --- doh ${doh_url} ---"
+		check_views doh
+	done
+	doh_name=''
+	doh_url="https://${host_ip}/dns-query"
+}
+
+check_port_443
+check_doh_names
 
 if [ "${failed}" -ne 0 ]; then
 	diagnose
