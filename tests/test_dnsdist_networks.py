@@ -187,7 +187,9 @@ class DnsdistNetworksTest(unittest.TestCase):
         main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
         start = main.index("name: Switch the DoH of DNSDist to Apache")
         block = main[start : main.index("- name:", start + 1)]
-        self.assertIn("ansible_run_tags | intersect(['all', 'ssl', 'security', 'httpd'])", block)
+        self.assertIn(
+            "ansible_run_tags | intersect(['all', 'ssl', 'security', 'httpd'])", block
+        )
         for tag in ("dns", "httpd", "ssl", "security"):
             self.assertIn(f"- {tag}\n", block)
 
