@@ -24,6 +24,25 @@ addLocal('{{ wg_server_ipv4 }}:53')
 addLocal('[{{ wg_server_ipv6 }}]:53')
 {% endif %}
 
+{% if dns_over_https | default(false) | bool %}
+
+-- DNS over HTTPS, behind Apache (templates/httpd/domain-le-ssl.conf.j2): Apache
+-- ends the TLS and passes the query as plain HTTP/2 to this loopback port, with
+-- the address of the client in X-Forwarded-For, which DNSDist uses as the source
+-- of the query, so the rules below apply to the real client. Nothing but
+-- Apache may reach this port: anyone who could would choose its own source.
+addDOHLocal('127.0.0.1:{{ dnsdist_doh_port }}', nil, nil, '{{ dns_over_https_path }}', {trustForwardedForHeader=true})
+{% if dns_over_https_temporary | default(false) | bool %}
+
+-- Apache is not there yet (the first deployment, before the certificate of the
+-- server exists), so DNSDist answers DoH itself on port 443 of the server, with
+-- a self-signed certificate. A client sees the real address of its peer, so
+-- there is no forwarded header to trust. tasks/dnsdist_doh_switch.yml takes
+-- this listener away before Apache starts, and Apache serves the path then.
+addDOHLocal('{{ ansible_default_ipv4.address }}:443', '{{ dns_over_https_temporary_certificate }}', '{{ dns_over_https_temporary_key }}', '{{ dns_over_https_path }}')
+{% endif %}
+{% endif %}
+
 setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access
 
 -- The health check asks for the SOA of the mail domain, which both backends

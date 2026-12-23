@@ -55,6 +55,13 @@
 - name: Set up SSL
   ansible.builtin.import_tasks: ssl.yml
   tags: ssl
+# DNSDist gives port 443 to Apache before Apache starts with the DoH snippet
+# (tasks/dnsdist_doh_switch.yml); it only acts when DNSDist answered DoH itself
+- name: Hand port 443 from DNSDist to Apache
+  ansible.builtin.import_tasks: dnsdist_doh_switch.yml
+  tags:
+    - dns
+    - httpd
 - name: Configure LDAP
   ansible.builtin.import_tasks: ldap.yml
   tags: ldap

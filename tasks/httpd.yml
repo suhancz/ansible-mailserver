@@ -51,6 +51,44 @@
     - { src: "httpd/wildcard.conf.j2", dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}.conf" }
     - { src: "httpd/wildcard-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf" }
   notify: Restart httpd
+# DNS over HTTPS: the snippet with the proxy to DNSDist is a file of its own. It
+# is included by the vhost of the subdomain (dns_over_https_subdomain, a name of
+# the wildcard certificate; empty for none) and, with
+# dns_over_https_on_main_domain, by the vhost of the host name, so the path
+# is also an address on the main domain. The directory is not read by Apache on
+# its own, so the snippet serves only the vhosts that include it.
+- name: Create the directory of the Apache snippets
+  when: (dns_over_https | bool) and (public_dns | bool)
+  ansible.builtin.file:
+    path: /etc/httpd/snippets
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Render the DNS over HTTPS snippet
+  when: (dns_over_https | bool) and (public_dns | bool)
+  ansible.builtin.template:
+    src: httpd/dns-over-https.inc.j2
+    dest: /etc/httpd/snippets/dns-over-https.inc
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  notify: Restart httpd
+- name: Render the vhost of the DNS over HTTPS subdomain
+  when: >-
+    (dns_over_https | bool) and (public_dns | bool) and
+    (dns_over_https_subdomain | length > 0)
+  ansible.builtin.template:
+    src: httpd/dns-over-https-le-ssl.conf.j2
+    dest: >-
+      /etc/httpd/conf.d/998-{{ dns_over_https_subdomain }}.{{ mailserver_domain
+      }}-le-ssl.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  notify: Restart httpd
 - name: Deploy SSL config
   tags: ssl
   ansible.builtin.copy:

@@ -1,0 +1,12 @@
+# Managed by Ansible. DNS over HTTPS: DNSDist answers on the loopback port
+# (plain HTTP/2). The address of the client is set here, not added to what the
+# client sent, because DNSDist trusts the header and treats it as the source.
+# The file is included by the vhost of the DoH subdomain
+# (templates/httpd/dns-over-https-le-ssl.conf.j2) and, with
+# dns_over_https_on_main_domain, by the vhost of the host name
+# (templates/httpd/domain-le-ssl.conf.j2).
+<Location {{ dns_over_https_path }}>
+        ProxyAddHeaders Off
+        RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}
+        ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}{{ dns_over_https_path }}
+</Location>
