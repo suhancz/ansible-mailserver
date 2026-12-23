@@ -7,12 +7,21 @@
 # and the fact dnsdist_doh_switched is true then. This file does not look at
 # the certificate: nothing before tasks/security/ssl.yml may use it (the test
 # test_certificate_before_consumers), and the variable is for a first deploy.
+# Apache serves DoH where its snippet exists (tasks/httpd/main.yml renders it
+# before Apache starts with it): DNSDist then never takes port 443, so a run of
+# the DNS tasks alone cannot clash with Apache, and a restart of DNSDist does
+# not fail to bind the port.
+- name: Look for the DoH snippet of Apache
+  ansible.builtin.stat:
+    path: /etc/httpd/snippets/dns-over-https.inc
+  register: dnsdist_doh_apache_snippet
 - name: Decide whether DNSDist answers DoH itself until Apache is there
   ansible.builtin.set_fact:
     dns_over_https_temporary: >-
       {{ (dns_over_https | default(false) | bool) and
       (dns_over_https_before_certificate | default(false) | bool) and
       (public_dns | bool) and
+      not dnsdist_doh_apache_snippet.stat.exists and
       not (dnsdist_doh_switched | default(false) | bool) }}
 - name: Open the firewall for DoH of DNSDist on port 443
   when: dns_over_https_temporary | bool

@@ -79,17 +79,19 @@
 # port now (the handlers of Kolab restart it next). A run of the DNS tasks
 # alone (the recursor mode of the container test, --tags os,mariadb,dns) has no
 # Apache after it: DNSDist keeps the listener, so the switch is part of the runs
-# with all tasks or with the SSL tasks only (ansible_run_tags is [all] without
-# --tags).
+# with all tasks or with the SSL or Apache tasks (ansible_run_tags is [all]
+# without --tags). Where Apache already has its DoH snippet, DNSDist does not
+# take the port in the first place (tasks/dns/dnsdist.yml), also with --tags dns.
 - name: Switch the DoH of DNSDist to Apache
   ansible.builtin.import_tasks: dns/dnsdist_doh_switch.yml
   when:
     - public_dns | bool
-    - ansible_run_tags | intersect(['all', 'ssl', 'security']) | length > 0
+    - ansible_run_tags | intersect(['all', 'ssl', 'security', 'httpd']) | length > 0
   tags:
     - ssl
     - security
     - dns
+    - httpd
 - name: Set up Kolab
   ansible.builtin.import_tasks: kolab/main.yml
   tags:

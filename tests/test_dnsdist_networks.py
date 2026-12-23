@@ -172,6 +172,25 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn("RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}", snippet)
         self.assertIn("ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}", snippet)
 
+    def test_dnsdist_never_takes_port_443_from_apache(self):
+        """The DoH snippet of Apache decides; the switch follows the Apache tasks.
+
+        A run of the DNS tasks alone must not clash with Apache, and must keep
+        the listener of DNSDist where there is no Apache (the recursor mode).
+        """
+        tasks = (ROOT / "tasks/dns/dnsdist.yml").read_text(encoding="utf-8")
+        httpd = (ROOT / "tasks/httpd/main.yml").read_text(encoding="utf-8")
+        snippet = "/etc/httpd/snippets/dns-over-https.inc"
+        self.assertIn(f"dest: {snippet}", httpd)
+        self.assertIn(f"path: {snippet}", tasks)
+        self.assertIn("not dnsdist_doh_apache_snippet.stat.exists", tasks)
+        main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
+        start = main.index("name: Switch the DoH of DNSDist to Apache")
+        block = main[start : main.index("- name:", start + 1)]
+        self.assertIn("ansible_run_tags | intersect(['all', 'ssl', 'security', 'httpd'])", block)
+        for tag in ("dns", "httpd", "ssl", "security"):
+            self.assertIn(f"- {tag}\n", block)
+
     def test_the_catch_all_vhost_does_not_take_the_doh_name(self):
         """The redirect of every other name stays out of the DoH vhost.
 

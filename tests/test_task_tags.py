@@ -43,7 +43,7 @@ EXPECTED_MAIN_TAGS = {
     "mariadb/dropins.yml": {"mariadb", "dns"},
     "dns/main.yml": {"dns", "poweradmin", "dyndns"},
     "security/ssl.yml": {"ssl", "security"},
-    "dns/dnsdist_doh_switch.yml": {"ssl", "security", "dns"},
+    "dns/dnsdist_doh_switch.yml": {"ssl", "security", "dns", "httpd"},
     "kolab/main.yml": {"kolab", "users", "mail"},
     "kolab/options.yml": {"kolab", "users", "mail"},
     "misc/ftp.yml": {"ftp"},
