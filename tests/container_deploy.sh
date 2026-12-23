@@ -433,8 +433,11 @@ dig_view() {
 		if [ -n "${doh_name}" ]; then
 			resolve="--resolve ${doh_name}:443:$2"
 		fi
+		# curl -S prints its error (a refused connection, a TLS error) and the
+		# status of the pipeline is dropped, so that the error is in the output
+		# that the checks show; they fail on the missing answer
 		docker exec "${name}" bash -c \
-			"python3.12 /usr/local/bin/doh-query build '$3' '$4' | curl -sk --http2 --max-time 10 --interface '$1' ${resolve} -H 'content-type: application/dns-message' --data-binary @- '${doh_url}' | python3.12 /usr/local/bin/doh-query show" 2>&1
+			"python3.12 /usr/local/bin/doh-query build '$3' '$4' | curl -skS --http2 --max-time 10 --interface '$1' ${resolve} -H 'content-type: application/dns-message' --data-binary @- '${doh_url}' | python3.12 /usr/local/bin/doh-query show; true" 2>&1
 		;;
 	tcp)
 		docker exec "${name}" dig +tcp -b "$1" "@$2" +time=5 +tries=2 +noall \
