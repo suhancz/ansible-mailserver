@@ -186,6 +186,49 @@
       {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
     state: "{{ mailserver_package_state }}"
+# mod_http2 (with mod_proxy_http2, which DNS over HTTPS uses to reach DNSDist)
+# is 1.15.7 in the httpd:2.4 module of EL8. The Raven repository has 2.0.x.
+# Only that package is taken from it (includepkgs), so httpd stays the one of
+# the distribution, and module_hotfixes lets it replace the package of the
+# module.
+- name: Install the Raven repository
+  when: apache_http2_from_raven | bool
+  tags:
+    - always
+  ansible.builtin.dnf:
+    name: "https://pkgs.sysadmins.ws/el{{ ansible_distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_distribution_major_version }}.noarch.rpm"
+    disable_gpg_check: true
+- name: Accept the Raven GPG key
+  when: apache_http2_from_raven | bool
+  tags:
+    - always
+  ansible.builtin.rpm_key:
+    state: present
+    key: /etc/pki/rpm-gpg/RPM-GPG-KEY-raven
+- name: Limit the Raven repository to mod_http2
+  when: apache_http2_from_raven | bool
+  tags:
+    - always
+  community.general.ini_file:
+    path: /etc/yum.repos.d/raven.repo
+    section: "{{ item.section }}"
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    no_extra_spaces: true
+    mode: u=rw,og=r
+  loop:
+    - { section: raven, option: includepkgs, value: mod_http2 }
+    - { section: raven-modular, option: includepkgs, value: mod_http2 }
+    - { section: raven-modular, option: module_hotfixes, value: 1 }
+- name: Install mod_http2 from Raven
+  when: apache_http2_from_raven | bool
+  tags:
+    - always
+  ansible.builtin.dnf:
+    name: mod_http2
+    state: latest # noqa package-latest the newer module is the purpose
+    update_cache: true
+  notify: Restart httpd
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
   tags:

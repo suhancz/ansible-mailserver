@@ -125,6 +125,12 @@ dns_over_https_on_main_domain: true
 # and proxies it like the host name does. Empty for no such vhost.
 dns_over_https_subdomain: doh
 dnsdist_doh_port: 8053
+# Take mod_http2 (and mod_proxy_http2 in it) from the Raven repository
+# (pkgs.sysadmins.ws, not an official repository, no warranty) instead of the
+# 1.15.7 of the httpd:2.4 module of EL8. Only that package is taken from it.
+# Off by default: the CI tests switch it on (tests/extra_vars.yml) to find out
+# whether the DoH proxy works with the newer module.
+apache_http2_from_raven: false
 # Apache comes after the certificate (lego) in the role, so on the first
 # deployment there is no DoH while the certificate is requested. An ACME server
 # that validates over DoH (the Boulder of the CI tests; Let's Encrypt asks on
