@@ -97,10 +97,13 @@ MAX_FAILURES = 30
 # Apache log for http2 and the proxy are copied to the summary
 DIAGNOSE_PREFIX = "##### diagnose: "
 DOH_START = "testhost: one DoH request from the default source"
-DOH_STOP = "testhost: plain TCP to port 443"
+DOH_STOP = "testhost: error log of Apache (last 25 lines)"
 DOH_LINE = re.compile(
     r"< \S|HTTP/[0-9.]+ \d{3}|\bAH\d{5}\b|proxy_http2|h2_proxy|\[http2:"
     r"|^\d{7} |curl: \(\d+\)"
+    r"|^\* (?:Connected to|using HTTP|Operation timed out|Connection timed out)"
+    r"|^> (?:POST|content-length|transfer-encoding)"
+    r"|/tmp/doh-body|^port \d+: connect|status: \w+|flags:"
 )
 # The debug lines of the initialisation of the proxy workers, which Apache logs
 # at every start and which fill the lines of the diagnostics

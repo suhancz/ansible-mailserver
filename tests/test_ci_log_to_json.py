@@ -226,6 +226,8 @@ class DiagnosticsTest(unittest.TestCase):
             "##### diagnose: 0000000   <   !   D   O   C   T   Y   P   E\n"
             "##### diagnose: [proxy_http2:error] AH03365: a made-up error\n"
             "##### diagnose: testhost: plain TCP to port 443 and to port 53\n"
+            "##### diagnose: port 443: connect failed (28)\n"
+            "##### diagnose: testhost: error log of Apache (last 25 lines)\n"
             "##### diagnose: < HTTP/1.1 200 after the request\n"
         )
         summary = ci_log_to_json.convert(text, "d.log")["summary"]
@@ -237,6 +239,8 @@ class DiagnosticsTest(unittest.TestCase):
                 "< content-type: text/html; charset=iso-8859-1",
                 "0000000   <   !   D   O   C   T   Y   P   E",
                 "[proxy_http2:error] AH03365: a made-up error",
+                "testhost: plain TCP to port 443 and to port 53",
+                "port 443: connect failed (28)",
             ],
         )
 

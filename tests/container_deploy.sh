@@ -136,10 +136,10 @@ ask() {
 			# the end of the TLS handshake and in all, the status line and the first
 			# bytes of the body. A failed check shows them in its message.
 			src="$1" url="$2" qname="$3" qtype="$4" resolve="$5"
-			rm -f /tmp/doh-body /tmp/doh-hdr
-			w="$(python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" |
-				curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
-					-H 'content-type: application/dns-message' --data-binary @- \
+			rm -f /tmp/doh-body /tmp/doh-hdr /tmp/doh-msg
+			python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" >/tmp/doh-msg
+			w="$(curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
+					-H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg \
 					-o /tmp/doh-body -D /tmp/doh-hdr \
 					-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
 					"${url}" 2>/tmp/doh-err)"
@@ -344,10 +344,13 @@ diagnose() (
 			"echo 'LogLevel warn http2:trace2 proxy_http2:trace2 proxy:trace2' > /etc/httpd/conf.d/zz-debug-log.conf; : > /var/log/httpd/error_log; systemctl reload httpd; sleep 2; systemctl is-active httpd" 2>&1
 		echo 'testhost: one DoH request from the default source, curl -v (last 25 lines)'
 		docker exec "${name}" bash -c \
-			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --connect-timeout 5 --max-time 10 --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25; ls -l /tmp/doh-body; head -c 200 /tmp/doh-body | od -c | head -n 6" 2>&1
+			"rm -f /tmp/doh-body; python3 /usr/local/bin/doh-query build ${domain} SOA >/tmp/doh-msg; curl -skv --http2 --connect-timeout 5 --max-time 10 --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25; ls -l /tmp/doh-body; head -c 200 /tmp/doh-body | od -c | head -n 6" 2>&1
 		echo 'testhost: the same from the source of the views test (curl -v, last 25 lines)'
 		docker exec "${name}" bash -c \
-			"rm -f /tmp/doh-body; python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --connect-timeout 5 --max-time 10 --interface ${lan_source} --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25" 2>&1
+			"rm -f /tmp/doh-body; curl -skv --http2 --connect-timeout 5 --max-time 10 --interface ${lan_source} --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25; ls -l /tmp/doh-body" 2>&1
+		echo 'testhost: the same with the query piped, a body without a length (curl -v, last 25 lines)'
+		docker exec "${name}" bash -c \
+			"rm -f /tmp/doh-body; python3 /usr/local/bin/doh-query build ${domain} SOA | curl -skv --http2 --connect-timeout 5 --max-time 10 --resolve ${domain}:443:${host_ip} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body https://${domain}/dns-query 2>&1 | tail -n 25; ls -l /tmp/doh-body" 2>&1
 		echo 'testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off'
 		docker exec "${name}" bash -c \
 			"grep -E 'http2|proxy|h2_|AH0' /var/log/httpd/error_log | grep -v stapling | cut -c1-300 | tail -n 60; rm -f /etc/httpd/conf.d/zz-debug-log.conf; systemctl reload httpd" 2>&1
