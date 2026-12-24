@@ -6,7 +6,10 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 15, in progress 5, to do 5 (25 in total)
+- Items: done 15, in progress 5, to do 6 (26 in total)
+- 2026-12-24 (DoH): new item in `todo/doh.md`: rate limiting for DoH on the
+  Apache side, to do after the DoH checks of the full build pass (to do 5 to
+  6).
 - 2026-12-20 (fail2ban and start order read): no count changes, the item stays
   in progress. Findings are in `todo/release.md`: 28 jails on; the order of the
   DNS services has a test now (`DnsOrderTest` in
@@ -59,6 +62,9 @@ done 10, in progress 1, to do 2 (in progress)
 
 done 5, in progress 4, to do 3 (in progress)
 - [Release 2.8.0](todo/release.md)
+
+done 0, in progress 0, to do 1
+- [DNS over HTTPS](todo/doh.md)
 
 ## Goal
 
