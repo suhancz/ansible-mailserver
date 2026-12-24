@@ -1,5 +1,5 @@
 command: ansible-lint -c /github/workspace/.github/linters/.ansible-lint.yml # ''
-exit: 2
+exit: 0
 
 === stdout ===
 schema[meta]: $.galaxy_info.platforms[0].name 'AIX' was expected. See https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse_roles.html#using-role-dependencies[/] (warning) # ignored
@@ -15,20 +15,14 @@ If incorrect schema was picked, you might want to either:
 * use ``kinds:`` option in linter config to help it pick correct file type.
 [/]
 
-risky-shell-pipe: Shells that use pipes should set the pipefail option.
-tasks/httpd.yml:207 Task/Handler: Read the Apache packages and modules
-
-risky-shell-pipe: Shells that use pipes should set the pipefail option.
-tasks/redis.yml:29 Task/Handler: Collect the state of Redis, the sockets, the memory and the OOM lines
-
 
 === stderr ===
 /usr/local/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 304: 'Not Modified'>
   _warnings.warn(self.warn_message, ResourceWarning)
 [DEPRECATION WARNING]: Importing 'to_native' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
 [DEPRECATION WARNING]: Importing 'to_bytes' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
-[DEPRECATION WARNING]: Importing 'to_text' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
 [DEPRECATION WARNING]: The `ansible.module_utils.common._collections_compat` module is deprecated. This feature will be removed from ansible-core version 2.24. Use `collections.abc` from the Python standard library instead.
+[DEPRECATION WARNING]: Importing 'to_text' from 'ansible.module_utils._text' is deprecated. This feature will be removed from ansible-core version 2.24. Use ansible.module_utils.common.text.converters instead.
 WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
 WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
 WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
@@ -77,8 +71,5 @@ WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.
 WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
 WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
 WARNING  Listing 1 violation(s) marked as ignored, likely already known
-WARNING  Listing 2 violation(s) that are fatal
-::error file=tasks/httpd.yml,line=207,severity=MEDIUM,title=risky-shell-pipe::Shells that use pipes should set the pipefail option.
-::error file=tasks/redis.yml,line=29,severity=MEDIUM,title=risky-shell-pipe::Shells that use pipes should set the pipefail option.
 ::warning file=meta/main.yml,line=1,severity=VERY_HIGH,title=schema[meta]::$.galaxy_info.platforms[0].name 'AIX' was expected. See https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse_roles.html#using-role-dependencies
 
