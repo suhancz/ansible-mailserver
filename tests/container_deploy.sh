@@ -131,23 +131,23 @@ ask() {
 		fi
 		docker exec -i "${name}" bash -s -- "${source}" "${doh_url}" \
 			"${qname}" "${qtype}" "${resolve}" 2>&1 <<-'EOF'
-			# The first line of the output has the numbers of the request: the exit
-			# code of curl, the HTTP status, the seconds to the TCP connection, to
-			# the end of the TLS handshake and in all, the status line and the first
-			# bytes of the body. A failed check shows them in its message.
-			src="$1" url="$2" qname="$3" qtype="$4" resolve="$5"
-			rm -f /tmp/doh-body /tmp/doh-hdr /tmp/doh-msg
-			python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" >/tmp/doh-msg
-			w="$(curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
-					-H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg \
-					-o /tmp/doh-body -D /tmp/doh-hdr \
-					-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
-					"${url}" 2>/tmp/doh-err)"
-			rc=$?
-			echo "doh-request: rc=${rc} ${w} $(head -n 1 /tmp/doh-hdr 2>/dev/null | tr -d '\r') body=$(head -c 12 /tmp/doh-body 2>/dev/null | tr -c '[:print:]' '.')"
-			cat /tmp/doh-err
-			cat /tmp/doh-body 2>/dev/null | python3 /usr/local/bin/doh-query show 2>&1
-			true
+				# The first line of the output has the numbers of the request: the exit
+				# code of curl, the HTTP status, the seconds to the TCP connection, to
+				# the end of the TLS handshake and in all, the status line and the first
+				# bytes of the body. A failed check shows them in its message.
+				src="$1" url="$2" qname="$3" qtype="$4" resolve="$5"
+				rm -f /tmp/doh-body /tmp/doh-hdr /tmp/doh-msg
+				python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" >/tmp/doh-msg
+				w="$(curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
+						-H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg \
+						-o /tmp/doh-body -D /tmp/doh-hdr \
+						-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
+						"${url}" 2>/tmp/doh-err)"
+				rc=$?
+				echo "doh-request: rc=${rc} ${w} $(head -n 1 /tmp/doh-hdr 2>/dev/null | tr -d '\r') body=$(head -c 12 /tmp/doh-body 2>/dev/null | tr -c '[:print:]' '.')"
+				cat /tmp/doh-err
+				cat /tmp/doh-body 2>/dev/null | python3 /usr/local/bin/doh-query show 2>&1
+				true
 			EOF
 		;;
 	tcp)
@@ -365,6 +365,9 @@ diagnose() (
 		echo 'testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)'
 		docker exec "${name}" bash -c \
 			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -sS --http2-prior-knowledge --max-time 10 -H 'content-type: application/dns-message' -H 'X-Forwarded-For: ${lan_source}' --data-binary @- http://127.0.0.1:8053/dns-query | python3 /usr/local/bin/doh-query show" 2>&1
+		echo 'testhost: DoH of DNSDist directly on the loopback, forwarded for the outside source'
+		docker exec "${name}" bash -c \
+			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -sS --http2-prior-knowledge --max-time 10 -H 'content-type: application/dns-message' -H 'X-Forwarded-For: ${outside_source}' --data-binary @- http://127.0.0.1:8053/dns-query | python3 /usr/local/bin/doh-query show" 2>&1
 		echo 'testhost: error log of Apache (last 25 lines) and journal of DNSDist (last 15 lines)'
 		docker exec "${name}" bash -c 'tail -n 25 /var/log/httpd/error_log' 2>&1
 		docker exec "${name}" journalctl -u dnsdist --no-pager -n 15 2>&1
@@ -607,8 +610,8 @@ check_port_443() {
 }
 
 # DNS over HTTPS by Apache on every name of the role: the path on the host
-# name, on the mail domain and on the custom domains, and the root of doh.<name>
-# of the domains (templates/httpd). The views are those of plain DNS: Apache
+# name, on the mail domain and on the custom domains (templates/httpd). The
+# views are those of plain DNS: Apache
 # passes the address of the peer (curl --interface) to DNSDist. The names pick
 # the vhosts (curl --resolve); the certificate is not checked (curl -k).
 check_doh_names() {
@@ -622,7 +625,7 @@ check_doh_names() {
 	docker exec "${name}" ip addr add "${outside_source}/32" dev lo || true
 	for target in "${host}|/dns-query" \
 		$(for domain_name in ${domain} ${custom_domains}; do
-			echo "${domain_name}|/dns-query" "doh.${domain_name}|/"
+			echo "${domain_name}|/dns-query"
 		done); do
 		doh_name="${target%%|*}"
 		doh_url="https://${doh_name}${target#*|}"
