@@ -354,7 +354,7 @@ diagnose() (
 		echo 'testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off'
 		docker exec "${name}" bash -c \
 			"grep -E 'http2|proxy|h2_|AH0' /var/log/httpd/error_log | grep -v stapling | cut -c1-300 | tail -n 60; rm -f /etc/httpd/conf.d/zz-debug-log.conf; systemctl reload httpd" 2>&1
-		echo "testhost: fail2ban banned: $(docker exec "${name}" fail2ban-client banned 2>&1 | tr '\n' ' ' | cut -c 1-180)"
+		echo "testhost: fail2ban banned: $(docker exec "${name}" fail2ban-client banned 2>&1 | tr '\n' ' ' | cut -c 1-430)"
 		echo "testhost: listen queue of port 443: $(docker exec "${name}" ss -ltn 'sport = :443' 2>&1 | tr '\n' ' ' | cut -c 1-180)"
 		echo 'testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)'
 		docker exec "${name}" bash -c \
