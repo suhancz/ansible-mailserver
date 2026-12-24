@@ -129,8 +129,26 @@ ask() {
 		if [ -n "${doh_name}" ]; then
 			resolve="--resolve ${doh_name}:443:${host_ip}"
 		fi
-		docker exec "${name}" bash -c \
-			"python3 /usr/local/bin/doh-query build '${qname}' '${qtype}' | curl -skS --http2 --max-time 10 --interface '${source}' ${resolve} -H 'content-type: application/dns-message' --data-binary @- '${doh_url}' | python3 /usr/local/bin/doh-query show; true" 2>&1
+		docker exec -i "${name}" bash -s -- "${source}" "${doh_url}" \
+			"${qname}" "${qtype}" "${resolve}" 2>&1 <<-'EOF'
+			# The first line of the output has the numbers of the request: the exit
+			# code of curl, the HTTP status, the seconds to the TCP connection, to
+			# the end of the TLS handshake and in all, the status line and the first
+			# bytes of the body. A failed check shows them in its message.
+			src="$1" url="$2" qname="$3" qtype="$4" resolve="$5"
+			rm -f /tmp/doh-body /tmp/doh-hdr
+			w="$(python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" |
+				curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
+					-H 'content-type: application/dns-message' --data-binary @- \
+					-o /tmp/doh-body -D /tmp/doh-hdr \
+					-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
+					"${url}" 2>/tmp/doh-err)"
+			rc=$?
+			echo "doh-request: rc=${rc} ${w} $(head -n 1 /tmp/doh-hdr 2>/dev/null | tr -d '\r') body=$(head -c 12 /tmp/doh-body 2>/dev/null | tr -c '[:print:]' '.')"
+			cat /tmp/doh-err
+			cat /tmp/doh-body 2>/dev/null | python3 /usr/local/bin/doh-query show 2>&1
+			true
+			EOF
 		;;
 	tcp)
 		docker exec "${name}" dig +tcp -b "${source}" "@${host_ip}" +time=5 \
@@ -333,6 +351,8 @@ diagnose() (
 		echo 'testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off'
 		docker exec "${name}" bash -c \
 			"grep -E 'http2|proxy|h2_|AH0' /var/log/httpd/error_log | grep -v stapling | cut -c1-300 | tail -n 60; rm -f /etc/httpd/conf.d/zz-debug-log.conf; systemctl reload httpd" 2>&1
+		echo "testhost: fail2ban banned: $(docker exec "${name}" fail2ban-client banned 2>&1 | tr '\n' ' ' | cut -c 1-180)"
+		echo "testhost: listen queue of port 443: $(docker exec "${name}" ss -ltn 'sport = :443' 2>&1 | tr '\n' ' ' | cut -c 1-180)"
 		echo 'testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)'
 		docker exec "${name}" bash -c \
 			"for p in 443 53; do timeout 5 curl -s -o /dev/null --interface ${lan_source} --connect-timeout 4 telnet://${host_ip}:\${p} && echo \"port \${p}: connect ok\" || echo \"port \${p}: connect failed (\$?)\"; done; ip -o addr show lo; ip route get ${host_ip} from ${lan_source} 2>&1" 2>&1
