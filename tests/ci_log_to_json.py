@@ -28,7 +28,11 @@ big file still sees the useful part first:
   "doh_diagnostics" is only there when the full build printed the diagnostics
   of a failed DoH request: the status line, the headers, the first bytes of the
   body and the Apache lines for http2 and the proxy (at most 80 lines), which
-  stand in a section after the events
+  stand in a section after the events. "module_checks" (the lines that start
+  with module-check: of tasks/httpd.yml: the packages with their vendor, the
+  names of all modules of httpd -M and its other output) and "apache_modules"
+  (every module that httpd -M listed anywhere in the log, at most 200, each
+  once) are only there when the log has them
 - events: the tasks, failures, recaps, stages and errors with their line number
 - sections: the text of every "=== title ===" section as a list of lines; the
   excerpt sections are not repeated, because the events replace them
@@ -94,6 +98,13 @@ DOH_LINE = re.compile(
 )
 MAX_DOH_LINES = 80
 DOH_LINE_LIMIT = 220
+# The line of tasks/httpd.yml with the Apache packages and modules, and the
+# modules of httpd -M, which any test may print ("name_module (shared)")
+MODULE_CHECK = "module-check:"
+APACHE_MODULE = re.compile(r"\b[a-z][a-z0-9_]*_module \((?:shared|static)\)")
+MAX_MODULE_CHECKS = 12
+MODULE_LINE_LIMIT = 4000
+MAX_APACHE_MODULES = 200
 
 
 def parse_header(lines):
@@ -248,6 +259,27 @@ def doh_diagnostics(lines, start):
     return found[:MAX_DOH_LINES]
 
 
+def module_lines(lines, start):
+    """Return the module-check lines and the modules that httpd -M listed.
+
+    The module-check line is the report of tasks/httpd.yml (packages with their
+    vendor, the names of the modules, other output); the other lines are the
+    output of httpd -M anywhere in the log, for example in the diagnostics. A
+    module is listed once.
+    """
+    checks = []
+    modules = []
+    for line in lines[start:]:
+        text = line.removeprefix(DIAGNOSE_PREFIX)
+        if MODULE_CHECK in text:
+            checks.append(text[text.index(MODULE_CHECK) :][:MODULE_LINE_LIMIT])
+            continue
+        found = APACHE_MODULE.search(text)
+        if found and found.group(0) not in modules:
+            modules.append(found.group(0))
+    return checks[:MAX_MODULE_CHECKS], modules[:MAX_APACHE_MODULES]
+
+
 def run_failed(counts, recaps):
     """Tell whether the run failed: a failed check or what the recaps count."""
     checks_failed = bool(counts.get("failed_check") or counts.get("failed_stage"))
@@ -288,6 +320,11 @@ def convert(text, source=""):
     diagnostics = doh_diagnostics(lines, start)
     if diagnostics:
         summary["doh_diagnostics"] = diagnostics
+    checks, modules = module_lines(lines, start)
+    if checks:
+        summary["module_checks"] = checks
+    if modules:
+        summary["apache_modules"] = modules
     return {
         "source": source,
         "meta": meta,

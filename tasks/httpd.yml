@@ -198,3 +198,23 @@
     mode: u=rwX,go=rX
     backup: true
   notify: Restart httpd
+# What Apache has: the packages with their vendor (the package of mod_http2
+# decides which modules there are; the proxy of the DoH snippet needs
+# proxy_http2_module) and the names of every module that httpd -M lists, with
+# anything else it prints (a configuration error). The line that starts with
+# module-check: ends up in the log, and tests/ci_log_to_json.py copies it to
+# the summary of the CI log. It only reports; it never fails the deploy.
+- name: Read the Apache packages and modules
+  ansible.builtin.shell: |
+    out="$(httpd -M 2>&1)"
+    echo "packages: $(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE} (%{VENDOR}) ' httpd mod_http2 2>&1)"
+    echo "modules: $(grep -E '_module \(' <<<"${out}" | awk '{print $1}' | tr '\n' ' ')"
+    echo "other output: $(grep -v -E '_module \(|Loaded Modules' <<<"${out}" | tr '\n' ' ')"
+  args:
+    executable: /usr/bin/bash
+  register: apache_modules
+  changed_when: false
+  failed_when: false
+- name: Show the Apache packages and modules
+  ansible.builtin.debug:
+    msg: "module-check: {{ apache_modules.stdout_lines | join(' ; ') }}"

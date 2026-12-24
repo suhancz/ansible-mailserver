@@ -180,6 +180,39 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(len(found), ci_log_to_json.MAX_DOH_LINES)
         self.assertEqual(len(found[1]), ci_log_to_json.DOH_LINE_LIMIT)
 
+    def test_module_checks(self):
+        """The report of tasks/httpd.yml and every module of httpd -M."""
+        check = (
+            "module-check: packages: httpd-2.4.37-1 (AlmaLinux) ; "
+            "modules: proxy_module http2_module ; other output: "
+        )
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            f'Dec 23 host mailserver-converge[1]: ok: [localhost] => {{"msg": "{check}"}}\n'
+            "##### diagnose:  proxy_module (shared)\n"
+            "##### diagnose:  http2_module (shared)\n"
+            "##### diagnose:  proxy_module (shared)\n"
+            "##### diagnose:  alias_module (shared)\n"
+            "##### diagnose:  core_module (static)\n"
+            "##### diagnose: Loaded Modules:\n"
+        )
+        summary = ci_log_to_json.convert(text, "m.log")["summary"]
+        self.assertEqual(summary["module_checks"], [check + '"}'])
+        self.assertEqual(
+            summary["apache_modules"],
+            [
+                "proxy_module (shared)",
+                "http2_module (shared)",
+                "alias_module (shared)",
+                "core_module (static)",
+            ],
+        )
+
+    def test_module_checks_only_when_printed(self):
+        """A log without them has neither key."""
+        self.assertNotIn("module_checks", self.document["summary"])
+        self.assertNotIn("apache_modules", self.document["summary"])
+
     def test_fatal_details(self):
         """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
         command = " ".join(["-d x.test"] * 100)
