@@ -139,6 +139,18 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(failure["task"], "a : b")
         self.assertEqual(summary["failed_tasks"], [])
 
+    def test_failure_text_is_cut(self):
+        """The text and the name of a failure are short; the event keeps more."""
+        line = "##### dns-views: FAILED long: " + "x" * 400
+        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
+        document = ci_log_to_json.convert(text, "l.log")
+        failure = document["summary"]["failures"][0]
+        limit = ci_log_to_json.FAILURE_TEXT_LIMIT
+        self.assertEqual(len(failure["name"]), limit)
+        self.assertEqual(len(failure["text"]), limit)
+        event = [e for e in document["events"] if e["kind"] == "failed_stage"][0]
+        self.assertGreater(len(event["text"]), limit)
+
     def test_doh_diagnostics(self):
         """The status, the headers and the body bytes of a failed DoH request."""
         title = "testhost: one DoH request from the default source, curl -v"
@@ -165,6 +177,29 @@ class ConvertTest(unittest.TestCase):
                 "0000000   <   !   D   O   C   T   Y   P   E",
                 "[proxy_http2:error] AH03365: a made-up error",
             ],
+        )
+
+    def test_doh_diagnostics_skip_worker_noise(self):
+        """The debug lines of the proxy worker initialisation are left out."""
+        title = "testhost: one DoH request from the default source"
+        noise = (
+            "##### diagnose: [proxy:debug] [pid 1:tid 1] proxy_util.c(2270): "
+            "AH00925: initializing worker proxy:reverse shared\n"
+            "##### diagnose: [proxy:debug] [pid 1:tid 1] proxy_util.c(2341): "
+            "AH00927: initializing worker proxy:reverse local\n"
+            "##### diagnose: [proxy:debug] [pid 1:tid 1] proxy_util.c(2373): "
+            "AH00930: initialized pool in child 1 for (*:80) min=0 max=61\n"
+        )
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            f"##### diagnose: {title}\n"
+            + noise
+            + "##### diagnose: [proxy_http2:error] AH03365: a made-up error\n"
+        )
+        summary = ci_log_to_json.convert(text, "n.log")["summary"]
+        self.assertEqual(
+            summary["doh_diagnostics"],
+            [title, "[proxy_http2:error] AH03365: a made-up error"],
         )
 
     def test_doh_diagnostics_only_when_printed(self):
@@ -214,6 +249,30 @@ class ConvertTest(unittest.TestCase):
         self.assertNotIn("module_checks", self.document["summary"])
         self.assertNotIn("apache_modules", self.document["summary"])
 
+    def test_optional_keys_come_before_failures(self):
+        """A long list of failures does not push the optional keys out of reach."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "TASK [a : b] ***\n"
+            "##### dns-views: FAILED one: x\n"
+            "##### diagnose: testhost: one DoH request from the default source\n"
+            "##### diagnose: < HTTP/2 502\n"
+            "##### diagnose:  http2_module (shared)\n"
+            "module-check: packages: httpd\n"
+        )
+        summary = ci_log_to_json.convert(text, "o.log")["summary"]
+        self.assertEqual(
+            list(summary)[:6],
+            [
+                "failed",
+                "failed_tasks",
+                "doh_diagnostics",
+                "module_checks",
+                "apache_modules",
+                "failures",
+            ],
+        )
+
     def test_fatal_details(self):
         """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
         command = " ".join(["-d x.test"] * 100)
@@ -230,7 +289,7 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(failure["msg"], "non-zero return code")
         self.assertEqual(failure["stderr"], 'No help topic for "x.test"\nsecond line')
         self.assertNotIn("stdout", failure)
-        self.assertEqual(len(failure["text"]), ci_log_to_json.LIMIT)
+        self.assertEqual(len(failure["text"]), ci_log_to_json.FAILURE_TEXT_LIMIT)
 
     def test_fatal_details_keep_the_end(self):
         """The end of stdout stays, where a command prints its last error."""

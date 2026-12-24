@@ -12,25 +12,29 @@ The document has these keys, in this order, so that a reader that truncates a
 big file still sees the useful part first:
 - source: the relative path of the text file
 - meta: the "key: value" lines at the top of the file (result, commit, run)
-- summary: whether anything failed, the names of the failed tasks, the failure
-  events (fatal errors, failed checks, failed stage lines of the test scripts
-  ("##### name: FAILED ..."), recaps with failures and errors, each with the
-  task that ran before it; at most 30, the most telling first), the number of
-  events per kind and the dropped sections; the cause of a failure is in the
-  first lines of the file, however long the log is. A fatal event also has the
-  keys rc, msg, stderr and stdout of the failed task (when the line has
-  them): up to 3000 characters each, the first ones of msg and the last ones
-  of stdout and stderr, because the text of an event is cut at 500 characters
-  and a command prints its error at the end of its output. When the log has an
-  Ansible recap, "failed" follows it: fatal lines that the recap does not count
-  (rescued or ignored tasks, for example a test that expects a refusal) are no
-  failures; they stay in the events and are counted in "rescued_failures".
-  "doh_diagnostics" is only there when the full build printed the diagnostics
-  of a failed DoH request: the status line, the headers, the first bytes of the
-  body and the Apache lines for http2 and the proxy (at most 80 lines), which
-  stand in a section after the events. "module_checks" (the lines that start
-  with module-check: of tasks/httpd.yml: the packages with their vendor, the
-  names of all modules of httpd -M and its other output) and "apache_modules"
+- summary: whether anything failed, the names of the failed tasks, the
+  optional keys below, the failure events (fatal errors, failed checks, failed
+  stage lines of the test scripts ("##### name: FAILED ..."), recaps with
+  failures and errors, each with the task that ran before it; at most 30, the
+  most telling first; the text and the name of an event are cut at 200
+  characters, the events keep 500), the number of events per kind and the
+  dropped sections; the cause of a failure is in the first lines of the file,
+  however long the log is. A fatal event also has the keys rc, msg, stderr and
+  stdout of the failed task (when the line has them): up to 3000 characters
+  each, the first ones of msg and the last ones of stdout and stderr, because
+  the text of an event is cut and a command prints its error at the end of its
+  output. When the log has an Ansible recap, "failed" follows it: fatal lines
+  that the recap does not count (rescued or ignored tasks, for example a test
+  that expects a refusal) are no failures; they stay in the events and are
+  counted in "rescued_failures".
+  The optional keys stand before the failures, because a log with many
+  failures is long. "doh_diagnostics" is only there when the full build
+  printed the diagnostics of a failed DoH request: the status line, the
+  headers, the first bytes of the body and the Apache lines for http2 and the
+  proxy (at most 80 lines; the debug lines of the initialisation of the proxy
+  workers are left out). "module_checks" (the lines that start with
+  module-check: of tasks/httpd.yml: the packages with their vendor, the names
+  of all modules of httpd -M and its other output) and "apache_modules"
   (every module that httpd -M listed anywhere in the log, at most 200, each
   once) are only there when the log has them
 - events: the tasks, failures, recaps, stages and errors with their line number
@@ -65,6 +69,8 @@ EVENTS = (
     ("error", re.compile(r"\[ERROR\]|\bERROR\b|Error:")),
 )
 LIMIT = 500
+# The text and the name of an event in the failures of the summary
+FAILURE_TEXT_LIMIT = 200
 # The error of a failed task: the keys of its result that say what went wrong
 FIELD_LIMIT = 3000
 # The output of a command ends with its error, so these keep their last part
@@ -96,6 +102,9 @@ DOH_LINE = re.compile(
     r"< \S|HTTP/[0-9.]+ \d{3}|\bAH\d{5}\b|proxy_http2|h2_proxy|\[http2:"
     r"|^\d{7} |curl: \(\d+\)"
 )
+# The debug lines of the initialisation of the proxy workers, which Apache logs
+# at every start and which fill the lines of the diagnostics
+DOH_NOISE = re.compile(r"\bAH00(?:925|927|930)\b")
 MAX_DOH_LINES = 80
 DOH_LINE_LIMIT = 220
 # The line of tasks/httpd.yml with the Apache packages and modules, and the
@@ -215,7 +224,11 @@ def split_log(lines, start):
 
 
 def collect_failures(events):
-    """Return the failure events (most telling first) and the failed tasks."""
+    """Return the failure events (most telling first) and the failed tasks.
+
+    The text and the name of an event are cut at FAILURE_TEXT_LIMIT: the same
+    check fails many times in a row, and the long lines would fill the summary.
+    """
     chosen = [
         dict(event)
         for event in events
@@ -228,6 +241,10 @@ def collect_failures(events):
         task = event.get("task")
         if event["kind"] in ("fatal", "failed_check") and task and task not in tasks:
             tasks.append(task)
+    for event in chosen[:MAX_FAILURES]:
+        for key in ("name", "text"):
+            if isinstance(event.get(key), str):
+                event[key] = event[key][:FAILURE_TEXT_LIMIT]
     return chosen[:MAX_FAILURES], tasks
 
 
@@ -243,8 +260,8 @@ def doh_diagnostics(lines, start):
 
     The titles of the topics ("testhost: ...") stay, so that the lines of the
     request from the default source can be told from those of the source of the
-    views test. The diagnostics are printed after the events, where a reader
-    that truncates a big file does not get to.
+    views test. The debug lines of the initialisation of the proxy workers are
+    left out (DOH_NOISE).
     """
     found = []
     inside = False
@@ -254,7 +271,11 @@ def doh_diagnostics(lines, start):
             inside = True
         elif DOH_STOP in text:
             inside = False
-        if inside and (text.startswith("testhost:") or DOH_LINE.search(text)):
+        if not inside:
+            continue
+        if text.startswith("testhost:") or (
+            DOH_LINE.search(text) and not DOH_NOISE.search(text)
+        ):
             found.append(text[:DOH_LINE_LIMIT])
     return found[:MAX_DOH_LINES]
 
@@ -329,12 +350,12 @@ def convert(text, source=""):
         "summary": {
             "failed": failed,
             "failed_tasks": failed_tasks,
+            **optional_summary(lines, start),
             "failures": failures,
             "events": counts,
             "lines": len(lines),
             "dropped_sections": dropped,
             "rescued_failures": rescued_failures,
-            **optional_summary(lines, start),
         },
         "events": events,
         "sections": kept,
