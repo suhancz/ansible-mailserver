@@ -151,6 +151,67 @@ class ConvertTest(unittest.TestCase):
         event = [e for e in document["events"] if e["kind"] == "failed_stage"][0]
         self.assertGreater(len(event["text"]), limit)
 
+    def test_fatal_details(self):
+        """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
+        command = " ".join(["-d x.test"] * 100)
+        line = (
+            'fatal: [host]: FAILED! => {"cmd": "' + command + '", '
+            '"msg": "non-zero return code", "rc": 1, '
+            '"stderr": "No help topic for \\"x.test\\"\\nsecond line", '
+            '"stderr_lines": ["a"], "stdout": ""}'
+        )
+        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
+        summary = ci_log_to_json.convert(text, "f.log")["summary"]
+        failure = summary["failures"][0]
+        self.assertEqual(failure["rc"], 1)
+        self.assertEqual(failure["msg"], "non-zero return code")
+        self.assertEqual(failure["stderr"], 'No help topic for "x.test"\nsecond line')
+        self.assertNotIn("stdout", failure)
+        self.assertEqual(len(failure["text"]), ci_log_to_json.FAILURE_TEXT_LIMIT)
+
+    def test_fatal_details_keep_the_end(self):
+        """The end of stdout stays, where a command prints its last error."""
+        line = (
+            'fatal: [host]: FAILED! => {"rc": 1, "stdout": "'
+            + "x" * 4000
+            + 'last error"}'
+        )
+        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
+        failure = ci_log_to_json.convert(text, "g.log")["summary"]["failures"][0]
+        self.assertEqual(len(failure["stdout"]), ci_log_to_json.FIELD_LIMIT)
+        self.assertTrue(failure["stdout"].endswith("last error"))
+
+    def test_no_failures(self):
+        """A log without failures has empty failure lists."""
+        text = "result: success\n\n=== Full log ===\nTASK [a : b] ***\n"
+        summary = ci_log_to_json.convert(text, "ok.log")["summary"]
+        self.assertFalse(summary["failed"])
+        self.assertEqual(summary["failures"], [])
+        self.assertEqual(summary["failed_tasks"], [])
+
+    def test_excerpt_dropped(self):
+        """The excerpt section is replaced by the events."""
+        titles = [section["title"] for section in self.document["sections"]]
+        self.assertEqual(titles, ["Full log (masked)"])
+        self.assertEqual(
+            self.document["summary"]["dropped_sections"],
+            ["Excerpt: failures and recap"],
+        )
+
+    def test_key_order(self):
+        """The small, useful keys come before the long text."""
+        self.assertEqual(
+            list(self.document),
+            ["source", "meta", "summary", "events", "sections"],
+        )
+
+
+class DiagnosticsTest(unittest.TestCase):
+    """The optional keys of the summary: the DoH request and the Apache modules."""
+
+    def setUp(self):
+        self.document = ci_log_to_json.convert(SAMPLE, "test.log")
+
     def test_doh_diagnostics(self):
         """The status, the headers and the body bytes of a failed DoH request."""
         title = "testhost: one DoH request from the default source, curl -v"
@@ -271,60 +332,6 @@ class ConvertTest(unittest.TestCase):
                 "apache_modules",
                 "failures",
             ],
-        )
-
-    def test_fatal_details(self):
-        """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
-        command = " ".join(["-d x.test"] * 100)
-        line = (
-            'fatal: [host]: FAILED! => {"cmd": "' + command + '", '
-            '"msg": "non-zero return code", "rc": 1, '
-            '"stderr": "No help topic for \\"x.test\\"\\nsecond line", '
-            '"stderr_lines": ["a"], "stdout": ""}'
-        )
-        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
-        summary = ci_log_to_json.convert(text, "f.log")["summary"]
-        failure = summary["failures"][0]
-        self.assertEqual(failure["rc"], 1)
-        self.assertEqual(failure["msg"], "non-zero return code")
-        self.assertEqual(failure["stderr"], 'No help topic for "x.test"\nsecond line')
-        self.assertNotIn("stdout", failure)
-        self.assertEqual(len(failure["text"]), ci_log_to_json.FAILURE_TEXT_LIMIT)
-
-    def test_fatal_details_keep_the_end(self):
-        """The end of stdout stays, where a command prints its last error."""
-        line = (
-            'fatal: [host]: FAILED! => {"rc": 1, "stdout": "'
-            + "x" * 4000
-            + 'last error"}'
-        )
-        text = f"result: failure\n\n=== Full log ===\nTASK [a : b] ***\n{line}\n"
-        failure = ci_log_to_json.convert(text, "g.log")["summary"]["failures"][0]
-        self.assertEqual(len(failure["stdout"]), ci_log_to_json.FIELD_LIMIT)
-        self.assertTrue(failure["stdout"].endswith("last error"))
-
-    def test_no_failures(self):
-        """A log without failures has empty failure lists."""
-        text = "result: success\n\n=== Full log ===\nTASK [a : b] ***\n"
-        summary = ci_log_to_json.convert(text, "ok.log")["summary"]
-        self.assertFalse(summary["failed"])
-        self.assertEqual(summary["failures"], [])
-        self.assertEqual(summary["failed_tasks"], [])
-
-    def test_excerpt_dropped(self):
-        """The excerpt section is replaced by the events."""
-        titles = [section["title"] for section in self.document["sections"]]
-        self.assertEqual(titles, ["Full log (masked)"])
-        self.assertEqual(
-            self.document["summary"]["dropped_sections"],
-            ["Excerpt: failures and recap"],
-        )
-
-    def test_key_order(self):
-        """The small, useful keys come before the long text."""
-        self.assertEqual(
-            list(self.document),
-            ["source", "meta", "summary", "events", "sections"],
         )
 
 
