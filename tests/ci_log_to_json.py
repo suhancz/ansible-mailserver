@@ -24,7 +24,11 @@ big file still sees the useful part first:
   and a command prints its error at the end of its output. When the log has an
   Ansible recap, "failed" follows it: fatal lines that the recap does not count
   (rescued or ignored tasks, for example a test that expects a refusal) are no
-  failures; they stay in the events and are counted in "rescued_failures"
+  failures; they stay in the events and are counted in "rescued_failures".
+  "doh_diagnostics" is only there when the full build printed the diagnostics
+  of a failed DoH request: the status line, the headers, the first bytes of the
+  body and the Apache lines for http2 and the proxy (at most 80 lines), which
+  stand in a section after the events
 - events: the tasks, failures, recaps, stages and errors with their line number
 - sections: the text of every "=== title ===" section as a list of lines; the
   excerpt sections are not repeated, because the events replace them
@@ -77,6 +81,19 @@ FAILURE_ORDER = {
     "error": 2,
 }
 MAX_FAILURES = 30
+# The diagnostics of a failed DoH request (tests/container_deploy.sh): they
+# start at the title of the first request and end at the title of the next
+# topic; the lines of the status, the headers, the bytes of the body and the
+# Apache log for http2 and the proxy are copied to the summary
+DIAGNOSE_PREFIX = "##### diagnose: "
+DOH_START = "testhost: one DoH request from the default source"
+DOH_STOP = "testhost: plain TCP to port 443"
+DOH_LINE = re.compile(
+    r"< \S|HTTP/[0-9.]+ \d{3}|\bAH\d{5}\b|proxy_http2|h2_proxy|\[http2:"
+    r"|^\d{7} |curl: \(\d+\)"
+)
+MAX_DOH_LINES = 80
+DOH_LINE_LIMIT = 220
 
 
 def parse_header(lines):
@@ -210,6 +227,27 @@ def is_rescued_kind(event):
     return event["kind"] == "error" and "Task failed" in event.get("text", "")
 
 
+def doh_diagnostics(lines, start):
+    """Return the status, header, body and Apache lines of a failed DoH request.
+
+    The titles of the topics ("testhost: ...") stay, so that the lines of the
+    request from the default source can be told from those of the source of the
+    views test. The diagnostics are printed after the events, where a reader
+    that truncates a big file does not get to.
+    """
+    found = []
+    inside = False
+    for line in lines[start:]:
+        text = line.removeprefix(DIAGNOSE_PREFIX)
+        if DOH_START in text:
+            inside = True
+        elif DOH_STOP in text:
+            inside = False
+        if inside and (text.startswith("testhost:") or DOH_LINE.search(text)):
+            found.append(text[:DOH_LINE_LIMIT])
+    return found[:MAX_DOH_LINES]
+
+
 def run_failed(counts, recaps):
     """Tell whether the run failed: a failed check or what the recaps count."""
     checks_failed = bool(counts.get("failed_check") or counts.get("failed_stage"))
@@ -238,18 +276,22 @@ def convert(text, source=""):
         rescued_failures = counts.get("fatal", 0)
         failures = [e for e in failures if not is_rescued_kind(e)]
         failed_tasks = []
+    summary = {
+        "failed": failed,
+        "failed_tasks": failed_tasks,
+        "failures": failures,
+        "events": counts,
+        "lines": len(lines),
+        "dropped_sections": dropped,
+        "rescued_failures": rescued_failures,
+    }
+    diagnostics = doh_diagnostics(lines, start)
+    if diagnostics:
+        summary["doh_diagnostics"] = diagnostics
     return {
         "source": source,
         "meta": meta,
-        "summary": {
-            "failed": failed,
-            "failed_tasks": failed_tasks,
-            "failures": failures,
-            "events": counts,
-            "lines": len(lines),
-            "dropped_sections": dropped,
-            "rescued_failures": rescued_failures,
-        },
+        "summary": summary,
         "events": events,
         "sections": kept,
     }

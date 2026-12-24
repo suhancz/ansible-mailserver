@@ -139,6 +139,47 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(failure["task"], "a : b")
         self.assertEqual(summary["failed_tasks"], [])
 
+    def test_doh_diagnostics(self):
+        """The status, the headers and the body bytes of a failed DoH request."""
+        title = "testhost: one DoH request from the default source, curl -v"
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "##### diagnose: testhost: failed units\n"
+            "##### diagnose: < HTTP/1.1 200 before the request\n"
+            f"##### diagnose: {title}\n"
+            "##### diagnose: < HTTP/2 502\n"
+            "##### diagnose: < content-type: text/html; charset=iso-8859-1\n"
+            "##### diagnose: * Connection #0 left intact\n"
+            "##### diagnose: 0000000   <   !   D   O   C   T   Y   P   E\n"
+            "##### diagnose: [proxy_http2:error] AH03365: a made-up error\n"
+            "##### diagnose: testhost: plain TCP to port 443 and to port 53\n"
+            "##### diagnose: < HTTP/1.1 200 after the request\n"
+        )
+        summary = ci_log_to_json.convert(text, "d.log")["summary"]
+        self.assertEqual(
+            summary["doh_diagnostics"],
+            [
+                title,
+                "< HTTP/2 502",
+                "< content-type: text/html; charset=iso-8859-1",
+                "0000000   <   !   D   O   C   T   Y   P   E",
+                "[proxy_http2:error] AH03365: a made-up error",
+            ],
+        )
+
+    def test_doh_diagnostics_only_when_printed(self):
+        """A log without the diagnostics has no such key."""
+        self.assertNotIn("doh_diagnostics", self.document["summary"])
+
+    def test_doh_diagnostics_are_capped(self):
+        """A long trace does not fill the summary."""
+        text = "result: failure\n\n=== Full log ===\n##### diagnose: testhost: one DoH request\n"
+        text += "##### diagnose: < x-header: " + "y" * 500 + "\n"
+        text += "##### diagnose: < another: header\n" * 200
+        found = ci_log_to_json.convert(text, "c.log")["summary"]["doh_diagnostics"]
+        self.assertEqual(len(found), ci_log_to_json.MAX_DOH_LINES)
+        self.assertEqual(len(found[1]), ci_log_to_json.DOH_LINE_LIMIT)
+
     def test_fatal_details(self):
         """A fatal event keeps rc, msg and stderr beyond the limit of its text."""
         command = " ".join(["-d x.test"] * 100)
