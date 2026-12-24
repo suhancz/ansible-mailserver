@@ -26,6 +26,8 @@ SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
 Include /etc/letsencrypt/options-ssl-apache.conf
 Header always set Strict-Transport-Security "max-age=31536000"
 SSLUseStapling on
+# DNS over HTTPS (the snippet is a file of its own); before the catch-all rule
+IncludeOptional /etc/httpd/snippets/dns-over-https.inc
 RewriteEngine on
 RewriteCond %{REQUEST_URI} !^/?addons/clientip.php$
 RewriteRule .* /addons/clientip.php [R=Permanent,L]

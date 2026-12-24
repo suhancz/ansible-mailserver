@@ -63,14 +63,32 @@
         dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf",
       }
   notify: Restart httpd
-# DNS over HTTPS: the snippet with the proxy to DNSDist is a file of its own. It
-# is included by the vhost of the subdomain (dns_over_https_subdomain, a name of
-# the wildcard certificate; empty for none) and, with
-# dns_over_https_on_main_domain, by the vhost of the host name, so the path
-# is also an address on the main domain. The directory is not read by Apache on
-# its own, so the snippet serves only the vhosts that include it.
+# DNS over HTTPS: the snippet with the proxy to DNSDist is a file of its own,
+# and it is what turns DoH on: every HTTPS vhost includes it (the vhosts of the
+# role start without it), so rendering it makes /dns-query answer DoH on every
+# name, the wildcard vhost (which also answers for the address and for names
+# that no vhost owns) and dyndns and clientip included, and removing it turns
+# DoH off. The vhost of the subdomain (dns_over_https_subdomain, a name of the
+# wildcard certificate; empty for none) includes it with Include, so it is
+# removed together with the snippet.
+#
+# These tasks also run with the dns tag, so that --tags dns configures DoH. The
+# recursor and acme modes of the container test run that tag without Apache
+# vhosts, and Apache must not start there (port 443 has to be free after the
+# handoff from DNSDist): the tasks that put files in place only act when the
+# wildcard vhost of the role exists. The vhosts themselves are rendered by the
+# tags httpd, dyndns, horde, postfixadmin, poweradmin, wireguard and webdav, so
+# a server needs one such run before the dns tag alone can switch DoH on.
+- name: Check that the Apache vhosts of the role are there
+  tags: dns
+  ansible.builtin.stat:
+    path: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf"
+  register: doh_apache_vhosts
 - name: Create the directory of the Apache snippets
-  when: (dns_over_https | bool) and (public_dns | bool)
+  tags: dns
+  when: >-
+    (dns_over_https | bool) and (public_dns | bool) and
+    doh_apache_vhosts.stat.exists
   ansible.builtin.file:
     path: /etc/httpd/snippets
     state: directory
@@ -78,7 +96,10 @@
     group: root
     mode: u=rwx,go=rx
 - name: Render the DNS over HTTPS snippet
-  when: (dns_over_https | bool) and (public_dns | bool)
+  tags: dns
+  when: >-
+    (dns_over_https | bool) and (public_dns | bool) and
+    doh_apache_vhosts.stat.exists
   ansible.builtin.template:
     src: httpd/dns-over-https.inc.j2
     dest: /etc/httpd/snippets/dns-over-https.inc
@@ -88,9 +109,11 @@
     backup: true
   notify: Restart httpd
 - name: Render the vhost of the DNS over HTTPS subdomain
+  tags: dns
   when: >-
     (dns_over_https | bool) and (public_dns | bool) and
-    (dns_over_https_subdomain | length > 0)
+    (dns_over_https_subdomain | length > 0) and
+    doh_apache_vhosts.stat.exists
   ansible.builtin.template:
     src: httpd/dns-over-https-le-ssl.conf.j2
     dest: >-
@@ -100,6 +123,24 @@
     owner: root
     group: root
     backup: true
+  notify: Restart httpd
+# DNS over HTTPS off: the vhost of the subdomain goes first, as it includes the
+# snippet; nothing is touched when the files are not there
+- name: Remove the vhost of the DNS over HTTPS subdomain when DNS over HTTPS is off
+  tags: dns
+  when: not ((dns_over_https | bool) and (public_dns | bool))
+  ansible.builtin.file:
+    path: >-
+      /etc/httpd/conf.d/998-{{ dns_over_https_subdomain }}.{{ mailserver_domain
+      }}-le-ssl.conf
+    state: absent
+  notify: Restart httpd
+- name: Remove the DNS over HTTPS snippet when DNS over HTTPS is off
+  tags: dns
+  when: not ((dns_over_https | bool) and (public_dns | bool))
+  ansible.builtin.file:
+    path: /etc/httpd/snippets/dns-over-https.inc
+    state: absent
   notify: Restart httpd
 - name: Deploy SSL config
   tags: ssl

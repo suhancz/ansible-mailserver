@@ -1,11 +1,23 @@
 # Managed by Ansible. DNS over HTTPS: DNSDist answers on the loopback port
 # (plain HTTP/2). The address of the client is set here, not added to what the
 # client sent, because DNSDist trusts the header and treats it as the source.
-# The file is included by the vhost of the DoH subdomain
-# (templates/httpd/dns-over-https-le-ssl.conf.j2) and, with
-# dns_over_https_on_main_domain, by the vhost of the host name
-# (templates/httpd/domain-le-ssl.conf.j2).
+#
+# This file exists when DNS over HTTPS is configured (tasks/httpd.yml renders
+# or removes it, also with the dns tag). Every HTTPS vhost includes it
+# (templates/httpd/*-le-ssl.conf.j2; the vhost of the DoH subdomain with
+# Include, the others with IncludeOptional, so they start without it), so that
+# {{ dns_over_https_path }} answers DNS over HTTPS on every name and on the
+# address, and is never redirected. The place in the vhost matters:
+# - a vhost with a catch-all RewriteRule (the wildcard vhost, dyndns, clientip)
+#   includes it before that rule; the RewriteRule below takes the path out of
+#   the rules that follow
+# - a vhost with a <Location /> of its own (webdav, vpn) includes it after that
+#   section, so that the Require of this one is the one that counts
+<IfModule mod_rewrite.c>
+RewriteRule ^{{ dns_over_https_path }}$ - [END]
+</IfModule>
 <Location {{ dns_over_https_path }}>
+        Require all granted
         ProxyAddHeaders Off
         RequestHeader set X-Forwarded-For expr=%{REMOTE_ADDR}
         ProxyPass h2c://127.0.0.1:{{ dnsdist_doh_port }}{{ dns_over_https_path }}
