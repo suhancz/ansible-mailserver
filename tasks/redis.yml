@@ -28,6 +28,7 @@
   rescue:
     - name: Collect the state of Redis, the sockets, the memory and the OOM lines
       ansible.builtin.shell: |
+        set -o pipefail
         systemctl status redis --no-pager -l
         journalctl -u redis --no-pager -n 40
         ss -ltnp 'sport = :6379'
@@ -35,6 +36,8 @@
         uptime
         dmesg 2>/dev/null | grep -i -E 'oom|out of memory|killed process' | tail -n 20
         true
+      args:
+        executable: /usr/bin/bash
       register: redis_diagnostics
       changed_when: false
       failed_when: false

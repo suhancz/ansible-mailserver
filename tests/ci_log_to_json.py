@@ -280,6 +280,21 @@ def module_lines(lines, start):
     return checks[:MAX_MODULE_CHECKS], modules[:MAX_APACHE_MODULES]
 
 
+def optional_summary(lines, start):
+    """Return the keys of the summary that only some logs have.
+
+    A key is only there when the log has something for it, in this order:
+    doh_diagnostics, module_checks, apache_modules.
+    """
+    checks, modules = module_lines(lines, start)
+    optional = {
+        "doh_diagnostics": doh_diagnostics(lines, start),
+        "module_checks": checks,
+        "apache_modules": modules,
+    }
+    return {key: value for key, value in optional.items() if value}
+
+
 def run_failed(counts, recaps):
     """Tell whether the run failed: a failed check or what the recaps count."""
     checks_failed = bool(counts.get("failed_check") or counts.get("failed_stage"))
@@ -308,27 +323,19 @@ def convert(text, source=""):
         rescued_failures = counts.get("fatal", 0)
         failures = [e for e in failures if not is_rescued_kind(e)]
         failed_tasks = []
-    summary = {
-        "failed": failed,
-        "failed_tasks": failed_tasks,
-        "failures": failures,
-        "events": counts,
-        "lines": len(lines),
-        "dropped_sections": dropped,
-        "rescued_failures": rescued_failures,
-    }
-    diagnostics = doh_diagnostics(lines, start)
-    if diagnostics:
-        summary["doh_diagnostics"] = diagnostics
-    checks, modules = module_lines(lines, start)
-    if checks:
-        summary["module_checks"] = checks
-    if modules:
-        summary["apache_modules"] = modules
     return {
         "source": source,
         "meta": meta,
-        "summary": summary,
+        "summary": {
+            "failed": failed,
+            "failed_tasks": failed_tasks,
+            "failures": failures,
+            "events": counts,
+            "lines": len(lines),
+            "dropped_sections": dropped,
+            "rescued_failures": rescued_failures,
+            **optional_summary(lines, start),
+        },
         "events": events,
         "sections": kept,
     }

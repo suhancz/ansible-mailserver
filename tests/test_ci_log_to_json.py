@@ -173,7 +173,8 @@ class ConvertTest(unittest.TestCase):
 
     def test_doh_diagnostics_are_capped(self):
         """A long trace does not fill the summary."""
-        text = "result: failure\n\n=== Full log ===\n##### diagnose: testhost: one DoH request\n"
+        title = "##### diagnose: testhost: one DoH request from the default source\n"
+        text = "result: failure\n\n=== Full log ===\n" + title
         text += "##### diagnose: < x-header: " + "y" * 500 + "\n"
         text += "##### diagnose: < another: header\n" * 200
         found = ci_log_to_json.convert(text, "c.log")["summary"]["doh_diagnostics"]
