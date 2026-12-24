@@ -58,12 +58,15 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 Categories, by priority:
 
 done 10, in progress 1, to do 2 (in progress)
+
 - [CI and tests](todo/ci.md)
 
 done 5, in progress 4, to do 3 (in progress)
+
 - [Release 2.8.0](todo/release.md)
 
 done 0, in progress 0, to do 1
+
 - [DNS over HTTPS](todo/doh.md)
 
 ## Goal
