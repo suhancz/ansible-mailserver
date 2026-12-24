@@ -1,51 +1,7 @@
 command: shfmt --apply-ignore --diff /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/install.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/boulder-resolver/entrypoint.sh /github/workspace/tests/boulder_subject.sh /github/workspace/tests/ci_log_layout.sh /github/workspace/tests/container_deploy.sh
-exit: 1
+exit: 0
 
 === stdout ===
-diff /github/workspace/tests/container_deploy.sh.orig /github/workspace/tests/container_deploy.sh
---- /github/workspace/tests/container_deploy.sh.orig
-+++ /github/workspace/tests/container_deploy.sh
-@@ -131,23 +131,23 @@
- 		fi
- 		docker exec -i "${name}" bash -s -- "${source}" "${doh_url}" \
- 			"${qname}" "${qtype}" "${resolve}" 2>&1 <<-'EOF'
--			# The first line of the output has the numbers of the request: the exit
--			# code of curl, the HTTP status, the seconds to the TCP connection, to
--			# the end of the TLS handshake and in all, the status line and the first
--			# bytes of the body. A failed check shows them in its message.
--			src="$1" url="$2" qname="$3" qtype="$4" resolve="$5"
--			rm -f /tmp/doh-body /tmp/doh-hdr /tmp/doh-msg
--			python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" >/tmp/doh-msg
--			w="$(curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
--					-H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg \
--					-o /tmp/doh-body -D /tmp/doh-hdr \
--					-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
--					"${url}" 2>/tmp/doh-err)"
--			rc=$?
--			echo "doh-request: rc=${rc} ${w} $(head -n 1 /tmp/doh-hdr 2>/dev/null | tr -d '\r') body=$(head -c 12 /tmp/doh-body 2>/dev/null | tr -c '[:print:]' '.')"
--			cat /tmp/doh-err
--			cat /tmp/doh-body 2>/dev/null | python3 /usr/local/bin/doh-query show 2>&1
--			true
-+				# The first line of the output has the numbers of the request: the exit
-+				# code of curl, the HTTP status, the seconds to the TCP connection, to
-+				# the end of the TLS handshake and in all, the status line and the first
-+				# bytes of the body. A failed check shows them in its message.
-+				src="$1" url="$2" qname="$3" qtype="$4" resolve="$5"
-+				rm -f /tmp/doh-body /tmp/doh-hdr /tmp/doh-msg
-+				python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" >/tmp/doh-msg
-+				w="$(curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
-+						-H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg \
-+						-o /tmp/doh-body -D /tmp/doh-hdr \
-+						-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
-+						"${url}" 2>/tmp/doh-err)"
-+				rc=$?
-+				echo "doh-request: rc=${rc} ${w} $(head -n 1 /tmp/doh-hdr 2>/dev/null | tr -d '\r') body=$(head -c 12 /tmp/doh-body 2>/dev/null | tr -c '[:print:]' '.')"
-+				cat /tmp/doh-err
-+				cat /tmp/doh-body 2>/dev/null | python3 /usr/local/bin/doh-query show 2>&1
-+				true
- 			EOF
- 		;;
- 	tcp)
 
 === stderr ===
 
