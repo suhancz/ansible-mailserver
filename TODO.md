@@ -6,7 +6,64 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 15, in progress 5, to do 5 (25 in total)
+- Items: done 16, in progress 8, to do 5 (29 in total)
+- 2026-12-25 (dyndns-sync check passed in CI): the full build of `a0958723dc`
+  is green and all ten steps of `tests/dyndns_sync_check.sh` passed on a real
+  PowerDNS and Apache (both runs of the service, both includes, the address
+  list with group `dnsdist` and mode 640, the record of `bob` in the include of
+  every zone and the address list but not in the include of the admin, Apache
+  active). The format of `pdnsutil list-zone` is confirmed for an A record. Not
+  exercised in CI: AAAA records and the rollback after a failed configtest. The
+  lint of the pull request is green too. The "to do" in the entry of the CI of
+  `65b012fbb7` (a check of the files) is done.
+- 2026-12-25 (dyndns-sync check written): `tests/dyndns_sync_check.sh` runs in
+  the container after the DoH checks of the full mode (`check_dyndns_sync` in
+  `tests/container_deploy.sh`) and reads the first run, both includes and the
+  address list, then adds a record to the zone of `bob` and reads a second
+  run. It ran by hand once against stand-in commands only; its first real run
+  is the next full build. 177 unit tests pass. The format of `pdnsutil
+list-zone` stays unconfirmed until that run.
+- 2026-12-25 (CI of `65b012fbb7` read): everything is green: the lint of the
+  pull request (115 linter runs, 0 failed), the full build, the ACME, recursor
+  and Boulder tests and the unit tests. The full build ran the `dyndns-sync`
+  task, but the task cannot fail (`failed_when: false`) and nothing checks the
+  includes or the address list, so the run does not prove the script. To do:
+  a check in the container test that reads the three files and the log of
+  `dyndns-sync.service`.
+- 2026-12-25 (lint of `01544d3cde` read): only shellcheck and shfmt were still
+  red, both for `templates/dyndns/dyndns-sync.sh.j2`, which they read as shell.
+  The template has no Jinja tag line now (quoted assignments and the shell
+  variable `exempt_doh`) and uses tabs. The script ran once by hand with
+  stand-in commands (includes, address list, rollback and failed read as
+  intended); the real `pdnsutil list-zone` format is still not confirmed. 173
+  unit tests pass, two of them render the template with Jinja2 and read it
+  with `bash -n`. The lint of the new commit is not read yet.
+- 2026-12-25 (DoH rate limit written, branch `feature/boulder-2.8.3`, PR
+  #80): the rate-limiting item in `todo/doh.md` is in progress (to do 6 to
+  5, in progress 7 to 8). It is done in DNSDist, not in Apache: 10 DoH
+  queries per second per client, VPN and dyndns sources exempt, and the new
+  script `dyndns-sync` keeps the exempt addresses and the `Require
+forward-dns` includes of the vhosts current (`CHANGELOG.md` 2.9.0).
+  PowerAdmin admits the machines of every dyndns zone, PostfixAdmin only
+  those of the admin. 169 unit tests pass locally; nothing has run on a
+  server or in CI, and the format of `pdnsutil list-zone` is not confirmed.
+- 2026-12-25 (nft check written): the `nft -c` item is in progress (to do 7
+  to 6, in progress 6 to 7). `tasks/ftp.yml` checks the file with
+  `validate:` (without the cgroup line) and the job `nft-ftp-passive` checks
+  the whole file; neither has run. 143 unit tests pass locally.
+- 2026-12-25 (later): the `shfmt` check is closed (lint green, done 15 to
+  16); the `nft -c -f` check stays to do (`todo/doh.md`). The version is
+  2.9.0 (`1062aa6309`): the 2.8.3 section of `CHANGELOG.md` is the 2.9.0
+  section now. 141 unit tests pass.
+- 2026-12-25 (DoH timeout, branch `feature/boulder-2.8.3`, PR #80): two new
+  items in `todo/doh.md`: the passive-port fix (`3527663f72`, in progress;
+  the full build of `37918070fc` passes, one run) and the unrun `nft -c` and
+  `shfmt` checks (to do). The DoH checks pass again, so the rate-limiting item
+  may start (in progress 5 to 6, to do 6 to 7). The branch name above is
+  older than this entry: work is on `feature/boulder-2.8.3` now.
+- 2026-12-24 (DoH): new item in `todo/doh.md`: rate limiting for DoH on the
+  Apache side, to do after the DoH checks of the full build pass (to do 5 to
+  6).
 - 2026-12-20 (fail2ban and start order read): no count changes, the item stays
   in progress. Findings are in `todo/release.md`: 28 jails on; the order of the
   DNS services has a test now (`DnsOrderTest` in
@@ -55,10 +112,16 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 Categories, by priority:
 
 done 10, in progress 1, to do 2 (in progress)
+
 - [CI and tests](todo/ci.md)
 
 done 5, in progress 4, to do 3 (in progress)
+
 - [Release 2.8.0](todo/release.md)
+
+done 1, in progress 3, to do 0
+
+- [DNS over HTTPS](todo/doh.md)
 
 ## Goal
 

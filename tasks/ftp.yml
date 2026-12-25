@@ -9,8 +9,11 @@
 # Only vsftpd.service may receive on the passive ports, whatever else listens
 # there (the socket of the packet is matched by its cgroup). firewalld opens the
 # range; this table can only narrow it. nft finds the cgroup of the unit when it
-# reads the rules, and the cgroup exists only while vsftpd runs: the file is not
-# checked with nft -c here, and the unit loads it after vsftpd has started.
+# reads the rules, and the cgroup exists only while vsftpd runs, so the unit
+# loads the file after vsftpd has started. The template task checks the file
+# with nft -c before it installs it, without the line that names the cgroup
+# (sed deletes it for the check); that line is checked by the CI job
+# nft-ftp-passive, which creates a cgroup.
 # The match needs the place of the unit in the cgroup tree of the kernel: its
 # level (the number of cgroups above it) and its path. systemd puts the units
 # under its own cgroup, so both come from the cgroup of the init process. It
@@ -62,6 +65,8 @@
     owner: root
     group: root
     mode: u=rw,go=r
+    validate: >-
+      /bin/sh -c 'sed "/socket cgroupv2/d" %s | /usr/sbin/nft -c -f -'
   notify: Restart ftp-passive-firewall
 - name: Install the unit that loads the nftables rules of the FTP passive ports
   when: ftp_cgroup_known | bool
@@ -75,7 +80,7 @@
 - name: Configure VSFTPD
   ansible.builtin.lineinfile:
     line: "{{ item.key }}={{ item.value }}"
-    regexp: '^{{ item.key }}='
+    regexp: "^{{ item.key }}="
     path: /etc/vsftpd/vsftpd.conf
     mode: u=rw
     owner: root
@@ -106,8 +111,14 @@
     - { key: "ssl_tlsv1_2", value: "YES" }
     - { key: "ssl_sslv2", value: "YES" }
     - { key: "ssl_sslv3", value: "YES" }
-    - { key: "rsa_cert_file", value: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem" }
-    - { key: "rsa_private_key_file", value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key" }
+    - {
+        key: "rsa_cert_file",
+        value: "/etc/letsencrypt/live/{{ mailserver_domain }}/cert.pem",
+      }
+    - {
+        key: "rsa_private_key_file",
+        value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key",
+      }
     - { key: "allow_anon_ssl", value: "NO" }
     - { key: "force_local_data_ssl", value: "YES" }
     - { key: "force_local_logins_ssl", value: "YES" }
@@ -116,8 +127,8 @@
     - { key: "pasv_min_port", value: "{{ ftp_passive_min_port }}" }
     - { key: "pasv_max_port", value: "{{ ftp_passive_max_port }}" }
     - { key: "debug_ssl", value: "YES" }
-    - { key: "syslog_enable", value: "YES"}
-    - { key: "dual_log_enable", value: "YES"}
+    - { key: "syslog_enable", value: "YES" }
+    - { key: "dual_log_enable", value: "YES" }
   notify: Restart vsftpd
 - name: Set up VSFTPD user list
   ansible.builtin.lineinfile:

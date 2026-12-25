@@ -14,12 +14,9 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AllowOverride All
     <RequireAny>
       Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-{% for dynamic_host_name in wg_configs.keys() | list %}
-{% if dynamic_host_name != "server "%}
-      Require forward-dns {{ dynamic_host_name }}.dyndns.{{ mailserver_domain }}
-      Require forward-dns {{ dynamic_host_name }}.{{ mailserver_admin_user }}.dyndns.{{ mailserver_domain }}
-{% endif %}
-{% endfor %}
+      # The machines of the admin user, kept current by dyndns-sync; without
+      # the file only the VPN may come in
+      IncludeOptional {{ dyndns_forward_dns_file }}
     </RequireAny>
   </Directory>
 
@@ -28,12 +25,7 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AllowOverride All
     <RequireAny>
       Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-{% for dynamic_host_name in wg_configs.keys() | list %}
-{% if dynamic_host_name != "server "%}
-      Require forward-dns {{ dynamic_host_name }}.dyndns.{{ mailserver_domain }}
-      Require forward-dns {{ dynamic_host_name }}.{{ mailserver_admin_user }}.dyndns.{{ mailserver_domain }}
-{% endif %}
-{% endfor %}
+      IncludeOptional {{ dyndns_forward_dns_file }}
     </RequireAny>
   </Directory>
 
@@ -43,5 +35,7 @@ SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
 Include /etc/letsencrypt/options-ssl-apache.conf
 Header always set Strict-Transport-Security "max-age=31536000"
 SSLUseStapling on
+# DNS over HTTPS (the snippet is a file of its own)
+IncludeOptional /etc/httpd/snippets/dns-over-https.inc
 </VirtualHost>
 </IfModule>

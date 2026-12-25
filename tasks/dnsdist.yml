@@ -1,4 +1,74 @@
 ---
+# DNS over HTTPS (dns_over_https) is served by Apache, which the role
+# configures after the certificate. With dns_over_https_before_certificate
+# DNSDist answers DoH itself on port 443 until the certificate of the server
+# exists (dns_over_https_temporary), and tasks/dnsdist_doh_switch.yml turns
+# that off before Apache starts. The role runs this file again for the switch,
+# and the fact dnsdist_doh_switched is true then. This file does not look at
+# the certificate: nothing before tasks/ssl.yml may use it, and the variable
+# is for a first deploy.
+# Apache serves DoH where its snippet exists (tasks/httpd.yml renders it
+# before Apache starts with it): DNSDist then never takes port 443, so a run of
+# the DNS tasks alone cannot clash with Apache, and a restart of DNSDist does
+# not fail to bind the port.
+- name: Look for the DoH snippet of Apache
+  ansible.builtin.stat:
+    path: /etc/httpd/snippets/dns-over-https.inc
+  register: dnsdist_doh_apache_snippet
+- name: Decide whether DNSDist answers DoH itself until Apache is there
+  ansible.builtin.set_fact:
+    dns_over_https_temporary: >-
+      {{ (dns_over_https | default(false) | bool) and
+      (dns_over_https_before_certificate | default(false) | bool) and
+      (public_dns | bool) and
+      not dnsdist_doh_apache_snippet.stat.exists and
+      not (dnsdist_doh_switched | default(false) | bool) }}
+- name: Open the firewall for DoH of DNSDist on port 443
+  when: dns_over_https_temporary | bool
+  ansible.builtin.include_tasks: firewall.yml
+  vars:
+    port: https # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
+# A file that is there is left alone: a CA that is to trust the certificate
+# (the tests of CI) makes the files first. The names of the server and its
+# address are in the certificate, because a client that does not look the name
+# up asks the address.
+- name: Make the temporary self-signed certificate of the DoH of DNSDist
+  when: dns_over_https_temporary | bool
+  ansible.builtin.command:
+    argv:
+      - openssl
+      - req
+      - -x509
+      - -newkey
+      - rsa:2048
+      - -nodes
+      - -days
+      - "3650"
+      - -keyout
+      - "{{ dns_over_https_temporary_key }}"
+      - -out
+      - "{{ dns_over_https_temporary_certificate }}"
+      - -subj
+      - "/CN={{ mailserver_hostname }}.{{ mailserver_domain }}"
+      - -addext
+      - >-
+        subjectAltName=DNS:{{ mailserver_hostname }}.{{ mailserver_domain }},DNS:{{
+        mailserver_domain }},IP:{{ ansible_default_ipv4.address }}
+    creates: "{{ dns_over_https_temporary_key }}"
+- name: Set the owners of the files of the temporary DoH certificate
+  when: dns_over_https_temporary | bool
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    owner: root
+    group: "{{ item.group }}"
+    mode: "{{ item.mode }}"
+  loop:
+    - path: "{{ dns_over_https_temporary_certificate }}"
+      group: root
+      mode: u=rw,go=r
+    - path: "{{ dns_over_https_temporary_key }}"
+      group: dnsdist
+      mode: u=rw,g=r,o=
 - name: Configure DNSDist
   ansible.builtin.template:
     src: dnsdist/dnsdist.conf.j2

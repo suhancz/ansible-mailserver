@@ -24,6 +24,25 @@ addLocal('{{ wg_server_ipv4 }}:53')
 addLocal('[{{ wg_server_ipv6 }}]:53')
 {% endif %}
 
+{% if dns_over_https | default(false) | bool %}
+
+-- DNS over HTTPS, behind Apache (templates/httpd/domain-le-ssl.conf.j2): Apache
+-- ends the TLS and passes the query as plain HTTP/2 to this loopback port, with
+-- the address of the client in X-Forwarded-For, which DNSDist uses as the source
+-- of the query, so the rules below apply to the real client. Nothing but
+-- Apache may reach this port: anyone who could would choose its own source.
+addDOHLocal('127.0.0.1:{{ dnsdist_doh_port }}', nil, nil, '{{ dns_over_https_path }}', {trustForwardedForHeader=true})
+{% if dns_over_https_temporary | default(false) | bool %}
+
+-- Apache is not there yet (the first deployment, before the certificate of the
+-- server exists), so DNSDist answers DoH itself on port 443 of the server, with
+-- a self-signed certificate. A client sees the real address of its peer, so
+-- there is no forwarded header to trust. tasks/dnsdist_doh_switch.yml takes
+-- this listener away before Apache starts, and Apache serves the path then.
+addDOHLocal('{{ ansible_default_ipv4.address }}:443', '{{ dns_over_https_temporary_certificate }}', '{{ dns_over_https_temporary_key }}', '{{ dns_over_https_path }}')
+{% endif %}
+{% endif %}
+
 setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access
 
 -- The health check asks for the SOA of the mail domain, which both backends
@@ -31,8 +50,13 @@ setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access
 -- it). The default check, an A query for a.root-servers.net., is answered with
 -- SERVFAIL by a recursor that cannot reach the Internet; DNSDist then marks
 -- the backend down and answers SERVFAIL to every query for its pool.
-newServer({address='127.0.0.1:5300', pool='auth', checkName='{{ mailserver_domain }}.', checkType='SOA'})
-newServer({address='127.0.0.1:5301', pool='recursor', checkName='{{ mailserver_domain }}.', checkType='SOA'})
+-- The check runs every second with a timeout of two seconds. A backend is
+-- marked down after three failed checks in a row, so a restart of the
+-- recursor does not flip it for a single missed answer, and it is up again
+-- after the first good answer (rise=1), so a backend that was marked down
+-- while the recursor was starting does not stay down.
+newServer({address='127.0.0.1:5300', pool='auth', checkName='{{ mailserver_domain }}.', checkType='SOA', checkInterval=1, checkTimeout=2000, maxCheckFailures=3, rise=1})
+newServer({address='127.0.0.1:5301', pool='recursor', checkName='{{ mailserver_domain }}.', checkType='SOA', checkInterval=1, checkTimeout=2000, maxCheckFailures=3, rise=1})
 
 internal_nets = newNMG()
 {% for network in internal_networks %}
@@ -41,6 +65,59 @@ internal_nets:addMask('{{ network }}')
 
 vpn_names = newSuffixMatchNode()
 vpn_names:add('vpn.{{ mailserver_domain }}.')
+{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+{% set doh_unlimited_networks = dns_over_https_unlimited_extra %}
+{% if wireguard is defined %}
+{% set doh_unlimited_networks = doh_unlimited_networks + [wireguard.ipv4_pool, wireguard.ipv6_pool] %}
+{% endif %}
+
+-- Rate limit of DNS over HTTPS: a client above {{ dns_over_https_rate_limit }} DoH queries per second
+-- gets the excess dropped (the address of the client comes from
+-- X-Forwarded-For, which Apache sets). Port 53 is not limited. Never limited:
+-- the VPN pools and the extra networks of the variables, and the addresses of
+-- the records of the dyndns zones, which dyndns-sync writes to
+-- {{ dyndns_addresses_file }} when a dyndns update arrives. The file is read
+-- again when its content changes; a missing file or a bad line is skipped.
+doh_unlimited = newNMG()
+{% for network in doh_unlimited_networks %}
+doh_unlimited:addMask('{{ network }}')
+{% endfor %}
+doh_unlimited_dyn = newNMG()
+doh_unlimited_seen = nil
+function doh_load_unlimited()
+  local file = io.open('{{ dyndns_addresses_file }}', 'r')
+  if file == nil then
+    return
+  end
+  local content = file:read('*a')
+  file:close()
+  if content == doh_unlimited_seen then
+    return
+  end
+  doh_unlimited_seen = content
+  doh_unlimited_dyn:clear()
+  for line in content:gmatch('[^\r\n]+') do
+    pcall(function() doh_unlimited_dyn:addMask(line) end)
+  end
+end
+doh_load_unlimited()
+doh_load_ticks = 0
+function doh_load_maintenance()
+  doh_load_ticks = doh_load_ticks + 1
+  if doh_load_ticks >= 5 then
+    doh_load_ticks = 0
+    doh_load_unlimited()
+  end
+end
+if addMaintenanceCallback ~= nil then
+  addMaintenanceCallback(doh_load_maintenance)
+else
+  function maintenance()
+    doh_load_maintenance()
+  end
+end
+addAction(AndRule({IncomingProtocolRule('DoH'), NotRule(NetmaskGroupRule(doh_unlimited)), NotRule(NetmaskGroupRule(doh_unlimited_dyn)), MaxQPSIPRule({{ dns_over_https_rate_limit | int }})}), DropAction())
+{% endif %}
 
 -- A public ACME server (Let's Encrypt) validates the certificates of the VPN
 -- names with the DNS-01 challenge, so it reads the TXT records at the names

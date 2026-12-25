@@ -46,10 +46,72 @@
     group: root
     backup: true
   loop:
-    - { src: "httpd/domain.conf.j2", dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}.conf" }
-    - { src: "httpd/domain-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}-le-ssl.conf" }
-    - { src: "httpd/wildcard.conf.j2", dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}.conf" }
-    - { src: "httpd/wildcard-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf" }
+    - {
+        src: "httpd/domain.conf.j2",
+        dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}.conf",
+      }
+    - {
+        src: "httpd/domain-le-ssl.conf.j2",
+        dest: "/etc/httpd/conf.d/999-{{ mailserver_hostname }}.{{ mailserver_domain }}-le-ssl.conf",
+      }
+    - {
+        src: "httpd/wildcard.conf.j2",
+        dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}.conf",
+      }
+    - {
+        src: "httpd/wildcard-le-ssl.conf.j2",
+        dest: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf",
+      }
+  notify: Restart httpd
+# DNS over HTTPS: the snippet with the proxy to DNSDist is a file of its own,
+# and it is what turns DoH on: every HTTPS vhost includes it (the vhosts of the
+# role start without it), so rendering it makes /dns-query answer DoH on every
+# name, the wildcard vhost (which also answers for the address and for names
+# that no vhost owns) and dyndns and clientip included, and removing it turns
+# DoH off.
+#
+# These tasks also run with the dns tag, so that --tags dns configures DoH. The
+# recursor and acme modes of the container test run that tag without Apache
+# vhosts, and Apache must not start there (port 443 has to be free after the
+# handoff from DNSDist): the tasks that put files in place only act when the
+# wildcard vhost of the role exists. The vhosts themselves are rendered by the
+# tags httpd, dyndns, horde, postfixadmin, poweradmin, wireguard and webdav, so
+# a server needs one such run before the dns tag alone can switch DoH on.
+- name: Check that the Apache vhosts of the role are there
+  tags: dns
+  ansible.builtin.stat:
+    path: "/etc/httpd/conf.d/000-wildcard.{{ mailserver_domain }}-le-ssl.conf"
+  register: doh_apache_vhosts
+- name: Create the directory of the Apache snippets
+  tags: dns
+  when: >-
+    (dns_over_https | bool) and (public_dns | bool) and
+    doh_apache_vhosts.stat.exists
+  ansible.builtin.file:
+    path: /etc/httpd/snippets
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Render the DNS over HTTPS snippet
+  tags: dns
+  when: >-
+    (dns_over_https | bool) and (public_dns | bool) and
+    doh_apache_vhosts.stat.exists
+  ansible.builtin.template:
+    src: httpd/dns-over-https.inc.j2
+    dest: /etc/httpd/snippets/dns-over-https.inc
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  notify: Restart httpd
+- name: Remove the DNS over HTTPS snippet when DNS over HTTPS is off
+  tags: dns
+  when: not ((dns_over_https | bool) and (public_dns | bool))
+  ansible.builtin.file:
+    path: /etc/httpd/snippets/dns-over-https.inc
+    state: absent
   notify: Restart httpd
 - name: Deploy SSL config
   tags: ssl
@@ -148,3 +210,24 @@
     mode: u=rwX,go=rX
     backup: true
   notify: Restart httpd
+# What Apache has: the packages with their vendor (the package of mod_http2
+# decides which modules there are; the proxy of the DoH snippet needs
+# proxy_http2_module) and the names of every module that httpd -M lists, with
+# anything else it prints (a configuration error). The line that starts with
+# module-check: ends up in the log, and tests/ci_log_to_json.py copies it to
+# the summary of the CI log. It only reports; it never fails the deploy.
+- name: Read the Apache packages and modules
+  ansible.builtin.shell: |
+    set -o pipefail
+    out="$(httpd -M 2>&1)"
+    echo "packages: $(rpm -q --qf '%{NAME}-%{VERSION}-%{RELEASE} (%{VENDOR}) ' httpd mod_http2 2>&1)"
+    echo "modules: $(grep -E '_module \(' <<<"${out}" | awk '{print $1}' | tr '\n' ' ')"
+    echo "other output: $(grep -v -E '_module \(|Loaded Modules' <<<"${out}" | tr '\n' ' ')"
+  args:
+    executable: /usr/bin/bash
+  register: apache_modules
+  changed_when: false
+  failed_when: false
+- name: Show the Apache packages and modules
+  ansible.builtin.debug:
+    msg: "module-check: {{ apache_modules.stdout_lines | join(' ; ') }}"

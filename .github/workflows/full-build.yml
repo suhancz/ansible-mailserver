@@ -2,12 +2,13 @@
 name: Full build
 
 # Builds the image from the Dockerfile, deploys the whole role in a container
-# with Pebble as the ACME server (tests/container_deploy.sh) and checks the
-# services. The masked log goes to the branch ci-results as
+# with Boulder as the ACME server (tests/container_deploy.sh) and checks the
+# services, the ports and DNS over HTTPS (Apache owns port 443 after the
+# certificate). The masked log goes to the branch ci-results as
 # container/container.json (tests/publish_ci_log.sh). This is the test that has
 # to pass before the release is made (VERSION).
 
-on:  # yamllint disable-line rule:truthy
+on: # yamllint disable-line rule:truthy
   push:
     branches: ["feature/release-*", "release/**"]
   pull_request:
@@ -29,7 +30,10 @@ jobs:
     runs-on: ubuntu-latest
     # A step has its own limit that fits a healthy run, so that a hung step
     # fails alone and the log is still published
-    timeout-minutes: 100
+    timeout-minutes: 140
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -56,17 +60,12 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
+      - name: Start Boulder, the ACME test server
+        # Up to 45 minutes when its images are not in the registry yet
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
       - name: Deploy the role and check the services
         shell: bash
         timeout-minutes: 70
@@ -162,12 +161,18 @@ jobs:
 
   acme:
     name: ACME test on AlmaLinux 8
-    # Issues the certificates with lego from Pebble without the rest of the
-    # role (tests/container_deploy.sh acme: the tags os, mariadb, dns and ssl).
-    # Much shorter than the full build, so a failure of the ACME part shows
-    # early and alone, and the two runs can be compared.
+    # Issues the certificates with lego from Boulder, the CA software of Let's
+    # Encrypt, without the rest of the role (tests/container_deploy.sh acme: the
+    # tags os, mariadb, dns and ssl). Much shorter than the full build, so a
+    # failure of the ACME part shows early and alone, and the two runs can be
+    # compared. The full build still uses Pebble.
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    # The start of Boulder takes up to 45 minutes when its images are not in
+    # the registry yet
+    timeout-minutes: 100
+    permissions:
+      contents: read
+      packages: read
     # Blocking, like the full build above: both have to pass for the release
     steps:
       - name: Check out the repository
@@ -191,18 +196,15 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
-      - name: Issue the certificate from Pebble
+      - name: Start Boulder, the ACME test server
+        # Up to 45 minutes when its images are not in the registry yet. The
+        # validators ask the resolver of tests/boulder-resolver, which asks
+        # the DNS service of the test container (172.30.0.10)
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
+      - name: Issue the certificate from Boulder
         id: acme
         shell: bash
         timeout-minutes: 40
@@ -237,7 +239,8 @@ jobs:
           {
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' -e 'Pebble issued' \
+              -e 'Error:' -e 'mailserver-converge' -e 'Boulder issued' \
+              -e '##### ' \
               result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='
@@ -251,9 +254,104 @@ jobs:
           path: result/test-acme.log
           if-no-files-found: error
 
+  pdns-recursor:
+    name: PowerDNS recursor test on AlmaLinux 8
+    # Runs the part of the role that sets up the DNS service (the tags os,
+    # mariadb and dns, tests/container_deploy.sh recursor) and checks that
+    # pdns, pdns-recursor and DNSDist run, that the ports 5301, 53 and 443
+    # (DoH of DNSDist, there is no Apache here) are served, and the DNS views
+    # over UDP, TCP and DoH: a source in the LAN gets the VPN names and
+    # recursion, a source outside gets the public names only. No ACME server is
+    # needed. Blocking, like the jobs above.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Set up Buildx for the layer cache
+        uses: docker/setup-buildx-action@v3
+      - name: Expose the cache service of GitHub Actions to the build
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Build the image
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha,scope=image \
+            --cache-to type=gha,scope=image,mode=max \
+            -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Start the DNS service, check the recursor and the DNS views
+        id: recursor
+        shell: bash
+        timeout-minutes: 25
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh recursor 2>&1 | tee result/full.log
+      - name: Add the journals of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== pdns-recursor.service (last 100 lines) ==='
+            docker exec testhost journalctl -u pdns-recursor \
+              --no-pager -n 100 || true
+            echo
+            echo '=== dnsdist.service (last 100 lines) ==='
+            docker exec testhost journalctl -u dnsdist \
+              --no-pager -n 100 || true
+            echo
+            echo '=== pdns.service (last 50 lines) ==='
+            docker exec testhost journalctl -u pdns \
+              --no-pager -n 50 || true
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: pdns-recursor
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e '##### ' -e 'mailserver-converge' \
+              -e 'pdns-recursor' -e 'dnsdist' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-pdns-recursor-result
+          path: result/test-pdns-recursor.log
+          if-no-files-found: error
+
   report:
     name: Publish the log on the ci-results branch
-    needs: [container, acme]
+    needs: [container, acme, pdns-recursor]
     # Also after a cancellation: a new push to the branch cancels the run that
     # is still going (the concurrency group above), and with !cancelled() the
     # log of that run, which may have failed already, was never published.
