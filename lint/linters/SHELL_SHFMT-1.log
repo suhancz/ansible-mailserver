@@ -1,7 +1,21 @@
-command: shfmt --apply-ignore --diff /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/install.sh /github/workspace/tests/lan_source_443_container.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/boulder-resolver/entrypoint.sh /github/workspace/tests/boulder_subject.sh /github/workspace/tests/ci_log_layout.sh /github/workspace/tests/container_deploy.sh
-exit: 0
+command: shfmt --apply-ignore --diff /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/install.sh /github/workspace/templates/dyndns/dyndns-sync.sh.j2 /github/workspace/tests/nft_ftp_passive_container.sh /github/workspace/tests/boulder-resolver/entrypoint.sh /github/workspace/tests/boulder_subject.sh /github/workspace/tests/ci_log_layout.sh /github/workspace/tests/container_deploy.sh /github/workspace/tests/lan_source_443_container.sh /github/workspace/tests/mask_log.sh
+exit: 1
 
 === stdout ===
+diff /github/workspace/tests/nft_ftp_passive_container.sh.orig /github/workspace/tests/nft_ftp_passive_container.sh
+--- /github/workspace/tests/nft_ftp_passive_container.sh.orig
++++ /github/workspace/tests/nft_ftp_passive_container.sh
+@@ -44,7 +44,7 @@
+ # Control: a broken copy must fail, or the checks above prove nothing
+ sed 's/ct state new/ct state nonsense/' /tmp/ftp_passive.nft >/tmp/broken.nft
+ if nft -c -f /tmp/broken.nft 2>/dev/null; then
+-  echo "##### FAILED: nft -c accepted a broken file"
+-  exit 1
++	echo "##### FAILED: nft -c accepted a broken file"
++	exit 1
+ fi
+ echo "control: a broken file is refused"
 
 === stderr ===
+/github/workspace/templates/dyndns/dyndns-sync.sh.j2:14:7: a command can only contain words and redirects; encountered `(`
 

@@ -1,7 +1,20 @@
-command: shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/install.sh /github/workspace/tests/lan_source_443_container.sh /github/workspace/tests/mask_log.sh /github/workspace/tests/boulder-resolver/entrypoint.sh /github/workspace/tests/boulder_subject.sh /github/workspace/tests/ci_log_layout.sh /github/workspace/tests/container_deploy.sh
-exit: 0
+command: shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/files/mailserver-incremental-backup.sh /github/workspace/install.sh /github/workspace/templates/dyndns/dyndns-sync.sh.j2 /github/workspace/tests/nft_ftp_passive_container.sh /github/workspace/tests/boulder-resolver/entrypoint.sh /github/workspace/tests/boulder_subject.sh /github/workspace/tests/ci_log_layout.sh /github/workspace/tests/container_deploy.sh /github/workspace/tests/lan_source_443_container.sh /github/workspace/tests/mask_log.sh
+exit: 1
 
 === stdout ===
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 14:
+{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+^-- SC1073 (error): Couldn't parse this brace group. Fix to allow more checks.
+ ^-- SC1054 (error): You need a space after the '{'.
+      ^-- SC1036 (error): '(' is invalid here. Did you forget to escape it?
+      ^-- SC1056 (error): Expected a '}'. If you have one, try a ; or \n in front of it.
+      ^-- SC1072 (error): Missing '}'. Fix any mentioned problems and try again.
+
+For more information:
+  https://www.shellcheck.net/wiki/SC1054 -- You need a space after the '{'.
+  https://www.shellcheck.net/wiki/SC1056 -- Expected a '}'. If you have one, ...
+  https://www.shellcheck.net/wiki/SC1036 -- '(' is invalid here. Did you forg...
 
 === stderr ===
 
