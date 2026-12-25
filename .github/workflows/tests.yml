@@ -338,6 +338,60 @@ jobs:
           path: result/test-vpn-routing.log
           if-no-files-found: error
 
+  lan-source-443:
+    name: Port 443 from the sources of the views test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Probe port 443 from the LAN and the outside source
+        shell: bash
+        timeout-minutes: 8
+        # No role is deployed: a listener in a plain AlmaLinux 8 container
+        # and curl --interface from addresses added to the loopback, as in
+        # the views test of tests/container_deploy.sh. It runs in about a
+        # minute, so a rule or a kernel setting that drops the connection
+        # shows long before the full build is done.
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
+            ghcr.io/almalinux/almalinux:8 \
+            bash tests/lan_source_443_container.sh 2>&1 |
+            tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: lan-source-443
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures ==='
+            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
+              tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-lan-source-443-result
+          path: result/test-lan-source-443.log
+          if-no-files-found: error
+
   report:
     name: Publish the logs on the ci-results branch
     needs:
@@ -345,6 +399,7 @@ jobs:
       - unit
       - systemd
       - vpn-routing
+      - lan-source-443
     # Pull requests from forks only get a read-only token
     if: >-
       ${{ always() && (github.event_name != 'pull_request' ||
@@ -373,7 +428,8 @@ jobs:
             ${{ (needs.templates.result == 'success' &&
             needs.unit.result == 'success' &&
             needs.systemd.result == 'success' &&
-            needs.vpn-routing.result == 'success') && 'success' || 'failure' }}
+            needs.vpn-routing.result == 'success' &&
+            needs.lan-source-443.result == 'success') && 'success' || 'failure' }}
           COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
           EVENT_NAME: ${{ github.event_name }}

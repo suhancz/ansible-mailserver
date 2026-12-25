@@ -249,10 +249,40 @@ check_recursor() {
 		A 3600 "${vpn_ip}"
 	docker exec "${name}" ip addr add "${lan_source}/32" dev lo || true
 	docker exec "${name}" ip addr add "${outside_source}/32" dev lo || true
+	check_port_443_sources
 	for transport in udp tcp; do
 		echo "##### dns-views: --- ${transport} ---"
 		check_views "${transport}"
 	done
+}
+
+# TCP to port 443 from the default source, the LAN source and the outside
+# source, in the recursor mode: there is no Apache, and port 443 is free after
+# the handoff, so a listener of Python on all addresses answers. What the probe
+# tests is the path to port 443 in the deployed server (firewalld, nftables,
+# kernel), the same that the DoH checks of the full mode use, in about 11
+# minutes and not 25. A source that does not connect fails the check; the
+# diagnostics of diagnose then show the firewall.
+check_port_443_sources() {
+	local source out
+	local args
+	docker exec -d "${name}" bash -c \
+		'cd /tmp && exec python3 -m http.server 443 >/dev/null 2>&1'
+	sleep 2
+	for source in default "${lan_source}" "${outside_source}"; do
+		args=''
+		if [ "${source}" != default ]; then
+			args="--interface ${source}"
+		fi
+		out="$(docker exec "${name}" bash -c \
+			"curl -sS -o /dev/null --connect-timeout 5 --max-time 8 -w 'http=%{http_code} ct=%{time_connect}' ${args} 'http://${host_ip}:443/' 2>&1")" || true
+		if grep -q 'http=200' <<<"${out}"; then
+			echo "##### port-443-source: ok ${source}: ${out}"
+		else
+			check_failed "port-443-source" "${source} did not connect to ${host_ip}:443: ${out}"
+		fi
+	done
+	docker exec "${name}" pkill -f 'http.server 443' || true
 }
 
 # The network between Boulder and the test container, for the log: why can
