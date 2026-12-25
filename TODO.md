@@ -6,7 +6,11 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 16, in progress 6, to do 7 (29 in total)
+- Items: done 16, in progress 7, to do 6 (29 in total)
+- 2026-12-25 (nft check written): the `nft -c` item is in progress (to do 7
+  to 6, in progress 6 to 7). `tasks/ftp.yml` checks the file with
+  `validate:` (without the cgroup line) and the job `nft-ftp-passive` checks
+  the whole file; neither has run. 143 unit tests pass locally.
 - 2026-12-25 (later): the `shfmt` check is closed (lint green, done 15 to
   16); the `nft -c -f` check stays to do (`todo/doh.md`). The version is
   2.9.0 (`1062aa6309`): the 2.8.3 section of `CHANGELOG.md` is the 2.9.0
@@ -75,7 +79,7 @@ done 5, in progress 4, to do 3 (in progress)
 
 - [Release 2.8.0](todo/release.md)
 
-done 1, in progress 1, to do 2
+done 1, in progress 2, to do 1
 
 - [DNS over HTTPS](todo/doh.md)
 

@@ -76,15 +76,43 @@ class FtpTest(unittest.TestCase):
         self.assertTrue(drops[0].startswith("ct state new tcp dport "), drops[0])
         self.assertNotIn("ct state new", rules.split("counter accept")[0])
 
-    def test_the_nftables_tasks_need_a_known_cgroup_and_do_not_validate(self):
-        """The nftables tasks run where the cgroup depth is known.
+    def test_the_template_is_checked_with_nft_without_the_cgroup_line(self):
+        """A syntax error stops the template task, before the file is installed.
 
-        The file is not checked with nft -c: nft looks up the cgroup of
-        vsftpd.service, which does not exist before vsftpd has started.
+        nft looks up the cgroup of vsftpd.service, which does not exist before
+        vsftpd has started, so the check runs on a copy without that line.
         """
         tasks = text()
+        match = re.search(r"^    validate: >-\n      (.*)\n", tasks, re.MULTILINE)
+        self.assertIsNotNone(match)
+        command = match.group(1)
+        self.assertIn("nft -c -f -", command)
+        self.assertIn("%s", command)
+        self.assertIn('sed "/socket cgroupv2/d"', command)
+        self.assertEqual(1, tasks.count("validate:"))
+        task = tasks.split("nftables/ftp_passive.nft.j2")[1].split("- name:")[0]
+        self.assertIn("validate:", task)
+
+    def test_the_ci_job_checks_the_cgroup_line_with_a_real_cgroup(self):
+        """The job nft-ftp-passive checks the whole rendered file."""
+        script = (ROOT / "tests" / "nft_ftp_passive_container.sh").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn('mkdir -p "/sys/fs/cgroup/${cgroup}"', script)
+        self.assertIn("nft -c -f /tmp/ftp_passive.nft", script)
+        self.assertIn("nonsense", script)
+        workflow = (ROOT / ".github" / "workflows" / "tests.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("  nft-ftp-passive:\n", workflow)
+        self.assertIn("--cgroupns=host", workflow.split("  nft-ftp-passive:")[1])
+        self.assertIn("      - nft-ftp-passive\n", workflow)
+        self.assertIn("needs.nft-ftp-passive.result == 'success'", workflow)
+
+    def test_the_nftables_tasks_need_a_known_cgroup(self):
+        """The nftables tasks run where the cgroup depth is known."""
+        tasks = text()
         self.assertIn("nftables/ftp_passive.nft.j2", tasks)
-        self.assertNotIn("validate:", tasks)
         self.assertIn("src: /proc/1/cgroup", tasks)
         self.assertEqual(3, tasks.count("when: ftp_cgroup_known | bool"))
         self.assertNotIn("when: not (mailserver_container", tasks)

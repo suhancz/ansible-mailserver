@@ -18,10 +18,18 @@ Owner rules: pushes to `feature/*` only, never to `main`.
   shfmt check; both Lint Code Base runs on `37918070fc` (51798281288 and
   51798275271) are green (job result, the log was not read). The 141 unit
   tests pass locally on the head commit, among them `test_lan_source_443.py`.
-- [ ] to do: run `nft -c -f` on the rendered `ftp_passive.nft`. The connector
-  cannot run `nft`, and the tasks do not validate the file, so a green full
-  build does not prove the syntax; the diagnostics of a build show whether
-  the table is loaded (the counter of the drop rule).
+- [ ] in progress: check the syntax of `ftp_passive.nft` with `nft -c`. The
+  connector cannot run `nft`, so none of it has run. Written: the template task
+  in `tasks/ftp.yml` has a `validate:` that runs `nft -c -f -` on the file
+  without the line that names the cgroup (that cgroup exists only while
+  vsftpd runs), and the job `nft-ftp-passive` in `tests.yml`
+  (`tests/nft_ftp_passive_container.sh`) checks the whole file with a cgroup
+  that it creates, and a broken copy as a control. Closes when the job is
+  green and the full build still passes with the `validate:`. Open risks: the
+  cgroup of the runner may not be writable or in the cgroup v2 tree that nft
+  reads (the job would fail at the setup, not at the syntax), the level 1 for
+  a path of one component is not confirmed, and `nft -c` needs the netlink
+  right in the container of the full build.
 - [ ] to do: rate limiting for DoH on the Apache side (asked by the owner,
       2026-12-24). Start only when the DoH checks of the full build pass (the
       vhost change of `87f34b14b` and the request diagnostics that follow it), so
