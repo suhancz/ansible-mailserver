@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.9.1
+
+### Fixed
+
+- The job "sync-maintenance-branch" of the release workflow can merge `main` into `feature/release-2.x` again (`.github/workflows/release.yml`). 2.9.0 made the token of the workflow read-only and gave write access only to the job that creates the release, so the sync job failed after the release was published. The job has `contents: write` now. A test in `tests/test_release_workflow.py` keeps it.
+
 ## 2.9.0
 
 ### Fixed
