@@ -22,7 +22,7 @@ This section replaces the old-version and ACME statements below where they diffe
 
 - The restore path is a copy of `start_boulder` and `start_container`, not shared code. If one changes, the other must follow; the test `test_the_restore_starts_the_same_boulder_as_the_deployment` compares the constants only.
 - A saved baseline image built on Pebble (old cache key) must not be restored into a Boulder run; check that the cache key includes the 2.x tag and the ACME server, or the first run restores a stale image.
-- The upgrade vars must be kept the same as `old/tests/extra_vars.yml`; a new 2.x release with other names breaks the restore silently. A test that compares the two files at run time is not written.
+- The upgrade vars must be kept the same as `old/tests/extra_vars.yml`; a new 2.x release with other names breaks the restore silently. A test that compares the two files at runtime is not written.
 - The new role runs on a machine whose certificates came from a Boulder of the baseline job; a new Boulder in the upgrade job does not know the lego account (the account directory is removed first, as before).
 - Five commits are not in `main`; the merge order (release 2.9.1 done, kolab next) is in [release](release.md).
 
