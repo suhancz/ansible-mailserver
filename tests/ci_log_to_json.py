@@ -29,8 +29,9 @@ big file still sees the useful part first:
   counted in "rescued_failures".
   The optional keys stand before the failures, because a log with many
   failures is long. "host_diagnostics" is the state of the host at a failed
-  request (at most 60 lines: the banned addresses of fail2ban, the listen
-  queue of port 443, plain TCP, the firewall rules and the DoH of DNSDist on
+  request (at most 120 lines: the banned addresses of fail2ban, the listen
+  queue of port 443, plain TCP, what could drop the port (firewalld, nftables,
+  iptables, kernel settings) and the DoH of DNSDist on
   the loopback, from the title of the fail2ban list to the title of the Apache
   log). "doh_diagnostics" is only there when the full build
   printed the diagnostics of a failed DoH request: the status line, the
@@ -121,7 +122,7 @@ DOH_LINE_LIMIT = 220
 # copied, because the Apache lines of the DoH diagnostics fill their 80 lines
 HOST_START = "testhost: fail2ban banned"
 HOST_STOP = DOH_STOP
-MAX_HOST_LINES = 60
+MAX_HOST_LINES = 120
 HOST_LINE_LIMIT = 480
 # The line of tasks/httpd.yml with the Apache packages and modules, and the
 # modules of httpd -M, which any test may print ("name_module (shared)")

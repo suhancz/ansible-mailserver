@@ -370,9 +370,28 @@ diagnose() (
 		echo 'testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)'
 		docker exec "${name}" bash -c \
 			"for p in 443 53; do timeout 5 curl -s -o /dev/null --interface ${lan_source} --connect-timeout 4 telnet://${host_ip}:\${p} && echo \"port \${p}: connect ok\" || echo \"port \${p}: connect failed (\$?)\"; done; ip -o addr show lo; ip route get ${host_ip} from ${lan_source} 2>&1" 2>&1
-		echo 'testhost: firewall rules that mention port 443 or drop packets'
-		docker exec "${name}" bash -c \
-			'(nft list ruleset 2>&1 | grep -n -E "443|https|drop|reject|policy" | head -n 40); (firewall-cmd --list-all 2>&1 | head -n 20); (iptables -S 2>&1 | head -n 20)' 2>&1
+		echo 'testhost: what could drop port 443 from the source of the views test (firewalld, nftables, iptables, kernel)'
+		docker exec -i "${name}" bash -s -- "${lan_source}" "${host_ip}" 2>&1 <<-'EOF'
+			src="$1" dst="$2"
+			echo "services: $(systemctl is-active firewalld nftables iptables ip6tables 2>&1 | tr '\n' ' ')"
+			echo "firewalld default zone: $(firewall-cmd --get-default-zone 2>&1), active: $(firewall-cmd --get-active-zones 2>&1 | tr '\n' ' ')"
+			echo "firewalld rich rules: $(firewall-cmd --list-rich-rules 2>&1 | tr '\n' ' ' | cut -c1-300)"
+			echo "firewalld log-denied: $(firewall-cmd --get-log-denied 2>&1), panic: $(firewall-cmd --query-panic 2>&1)"
+			echo 'firewalld public zone:'
+			firewall-cmd --zone=public --list-all 2>&1 | grep -E 'target|interfaces|sources|services|rich' | cut -c1-300
+			echo "nft tables: $(nft list tables 2>&1 | tr '\n' ' ')"
+			echo 'nft rules with the test sources, port 443, drop or reject (the hook and policy accept lines are left out):'
+			nft -a list ruleset 2>&1 | grep -n -E '10\.99\.0\.|198\.51\.100\.|dport.*443|drop|reject' | head -n 25
+			echo 'iptables (filter, raw, mangle) with the test sources, port 443, DROP, REJECT or a policy:'
+			(iptables -S; iptables -t raw -S; iptables -t mangle -S) 2>&1 | grep -E '10\.99\.0\.|443|DROP|REJECT|^-P ' | head -n 15
+			echo "kernel rp_filter all/lo, accept_local all/lo, route_localnet, ip_forward: $(sysctl -n net.ipv4.conf.all.rp_filter net.ipv4.conf.lo.rp_filter net.ipv4.conf.all.accept_local net.ipv4.conf.lo.accept_local net.ipv4.conf.all.route_localnet net.ipv4.ip_forward 2>&1 | tr '\n' ' ')"
+			echo "ip rule: $(ip rule 2>&1 | tr '\n' ';')"
+			echo "local routes of the test addresses: $(ip route show table local 2>&1 | grep -E "${src}|${dst}" | tr '\n' ';' | cut -c1-300)"
+			nstat -n >/dev/null 2>&1
+			timeout 3 curl -s -o /dev/null --interface "${src}" --connect-timeout 2 "telnet://${dst}:443"
+			echo "TCP counters that changed after one connect to port 443 from the source: $(nstat -z 2>&1 | grep -E 'ListenDrops|ListenOverflows|TCPReqQFull|TCPSynRetrans|TCPTimeouts|IpInAddrErrors|IpInDiscards' | tr -s ' ' | tr '\n' ';' | cut -c1-400)"
+			echo "fail2ban banned addresses: $(fail2ban-client banned 2>&1 | grep -oE "'[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+'" | sort -u | tr '\n' ' ')"
+		EOF
 		echo 'testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)'
 		docker exec "${name}" bash -c \
 			"python3 /usr/local/bin/doh-query build ${domain} SOA | curl -sS --http2-prior-knowledge --max-time 10 -H 'content-type: application/dns-message' -H 'X-Forwarded-For: ${lan_source}' --data-binary @- http://127.0.0.1:8053/dns-query | python3 /usr/local/bin/doh-query show" 2>&1

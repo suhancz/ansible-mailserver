@@ -314,7 +314,7 @@ class DiagnosticsTest(unittest.TestCase):
         """The number of lines and the length of a line are limited."""
         text = "result: failure\n\n=== Full log ===\n"
         text += "##### diagnose: testhost: fail2ban banned: " + "y" * 600 + "\n"
-        text += "##### diagnose: a line of the firewall\n" * 100
+        text += "##### diagnose: a line of the firewall\n" * 200
         found = ci_log_to_json.convert(text, "c.log")["summary"]["host_diagnostics"]
         self.assertEqual(len(found), ci_log_to_json.MAX_HOST_LINES)
         self.assertEqual(len(found[0]), ci_log_to_json.HOST_LINE_LIMIT)
