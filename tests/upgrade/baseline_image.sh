@@ -29,11 +29,19 @@ host="$(sed -n 's/^mailserver_hostname: *//p' "${vars_file}")"
 domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
 host="${host}.${domain}"
 
-pebble_image=ghcr.io/letsencrypt/pebble:latest
+# The names and addresses are those of tests/container_deploy.sh of the 2.x
+# role. Boulder is started by the job (.github/actions/boulder, the container
+# boulder-run, with doh-upstream 172.30.0.10:53); restore joins it to the
+# network of the test, like start_boulder of that script.
+custom_domains="$(awk '/^custom_domains:/ {f = 1; next} f && /^  - / {print $2; next} {f = 0}' "${vars_file}")"
 acme_net=ci-acme
 acme_subnet=172.30.0.0/24
-pebble_ip=172.30.0.2
+acme_ipv6_subnet=fd00:172:30::/64
+boulder_ip=172.30.0.2
+resolver_ip=172.30.0.3
 host_ip=172.30.0.10
+host_ipv6=fd00:172:30::10
+boulder_ca=/etc/boulder.minica.pem
 services=(mariadb postfix dovecot httpd fail2ban opendkim opendmarc)
 
 # mailserver-converge.service is a oneshot unit: active when it succeeded
@@ -85,14 +93,30 @@ save() {
 
 restore() {
 	local ca_file module
+	local ip6_args=()
 	ca_file="$(mktemp)"
-	docker network create --subnet "${acme_subnet}" "${acme_net}"
-	docker run -d --name pebble --network "${acme_net}" --ip "${pebble_ip}" \
-		-e PEBBLE_VA_NOSLEEP=1 "${pebble_image}" \
-		-config /test/config/pebble-config.json -dnsserver "${host_ip}:53"
+	if docker network create --ipv6 --subnet "${acme_subnet}" \
+		--subnet "${acme_ipv6_subnet}" "${acme_net}"; then
+		ip6_args=(--ip6 "${host_ipv6}")
+	else
+		echo '##### network: Docker refused the IPv6 subnet, IPv4 only'
+		docker network create --subnet "${acme_subnet}" "${acme_net}"
+	fi
+	# Boulder and the resolver of its validators, as start_boulder of
+	# tests/container_deploy.sh does; the job started boulder-run before
+	docker network connect --ip "${boulder_ip}" --alias boulder \
+		"${acme_net}" boulder-run
+	docker run -d --name boulder-resolver --network "${acme_net}" \
+		--ip "${resolver_ip}" \
+		-e "RESOLVER_IP=${resolver_ip}" -e "UPSTREAM_IP=${host_ip}" \
+		-e "ZONES=${domain} ${custom_domains}" \
+		-v "${RUNNER_TEMP:?}/resolver:/conf:ro" \
+		boulder-resolver:ci
+	curl -ks --retry 30 --retry-all-errors --retry-delay 1 -o /dev/null \
+		"https://${resolver_ip}/dns-query"
 	curl -ksf --retry 30 --retry-all-errors --retry-delay 2 -o /dev/null \
-		"https://${pebble_ip}:14000/dir"
-	docker cp pebble:/test/certs/pebble.minica.pem "${ca_file}"
+		"https://${boulder_ip}:4431/directory"
+	cp "${RUNNER_TEMP}/boulder/test/certs/ipki/minica.pem" "${ca_file}"
 	chmod 0644 "${ca_file}"
 	for module in wireguard nf_tables nft_nat nft_masq iptable_nat ip6table_nat; do
 		sudo modprobe "${module}" 2>/dev/null || true
@@ -105,13 +129,20 @@ restore() {
 		-a /opt/baseline-state/. /s/
 	docker create --name "${name}" --hostname "${host}" --privileged \
 		--network "${acme_net}" --ip "${host_ip}" \
-		--add-host "pebble:${pebble_ip}" \
+		${ip6_args[@]+"${ip6_args[@]}"} \
+		--add-host "boulder:${boulder_ip}" \
 		--cgroupns=host --shm-size=2g --stop-signal=SIGRTMIN+3 \
 		--tmpfs /run --tmpfs /run/lock --tmpfs /tmp \
 		-v /sys/fs/cgroup:/sys/fs/cgroup:rw \
 		-v ci-state:/var/lib/mailserver-state \
 		"${image}"
-	docker cp "${ca_file}" "${name}:/etc/pebble.minica.pem"
+	docker cp "${ca_file}" "${name}:${boulder_ca}"
+	# The early DoH certificate of DNSDist, made by the job before Boulder
+	# started (the new role needs it, dns_over_https_before_certificate)
+	docker cp "${RUNNER_TEMP}/doh-early/cert.pem" \
+		"${name}:/etc/dnsdist-doh-temporary.pem"
+	docker cp "${RUNNER_TEMP}/doh-early/key.pem" \
+		"${name}:/etc/dnsdist-doh-temporary.key"
 	docker start "${name}"
 	wait_converge
 	wait_services

@@ -1,13 +1,16 @@
 ---
 # Variables of the new role in the upgrade test (.github/workflows/
-# upgrade-test.yml). The 2.x machine was deployed with the variables of the 2.x
-# role (old/tests/extra_vars.yml: the domain example.test, Pebble as the ACME
-# server), so the new role gets the same domain and the same Pebble. The
-# container tests (tests/extra_vars.yml) use real-looking names and Boulder.
-# The passwords are placeholders of the test, so the secret scanners are told
-# inline: checkov:skip for Checkov and gitleaks:allow for Gitleaks.
+# upgrade-test.yml). The 2.x machine was deployed with the variables of the
+# latest 2.x release (old/tests/extra_vars.yml: the domain mailserver-ci.org,
+# Boulder as the ACME server, which issues only for names under a public TLD),
+# so the new role gets the same domain, the same users and the same Boulder.
+# Keep this file the same as old/tests/extra_vars.yml; the workflow adds the
+# ACME server of the test through extra vars (acme_directory and the CA of
+# Boulder), as tests/container_deploy.sh does. The passwords are placeholders of
+# the test, so the secret scanners are told inline: checkov:skip for Checkov and
+# gitleaks:allow for Gitleaks.
 mailserver_hostname: testhost
-mailserver_domain: example.test
+mailserver_domain: mailserver-ci.org
 mailserver_admin_user: alice
 mailserver_no_log: false
 users:
@@ -18,10 +21,10 @@ users:
     password: DummyPass-alice-1 # gitleaks:allow
     display_name: Alice Example
     aliases:
-      - alice@alt-one.test
-      - shop@example.test
-      - billing@alt-one.test
-      - list@alt-two.test
+      - alice@mailserver-ci.net
+      - shop@mailserver-ci.org
+      - billing@mailserver-ci.net
+      - list@mailserver-ci.com
     imap_dedup: true
     vpn:
       - name: Laptop
@@ -31,28 +34,50 @@ users:
     # checkov:skip=CKV_SECRET_6: placeholder password of the test
     password: DummyPass-agnes-1 # gitleaks:allow
 custom_domains:
-  - alt-one.test
-  - alt-two.test
-  - alt-three.test
+  - mailserver-ci.net
+  - mailserver-ci.com
+  - mailserver-ci.info
 undeliverable_exceptions:
-  - example.test
-  - alt-one.test
-  - partner.test
-  - bank.test
+  - mailserver-ci.org
+  - mailserver-ci.net
+  - partner-ci.net
+  - bank-ci.net
 production: false
 # 2048 bits: 4096 bits took more than 19 minutes of one CPU on the runner
 dhparam_size: 2048
 public_dns: "yes"
-# The test names are under the TLD test, which the container cannot prove
-# unsigned (no route to the root): a negative trust anchor stops the validation
+# DNS over HTTPS: until Apache is there DNSDist answers it on port 443 with a
+# self-signed certificate that the job made before it started Boulder (the
+# restore of the saved container puts the files into the container, as
+# tests/container_deploy.sh does)
+dns_over_https: true
+dns_over_https_before_certificate: true
+dns_over_https_temporary_certificate: /etc/dnsdist-doh-temporary.pem
+dns_over_https_temporary_key: /etc/dnsdist-doh-temporary.key
+# The test names are under real TLDs, which the container cannot prove
+# unsigned (no route to the root): a negative trust anchor for each domain
+# stops the validation. The short cache times keep the recursor from handing
+# the validators of Boulder an answer from before the challenge record
 recursor_config_extra:
+  recordcache:
+    max_ttl: 15
+    max_negative_ttl: 15
+  packetcache:
+    ttl: 15
+    negative_ttl: 15
   dnssec:
     negative_trustanchors:
-      - name: test
+      - name: mailserver-ci.org
         reason: test names of the upgrade test
-# Pebble (172.30.0.2) validates the challenges as a public source, like Let's
-# Encrypt: the default list has 172.16.0.0/12, which holds the network of the
-# test, so this list leaves it out
+      - name: mailserver-ci.net
+        reason: test names of the upgrade test
+      - name: mailserver-ci.com
+        reason: test names of the upgrade test
+      - name: mailserver-ci.info
+        reason: test names of the upgrade test
+# The resolver of the validators of Boulder (172.30.0.3) is a public source of
+# DNSDist, like the resolver of Let's Encrypt: the default list has
+# 172.16.0.0/12, which holds the network of the test, so this list leaves it out
 dnsdist_internal_networks:
   - 127.0.0.0/8
   - 10.0.0.0/8

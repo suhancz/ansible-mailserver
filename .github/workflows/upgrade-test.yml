@@ -5,7 +5,7 @@ name: Upgrade test
 # 3.0.0 and run for every pull request. Step 1 (job baseline): deploy the 2.x role of
 # the latest 2.x release (a tag) exactly as its own full build does
 # (job container of its full-build.yml: the image from its Dockerfile with the
-# layer cache, Pebble, tests/container_deploy.sh) and record the addresses
+# layer cache, Boulder, tests/container_deploy.sh) and record the addresses
 # that the machine serves. The container testhost keeps running for the
 # upgrade with the role of feature/kolab and the fresh install test, which
 # follow when this job shows that 2.x deploys (todo/upgrade-test.md).
@@ -90,17 +90,16 @@ jobs:
           fi
           echo "hit=${hit}" >> "${GITHUB_OUTPUT}"
           echo "Saved container ${image}: ${hit}"
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address of tests/container_deploy.sh).
+        # The full deploy of the 2.x role (its own tests/container_deploy.sh)
+        # and the restore of the saved container
+        # (tests/upgrade/baseline_image.sh) both start from this container.
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
       # 2.x is unchanged: restore the deployed container
       # A failed restore (broken image) is not an error of the test: the
       # steps below clean up and build and deploy in full, and the save step
@@ -124,7 +123,8 @@ jobs:
         shell: bash
         run: |
           echo '##### baseline: restore failed, building and deploying in full'
-          docker rm -f testhost pebble || true
+          docker rm -f testhost boulder-resolver || true
+          docker network disconnect -f ci-acme boulder-run || true
           docker network rm ci-acme || true
           docker volume rm ci-state || true
       # 2.x changed (or rebuild): the steps of the job container in
@@ -279,17 +279,14 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Pull the image of the ACME test server
-        shell: bash
-        timeout-minutes: 5
-        run: |
-          for attempt in 1 2 3; do
-            if timeout 90 docker pull ghcr.io/letsencrypt/pebble:latest; then
-              exit 0
-            fi
-            echo "Pull attempt ${attempt} failed"
-          done
-          exit 1
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53); the restore below joins boulder-run to
+        # the network of the test (tests/upgrade/baseline_image.sh)
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
       - name: Start the saved container of the 2.x role
         shell: bash
         timeout-minutes: 30
@@ -329,16 +326,16 @@ jobs:
         timeout-minutes: 80
         # install.sh of the new role installs its own tooling and collections
         # (no --skip-tooling), takes the passwords that the 2.x machine
-        # generated from the state volume, and gets Pebble as the ACME server
+        # generated from the state volume, and gets Boulder as the ACME server
         # through extra vars, like tests/container_deploy.sh
         run: |
           set -o pipefail
           extra='{"mailserver_no_log": false,'
-          extra+=' "acme_directory": "https://pebble:14000/dir",'
-          extra+=' "lego_ca_certificates": "/etc/pebble.minica.pem",'
-          extra+=' "lego_ca_server_name": "pebble"}'
-          # The saved container has a lego account of the Pebble of the build
-          # of the image; this job starts a new Pebble, which does not know
+          extra+=' "acme_directory": "https://boulder:4431/directory",'
+          extra+=' "lego_ca_certificates": "/etc/boulder.minica.pem",'
+          extra+=' "lego_ca_server_name": "boulder"}'
+          # The saved container has a lego account of the Boulder of the build
+          # of the image; this job starts a new Boulder, which does not know
           # it (accountDoesNotExist). Let's Encrypt keeps its accounts, so
           # only the test needs a new one.
           docker exec testhost rm -rf /etc/letsencrypt/accounts

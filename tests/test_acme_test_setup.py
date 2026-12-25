@@ -3,8 +3,9 @@
 The jobs that run tests/container_deploy.sh get their certificates from Boulder.
 Boulder refuses names under a TLD that is not public and under example
 domains, so the container tests use real-looking names. The upgrade test
-deploys the 2.x role first, with its own names and Pebble, so it keeps the old
-variables. The tests read the files; nothing runs. Run: python3 -m unittest
+deploys the latest 2.x release first, which also uses Boulder, and applies the
+new role with the variables of that machine (tests/upgrade/extra_vars.yml).
+The tests read the files; nothing runs. Run: python3 -m unittest
 discover -s tests -v (PyYAML is needed).
 """
 
@@ -68,19 +69,64 @@ class UpgradeTestNamesTest(unittest.TestCase):
     """The upgrade test applies the new role to the machine of the 2.x role."""
 
     def test_the_upgrade_variables_keep_the_domain_of_the_2x_machine(self):
-        """The 2.x machine is deployed with example.test and Pebble."""
+        """The latest 2.x release is deployed with the names of its Boulder test.
+
+        The upgrade variables are those of the 2.x machine, so the domains end
+        in a public TLD, as Boulder wants, and are not example domains.
+        """
         variables = load("tests/upgrade/extra_vars.yml")
-        self.assertEqual(variables["mailserver_domain"], "example.test")
-        self.assertNotEqual(
-            variables["mailserver_domain"],
-            load("tests/extra_vars.yml")["mailserver_domain"],
-        )
+        for domain in domains_of(variables):
+            with self.subTest(domain=domain):
+                self.assertIn(domain.split(".")[-1], PUBLIC_TLDS)
+                self.assertNotIn("example", domain.split("."))
+        self.assertTrue(variables["dns_over_https_before_certificate"])
 
     def test_the_workflow_applies_the_upgrade_variables(self):
-        """The new role gets the upgrade variables, not those of Boulder."""
+        """The new role gets the upgrade variables of the 2.x machine."""
         text = read(".github/workflows/upgrade-test.yml")
         self.assertIn("tests/upgrade/extra_vars.yml testhost:", text)
         self.assertNotIn("cp tests/extra_vars.yml", text)
+
+    def test_both_jobs_use_boulder_and_not_pebble(self):
+        """The baseline and the upgrade job start Boulder with the DNS of the host."""
+        script = read("tests/container_deploy.sh")
+        host_ip = re.search(r"^host_ip=(\S+)", script, re.MULTILINE).group(1)
+        text = read(".github/workflows/upgrade-test.yml")
+        self.assertEqual(text.count("uses: ./.github/actions/boulder"), 2)
+        self.assertEqual(text.count(f"doh-upstream: {host_ip}:53"), 2)
+        self.assertNotIn("pebble", text.lower())
+        self.assertIn("https://boulder:4431/directory", text)
+        self.assertIn("/etc/boulder.minica.pem", text)
+
+    def test_the_restore_starts_the_same_boulder_as_the_deployment(self):
+        """The saved container gets the network, resolver and CA of start_boulder."""
+        script = read("tests/container_deploy.sh")
+        restore = read("tests/upgrade/baseline_image.sh")
+        self.assertNotIn("pebble", restore.lower())
+        for variable in (
+            "acme_subnet",
+            "acme_ipv6_subnet",
+            "boulder_ip",
+            "resolver_ip",
+            "host_ip",
+            "host_ipv6",
+            "boulder_ca",
+        ):
+            with self.subTest(variable=variable):
+                pattern = rf"^{variable}=(\S+)"
+                self.assertEqual(
+                    re.search(pattern, restore, re.MULTILINE).group(1),
+                    re.search(pattern, script, re.MULTILINE).group(1),
+                )
+        for text in (
+            'docker network connect --ip "${boulder_ip}" --alias boulder',
+            "docker run -d --name boulder-resolver",
+            "doh-early/cert.pem",
+            "doh-early/key.pem",
+            '--add-host "boulder:${boulder_ip}"',
+        ):
+            with self.subTest(text=text):
+                self.assertIn(text, restore)
 
 
 class BoulderWiringTest(unittest.TestCase):
@@ -182,8 +228,8 @@ class BoulderWiringTest(unittest.TestCase):
         """
         script = read("tests/container_deploy.sh")
         for call in (
-            'check_views_over udp 10.99.0.7 198.51.100.7 "${host_ip}"',
-            'check_views_over tcp 10.99.0.7 198.51.100.7 "${host_ip}"',
+            'check_views_over udp "${lan_source}" "${outside_source}" "${host_ip}"',
+            'check_views_over tcp "${lan_source}" "${outside_source}" "${host_ip}"',
             'check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"',
             'check_views_over tcp fd99::7 2001:db8::7 "${host_ipv6}"',
         ):
