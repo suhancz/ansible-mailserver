@@ -115,6 +115,16 @@ dnsdist_internal_networks:
 # 127.0.0.1 only.
 dns_over_https: true
 dns_over_https_path: /dns-query
+# Rate limit of DoH per client address, in DNSDist (templates/dnsdist/
+# dnsdist.conf.j2): a client that sends more than dns_over_https_rate_limit
+# DoH queries per second gets the excess dropped (IPv4 per address, IPv6 per
+# /64). Plain DNS on port 53 is not limited. 0 switches the limit off. Never
+# limited: the VPN pools, the addresses of the dyndns names of the VPN clients
+# (kept current by doh-unlimited-update, which runs when a dyndns update
+# arrives) and dns_over_https_unlimited_extra, a list of networks.
+dns_over_https_rate_limit: 10
+dns_over_https_unlimited_extra: []
+dns_over_https_unlimited_file: /etc/dnsdist/doh-unlimited.list
 # The address of DoH is the path on the host name and on the names of the host
 # name's vhost (the mail domain and the custom domains), for example
 # https://<hostname>.<domain>/dns-query. On by default.

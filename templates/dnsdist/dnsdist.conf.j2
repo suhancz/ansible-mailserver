@@ -65,6 +65,59 @@ internal_nets:addMask('{{ network }}')
 
 vpn_names = newSuffixMatchNode()
 vpn_names:add('vpn.{{ mailserver_domain }}.')
+{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+{% set doh_unlimited_networks = dns_over_https_unlimited_extra %}
+{% if wireguard is defined %}
+{% set doh_unlimited_networks = doh_unlimited_networks + [wireguard.ipv4_pool, wireguard.ipv6_pool] %}
+{% endif %}
+
+-- Rate limit of DNS over HTTPS: a client above {{ dns_over_https_rate_limit }} DoH queries per second
+-- gets the excess dropped (the address of the client comes from
+-- X-Forwarded-For, which Apache sets). Port 53 is not limited. Never limited:
+-- the VPN pools and the extra networks of the variables, and the addresses of
+-- the dyndns names of the VPN clients, which doh-unlimited-update writes to
+-- {{ dns_over_https_unlimited_file }} when a dyndns update arrives. The file is read
+-- again when its content changes; a missing file or a bad line is skipped.
+doh_unlimited = newNMG()
+{% for network in doh_unlimited_networks %}
+doh_unlimited:addMask('{{ network }}')
+{% endfor %}
+doh_unlimited_dyn = newNMG()
+doh_unlimited_seen = nil
+function doh_load_unlimited()
+  local file = io.open('{{ dns_over_https_unlimited_file }}', 'r')
+  if file == nil then
+    return
+  end
+  local content = file:read('*a')
+  file:close()
+  if content == doh_unlimited_seen then
+    return
+  end
+  doh_unlimited_seen = content
+  doh_unlimited_dyn:clear()
+  for line in content:gmatch('[^\r\n]+') do
+    pcall(function() doh_unlimited_dyn:addMask(line) end)
+  end
+end
+doh_load_unlimited()
+doh_load_ticks = 0
+function doh_load_maintenance()
+  doh_load_ticks = doh_load_ticks + 1
+  if doh_load_ticks >= 5 then
+    doh_load_ticks = 0
+    doh_load_unlimited()
+  end
+end
+if addMaintenanceCallback ~= nil then
+  addMaintenanceCallback(doh_load_maintenance)
+else
+  function maintenance()
+    doh_load_maintenance()
+  end
+end
+addAction(AndRule({IncomingProtocolRule('DoH'), NotRule(NetmaskGroupRule(doh_unlimited)), NotRule(NetmaskGroupRule(doh_unlimited_dyn)), MaxQPSIPRule({{ dns_over_https_rate_limit | int }})}), DropAction())
+{% endif %}
 
 -- A public ACME server (Let's Encrypt) validates the certificates of the VPN
 -- names with the DNS-01 challenge, so it reads the TXT records at the names

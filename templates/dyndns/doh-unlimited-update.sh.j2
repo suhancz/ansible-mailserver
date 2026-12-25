@@ -1,0 +1,57 @@
+#!/bin/bash
+# Managed by Ansible. Writes the addresses of the dyndns names of the VPN
+# clients to {{ dns_over_https_unlimited_file }}, the list of the sources that the DoH
+# rate limit of DNSDist never limits (templates/dnsdist/dnsdist.conf.j2). The
+# names are those that the vhosts of PostfixAdmin and PowerAdmin check with
+# `Require forward-dns` (<client>.dyndns.<domain> and
+# <client>.<admin user>.dyndns.<domain>), and the name of the owner of the
+# client, which is where its dynamic_dns_client script updates the record.
+# The script asks the authoritative server on 127.0.0.1:5300 for the A and AAAA
+# records. doh-unlimited-update.path starts it when PowerAdmin logs a request
+# (the dyndns updates arrive there), and the role starts it after it has set up
+# the names. If a lookup fails, the old list stays.
+set -u
+
+list={{ dns_over_https_unlimited_file | quote }}
+names=(
+{% set dyndns_names = [] %}
+{% for client in wg_configs.keys() | list if client != 'server' %}
+{% set owner = wg_configs[client]['owner'] | default(mailserver_admin_user) %}
+{% set _ = dyndns_names.extend([client ~ '.dyndns.' ~ mailserver_domain, client ~ '.' ~ mailserver_admin_user ~ '.dyndns.' ~ mailserver_domain, client ~ '.' ~ owner ~ '.dyndns.' ~ mailserver_domain]) %}
+{% endfor %}
+{% for name in dyndns_names | unique %}
+  {{ name | quote }}
+{% endfor %}
+)
+
+# One run at a time. The wait lets the updates of a burst finish, and the
+# short cache of the authoritative server expire, before the names are asked.
+exec 9>/run/doh-unlimited-update.lock
+flock -w 60 9 || exit 1
+sleep "${1:-5}"
+
+tmp=$(mktemp "${list}.XXXXXX") || exit 1
+trap 'rm -f "$tmp"' EXIT
+failed=0
+for name in "${names[@]}"; do
+  for type in A AAAA; do
+    if ! answer=$(dig +short +time=2 +tries=2 @127.0.0.1 -p 5300 "$name" "$type"); then
+      echo "doh-unlimited-update: the lookup of $type $name failed" >&2
+      failed=1
+      continue
+    fi
+    grep -E '^[0-9a-fA-F:.]+$' <<<"$answer" >>"$tmp" || true
+  done
+done
+if [ "$failed" -ne 0 ]; then
+  echo "doh-unlimited-update: keeping the old list" >&2
+  exit 1
+fi
+
+sort -u "$tmp" -o "$tmp"
+chown root:dnsdist "$tmp"
+chmod u=rw,g=r,o= "$tmp"
+if [ -f "$list" ] && cmp -s "$tmp" "$list"; then
+  exit 0
+fi
+mv -f "$tmp" "$list"

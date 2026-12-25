@@ -1,0 +1,11 @@
+# Managed by Ansible.
+[Unit]
+Description=Update the sources that the DoH rate limit of DNSDist never limits
+After=pdns.service
+Wants=pdns.service
+# A burst of dyndns updates starts the service many times.
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/doh-unlimited-update

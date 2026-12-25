@@ -1,0 +1,12 @@
+# Managed by Ansible. The dyndns updates arrive at the PowerAdmin vhost
+# (templates/httpd/dyndns-le-ssl.conf.j2), which logs every request here after
+# the record is written.
+[Unit]
+Description=Watch the dyndns updates for the DoH rate limit of DNSDist
+
+[Path]
+PathModified=/var/log/httpd/poweradmin_access.log
+Unit=doh-unlimited-update.service
+
+[Install]
+WantedBy=multi-user.target

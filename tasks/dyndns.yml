@@ -258,3 +258,64 @@
   loop: "{{ ['dyndns'] + (wg_configs.keys() | list) }}"
   loop_control:
     loop_var: dyndns_item
+# The DoH rate limit of DNSDist (templates/dnsdist/dnsdist.conf.j2) never limits
+# the addresses of the dyndns names of the VPN clients, the names that the
+# vhosts of PostfixAdmin and PowerAdmin check with forward-dns. The script
+# writes them to a file that DNSDist reads; the path unit runs it when
+# PowerAdmin logs a request, which is when a dyndns update arrives.
+- name: Install the script that lists the dyndns addresses for the DoH limit
+  tags:
+    - dyndns
+    - poweradmin
+  when: >-
+    (public_dns | bool) and (dns_over_https | bool) and
+    (dns_over_https_rate_limit | int > 0)
+  ansible.builtin.template:
+    src: dyndns/doh-unlimited-update.sh.j2
+    dest: /usr/local/sbin/doh-unlimited-update
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the units that run it when a dyndns update arrives
+  tags:
+    - dyndns
+    - poweradmin
+  when: >-
+    (public_dns | bool) and (dns_over_https | bool) and
+    (dns_over_https_rate_limit | int > 0)
+  ansible.builtin.template:
+    src: "systemd/doh-unlimited-update.{{ doh_unit }}.j2"
+    dest: "/etc/systemd/system/doh-unlimited-update.{{ doh_unit }}"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+  loop:
+    - service
+    - path
+  loop_control:
+    loop_var: doh_unit
+- name: Watch the dyndns updates for the DoH limit
+  tags:
+    - dyndns
+    - poweradmin
+  when: >-
+    (public_dns | bool) and (dns_over_https | bool) and
+    (dns_over_https_rate_limit | int > 0)
+  ansible.builtin.systemd:
+    name: doh-unlimited-update.path
+    state: started
+    enabled: true
+    daemon_reload: true
+# A failed run keeps the old list, and the next dyndns update runs the script
+# again, so a failure here does not stop the role.
+- name: Write the list of the dyndns addresses for the DoH limit
+  tags:
+    - dyndns
+    - poweradmin
+  when: >-
+    (public_dns | bool) and (dns_over_https | bool) and
+    (dns_over_https_rate_limit | int > 0)
+  ansible.builtin.systemd:
+    name: doh-unlimited-update.service
+    state: started
+  failed_when: false
