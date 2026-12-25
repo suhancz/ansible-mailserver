@@ -7,6 +7,11 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   ErrorLog /var/log/httpd/wildcard_error.log
   CustomLog /var/log/httpd/wildcard_access.log combined
 
+  # DNS over HTTPS is answered here too (the snippet is a file of its own,
+  # rendered or removed by tasks/httpd.yml). It stands before the redirect
+  # below: the snippet takes its path out of the rewrite rules.
+  IncludeOptional /etc/httpd/snippets/dns-over-https.inc
+
   SSLEngine on
   SSLProxyEngine on
   SSLProxyVerify none

@@ -11,6 +11,10 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 - 2026-12-18 (split): this index was 50 KB and is split by topic into [count history, goal and current state](TODO-history-and-state.md) and [owner decisions, open decisions, findings and the old resume prompt](TODO-decisions-and-findings.md). The text was moved without changes. The two files are next to the index and not in `todo/`, so that their relative links keep working. The split item of [release](todo/release.md) is in progress (the link check was not run): in progress 46 to 47, to do 159 to 158; the release line is 4, 1, 12. No other mark changed.
 - The dated history of the counts, with the 2026-12-18 handover line, is in the first file above.
 
+done 1, in progress 3, to do 0
+
+- [DNS over HTTPS](todo/doh.md)
+
 ## Goal
 
 Kolab role complete and releasable as 3.0.0: tested backups and restore, no copies of shared rules in the instructions, green CI, owner items in the category files.

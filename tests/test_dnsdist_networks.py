@@ -20,6 +20,8 @@ import unittest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+HTTPD = ROOT / "templates/httpd"
+INCLUDE = "IncludeOptional /etc/httpd/snippets/dns-over-https.inc"
 
 
 def load(relative):
@@ -32,6 +34,11 @@ def covers(networks, address):
     """True when one of the networks holds the address."""
     ip = ipaddress.ip_address(address)
     return any(ip in ipaddress.ip_network(net) for net in networks)
+
+
+def vhost_text(name):
+    """The template of the HTTPS vhost with this name."""
+    return (HTTPD / f"{name}-le-ssl.conf.j2").read_text(encoding="utf-8")
 
 
 class DnsdistNetworksTest(unittest.TestCase):

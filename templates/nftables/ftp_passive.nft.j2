@@ -8,6 +8,10 @@ table inet ftp_passive {
     chain input {
         type filter hook input priority filter - 1; policy accept;
         tcp dport {{ ftp_passive_min_port }}-{{ ftp_passive_max_port }} socket cgroupv2 level {{ ftp_cgroup_level }} "{{ ftp_cgroup_path }}" counter accept
-        tcp dport {{ ftp_passive_min_port }}-{{ ftp_passive_max_port }} counter drop
+        # Only new connections: the replies to connections that this server
+        # opens (dnf, curl, a DoH request to itself) come back to an ephemeral
+        # port that can lie in the range, and they belong to no socket of the
+        # unit; dropping them stalled the connection (SYN-ACK lost).
+        ct state new tcp dport {{ ftp_passive_min_port }}-{{ ftp_passive_max_port }} counter drop
     }
 }

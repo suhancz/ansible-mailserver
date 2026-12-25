@@ -128,6 +128,59 @@ class HandlerOrderTest(unittest.TestCase):
             names.index("Restart ftp-passive-firewall"),
         )
 
+    def test_the_dns_services_restart_in_the_order_of_the_chain(self):
+        """pdns, then the recursor that forwards to it, then DNSDist.
+
+        Handlers run in the order of the file, not of the notifications.
+        """
+        names = handler_names()
+        self.assertLess(
+            names.index("Restart pdns"), names.index("Restart pdns-recursor")
+        )
+        self.assertLess(
+            names.index("Restart pdns-recursor"), names.index("Restart dnsdist")
+        )
+
+    def test_every_dns_restart_is_followed_by_a_wait(self):
+        """The next service of the chain finds the previous one listening."""
+        handlers = load("handlers/main.yml")
+        listening = {
+            listen: handler
+            for handler in handlers
+            for listen in (
+                [handler["listen"]]
+                if isinstance(handler.get("listen"), str)
+                else handler.get("listen", [])
+            )
+        }
+        for restart in ("Restart pdns", "Restart pdns-recursor", "Restart dnsdist"):
+            with self.subTest(restart=restart):
+                self.assertIn(restart, listening)
+        chain = [
+            handler
+            for handler in handlers
+            if "answering" in handler["name"]
+            and "Restart dnsdist" in handler.get("listen", [])
+        ]
+        self.assertEqual(len(chain), 1)
+        self.assertEqual(chain[0]["when"], "public_dns | bool")
+
+    def test_the_restarts_happen_before_the_dns_services_are_started(self):
+        """A handler that ran after the start would restart a started service."""
+        tasks = load("tasks/dns.yml")
+        flush = [
+            index
+            for index, task in enumerate(tasks)
+            if task.get("ansible.builtin.meta") == "flush_handlers"
+        ]
+        started = [
+            index
+            for index, task in enumerate(tasks)
+            if task.get("ansible.builtin.systemd_service", {}).get("state") == "started"
+        ]
+        self.assertTrue(flush)
+        self.assertLess(flush[0], min(started))
+
 
 class UnitDependencyTest(unittest.TestCase):
     """What the units and the drop-ins wait for."""
