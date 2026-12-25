@@ -8,6 +8,7 @@
 
 - The directory server keeps its certificate when the main certificate has an empty subject (`tasks/ldap.yml`). 389-ds of EL8 crashes on such a certificate (389ds issue 4947); a certificate with only Subject Alternative Names is valid, so the other services use it. Let's Encrypt gives a Common Name by default, Pebble does not.
 - `openssh-server` is in the DNF list of the role (`files/dnf/base.txt`), so a container or a minimal machine has `sshd` and its configuration.
+- The firewall rule for the FTP passive ports drops only new connections (`ct state new`) to ports 40000 to 50000 (`templates/nftables/ftp_passive.nft.j2`). It dropped every TCP packet to that range, so the reply (SYN-ACK) to an outgoing connection whose source port was in the range was lost too. Such a connection timed out when it was opened, for example a request to DoH from a LAN source in the tests. The full build of the fix passes; the cause is not proven by more than that one run. A test in `tests/test_ftp.py` keeps the rule.
 
 - The release workflow (`.github/workflows/release.yml`) as on `feature/kolab`: a manual run has no input any more (Checkov CKV_GHA_7) and publishes the `VERSION` of the selected ref; the workflow call still accepts a version. The token is read-only except in the job that creates the release.
 
@@ -22,6 +23,8 @@
 - New job "Certificate from Boulder" (`.github/workflows/tests-boulder.yml`, `tests/boulder_subject.sh`). It starts Boulder, the CA software of Let's Encrypt, issues a certificate with lego and checks that the subject has a Common Name and that the names are in the Subject Alternative Names.
   Pebble, which the other ACME tests use, drops the Common Name, so a certificate from Pebble has an empty subject and the tests could not show how a real Let's Encrypt certificate behaves.
   The job does not run the role and the other ACME jobs still use Pebble. The images of Boulder are kept in the container registry of GitHub and shared by the branches.
+- New job "Port 443 from the sources of the views test" (`tests/lan_source_443_container.sh`). It starts listeners on ports 443, 53 and 8443 and connects to port 443 from the default, LAN and outside test sources, so a firewall that drops TCP from one source shows in about 30 seconds and not after the 17 minutes of the full build. The recursor test runs the same probe, and unit tests cover both.
+- The full build prints firewall and kernel diagnostics (nftables rules with counters, iptables, firewalld, fail2ban) when the DoH checks fail.
 
 ## 2.8.2
 

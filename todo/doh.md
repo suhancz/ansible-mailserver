@@ -4,6 +4,18 @@
 
 Owner rules: pushes to `feature/*` only, never to `main`.
 
+- [ ] in progress: DoH from the LAN source timed out on TCP connect (build
+  51791093028, branch `feature/boulder-2.8.3`, PR #80). The firewall unit
+  `ftp_passive` dropped all TCP to ports 40000-50000, which probably also
+  dropped the SYN-ACK of outgoing connections with a source port in that
+  range. `3527663f72` drops only `ct state new` (test in `tests/test_ftp.py`);
+  the full build of the merge `37918070fc` passes (run 51798281160, job result
+  only, the log was not read). Closes when the DoH checks pass in a few more
+  full builds, or when a test opens connections from source ports in the
+  range. The fast probes (`tests/lan_source_443_container.sh`, `0c68d6266f`)
+  pass but do not use that range.
+- [ ] to do: run `nft -c` on the rendered `ftp_passive.nft` and `shfmt` on
+  `tests/lan_source_443_container.sh`; neither was run locally.
 - [ ] to do: rate limiting for DoH on the Apache side (asked by the owner,
       2026-12-24). Start only when the DoH checks of the full build pass (the
       vhost change of `87f34b14b` and the request diagnostics that follow it), so

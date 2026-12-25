@@ -6,7 +6,13 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 15, in progress 5, to do 6 (26 in total)
+- Items: done 15, in progress 6, to do 7 (28 in total)
+- 2026-12-25 (DoH timeout, branch `feature/boulder-2.8.3`, PR #80): two new
+  items in `todo/doh.md`: the passive-port fix (`3527663f72`, in progress;
+  the full build of `37918070fc` passes, one run) and the unrun `nft -c` and
+  `shfmt` checks (to do). The DoH checks pass again, so the rate-limiting item
+  may start (in progress 5 to 6, to do 6 to 7). The branch name above is
+  older than this entry: work is on `feature/boulder-2.8.3` now.
 - 2026-12-24 (DoH): new item in `todo/doh.md`: rate limiting for DoH on the
   Apache side, to do after the DoH checks of the full build pass (to do 5 to
   6).
@@ -65,7 +71,7 @@ done 5, in progress 4, to do 3 (in progress)
 
 - [Release 2.8.0](todo/release.md)
 
-done 0, in progress 0, to do 1
+done 0, in progress 1, to do 2
 
 - [DNS over HTTPS](todo/doh.md)
 
