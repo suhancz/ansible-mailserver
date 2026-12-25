@@ -38,7 +38,7 @@ Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` a
   (`backup_tarball_services`, `backup_predeploy_services`,
   `backup_restore_include`). `meta/main.yml`: all five collections are used
   (`community.dns` by `wait_for_dns.yml` and `propagate_dkim_txt_records.yml`).
-  Open, not changed: `min_ansible_version: "2.9"` is far below what the role
+  Done 2026-12-25 (owner's value): `min_ansible_version` is "2.16" now; "2.9" was far below what the role
   runs on (the latest ansible-core, see `files/python/requirements-controller.txt`).
   Tasks: 63 of 65 task files are included somewhere. The two unused ones,
   `delete_dns_record.yml` and `propagate_ssl_txt_records.yml` (only named in
