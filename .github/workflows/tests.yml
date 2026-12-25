@@ -221,6 +221,8 @@ jobs:
       - pdns-recursor
       - sssd
       - vpn-routing
+      - lan-source-443
+      - nft-ftp-passive
     # Pull requests from forks only get a read-only token; a cancelled
     # (superseded) run publishes nothing
     if: >-
@@ -238,7 +240,9 @@ jobs:
         needs.acme.result == 'success' &&
         needs.pdns-recursor.result == 'success' &&
         needs.sssd.result == 'success' &&
-        needs.vpn-routing.result == 'success') && 'success' || 'failure' }}
+        needs.vpn-routing.result == 'success' &&
+        needs.lan-source-443.result == 'success' &&
+        needs.nft-ftp-passive.result == 'success') && 'success' || 'failure' }}
 
   report-container:
     name: Publish the container log on the ci-results branch

@@ -98,6 +98,8 @@ recursor_tags=os,mariadb,dns
 vpn_zone="vpn.${domain}"
 vpn_host="dns-views.vpn.${domain}"
 vpn_ip=10.99.0.1
+lan_source=10.99.0.7
+outside_source=198.51.100.7
 # Set by start_boulder when the network has IPv6
 ip6_args=()
 boulder_ca=/etc/boulder.minica.pem
@@ -617,10 +619,11 @@ check_dns_views() {
 			expect "the SOA of the ACME name from ${addr} port ${port}" \
 				"${out}" 'status: (NOERROR|NXDOMAIN)'
 		done
-	docker exec "${name}" ip addr add 10.99.0.7/32 dev lo
-	docker exec "${name}" ip addr add 198.51.100.7/32 dev lo
-	check_views_over udp 10.99.0.7 198.51.100.7 "${host_ip}"
-	check_views_over tcp 10.99.0.7 198.51.100.7 "${host_ip}"
+	docker exec "${name}" ip addr add "${lan_source}/32" dev lo
+	docker exec "${name}" ip addr add "${outside_source}/32" dev lo
+	check_port_443_sources
+	check_views_over udp "${lan_source}" "${outside_source}" "${host_ip}"
+	check_views_over tcp "${lan_source}" "${outside_source}" "${host_ip}"
 	# Apache is not there in this mode: DNSDist answers DoH itself, on port 443
 	# of the address, with its temporary certificate, and sees the real peer
 	doh_url="https://${host_ip}/dns-query"
@@ -649,6 +652,26 @@ check_dns_views() {
 	out="$(dig_view "${host_ip}" "${host_ip}" "_acme-challenge.${domain}" SOA || true)"
 	expect 'the server resolves an ACME name through DNSDist' "${out}" \
 		'status: (NOERROR|NXDOMAIN)'
+}
+
+# TCP port 443 of the address of the container from the default source, the LAN
+# source and the outside source of the views test (addresses on the loopback).
+# A source that cannot connect names itself; the same probe runs alone, without
+# the role, in tests/lan_source_443_container.sh. Any HTTP answer counts: it is
+# the connection that is probed. A line "##### lan-source: FAILED" is a failed
+# probe (tests/ci_log_to_json.py).
+check_port_443_sources() {
+	local source out failed=0
+	for source in default "${lan_source}" "${outside_source}"; do
+		if out="$(docker exec "${name}" bash -c \
+			"curl -skS -o /dev/null --connect-timeout 5 --max-time 8 -w 'http=%{http_code}' \$([ '${source}' = default ] || echo --interface '${source}') 'https://${host_ip}/'" 2>&1)"; then
+			echo "##### lan-source: ok ${source} to ${host_ip}:443 ${out}"
+		else
+			echo "##### lan-source: FAILED ${source} to ${host_ip}:443 ${out}"
+			failed=1
+		fi
+	done
+	[ "${failed}" -eq 0 ]
 }
 
 # The acme mode: lego has issued the certificate of the main domain, and Boulder

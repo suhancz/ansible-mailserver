@@ -167,7 +167,7 @@ class HandlerOrderTest(unittest.TestCase):
 
     def test_the_restarts_happen_before_the_dns_services_are_started(self):
         """A handler that ran after the start would restart a started service."""
-        tasks = load("tasks/dns.yml")
+        tasks = load("tasks/dns/main.yml")
         flush = [
             index
             for index, task in enumerate(tasks)
