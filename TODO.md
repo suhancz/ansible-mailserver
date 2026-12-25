@@ -7,6 +7,13 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 ## Summary
 
 - Items: done 16, in progress 8, to do 5 (29 in total)
+- 2026-12-25 (CI of `65b012fbb7` read): everything is green: the lint of the
+  pull request (115 linter runs, 0 failed), the full build, the ACME, recursor
+  and Boulder tests and the unit tests. The full build ran the `dyndns-sync`
+  task, but the task cannot fail (`failed_when: false`) and nothing checks the
+  includes or the address list, so the run does not prove the script. To do:
+  a check in the container test that reads the three files and the log of
+  `dyndns-sync.service`.
 - 2026-12-25 (lint of `01544d3cde` read): only shellcheck and shfmt were still
   red, both for `templates/dyndns/dyndns-sync.sh.j2`, which they read as shell.
   The template has no Jinja tag line now (quoted assignments and the shell
