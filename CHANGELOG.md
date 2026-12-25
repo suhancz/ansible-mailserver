@@ -13,6 +13,13 @@
 
 - The release workflow (`.github/workflows/release.yml`) as on `feature/kolab`: a manual run has no input any more (Checkov CKV_GHA_7) and publishes the `VERSION` of the selected ref; the workflow call still accepts a version. The token is read-only except in the job that creates the release.
 
+### DNS over HTTPS
+
+- DoH is rate limited in DNSDist: a client that sends more than `dns_over_https_rate_limit` DoH queries per second (default 10) gets the excess dropped, per IPv4 address and per IPv6 /64 (`templates/dnsdist/dnsdist.conf.j2`). Plain DNS on port 53 is not limited. `dns_over_https_rate_limit: 0` switches the limit off. Never limited: the VPN pools, the addresses of the records of the dyndns zones and the networks of `dns_over_https_unlimited_extra`.
+- New script `dyndns-sync` (`/usr/local/sbin/dyndns-sync`, `templates/dyndns/dyndns-sync.sh.j2`), started by a path unit when a dyndns update arrives and once at the end of the run. It reads the dyndns zones of PowerDNS with `pdnsutil` and writes three files: the addresses of all their A and AAAA records (`dyndns_addresses_file`, read by DNSDist for the exemption) and two Apache includes with `Require forward-dns` lines (`dyndns_forward_dns_file` for the zones `dyndns.<domain>` and `<admin>.dyndns.<domain>`, `dyndns_forward_dns_all_file` for every dyndns zone). Apache is reloaded after `httpd -t` when an include changes; a failed test puts the old files back, and a failed read of PowerDNS keeps them.
+- The vhosts of PowerAdmin and PostfixAdmin no longer have fixed `Require forward-dns` lines. PowerAdmin includes the file of every dyndns zone, so the users of the zones reach it from their own machines; PostfixAdmin includes only the file of the admin's zones. Without the files only the VPN pools get in.
+- Not proven: `dyndns-sync` has no test that runs it, and the format of `pdnsutil list-zone` that it parses is not confirmed. The first full build is its first run.
+
 ### install.sh
 
 - New `install.sh`: installs the role on this machine or, with `--host`, over SSH, with the variable files of a directory. The playbooks that it runs are written by the script at runtime, so the repository has no playbook next to the role.

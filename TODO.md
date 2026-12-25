@@ -6,7 +6,16 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 16, in progress 7, to do 6 (29 in total)
+- Items: done 16, in progress 8, to do 5 (29 in total)
+- 2026-12-25 (DoH rate limit written, branch `feature/boulder-2.8.3`, PR
+  #80): the rate-limiting item in `todo/doh.md` is in progress (to do 6 to
+  5, in progress 7 to 8). It is done in DNSDist, not in Apache: 10 DoH
+  queries per second per client, VPN and dyndns sources exempt, and the new
+  script `dyndns-sync` keeps the exempt addresses and the `Require
+  forward-dns` includes of the vhosts current (`CHANGELOG.md` 2.9.0).
+  PowerAdmin admits the machines of every dyndns zone, PostfixAdmin only
+  those of the admin. 169 unit tests pass locally; nothing has run on a
+  server or in CI, and the format of `pdnsutil list-zone` is not confirmed.
 - 2026-12-25 (nft check written): the `nft -c` item is in progress (to do 7
   to 6, in progress 6 to 7). `tasks/ftp.yml` checks the file with
   `validate:` (without the cgroup line) and the job `nft-ftp-passive` checks
@@ -79,7 +88,7 @@ done 5, in progress 4, to do 3 (in progress)
 
 - [Release 2.8.0](todo/release.md)
 
-done 1, in progress 2, to do 1
+done 1, in progress 3, to do 0
 
 - [DNS over HTTPS](todo/doh.md)
 

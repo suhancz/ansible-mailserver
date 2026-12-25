@@ -30,11 +30,25 @@ Owner rules: pushes to `feature/*` only, never to `main`.
   reads (the job would fail at the setup, not at the syntax), the level 1 for
   a path of one component is not confirmed, and `nft -c` needs the netlink
   right in the container of the full build.
-- [ ] to do: rate limiting for DoH on the Apache side (asked by the owner,
-      2026-12-24). Start only when the DoH checks of the full build pass (the
-      vhost change of `87f34b14b` and the request diagnostics that follow it), so
-      that a limit cannot hide a failure of the test.
-      Options (read 2026-12-24, none tried):
+- [ ] in progress: rate limiting for DoH (asked by the owner, 2026-12-24;
+  limit 10 requests per second per client, the excess is blocked, VPN and
+  dyndns sources exempt; dynamic updates and the vhost forward lookups
+  asked 2026-12-25). Done in DNSDist, not on the Apache side (the owner
+  chose it): `dns_over_https_rate_limit` (default 10, 0 switches it off) in
+  `templates/dnsdist/dnsdist.conf.j2`, DoH only, port 53 is not limited.
+  `dyndns-sync` (`templates/dyndns/dyndns-sync.sh.j2`) reads the dyndns
+  zones with `pdnsutil` and writes the exempt addresses and the two Apache
+  includes with the `Require forward-dns` lines (PowerAdmin: every dyndns
+  zone; PostfixAdmin: the zones of the admin). Unit tests pass locally
+  (`tests/test_doh_rate_limit.py`, `tests/test_dyndns_sync.py`, 169 in all);
+  nothing has run on a server or in CI. Closes when the full build passes
+  with it. Open: the output format of `pdnsutil list-zone` that the script
+  parses is not confirmed; no test runs the script with a fake `pdnsutil`;
+  the limit is not tried with real traffic; the sources of the views test
+  (LAN `10.99.0.7`, outside `198.51.100.7`) send few queries, so the limit
+  should not touch them.
+  Options read for the Apache side (2026-12-24, none tried, kept for the
+  record):
   - `mod_ratelimit` is part of httpd but limits the bandwidth of a response,
     not the number of requests; it does not help.
   - `mod_qos` (EPEL 8, version 11.74) limits connections and request events per
