@@ -1,20 +1,95 @@
-command: shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/tests/nft_ftp_passive_container.sh /github/workspace/templates/dyndns/dyndns-sync.sh.j2
+command: shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/templates/dyndns/dyndns-sync.sh.j2 /github/workspace/tests/nft_ftp_passive_container.sh
 exit: 1
 
 === stdout ===
 
 In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 14:
-{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+{% if dyndns_exempt_doh | bool %}
+ ^-- SC1054 (error): You need a space after the '{'.
+                                ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 18:
+{% endif %}
+ ^-- SC1054 (error): You need a space after the '{'.
+          ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 24:
+domain={{ mailserver_domain | quote }}
+       ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+        ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+                                    ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+                                     ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 25:
+admin={{ mailserver_admin_user | quote }}
+      ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+       ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+                                       ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+                                        ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 26:
+include_admin={{ dyndns_forward_dns_file | quote }}
+              ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+               ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+                                                 ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+                                                  ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 27:
+include_all={{ dyndns_forward_dns_all_file | quote }}
+            ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+             ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+                                                   ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+                                                    ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 28:
+{% if dyndns_exempt_doh | bool %}
+ ^-- SC1054 (error): You need a space after the '{'.
+                                ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 29:
+list={{ dyndns_addresses_file | quote }}
+     ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+      ^-- SC1083 (warning): This { is literal. Check expression (missing ;/\n?) or quote it.
+                                      ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+                                       ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 30:
+{% endif %}
+ ^-- SC1054 (error): You need a space after the '{'.
+          ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 71:
+{% if dyndns_exempt_doh | bool %}
+^-- SC1009 (info): The mentioned syntax error was in this brace group.
+ ^-- SC1054 (error): You need a space after the '{'.
+                                ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 74:
+{% endif %}
 ^-- SC1073 (error): Couldn't parse this brace group. Fix to allow more checks.
  ^-- SC1054 (error): You need a space after the '{'.
-      ^-- SC1036 (error): '(' is invalid here. Did you forget to escape it?
-      ^-- SC1056 (error): Expected a '}'. If you have one, try a ; or \n in front of it.
-      ^-- SC1072 (error): Missing '}'. Fix any mentioned problems and try again.
+          ^-- SC1083 (warning): This } is literal. Check expression (missing ;/\n?) or quote it.
+
+
+In /github/workspace/templates/dyndns/dyndns-sync.sh.j2 line 106:
+
+^-- SC1056 (error): Expected a '}'. If you have one, try a ; or \n in front of it.
+^-- SC1072 (error): Missing '}'. Fix any mentioned problems and try again.
 
 For more information:
   https://www.shellcheck.net/wiki/SC1054 -- You need a space after the '{'.
   https://www.shellcheck.net/wiki/SC1056 -- Expected a '}'. If you have one, ...
-  https://www.shellcheck.net/wiki/SC1036 -- '(' is invalid here. Did you forg...
+  https://www.shellcheck.net/wiki/SC1083 -- This { is literal. Check expressi...
 
 === stderr ===
 

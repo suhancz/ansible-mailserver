@@ -1,21 +1,113 @@
-command: shfmt --apply-ignore --diff /github/workspace/tests/nft_ftp_passive_container.sh /github/workspace/templates/dyndns/dyndns-sync.sh.j2
+command: shfmt --apply-ignore --diff /github/workspace/templates/dyndns/dyndns-sync.sh.j2 /github/workspace/tests/nft_ftp_passive_container.sh
 exit: 1
 
 === stdout ===
-diff /github/workspace/tests/nft_ftp_passive_container.sh.orig /github/workspace/tests/nft_ftp_passive_container.sh
---- /github/workspace/tests/nft_ftp_passive_container.sh.orig
-+++ /github/workspace/tests/nft_ftp_passive_container.sh
-@@ -44,7 +44,7 @@
- # Control: a broken copy must fail, or the checks above prove nothing
- sed 's/ct state new/ct state nonsense/' /tmp/ftp_passive.nft >/tmp/broken.nft
- if nft -c -f /tmp/broken.nft 2>/dev/null; then
--  echo "##### FAILED: nft -c accepted a broken file"
+diff /github/workspace/templates/dyndns/dyndns-sync.sh.j2.orig /github/workspace/templates/dyndns/dyndns-sync.sh.j2
+--- /github/workspace/templates/dyndns/dyndns-sync.sh.j2.orig
++++ /github/workspace/templates/dyndns/dyndns-sync.sh.j2
+@@ -39,31 +39,31 @@
+ trap 'rm -rf "$tmp"' EXIT
+ 
+ if ! zones=$(pdnsutil list-all-zones 2>/dev/null); then
+-  echo "dyndns-sync: pdnsutil list-all-zones failed, keeping the old files" >&2
 -  exit 1
-+	echo "##### FAILED: nft -c accepted a broken file"
++	echo "dyndns-sync: pdnsutil list-all-zones failed, keeping the old files" >&2
 +	exit 1
  fi
- echo "control: a broken file is refused"
+ zones=$(tr 'A-Z' 'a-z' <<<"$zones" | sed 's/\.$//' | grep -E "^([a-z0-9_-]+\.)*dyndns\.${domain_re}$" | sort -u)
+ if [ -z "$zones" ]; then
+-  echo "dyndns-sync: no dyndns zone found, keeping the old files" >&2
+-  exit 1
++	echo "dyndns-sync: no dyndns zone found, keeping the old files" >&2
++	exit 1
+ fi
+ 
+ : >"$tmp/records"
+ for zone in $zones; do
+-  if ! out=$(pdnsutil list-zone "$zone" 2>/dev/null); then
+-    echo "dyndns-sync: pdnsutil list-zone $zone failed, keeping the old files" >&2
+-    exit 1
+-  fi
+-  awk -v zone="$zone" '$3 == "IN" && ($4 == "A" || $4 == "AAAA") { n = tolower($1); sub(/\.$/, "", n); print zone, n, $5 }' <<<"$out" >>"$tmp/records"
++	if ! out=$(pdnsutil list-zone "$zone" 2>/dev/null); then
++		echo "dyndns-sync: pdnsutil list-zone $zone failed, keeping the old files" >&2
++		exit 1
++	fi
++	awk -v zone="$zone" '$3 == "IN" && ($4 == "A" || $4 == "AAAA") { n = tolower($1); sub(/\.$/, "", n); print zone, n, $5 }' <<<"$out" >>"$tmp/records"
+ done
+ 
+ # Replace a file only when it changed. Returns 0 when it did.
+ replace() {
+-  local new=$1 dest=$2 owner=$3 mode=$4
+-  if [ -f "$dest" ] && cmp -s "$new" "$dest"; then
+-    return 1
+-  fi
+-  install -o "${owner%:*}" -g "${owner#*:}" -m "$mode" "$new" "$dest.new" && mv -f "$dest.new" "$dest"
++	local new=$1 dest=$2 owner=$3 mode=$4
++	if [ -f "$dest" ] && cmp -s "$new" "$dest"; then
++		return 1
++	fi
++	install -o "${owner%:*}" -g "${owner#*:}" -m "$mode" "$new" "$dest.new" && mv -f "$dest.new" "$dest"
+ }
+ 
+ status=0
+@@ -75,31 +75,37 @@
+ 
+ awk -v a="dyndns.$domain" -v b="$admin.dyndns.$domain" '($1 == a || $1 == b) && $2 != $1 && $2 ~ /^[a-z0-9._-]+$/ { print "Require forward-dns " $2 }' "$tmp/records" | sort -u >"$tmp/names-admin"
+ awk '$2 != $1 && $2 ~ /^[a-z0-9._-]+$/ { print "Require forward-dns " $2 }' "$tmp/records" | sort -u >"$tmp/names-all"
+-{ echo "# Managed by dyndns-sync. The A and AAAA records of the zones of the admin user."; cat "$tmp/names-admin"; } >"$tmp/include-admin"
+-{ echo "# Managed by dyndns-sync. The A and AAAA records of every dyndns zone."; cat "$tmp/names-all"; } >"$tmp/include-all"
++{
++	echo "# Managed by dyndns-sync. The A and AAAA records of the zones of the admin user."
++	cat "$tmp/names-admin"
++} >"$tmp/include-admin"
++{
++	echo "# Managed by dyndns-sync. The A and AAAA records of every dyndns zone."
++	cat "$tmp/names-all"
++} >"$tmp/include-all"
+ 
+ for f in "$include_admin" "$include_all"; do
+-  if [ -f "$f" ]; then
+-    cp -p "$f" "$tmp/old.$(basename "$f")"
+-  fi
++	if [ -f "$f" ]; then
++		cp -p "$f" "$tmp/old.$(basename "$f")"
++	fi
+ done
+ changed=0
+ replace "$tmp/include-admin" "$include_admin" root:root u=rw,go=r && changed=1
+ replace "$tmp/include-all" "$include_all" root:root u=rw,go=r && changed=1
+ if [ "$changed" -eq 1 ]; then
+-  if ! httpd -t 2>"$tmp/configtest"; then
+-    echo "dyndns-sync: the Apache configtest failed, putting the old includes back" >&2
+-    cat "$tmp/configtest" >&2
+-    for f in "$include_admin" "$include_all"; do
+-      if [ -f "$tmp/old.$(basename "$f")" ]; then
+-        cp -p "$tmp/old.$(basename "$f")" "$f"
+-      else
+-        rm -f "$f"
+-      fi
+-    done
+-    status=1
+-  elif systemctl is-active --quiet httpd; then
+-    systemctl reload httpd || status=1
+-  fi
++	if ! httpd -t 2>"$tmp/configtest"; then
++		echo "dyndns-sync: the Apache configtest failed, putting the old includes back" >&2
++		cat "$tmp/configtest" >&2
++		for f in "$include_admin" "$include_all"; do
++			if [ -f "$tmp/old.$(basename "$f")" ]; then
++				cp -p "$tmp/old.$(basename "$f")" "$f"
++			else
++				rm -f "$f"
++			fi
++		done
++		status=1
++	elif systemctl is-active --quiet httpd; then
++		systemctl reload httpd || status=1
++	fi
+ fi
+ exit "$status"
 
 === stderr ===
-/github/workspace/templates/dyndns/dyndns-sync.sh.j2:14:7: a command can only contain words and redirects; encountered `(`
 
