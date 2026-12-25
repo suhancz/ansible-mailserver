@@ -60,6 +60,22 @@ class FtpTest(unittest.TestCase):
         self.assertIn("nft delete table inet ftp_passive", unit)
         self.assertNotIn("flush ruleset", rules + unit)
 
+    def test_the_drop_rule_matches_new_connections_only(self):
+        """Replies to connections of the server itself are not dropped.
+
+        A reply comes back to an ephemeral port of the client, and the range of
+        the passive ports lies inside the ephemeral range of Linux (32768 to
+        60999). Without ct state new the SYN-ACK of an outgoing connection (dnf,
+        curl, a DoH request of the server to itself) was dropped when the
+        client port fell in the range, as the connection of the views test of
+        the full build did.
+        """
+        rules = NFT.read_text(encoding="utf-8")
+        drops = [line.strip() for line in rules.splitlines() if "counter drop" in line]
+        self.assertEqual(1, len(drops))
+        self.assertTrue(drops[0].startswith("ct state new tcp dport "), drops[0])
+        self.assertNotIn("ct state new", rules.split("counter accept")[0])
+
     def test_the_nftables_tasks_need_a_known_cgroup_and_do_not_validate(self):
         """The nftables tasks run where the cgroup depth is known.
 
