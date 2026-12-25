@@ -33,7 +33,14 @@ host="${host}.${domain}"
 # role. Boulder is started by the job (.github/actions/boulder, the container
 # boulder-run, with doh-upstream 172.30.0.10:53); restore joins it to the
 # network of the test, like start_boulder of that script.
-custom_domains="$(awk '/^custom_domains:/ {f = 1; next} f && /^  - / {print $2; next} {f = 0}' "${vars_file}")"
+# The resolver forwards the zones of the 2.x machine and those of the new role:
+# the new role also asks Boulder for mailserver-ci.com and mailserver-ci.info
+# (tests/upgrade/extra_vars.yml), which the 2.x variables do not list; without
+# them the validators get NXDOMAIN for the challenge names of both.
+new_vars_file=tests/upgrade/extra_vars.yml
+custom_domains="$(awk 'FNR == 1 {f = 0}
+	/^custom_domains:/ {f = 1; next} f && /^  - / {print $2; next} {f = 0}' \
+	"${vars_file}" "${new_vars_file}" | sort -u | tr '\n' ' ')"
 acme_net=ci-acme
 acme_subnet=172.30.0.0/24
 acme_ipv6_subnet=fd00:172:30::/64
