@@ -89,6 +89,36 @@
       | replace(kolab_setup_secrets[0], '***')
       | replace(kolab_setup_secrets[1], '***') }}
 
+# The task above stays quiet when the text of dnf or setup-kolab holds the word
+# "existing" (the option --mysqlserver=existing is part of it). A setup that
+# exits with an error then shows up much later, as the missing tables in
+# /etc/postfix/ldap (the upgrade test of a 2.x machine failed on
+# mydestination_3.cf). This prints the code and the end of both streams, with
+# the passwords replaced, and the tables that exist.
+- name: Find the LDAP tables of Postfix that the Kolab setup made
+  tags: users
+  ansible.builtin.find:
+    paths: /etc/postfix/ldap
+    patterns: "*.cf"
+  register: kolab_setup_ldap_tables
+- name: Report the result of the Kolab setup
+  tags: users
+  when: kolab_setup.rc != 0 or kolab_setup_ldap_tables.matched == 0
+  vars:
+    kolab_setup_secrets:
+      - "{{ mysql_root_password }}"
+      - "{{ ldap_admin_password }}"
+  ansible.builtin.debug:
+    msg: >-
+      setup-kolab exited with code {{ kolab_setup.rc }}; the directory
+      /etc/postfix/ldap has {{ kolab_setup_ldap_tables.matched }} tables.
+      stderr: {{ kolab_setup.stderr_lines[-20:] | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***') }}
+      stdout: {{ kolab_setup.stdout_lines[-20:] | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***') }}
+
 # Disable version info. The regexp matches the directive at the start of a
 # line, with or without the comment mark, not any line that has the word in it.
 - name: Add config httpd.conf
