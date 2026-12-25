@@ -125,14 +125,18 @@ dns_over_https_path: /dns-query
 dns_over_https_rate_limit: 10
 dns_over_https_unlimited_extra: []
 # dyndns-sync runs when a dyndns update arrives (and once at the end of the
-# role). It reads the dyndns zones of PowerDNS and writes two files:
+# role). It reads the dyndns zones of PowerDNS and writes three files:
 # dyndns_addresses_file, the addresses of all their A and AAAA records (DNSDist
-# reads it for the DoH limit), and dyndns_forward_dns_file, the `Require
+# reads it for the DoH limit); dyndns_forward_dns_file, the `Require
 # forward-dns` lines of the records of dyndns.<domain> and
-# <admin user>.dyndns.<domain> (the vhosts of PostfixAdmin and PowerAdmin
-# include it; Apache is reloaded when it changes).
+# <admin user>.dyndns.<domain>, which the vhosts of PostfixAdmin and PowerAdmin
+# include; and dyndns_forward_dns_all_file, the same lines for every dyndns
+# zone, which only the vhost of PowerAdmin includes too (the users of the
+# dyndns zones manage their own zone there; PostfixAdmin stays with the
+# machines of the admin user). Apache is reloaded when a file changes.
 dyndns_addresses_file: /etc/dnsdist/dyndns-addresses.list
 dyndns_forward_dns_file: /etc/httpd/snippets/dyndns-forward-dns.inc
+dyndns_forward_dns_all_file: /etc/httpd/snippets/dyndns-forward-dns-all.inc
 # The address of DoH is the path on the host name and on the names of the host
 # name's vhost (the mail domain and the custom domains), for example
 # https://<hostname>.<domain>/dns-query. On by default.

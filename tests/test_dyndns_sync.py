@@ -13,7 +13,7 @@ def read(relative):
 
 
 class DyndnsSyncScriptTest(unittest.TestCase):
-    """The script reads PowerDNS and writes the include and the address list."""
+    """The script reads PowerDNS and writes the includes and the address list."""
 
     def setUp(self):
         self.script = read("templates/dyndns/dyndns-sync.sh.j2")
@@ -23,17 +23,32 @@ class DyndnsSyncScriptTest(unittest.TestCase):
         self.assertIn('pdnsutil list-zone "$zone"', self.script)
         self.assertIn("dyndns\\.${domain_re}", self.script)
 
-    def test_the_forward_dns_names_come_from_the_two_zones_of_the_admin(self):
-        """Other users zones feed the DoH list only, never the vhosts."""
+    def test_the_admin_include_has_the_two_zones_of_the_admin(self):
+        """Other users zones are not in the file that PostfixAdmin includes."""
         self.assertIn('-v a="dyndns.$domain"', self.script)
         self.assertIn('-v b="$admin.dyndns.$domain"', self.script)
         self.assertIn("($1 == a || $1 == b)", self.script)
+        self.assertIn('"$tmp/records" | sort -u >"$tmp/names-admin"', self.script)
 
-    def test_only_plain_names_and_no_apex_are_written_to_the_include(self):
-        """The file is Apache configuration: a name is checked before use."""
-        self.assertIn("$2 != $1", self.script)
-        self.assertIn("$2 ~ /^[a-z0-9._-]+$/", self.script)
-        self.assertIn('print "Require forward-dns " $2', self.script)
+    def test_the_other_include_has_every_zone(self):
+        """The file of PowerAdmin has no zone filter."""
+        line = next(line for line in self.script.splitlines() if "names-all" in line)
+        self.assertNotIn("$1 ==", line)
+        self.assertIn("$2 != $1", line)
+        self.assertIn("$2 ~ /^[a-z0-9._-]+$/", line)
+
+    def test_only_plain_names_and_no_apex_are_written_to_the_includes(self):
+        """The files are Apache configuration: a name is checked before use."""
+        for name in ("names-admin", "names-all"):
+            line = next(
+                line
+                for line in self.script.splitlines()
+                if line.endswith(f'>"$tmp/{name}"')
+            )
+            with self.subTest(name=name):
+                self.assertIn("$2 != $1", line)
+                self.assertIn("$2 ~ /^[a-z0-9._-]+$/", line)
+                self.assertIn('print "Require forward-dns " $2', line)
 
     def test_the_addresses_are_checked_before_they_are_written(self):
         self.assertIn("$3 ~ /^[0-9a-fA-F:.]+$/", self.script)
@@ -56,16 +71,26 @@ class DyndnsSyncScriptTest(unittest.TestCase):
             with self.subTest(message=message):
                 self.assertLess(self.script.index(message), first_write)
 
-    def test_a_changed_include_is_tested_and_then_reloaded(self):
+    def test_both_includes_are_replaced_before_one_test_and_one_reload(self):
+        admin = self.script.index('replace "$tmp/include-admin"')
+        every = self.script.index('replace "$tmp/include-all"')
         test = self.script.index('httpd -t 2>"$tmp/configtest"')
-        rollback = self.script.index('cp -p "$tmp/include.old" "$include"')
+        rollback = self.script.index('cp -p "$tmp/old.$(basename "$f")" "$f"')
         reload = self.script.index("systemctl reload httpd")
+        self.assertLess(admin, every)
+        self.assertLess(every, test)
         self.assertLess(test, rollback)
         self.assertLess(rollback, reload)
+        self.assertEqual(self.script.count("systemctl reload httpd"), 1)
         self.assertIn("systemctl is-active --quiet httpd", self.script)
 
+    def test_both_old_files_are_kept_for_the_rollback(self):
+        saved = self.script.index('cp -p "$f" "$tmp/old.$(basename "$f")"')
+        self.assertLess(saved, self.script.index('replace "$tmp/include-admin"'))
+        self.assertIn('for f in "$include_admin" "$include_all"', self.script)
+
     def test_a_new_include_that_fails_the_test_is_removed(self):
-        self.assertIn('rm -f "$include"', self.script)
+        self.assertIn('rm -f "$f"', self.script)
 
     def test_a_file_is_replaced_only_when_it_changed(self):
         self.assertIn('cmp -s "$new" "$dest"', self.script)
@@ -81,17 +106,22 @@ class DyndnsSyncScriptTest(unittest.TestCase):
 
 
 class DyndnsSyncVhostsTest(unittest.TestCase):
-    """The vhosts take the forward-dns names from the include."""
+    """The vhosts take the forward-dns names from the includes."""
 
-    VHOSTS = ("postfixadmin", "poweradmin")
+    VHOSTS = {
+        "postfixadmin": "dyndns_forward_dns_file",
+        "poweradmin": "dyndns_forward_dns_all_file",
+    }
 
-    def test_both_require_blocks_include_the_file(self):
-        for vhost in self.VHOSTS:
+    def test_both_require_blocks_include_the_file_of_the_vhost(self):
+        """PowerAdmin takes every zone, PostfixAdmin the zones of the admin."""
+        for vhost, variable in self.VHOSTS.items():
             text = read(f"templates/httpd/{vhost}-le-ssl.conf.j2")
             with self.subTest(vhost=vhost):
                 self.assertEqual(
-                    text.count("IncludeOptional {{ dyndns_forward_dns_file }}"), 2
+                    text.count("IncludeOptional {{ " + variable + " }}"), 2
                 )
+                self.assertEqual(text.count("IncludeOptional {{ dyndns"), 2)
                 self.assertEqual(text.count("<RequireAny>"), 2)
                 self.assertNotIn("wg_configs", text)
 
@@ -122,7 +152,18 @@ class DyndnsSyncVhostsTest(unittest.TestCase):
             "/etc/httpd/snippets/dyndns-forward-dns.inc",
         )
         self.assertEqual(
+            defaults["dyndns_forward_dns_all_file"],
+            "/etc/httpd/snippets/dyndns-forward-dns-all.inc",
+        )
+        self.assertEqual(
             defaults["dyndns_addresses_file"], "/etc/dnsdist/dyndns-addresses.list"
+        )
+
+    def test_the_files_share_the_directory_that_the_task_creates(self):
+        defaults = yaml.safe_load(read("defaults/main.yml"))
+        self.assertEqual(
+            pathlib.PurePosixPath(defaults["dyndns_forward_dns_file"]).parent,
+            pathlib.PurePosixPath(defaults["dyndns_forward_dns_all_file"]).parent,
         )
 
 

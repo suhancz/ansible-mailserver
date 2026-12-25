@@ -1,12 +1,16 @@
 #!/bin/bash
-# Managed by Ansible. Keeps two things in step with the records of the dyndns
+# Managed by Ansible. Keeps three things in step with the records of the dyndns
 # zones of PowerDNS, which it reads with pdnsutil:
 #  - {{ dyndns_forward_dns_file }}, the `Require forward-dns` lines that the
 #    vhosts of PostfixAdmin and PowerAdmin include. Only the A and AAAA records
 #    of dyndns.{{ mailserver_domain }} and
 #    {{ mailserver_admin_user }}.dyndns.{{ mailserver_domain }} count, the two
-#    zones of the machines of the admin user. When the file changes, Apache is
-#    reloaded after a configtest; a failed test puts the old file back.
+#    zones of the machines of the admin user.
+#  - {{ dyndns_forward_dns_all_file }}, the same lines for the records of every
+#    dyndns zone, which the vhost of PowerAdmin includes too: the users of the
+#    dyndns zones manage their own zone there.
+#  When one of the two files changes, Apache is reloaded after a configtest; a
+#  failed test puts the old files back.
 {% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
 #  - {{ dyndns_addresses_file }}, the addresses of every A and AAAA record of
 #    every dyndns zone. The DoH rate limit of DNSDist never limits them
@@ -19,7 +23,8 @@ set -u
 
 domain={{ mailserver_domain | quote }}
 admin={{ mailserver_admin_user | quote }}
-include={{ dyndns_forward_dns_file | quote }}
+include_admin={{ dyndns_forward_dns_file | quote }}
+include_all={{ dyndns_forward_dns_all_file | quote }}
 {% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
 list={{ dyndns_addresses_file | quote }}
 {% endif %}
@@ -68,21 +73,30 @@ awk '$3 ~ /^[0-9a-fA-F:.]+$/ { print $3 }' "$tmp/records" | sort -u >"$tmp/addre
 replace "$tmp/addresses" "$list" root:dnsdist u=rw,g=r,o= || true
 {% endif %}
 
-awk -v a="dyndns.$domain" -v b="$admin.dyndns.$domain" '($1 == a || $1 == b) && $2 != $1 && $2 ~ /^[a-z0-9._-]+$/ { print "Require forward-dns " $2 }' "$tmp/records" | sort -u >"$tmp/names"
-{ echo "# Managed by dyndns-sync. The A and AAAA records of the zones of the admin user."; cat "$tmp/names"; } >"$tmp/include"
+awk -v a="dyndns.$domain" -v b="$admin.dyndns.$domain" '($1 == a || $1 == b) && $2 != $1 && $2 ~ /^[a-z0-9._-]+$/ { print "Require forward-dns " $2 }' "$tmp/records" | sort -u >"$tmp/names-admin"
+awk '$2 != $1 && $2 ~ /^[a-z0-9._-]+$/ { print "Require forward-dns " $2 }' "$tmp/records" | sort -u >"$tmp/names-all"
+{ echo "# Managed by dyndns-sync. The A and AAAA records of the zones of the admin user."; cat "$tmp/names-admin"; } >"$tmp/include-admin"
+{ echo "# Managed by dyndns-sync. The A and AAAA records of every dyndns zone."; cat "$tmp/names-all"; } >"$tmp/include-all"
 
-if [ -f "$include" ]; then
-  cp -p "$include" "$tmp/include.old"
-fi
-if replace "$tmp/include" "$include" root:root u=rw,go=r; then
+for f in "$include_admin" "$include_all"; do
+  if [ -f "$f" ]; then
+    cp -p "$f" "$tmp/old.$(basename "$f")"
+  fi
+done
+changed=0
+replace "$tmp/include-admin" "$include_admin" root:root u=rw,go=r && changed=1
+replace "$tmp/include-all" "$include_all" root:root u=rw,go=r && changed=1
+if [ "$changed" -eq 1 ]; then
   if ! httpd -t 2>"$tmp/configtest"; then
-    echo "dyndns-sync: the Apache configtest failed, putting the old include back" >&2
+    echo "dyndns-sync: the Apache configtest failed, putting the old includes back" >&2
     cat "$tmp/configtest" >&2
-    if [ -f "$tmp/include.old" ]; then
-      cp -p "$tmp/include.old" "$include"
-    else
-      rm -f "$include"
-    fi
+    for f in "$include_admin" "$include_all"; do
+      if [ -f "$tmp/old.$(basename "$f")" ]; then
+        cp -p "$tmp/old.$(basename "$f")" "$f"
+      else
+        rm -f "$f"
+      fi
+    done
     status=1
   elif systemctl is-active --quiet httpd; then
     systemctl reload httpd || status=1
