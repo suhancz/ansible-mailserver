@@ -14,8 +14,14 @@ Owner rules: pushes to `feature/*` only, never to `main`.
   full builds, or when a test opens connections from source ports in the
   range. The fast probes (`tests/lan_source_443_container.sh`, `0c68d6266f`)
   pass but do not use that range.
-- [ ] to do: run `nft -c` on the rendered `ftp_passive.nft` and `shfmt` on
-  `tests/lan_source_443_container.sh`; neither was run locally.
+- [x] `shfmt` on `tests/lan_source_443_container.sh`: the connector has no
+  shfmt check; both Lint Code Base runs on `37918070fc` (51798281288 and
+  51798275271) are green (job result, the log was not read). The 141 unit
+  tests pass locally on the head commit, among them `test_lan_source_443.py`.
+- [ ] to do: run `nft -c -f` on the rendered `ftp_passive.nft`. The connector
+  cannot run `nft`, and the tasks do not validate the file, so a green full
+  build does not prove the syntax; the diagnostics of a build show whether
+  the table is loaded (the counter of the drop rule).
 - [ ] to do: rate limiting for DoH on the Apache side (asked by the owner,
       2026-12-24). Start only when the DoH checks of the full build pass (the
       vhost change of `87f34b14b` and the request diagnostics that follow it), so

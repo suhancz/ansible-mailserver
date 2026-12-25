@@ -6,7 +6,11 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 
 ## Summary
 
-- Items: done 15, in progress 6, to do 7 (28 in total)
+- Items: done 16, in progress 6, to do 7 (29 in total)
+- 2026-12-25 (later): the `shfmt` check is closed (lint green, done 15 to
+  16); the `nft -c -f` check stays to do (`todo/doh.md`). The version is
+  2.9.0 (`1062aa6309`): the 2.8.3 section of `CHANGELOG.md` is the 2.9.0
+  section now. 141 unit tests pass.
 - 2026-12-25 (DoH timeout, branch `feature/boulder-2.8.3`, PR #80): two new
   items in `todo/doh.md`: the passive-port fix (`3527663f72`, in progress;
   the full build of `37918070fc` passes, one run) and the unrun `nft -c` and
@@ -71,7 +75,7 @@ done 5, in progress 4, to do 3 (in progress)
 
 - [Release 2.8.0](todo/release.md)
 
-done 0, in progress 1, to do 2
+done 1, in progress 1, to do 2
 
 - [DNS over HTTPS](todo/doh.md)
 
