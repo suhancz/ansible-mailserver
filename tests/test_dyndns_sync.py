@@ -1,0 +1,171 @@
+"""dyndns-sync: the forward-dns names of the vhosts and the DoH sources."""
+
+import pathlib
+import unittest
+
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def read(relative):
+    return (ROOT / relative).read_text(encoding="utf-8")
+
+
+class DyndnsSyncScriptTest(unittest.TestCase):
+    """The script reads PowerDNS and writes the include and the address list."""
+
+    def setUp(self):
+        self.script = read("templates/dyndns/dyndns-sync.sh.j2")
+
+    def test_it_reads_the_zones_with_pdnsutil(self):
+        self.assertIn("pdnsutil list-all-zones", self.script)
+        self.assertIn('pdnsutil list-zone "$zone"', self.script)
+        self.assertIn("dyndns\\.${domain_re}", self.script)
+
+    def test_the_forward_dns_names_come_from_the_two_zones_of_the_admin(self):
+        """Other users zones feed the DoH list only, never the vhosts."""
+        self.assertIn('-v a="dyndns.$domain"', self.script)
+        self.assertIn('-v b="$admin.dyndns.$domain"', self.script)
+        self.assertIn("($1 == a || $1 == b)", self.script)
+
+    def test_only_plain_names_and_no_apex_are_written_to_the_include(self):
+        """The file is Apache configuration: a name is checked before use."""
+        self.assertIn("$2 != $1", self.script)
+        self.assertIn("$2 ~ /^[a-z0-9._-]+$/", self.script)
+        self.assertIn('print "Require forward-dns " $2', self.script)
+
+    def test_the_addresses_are_checked_before_they_are_written(self):
+        self.assertIn("$3 ~ /^[0-9a-fA-F:.]+$/", self.script)
+
+    def test_every_zone_feeds_the_doh_addresses(self):
+        """The address list is built from the records of all dyndns zones."""
+        records = self.script.index('>>"$tmp/records"')
+        addresses = self.script.index('>"$tmp/addresses"')
+        self.assertLess(records, addresses)
+        self.assertIn("dns_over_https_rate_limit | int > 0", self.script)
+
+    def test_a_failed_read_keeps_the_old_files(self):
+        """Nothing is replaced before every pdnsutil call worked."""
+        first_write = self.script.index('replace "$tmp/')
+        for message in (
+            "pdnsutil list-all-zones failed, keeping the old files",
+            "no dyndns zone found, keeping the old files",
+            "pdnsutil list-zone $zone failed, keeping the old files",
+        ):
+            with self.subTest(message=message):
+                self.assertLess(self.script.index(message), first_write)
+
+    def test_a_changed_include_is_tested_and_then_reloaded(self):
+        test = self.script.index('httpd -t 2>"$tmp/configtest"')
+        rollback = self.script.index('cp -p "$tmp/include.old" "$include"')
+        reload = self.script.index("systemctl reload httpd")
+        self.assertLess(test, rollback)
+        self.assertLess(rollback, reload)
+        self.assertIn("systemctl is-active --quiet httpd", self.script)
+
+    def test_a_new_include_that_fails_the_test_is_removed(self):
+        self.assertIn('rm -f "$include"', self.script)
+
+    def test_a_file_is_replaced_only_when_it_changed(self):
+        self.assertIn('cmp -s "$new" "$dest"', self.script)
+
+    def test_the_address_list_is_readable_by_dnsdist_only(self):
+        self.assertIn(
+            'replace "$tmp/addresses" "$list" root:dnsdist u=rw,g=r,o=', self.script
+        )
+
+    def test_one_run_at_a_time(self):
+        self.assertIn("flock -w 60 9", self.script)
+        self.assertIn('sleep "${1:-5}"', self.script)
+
+
+class DyndnsSyncVhostsTest(unittest.TestCase):
+    """The vhosts take the forward-dns names from the include."""
+
+    VHOSTS = ("postfixadmin", "poweradmin")
+
+    def test_both_require_blocks_include_the_file(self):
+        for vhost in self.VHOSTS:
+            text = read(f"templates/httpd/{vhost}-le-ssl.conf.j2")
+            with self.subTest(vhost=vhost):
+                self.assertEqual(
+                    text.count("IncludeOptional {{ dyndns_forward_dns_file }}"), 2
+                )
+                self.assertEqual(text.count("<RequireAny>"), 2)
+                self.assertNotIn("wg_configs", text)
+
+    def test_the_include_is_inside_the_require_blocks(self):
+        """A name that does not match leaves the VPN pools, not everybody."""
+        for vhost in self.VHOSTS:
+            text = read(f"templates/httpd/{vhost}-le-ssl.conf.j2")
+            with self.subTest(vhost=vhost):
+                start = text.index("<RequireAny>")
+                end = text.index("</RequireAny>")
+                block = text[start:end]
+                self.assertIn("Require ip", block)
+                self.assertIn("IncludeOptional", block)
+
+    def test_no_template_has_a_fixed_forward_dns_line(self):
+        """The lines come from dyndns-sync only."""
+        users = sorted(
+            path.name
+            for path in (ROOT / "templates/httpd").glob("*")
+            if "Require forward-dns" in path.read_text(encoding="utf-8")
+        )
+        self.assertEqual(users, [])
+
+    def test_the_files_are_named_in_the_defaults(self):
+        defaults = yaml.safe_load(read("defaults/main.yml"))
+        self.assertEqual(
+            defaults["dyndns_forward_dns_file"],
+            "/etc/httpd/snippets/dyndns-forward-dns.inc",
+        )
+        self.assertEqual(
+            defaults["dyndns_addresses_file"], "/etc/dnsdist/dyndns-addresses.list"
+        )
+
+
+class DyndnsSyncUnitsTest(unittest.TestCase):
+    """A dyndns update runs the script, and the role installs everything."""
+
+    def test_the_path_unit_watches_the_log_of_the_dyndns_vhost(self):
+        path = read("templates/systemd/dyndns-sync.path.j2")
+        vhost = read("templates/httpd/dyndns-le-ssl.conf.j2")
+        log = "/var/log/httpd/poweradmin_access.log"
+        self.assertIn(f"PathModified={log}", path)
+        self.assertIn(log, vhost)
+        self.assertIn("Unit=dyndns-sync.service", path)
+
+    def test_the_service_runs_the_installed_script_without_a_start_limit(self):
+        service = read("templates/systemd/dyndns-sync.service.j2")
+        self.assertIn("ExecStart=/usr/local/sbin/dyndns-sync", service)
+        self.assertIn("StartLimitIntervalSec=0", service)
+        self.assertIn("Type=oneshot", service)
+
+    def test_the_tasks_install_and_start_everything_for_public_dns(self):
+        tasks = {
+            task["name"]: task for task in yaml.safe_load(read("tasks/dyndns.yml"))
+        }
+        names = (
+            "Create the directory of the Apache snippets for dyndns-sync",
+            "Install the dyndns-sync script",
+            "Install the units that run it when a dyndns update arrives",
+            "Watch the dyndns updates",
+            "Write the forward-dns names and the DoH sources from the dyndns zones",
+        )
+        for name in names:
+            with self.subTest(name=name):
+                self.assertEqual(tasks[name]["when"], "public_dns | bool")
+        script = tasks[names[1]]["ansible.builtin.template"]
+        self.assertEqual(script["src"], "dyndns/dyndns-sync.sh.j2")
+        self.assertEqual(script["dest"], "/usr/local/sbin/dyndns-sync")
+        self.assertEqual(script["mode"], "u=rwx,go=rx")
+        watch = tasks[names[3]]["ansible.builtin.systemd"]
+        self.assertEqual(watch["name"], "dyndns-sync.path")
+        self.assertTrue(watch["enabled"])
+        self.assertFalse(tasks[names[4]]["failed_when"])
+
+
+if __name__ == "__main__":
+    unittest.main()

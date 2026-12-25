@@ -258,21 +258,30 @@
   loop: "{{ ['dyndns'] + (wg_configs.keys() | list) }}"
   loop_control:
     loop_var: dyndns_item
-# The DoH rate limit of DNSDist (templates/dnsdist/dnsdist.conf.j2) never limits
-# the addresses of the dyndns names of the VPN clients, the names that the
-# vhosts of PostfixAdmin and PowerAdmin check with forward-dns. The script
-# writes them to a file that DNSDist reads; the path unit runs it when
-# PowerAdmin logs a request, which is when a dyndns update arrives.
-- name: Install the script that lists the dyndns addresses for the DoH limit
+# dyndns-sync (templates/dyndns/dyndns-sync.sh.j2) reads the dyndns zones of
+# PowerDNS. It writes the `Require forward-dns` lines that the vhosts of
+# PostfixAdmin and PowerAdmin include (and reloads Apache when they change), and
+# the addresses that the DoH rate limit of DNSDist never limits. The path unit
+# runs it when PowerAdmin logs a request, which is when a dyndns update arrives.
+- name: Create the directory of the Apache snippets for dyndns-sync
   tags:
     - dyndns
     - poweradmin
-  when: >-
-    (public_dns | bool) and (dns_over_https | bool) and
-    (dns_over_https_rate_limit | int > 0)
+  when: public_dns | bool
+  ansible.builtin.file:
+    path: "{{ dyndns_forward_dns_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the dyndns-sync script
+  tags:
+    - dyndns
+    - poweradmin
+  when: public_dns | bool
   ansible.builtin.template:
-    src: dyndns/doh-unlimited-update.sh.j2
-    dest: /usr/local/sbin/doh-unlimited-update
+    src: dyndns/dyndns-sync.sh.j2
+    dest: /usr/local/sbin/dyndns-sync
     owner: root
     group: root
     mode: u=rwx,go=rx
@@ -280,12 +289,10 @@
   tags:
     - dyndns
     - poweradmin
-  when: >-
-    (public_dns | bool) and (dns_over_https | bool) and
-    (dns_over_https_rate_limit | int > 0)
+  when: public_dns | bool
   ansible.builtin.template:
-    src: "systemd/doh-unlimited-update.{{ doh_unit }}.j2"
-    dest: "/etc/systemd/system/doh-unlimited-update.{{ doh_unit }}"
+    src: "systemd/dyndns-sync.{{ dyndns_sync_unit }}.j2"
+    dest: "/etc/systemd/system/dyndns-sync.{{ dyndns_sync_unit }}"
     owner: root
     group: root
     mode: u=rw,go=r
@@ -293,29 +300,25 @@
     - service
     - path
   loop_control:
-    loop_var: doh_unit
-- name: Watch the dyndns updates for the DoH limit
+    loop_var: dyndns_sync_unit
+- name: Watch the dyndns updates
   tags:
     - dyndns
     - poweradmin
-  when: >-
-    (public_dns | bool) and (dns_over_https | bool) and
-    (dns_over_https_rate_limit | int > 0)
+  when: public_dns | bool
   ansible.builtin.systemd:
-    name: doh-unlimited-update.path
+    name: dyndns-sync.path
     state: started
     enabled: true
     daemon_reload: true
-# A failed run keeps the old list, and the next dyndns update runs the script
+# A failed run keeps the old files, and the next dyndns update runs the script
 # again, so a failure here does not stop the role.
-- name: Write the list of the dyndns addresses for the DoH limit
+- name: Write the forward-dns names and the DoH sources from the dyndns zones
   tags:
     - dyndns
     - poweradmin
-  when: >-
-    (public_dns | bool) and (dns_over_https | bool) and
-    (dns_over_https_rate_limit | int > 0)
+  when: public_dns | bool
   ansible.builtin.systemd:
-    name: doh-unlimited-update.service
+    name: dyndns-sync.service
     state: started
   failed_when: false

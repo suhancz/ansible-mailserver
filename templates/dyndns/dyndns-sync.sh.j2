@@ -1,0 +1,91 @@
+#!/bin/bash
+# Managed by Ansible. Keeps two things in step with the records of the dyndns
+# zones of PowerDNS, which it reads with pdnsutil:
+#  - {{ dyndns_forward_dns_file }}, the `Require forward-dns` lines that the
+#    vhosts of PostfixAdmin and PowerAdmin include. Only the A and AAAA records
+#    of dyndns.{{ mailserver_domain }} and
+#    {{ mailserver_admin_user }}.dyndns.{{ mailserver_domain }} count, the two
+#    zones of the machines of the admin user. When the file changes, Apache is
+#    reloaded after a configtest; a failed test puts the old file back.
+{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+#  - {{ dyndns_addresses_file }}, the addresses of every A and AAAA record of
+#    every dyndns zone. The DoH rate limit of DNSDist never limits them
+#    (templates/dnsdist/dnsdist.conf.j2).
+{% endif %}
+# dyndns-sync.path starts it when PowerAdmin logs a request (the dyndns updates
+# arrive there), and the role starts it after it has set up the zones. If
+# PowerDNS cannot be read, the old files stay.
+set -u
+
+domain={{ mailserver_domain | quote }}
+admin={{ mailserver_admin_user | quote }}
+include={{ dyndns_forward_dns_file | quote }}
+{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+list={{ dyndns_addresses_file | quote }}
+{% endif %}
+domain_re=${domain//./\\.}
+
+# One run at a time. The wait lets the updates of a burst finish.
+exec 9>/run/dyndns-sync.lock
+flock -w 60 9 || exit 1
+sleep "${1:-5}"
+
+tmp=$(mktemp -d /run/dyndns-sync.XXXXXX) || exit 1
+trap 'rm -rf "$tmp"' EXIT
+
+if ! zones=$(pdnsutil list-all-zones 2>/dev/null); then
+  echo "dyndns-sync: pdnsutil list-all-zones failed, keeping the old files" >&2
+  exit 1
+fi
+zones=$(tr 'A-Z' 'a-z' <<<"$zones" | sed 's/\.$//' | grep -E "^([a-z0-9_-]+\.)*dyndns\.${domain_re}$" | sort -u)
+if [ -z "$zones" ]; then
+  echo "dyndns-sync: no dyndns zone found, keeping the old files" >&2
+  exit 1
+fi
+
+: >"$tmp/records"
+for zone in $zones; do
+  if ! out=$(pdnsutil list-zone "$zone" 2>/dev/null); then
+    echo "dyndns-sync: pdnsutil list-zone $zone failed, keeping the old files" >&2
+    exit 1
+  fi
+  awk -v zone="$zone" '$3 == "IN" && ($4 == "A" || $4 == "AAAA") { n = tolower($1); sub(/\.$/, "", n); print zone, n, $5 }' <<<"$out" >>"$tmp/records"
+done
+
+# Replace a file only when it changed. Returns 0 when it did.
+replace() {
+  local new=$1 dest=$2 owner=$3 mode=$4
+  if [ -f "$dest" ] && cmp -s "$new" "$dest"; then
+    return 1
+  fi
+  install -o "${owner%:*}" -g "${owner#*:}" -m "$mode" "$new" "$dest.new" && mv -f "$dest.new" "$dest"
+}
+
+status=0
+
+{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+awk '$3 ~ /^[0-9a-fA-F:.]+$/ { print $3 }' "$tmp/records" | sort -u >"$tmp/addresses"
+replace "$tmp/addresses" "$list" root:dnsdist u=rw,g=r,o= || true
+{% endif %}
+
+awk -v a="dyndns.$domain" -v b="$admin.dyndns.$domain" '($1 == a || $1 == b) && $2 != $1 && $2 ~ /^[a-z0-9._-]+$/ { print "Require forward-dns " $2 }' "$tmp/records" | sort -u >"$tmp/names"
+{ echo "# Managed by dyndns-sync. The A and AAAA records of the zones of the admin user."; cat "$tmp/names"; } >"$tmp/include"
+
+if [ -f "$include" ]; then
+  cp -p "$include" "$tmp/include.old"
+fi
+if replace "$tmp/include" "$include" root:root u=rw,go=r; then
+  if ! httpd -t 2>"$tmp/configtest"; then
+    echo "dyndns-sync: the Apache configtest failed, putting the old include back" >&2
+    cat "$tmp/configtest" >&2
+    if [ -f "$tmp/include.old" ]; then
+      cp -p "$tmp/include.old" "$include"
+    else
+      rm -f "$include"
+    fi
+    status=1
+  elif systemctl is-active --quiet httpd; then
+    systemctl reload httpd || status=1
+  fi
+fi
+exit "$status"

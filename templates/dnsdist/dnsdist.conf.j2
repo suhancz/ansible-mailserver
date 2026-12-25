@@ -75,8 +75,8 @@ vpn_names:add('vpn.{{ mailserver_domain }}.')
 -- gets the excess dropped (the address of the client comes from
 -- X-Forwarded-For, which Apache sets). Port 53 is not limited. Never limited:
 -- the VPN pools and the extra networks of the variables, and the addresses of
--- the dyndns names of the VPN clients, which doh-unlimited-update writes to
--- {{ dns_over_https_unlimited_file }} when a dyndns update arrives. The file is read
+-- the records of the dyndns zones, which dyndns-sync writes to
+-- {{ dyndns_addresses_file }} when a dyndns update arrives. The file is read
 -- again when its content changes; a missing file or a bad line is skipped.
 doh_unlimited = newNMG()
 {% for network in doh_unlimited_networks %}
@@ -85,7 +85,7 @@ doh_unlimited:addMask('{{ network }}')
 doh_unlimited_dyn = newNMG()
 doh_unlimited_seen = nil
 function doh_load_unlimited()
-  local file = io.open('{{ dns_over_https_unlimited_file }}', 'r')
+  local file = io.open('{{ dyndns_addresses_file }}', 'r')
   if file == nil then
     return
   end

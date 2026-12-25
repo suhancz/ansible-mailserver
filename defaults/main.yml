@@ -119,12 +119,20 @@ dns_over_https_path: /dns-query
 # dnsdist.conf.j2): a client that sends more than dns_over_https_rate_limit
 # DoH queries per second gets the excess dropped (IPv4 per address, IPv6 per
 # /64). Plain DNS on port 53 is not limited. 0 switches the limit off. Never
-# limited: the VPN pools, the addresses of the dyndns names of the VPN clients
-# (kept current by doh-unlimited-update, which runs when a dyndns update
-# arrives) and dns_over_https_unlimited_extra, a list of networks.
+# limited: the VPN pools, the addresses of the records of the dyndns zones
+# (dyndns_addresses_file, kept current by dyndns-sync) and
+# dns_over_https_unlimited_extra, a list of networks.
 dns_over_https_rate_limit: 10
 dns_over_https_unlimited_extra: []
-dns_over_https_unlimited_file: /etc/dnsdist/doh-unlimited.list
+# dyndns-sync runs when a dyndns update arrives (and once at the end of the
+# role). It reads the dyndns zones of PowerDNS and writes two files:
+# dyndns_addresses_file, the addresses of all their A and AAAA records (DNSDist
+# reads it for the DoH limit), and dyndns_forward_dns_file, the `Require
+# forward-dns` lines of the records of dyndns.<domain> and
+# <admin user>.dyndns.<domain> (the vhosts of PostfixAdmin and PowerAdmin
+# include it; Apache is reloaded when it changes).
+dyndns_addresses_file: /etc/dnsdist/dyndns-addresses.list
+dyndns_forward_dns_file: /etc/httpd/snippets/dyndns-forward-dns.inc
 # The address of DoH is the path on the host name and on the names of the host
 # name's vhost (the mail domain and the custom domains), for example
 # https://<hostname>.<domain>/dns-query. On by default.
