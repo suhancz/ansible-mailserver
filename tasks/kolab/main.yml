@@ -55,6 +55,9 @@
     that: getenforce.stdout | default('Disabled') != 'Enforcing'
     fail_msg: SELinux still enforces a policy, so setup-kolab would stop.
     quiet: true
+- name: Dump the directory of a 2.x machine and remove its instance
+  ansible.builtin.import_tasks: kolab/legacy_ldap_dump.yml
+  tags: users
 - name: Setup kolab
   tags: users
   # noqa yaml[line-length]
@@ -841,6 +844,11 @@
   changed_when: false
 - name: Configure LDAP
   ansible.builtin.import_tasks: ldap/main.yml
+  tags:
+    - ldap
+    - users
+- name: Load the dump of the old directory of a 2.x machine
+  ansible.builtin.import_tasks: kolab/legacy_ldap_restore.yml
   tags:
     - ldap
     - users

@@ -1,0 +1,92 @@
+---
+# The upgrade of a 2.x machine (Horde, Dovecot, PostfixAdmin) to Kolab.
+# The 2.x role has made a 389 directory server instance named after the host.
+# setup-kolab wants to make that instance itself and stops with "389 Directory
+# Server has an existing instance configured" (the upgrade test of the role),
+# so no Kolab tables are made in /etc/postfix/ldap. This file dumps the old
+# tree, keeps a copy of the configuration of the instance, and removes the
+# instance; setup-kolab runs next, and kolab/legacy_ldap_restore.yml loads the
+# dump into the new server.
+# The instance is removed only when it exists, /etc/postfix/ldap (made by
+# setup-kolab) does not, and the dump has at least one entry. A server that
+# Kolab has set up has the directory and is left alone.
+# kolab_replace_legacy_directory: false skips this and keeps the old way.
+- name: Look for the directory server instance of the host
+  ansible.builtin.stat:
+    path: "/etc/dirsrv/slapd-{{ mailserver_hostname }}/dse.ldif"
+  register: legacy_ldap_instance
+- name: Look for the LDAP tables of Postfix that setup-kolab makes
+  ansible.builtin.stat:
+    path: /etc/postfix/ldap
+  register: legacy_ldap_postfix_tables
+- name: Decide whether the directory server instance is from a 2.x machine
+  ansible.builtin.set_fact:
+    legacy_ldap_replace: >-
+      {{ (kolab_replace_legacy_directory | default(true) | bool)
+      and legacy_ldap_instance.stat.exists
+      and not (legacy_ldap_postfix_tables.stat.isdir | default(false)) }}
+- name: Dump the old directory and remove its instance
+  when: legacy_ldap_replace | bool
+  vars:
+    legacy_ldap_dir: /var/backups/mailserver-ldap
+    legacy_ldap_base: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    legacy_ldap_config: >-
+      /var/backups/mailserver-ldap/slapd-{{ mailserver_hostname }}-2x-config
+  block:
+    - name: Make the directory of the dump
+      ansible.builtin.file:
+        path: "{{ legacy_ldap_dir }}"
+        state: directory
+        mode: u=rwx,go=
+        owner: root
+        group: root
+    - name: Write the password of the Directory Manager for the dump
+      ansible.builtin.copy:
+        content: "{{ ldap_admin_password }}"
+        dest: "{{ legacy_ldap_dir }}/.dm-password"
+        mode: u=rw,go=
+        owner: root
+        group: root
+      no_log: true
+    # Over LDAPS on the host itself; the certificate is checked by the
+    # clients of the role later, here a name that does not match must not stop
+    # the dump.
+    - name: Dump the tree of the old directory server
+      ansible.builtin.shell:
+        cmd: >-
+          umask 077 && ldapsearch -x -LLL -H ldaps://localhost
+          -D "cn=Directory Manager" -y {{ legacy_ldap_dir }}/.dm-password
+          -b "{{ legacy_ldap_base }}" -s sub "(objectClass=*)" "*"
+          > {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif
+      environment:
+        LDAPTLS_REQCERT: never
+      changed_when: true
+    # grep -c exits with 1 when it counts nothing, which stops the run before
+    # the instance is removed
+    - name: Count the entries of the dump
+      ansible.builtin.command:
+        cmd: >-
+          grep -c "^dn:"
+          {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif
+      register: legacy_ldap_entries
+      changed_when: false
+    - name: Keep the configuration of the old instance
+      ansible.builtin.command:
+        cmd: >-
+          cp -a /etc/dirsrv/slapd-{{ mailserver_hostname }}
+          {{ legacy_ldap_config }}
+        creates: "{{ legacy_ldap_config }}"
+    - name: Stop the old directory server instance
+      ansible.builtin.command:
+        cmd: "dsctl {{ mailserver_hostname }} stop"
+      changed_when: true
+      failed_when: false
+    - name: Remove the old directory server instance
+      ansible.builtin.command:
+        cmd: "dsctl {{ mailserver_hostname }} remove --do-it"
+      changed_when: true
+  always:
+    - name: Remove the password file of the dump
+      ansible.builtin.file:
+        path: "{{ legacy_ldap_dir }}/.dm-password"
+        state: absent
