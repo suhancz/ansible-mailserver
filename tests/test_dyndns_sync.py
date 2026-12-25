@@ -9,6 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def read(relative):
+    """Return the text of a file of the role."""
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
@@ -19,6 +20,7 @@ class DyndnsSyncScriptTest(unittest.TestCase):
         self.script = read("templates/dyndns/dyndns-sync.sh.j2")
 
     def test_it_reads_the_zones_with_pdnsutil(self):
+        """The zones come from pdnsutil, limited to the dyndns names."""
         self.assertIn("pdnsutil list-all-zones", self.script)
         self.assertIn('pdnsutil list-zone "$zone"', self.script)
         self.assertIn("dyndns\\.${domain_re}", self.script)
@@ -51,6 +53,7 @@ class DyndnsSyncScriptTest(unittest.TestCase):
                 self.assertIn('print "Require forward-dns " $2', line)
 
     def test_the_addresses_are_checked_before_they_are_written(self):
+        """Only text that looks like an address reaches the list of DNSDist."""
         self.assertIn("$3 ~ /^[0-9a-fA-F:.]+$/", self.script)
 
     def test_every_zone_feeds_the_doh_addresses(self):
@@ -58,7 +61,18 @@ class DyndnsSyncScriptTest(unittest.TestCase):
         records = self.script.index('>>"$tmp/records"')
         addresses = self.script.index('>"$tmp/addresses"')
         self.assertLess(records, addresses)
-        self.assertIn("dns_over_https_rate_limit | int > 0", self.script)
+        self.assertIn("{% if dyndns_exempt_doh | bool %}", self.script)
+
+    def test_the_condition_has_no_parentheses(self):
+        """shfmt reads the template as shell: a Jinja line must parse as such."""
+        for line in self.script.splitlines():
+            if line.startswith("{%"):
+                with self.subTest(line=line):
+                    self.assertNotIn("(", line)
+        defaults = yaml.safe_load(read("defaults/main.yml"))
+        self.assertIn(
+            "dns_over_https_rate_limit | int > 0", defaults["dyndns_exempt_doh"]
+        )
 
     def test_a_failed_read_keeps_the_old_files(self):
         """Nothing is replaced before every pdnsutil call worked."""
@@ -72,6 +86,7 @@ class DyndnsSyncScriptTest(unittest.TestCase):
                 self.assertLess(self.script.index(message), first_write)
 
     def test_both_includes_are_replaced_before_one_test_and_one_reload(self):
+        """Both files change, then one configtest decides and one reload follows."""
         admin = self.script.index('replace "$tmp/include-admin"')
         every = self.script.index('replace "$tmp/include-all"')
         test = self.script.index('httpd -t 2>"$tmp/configtest"')
@@ -85,22 +100,27 @@ class DyndnsSyncScriptTest(unittest.TestCase):
         self.assertIn("systemctl is-active --quiet httpd", self.script)
 
     def test_both_old_files_are_kept_for_the_rollback(self):
+        """The old content is saved before the first file is replaced."""
         saved = self.script.index('cp -p "$f" "$tmp/old.$(basename "$f")"')
         self.assertLess(saved, self.script.index('replace "$tmp/include-admin"'))
         self.assertIn('for f in "$include_admin" "$include_all"', self.script)
 
     def test_a_new_include_that_fails_the_test_is_removed(self):
+        """A file that did not exist before is removed, not left broken."""
         self.assertIn('rm -f "$f"', self.script)
 
     def test_a_file_is_replaced_only_when_it_changed(self):
+        """An unchanged file is left alone, so Apache is not reloaded for it."""
         self.assertIn('cmp -s "$new" "$dest"', self.script)
 
     def test_the_address_list_is_readable_by_dnsdist_only(self):
+        """The list belongs to root and its group is dnsdist."""
         self.assertIn(
             'replace "$tmp/addresses" "$list" root:dnsdist u=rw,g=r,o=', self.script
         )
 
     def test_one_run_at_a_time(self):
+        """A lock keeps two runs apart, and a wait lets a burst of updates end."""
         self.assertIn("flock -w 60 9", self.script)
         self.assertIn('sleep "${1:-5}"', self.script)
 
@@ -146,6 +166,7 @@ class DyndnsSyncVhostsTest(unittest.TestCase):
         self.assertEqual(users, [])
 
     def test_the_files_are_named_in_the_defaults(self):
+        """The three files have their paths in the defaults."""
         defaults = yaml.safe_load(read("defaults/main.yml"))
         self.assertEqual(
             defaults["dyndns_forward_dns_file"],
@@ -160,6 +181,7 @@ class DyndnsSyncVhostsTest(unittest.TestCase):
         )
 
     def test_the_files_share_the_directory_that_the_task_creates(self):
+        """One directory task covers both Apache includes."""
         defaults = yaml.safe_load(read("defaults/main.yml"))
         self.assertEqual(
             pathlib.PurePosixPath(defaults["dyndns_forward_dns_file"]).parent,
@@ -171,6 +193,7 @@ class DyndnsSyncUnitsTest(unittest.TestCase):
     """A dyndns update runs the script, and the role installs everything."""
 
     def test_the_path_unit_watches_the_log_of_the_dyndns_vhost(self):
+        """The path unit starts the service when the access log changes."""
         path = read("templates/systemd/dyndns-sync.path.j2")
         vhost = read("templates/httpd/dyndns-le-ssl.conf.j2")
         log = "/var/log/httpd/poweradmin_access.log"
@@ -179,12 +202,14 @@ class DyndnsSyncUnitsTest(unittest.TestCase):
         self.assertIn("Unit=dyndns-sync.service", path)
 
     def test_the_service_runs_the_installed_script_without_a_start_limit(self):
+        """A burst of updates must not hit the start limit of systemd."""
         service = read("templates/systemd/dyndns-sync.service.j2")
         self.assertIn("ExecStart=/usr/local/sbin/dyndns-sync", service)
         self.assertIn("StartLimitIntervalSec=0", service)
         self.assertIn("Type=oneshot", service)
 
     def test_the_tasks_install_and_start_everything_for_public_dns(self):
+        """The tasks need public_dns and install, watch and run the script."""
         tasks = {
             task["name"]: task for task in yaml.safe_load(read("tasks/dyndns.yml"))
         }

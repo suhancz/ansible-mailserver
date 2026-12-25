@@ -44,7 +44,7 @@ echo "ftp_passive.nft without the cgroup line: syntax ok"
 # Control: a broken copy must fail, or the checks above prove nothing
 sed 's/ct state new/ct state nonsense/' /tmp/ftp_passive.nft >/tmp/broken.nft
 if nft -c -f /tmp/broken.nft 2>/dev/null; then
-  echo "##### FAILED: nft -c accepted a broken file"
-  exit 1
+	echo "##### FAILED: nft -c accepted a broken file"
+	exit 1
 fi
 echo "control: a broken file is refused"

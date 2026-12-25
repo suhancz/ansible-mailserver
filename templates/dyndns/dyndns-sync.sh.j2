@@ -11,7 +11,7 @@
 #    dyndns zones manage their own zone there.
 #  When one of the two files changes, Apache is reloaded after a configtest; a
 #  failed test puts the old files back.
-{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+{% if dyndns_exempt_doh | bool %}
 #  - {{ dyndns_addresses_file }}, the addresses of every A and AAAA record of
 #    every dyndns zone. The DoH rate limit of DNSDist never limits them
 #    (templates/dnsdist/dnsdist.conf.j2).
@@ -25,7 +25,7 @@ domain={{ mailserver_domain | quote }}
 admin={{ mailserver_admin_user | quote }}
 include_admin={{ dyndns_forward_dns_file | quote }}
 include_all={{ dyndns_forward_dns_all_file | quote }}
-{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+{% if dyndns_exempt_doh | bool %}
 list={{ dyndns_addresses_file | quote }}
 {% endif %}
 domain_re=${domain//./\\.}
@@ -68,7 +68,7 @@ replace() {
 
 status=0
 
-{% if (dns_over_https | default(false) | bool) and (dns_over_https_rate_limit | int > 0) %}
+{% if dyndns_exempt_doh | bool %}
 awk '$3 ~ /^[0-9a-fA-F:.]+$/ { print $3 }' "$tmp/records" | sort -u >"$tmp/addresses"
 replace "$tmp/addresses" "$list" root:dnsdist u=rw,g=r,o= || true
 {% endif %}

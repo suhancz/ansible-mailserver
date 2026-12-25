@@ -137,6 +137,12 @@ dns_over_https_unlimited_extra: []
 dyndns_addresses_file: /etc/dnsdist/dyndns-addresses.list
 dyndns_forward_dns_file: /etc/httpd/snippets/dyndns-forward-dns.inc
 dyndns_forward_dns_all_file: /etc/httpd/snippets/dyndns-forward-dns-all.inc
+# Whether dyndns-sync writes dyndns_addresses_file: only when DoH is on and
+# limited. A variable of its own, so that the script template has no
+# parentheses on its Jinja lines (shfmt reads the template as shell).
+dyndns_exempt_doh: >-
+  {{ dns_over_https | default(false) | bool and
+  dns_over_https_rate_limit | int > 0 }}
 # The address of DoH is the path on the host name and on the names of the host
 # name's vhost (the mail domain and the custom domains), for example
 # https://<hostname>.<domain>/dns-query. On by default.

@@ -12,7 +12,7 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
   5, in progress 7 to 8). It is done in DNSDist, not in Apache: 10 DoH
   queries per second per client, VPN and dyndns sources exempt, and the new
   script `dyndns-sync` keeps the exempt addresses and the `Require
-  forward-dns` includes of the vhosts current (`CHANGELOG.md` 2.9.0).
+forward-dns` includes of the vhosts current (`CHANGELOG.md` 2.9.0).
   PowerAdmin admits the machines of every dyndns zone, PostfixAdmin only
   those of the admin. 169 unit tests pass locally; nothing has run on a
   server or in CI, and the format of `pdnsutil list-zone` is not confirmed.

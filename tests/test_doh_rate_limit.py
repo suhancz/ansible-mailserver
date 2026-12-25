@@ -9,6 +9,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
 def read(relative):
+    """Return the text of a file of the role."""
     return (ROOT / relative).read_text(encoding="utf-8")
 
 
@@ -38,12 +39,14 @@ class DohRateLimitRuleTest(unittest.TestCase):
         self.assertLess(rule, first_routing)
 
     def test_the_limit_is_on_by_default_and_can_be_switched_off(self):
+        """The default is 10 per second, and the rule exists only above 0."""
         defaults = yaml.safe_load(read("defaults/main.yml"))
         self.assertEqual(defaults["dns_over_https_rate_limit"], 10)
         self.assertEqual(defaults["dns_over_https_unlimited_extra"], [])
         self.assertIn("dns_over_https_rate_limit | int > 0", self.text)
 
     def test_the_file_of_dyndns_sync_is_read_again_and_a_bad_line_is_skipped(self):
+        """DNSDist reads the address file again and survives a bad line."""
         self.assertIn("io.open('{{ dyndns_addresses_file }}', 'r')", self.text)
         self.assertIn("doh_unlimited_dyn:clear()", self.text)
         self.assertIn(
