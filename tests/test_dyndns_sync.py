@@ -61,14 +61,23 @@ class DyndnsSyncScriptTest(unittest.TestCase):
         records = self.script.index('>>"$tmp/records"')
         addresses = self.script.index('>"$tmp/addresses"')
         self.assertLess(records, addresses)
-        self.assertIn("{% if dyndns_exempt_doh | bool %}", self.script)
+        self.assertIn(
+            'exempt_doh="{{ dyndns_exempt_doh | bool | lower }}"', self.script
+        )
+        self.assertIn('if [ "$exempt_doh" = true ]; then', self.script)
 
-    def test_the_condition_has_no_parentheses(self):
-        """shfmt reads the template as shell: a Jinja line must parse as such."""
-        for line in self.script.splitlines():
-            if line.startswith("{%"):
-                with self.subTest(line=line):
-                    self.assertNotIn("(", line)
+    def test_the_template_has_no_jinja_tag_lines(self):
+        """shellcheck and shfmt read the template as shell: only quoted values."""
+        for number, line in enumerate(self.script.splitlines(), 1):
+            if line.startswith("#"):
+                continue
+            with self.subTest(line=number):
+                self.assertNotIn("{%", line)
+                if "{{" in line:
+                    self.assertRegex(line, r'^[a-z_]+="\{\{ [a-z_| ]+ \}\}"$')
+
+    def test_the_doh_switch_follows_the_rate_limit(self):
+        """The addresses are written when the rate limit of DoH is on."""
         defaults = yaml.safe_load(read("defaults/main.yml"))
         self.assertIn(
             "dns_over_https_rate_limit | int > 0", defaults["dyndns_exempt_doh"]

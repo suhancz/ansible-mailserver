@@ -7,6 +7,13 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 ## Summary
 
 - Items: done 16, in progress 8, to do 5 (29 in total)
+- 2026-12-25 (lint of `01544d3cde` read): only shellcheck and shfmt were still
+  red, both for `templates/dyndns/dyndns-sync.sh.j2`, which they read as shell.
+  The template has no Jinja tag line now (quoted assignments and the shell
+  variable `exempt_doh`) and uses tabs. The script ran once by hand with
+  stand-in commands (includes, address list, rollback and failed read as
+  intended); the real `pdnsutil list-zone` format is still not confirmed. 171
+  unit tests pass. The lint of the new commit is not read yet.
 - 2026-12-25 (DoH rate limit written, branch `feature/boulder-2.8.3`, PR
   #80): the rate-limiting item in `todo/doh.md` is in progress (to do 6 to
   5, in progress 7 to 8). It is done in DNSDist, not in Apache: 10 DoH
