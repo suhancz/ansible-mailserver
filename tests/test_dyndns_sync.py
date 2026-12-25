@@ -189,6 +189,56 @@ class DyndnsSyncRenderTest(unittest.TestCase):
         self.assertIn('exempt_doh="false"', self.render(False))
 
 
+class DyndnsSyncContainerCheckTest(unittest.TestCase):
+    """The full build reads what dyndns-sync wrote, as the task cannot fail."""
+
+    def setUp(self):
+        self.deploy = read("tests/container_deploy.sh")
+        self.check = read("tests/dyndns_sync_check.sh")
+
+    def test_the_check_runs_after_the_doh_checks_of_the_full_mode(self):
+        """A record added to a zone must not disturb the checks of DoH."""
+        start = self.deploy.index("check_port_443\ncheck_doh_names\n")
+        call = self.deploy.index("check_dyndns_sync\n", start)
+        self.assertLess(start, call)
+        self.assertLess(call, self.deploy.index("##### full build: ok"))
+
+    def test_the_paths_come_from_the_defaults(self):
+        """The check reads the three file names from defaults/main.yml."""
+        for variable in (
+            "dyndns_forward_dns_file",
+            "dyndns_forward_dns_all_file",
+            "dyndns_addresses_file",
+        ):
+            with self.subTest(variable=variable):
+                self.assertIn(f"s/^{variable}: *//p", self.deploy)
+
+    def test_the_script_is_valid_bash_and_copied_into_the_container(self):
+        """bash -n reads it, and the check copies and runs the same file."""
+        result = subprocess.run(
+            ["bash", "-n", str(ROOT / "tests/dyndns_sync_check.sh")],
+            text=True,
+            capture_output=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("docker cp tests/dyndns_sync_check.sh", self.deploy)
+        self.assertIn("/usr/local/bin/dyndns-sync-check", self.deploy)
+
+    def test_the_script_checks_what_the_service_wrote(self):
+        """Result, header lines, mode of the list, and one added record."""
+        for text in (
+            "show -p Result --value dyndns-sync.service",
+            "# Managed by dyndns-sync",
+            "'dnsdist 640'",
+            "replace-rrset",
+            "Require forward-dns ${record}",
+            "192.0.2.77",
+        ):
+            with self.subTest(text=text):
+                self.assertIn(text, self.check)
+
+
 class DyndnsSyncVhostsTest(unittest.TestCase):
     """The vhosts take the forward-dns names from the includes."""
 

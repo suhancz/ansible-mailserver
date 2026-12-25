@@ -7,6 +7,13 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 ## Summary
 
 - Items: done 16, in progress 8, to do 5 (29 in total)
+- 2026-12-25 (dyndns-sync check written): `tests/dyndns_sync_check.sh` runs in
+  the container after the DoH checks of the full mode (`check_dyndns_sync` in
+  `tests/container_deploy.sh`) and reads the first run, both includes and the
+  address list, then adds a record to the zone of `bob` and reads a second
+  run. It ran by hand once against stand-in commands only; its first real run
+  is the next full build. 177 unit tests pass. The format of `pdnsutil
+list-zone` stays unconfirmed until that run.
 - 2026-12-25 (CI of `65b012fbb7` read): everything is green: the lint of the
   pull request (115 linter runs, 0 failed), the full build, the ACME, recursor
   and Boulder tests and the unit tests. The full build ran the `dyndns-sync`

@@ -21,7 +21,10 @@
 # script checks that Apache, not DNSDist, owns port 443 then, and that the
 # views (LAN source: VPN names and recursion; outside source: public names of
 # the authoritative server only) are the same over DoH on every name of the
-# role as over plain DNS.
+# role as over plain DNS. Then it checks dyndns-sync (tests/dyndns_sync_check.sh,
+# run in the container): the result of its first run, the two Apache includes
+# and the address list, and a record that is added to a dyndns zone and has to
+# reach them after a second run.
 #
 # Lines that start with "##### " are events of the log (tests/ci_log_to_json.py).
 # A line "##### name: FAILED ..." is a failed check; it is also in the summary
@@ -709,8 +712,40 @@ check_doh_names() {
 	doh_url="https://${host_ip}/dns-query"
 }
 
+# dyndns-sync (templates/dyndns/dyndns-sync.sh.j2). The task of the role that
+# starts it has failed_when: false, so a green deploy says nothing about the
+# script. Here the first run is read (the result of the service, the two Apache
+# includes and the address list), and then a record is added to a dyndns zone
+# and the service is started again: the record has to reach the include of
+# every zone and the address list, and the include of the admin only when the
+# zone is the admin's. The paths come from defaults/main.yml. The checks run
+# inside the container; every line "ok ..." or "fail ..." of the script there
+# becomes an event of the log here.
+check_dyndns_sync() {
+	local admin_inc all_inc list admin out line
+	admin_inc="$(sed -n 's/^dyndns_forward_dns_file: *//p' defaults/main.yml | tr -d "\"'")"
+	all_inc="$(sed -n 's/^dyndns_forward_dns_all_file: *//p' defaults/main.yml | tr -d "\"'")"
+	list="$(sed -n 's/^dyndns_addresses_file: *//p' defaults/main.yml | tr -d "\"'")"
+	admin="$(sed -n 's/^mailserver_admin_user: *//p' "${vars_file}")"
+	docker cp tests/dyndns_sync_check.sh "${name}:/usr/local/bin/dyndns-sync-check"
+	out="$(docker exec "${name}" bash /usr/local/bin/dyndns-sync-check \
+		"${domain}" "${admin}" "${admin_inc}" "${all_inc}" "${list}" 2>&1 || true)"
+	if ! grep -q '^ok ' <<<"${out}"; then
+		check_failed dyndns-sync "no check ran: $(tr '\n' ' ' <<<"${out}" | cut -c1-300)"
+		return 0
+	fi
+	while IFS= read -r line; do
+		case "${line}" in
+		'ok '*) echo "##### dyndns-sync: ok ${line#ok }" ;;
+		'fail '*) check_failed dyndns-sync "${line#fail }" ;;
+		*) echo "dyndns-sync: ${line}" ;;
+		esac
+	done <<<"${out}"
+}
+
 check_port_443
 check_doh_names
+check_dyndns_sync
 
 if [ "${failed}" -ne 0 ]; then
 	diagnose
