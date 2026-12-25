@@ -1,5 +1,46 @@
 # Changelog
 
+## 2.9.1
+
+### Fixed
+
+- The job "sync-maintenance-branch" of the release workflow can merge `main` into `feature/release-2.x` again (`.github/workflows/release.yml`). 2.9.0 made the token of the workflow read-only and gave write access only to the job that creates the release, so the sync job failed after the release was published. The job has `contents: write` now. A test in `tests/test_release_workflow.py` keeps it.
+
+## 2.9.0
+
+### Fixed
+
+- A second run over a server with signed DNS zones no longer fails at "Fail if the issue is not about DNSSEC being already enabled". The current `pdnsutil` says "already secure, remove keys with 'pdnsutil zone remove-key' if needed", and the task only knew the older text with `remove-zone-key`. It looks for "already secure" now (`tasks/dns_records.yml`).
+
+- The directory server keeps its certificate when the main certificate has an empty subject (`tasks/ldap.yml`). 389-ds of EL8 crashes on such a certificate (389ds issue 4947); a certificate with only Subject Alternative Names is valid, so the other services use it. Let's Encrypt gives a Common Name by default, Pebble does not.
+- `openssh-server` is in the DNF list of the role (`files/dnf/base.txt`), so a container or a minimal machine has `sshd` and its configuration.
+- The firewall rule for the FTP passive ports drops only new connections (`ct state new`) to ports 40000 to 50000 (`templates/nftables/ftp_passive.nft.j2`). It dropped every TCP packet to that range, so the reply (SYN-ACK) to an outgoing connection whose source port was in the range was lost too. Such a connection timed out when it was opened, for example a request to DoH from a LAN source in the tests. The full build of the fix passes; the cause is not proven by more than that one run. A test in `tests/test_ftp.py` keeps the rule.
+- The task that installs the nftables rules of the FTP passive ports checks the file with `nft -c` before it replaces the old one, so a syntax error stops the run at that task (`tasks/ftp.yml`). The line that names the cgroup of `vsftpd.service` is left out of the check, because that cgroup exists only while vsftpd runs. The new job "Syntax of the FTP passive-port rules" (`tests/nft_ftp_passive_container.sh`) checks the whole file with a cgroup that it creates, and checks that a broken file is refused.
+
+- The release workflow (`.github/workflows/release.yml`) as on `feature/kolab`: a manual run has no input any more (Checkov CKV_GHA_7) and publishes the `VERSION` of the selected ref; the workflow call still accepts a version. The token is read-only except in the job that creates the release.
+
+### DNS over HTTPS
+
+- DoH is rate limited in DNSDist: a client that sends more than `dns_over_https_rate_limit` DoH queries per second (default 10) gets the excess dropped, per IPv4 address and per IPv6 /64 (`templates/dnsdist/dnsdist.conf.j2`). Plain DNS on port 53 is not limited. `dns_over_https_rate_limit: 0` switches the limit off. Never limited: the VPN pools, the addresses of the records of the dyndns zones and the networks of `dns_over_https_unlimited_extra`.
+- New script `dyndns-sync` (`/usr/local/sbin/dyndns-sync`, `templates/dyndns/dyndns-sync.sh.j2`), started by a path unit when a dyndns update arrives and once at the end of the run. It reads the dyndns zones of PowerDNS with `pdnsutil` and writes three files: the addresses of all their A and AAAA records (`dyndns_addresses_file`, read by DNSDist for the exemption) and two Apache includes with `Require forward-dns` lines (`dyndns_forward_dns_file` for the zones `dyndns.<domain>` and `<admin>.dyndns.<domain>`, `dyndns_forward_dns_all_file` for every dyndns zone). Apache is reloaded after `httpd -t` when an include changes; a failed test puts the old files back, and a failed read of PowerDNS keeps them.
+- The vhosts of PowerAdmin and PostfixAdmin no longer have fixed `Require forward-dns` lines. PowerAdmin includes the file of every dyndns zone, so the users of the zones reach it from their own machines; PostfixAdmin includes only the file of the admin's zones. Without the files only the VPN pools get in.
+- The template of `dyndns-sync` has no Jinja tag on a line of its own: the paths and names are quoted assignments (`list="{{ dyndns_addresses_file }}"`) and the DoH switch is the shell variable `exempt_doh`, so that shellcheck and shfmt read it as shell. It is indented with tabs, as shfmt wants.
+- Checked by hand, not in the unit tests: the script ran as root with a stand-in `pdnsutil`, `httpd` and `systemctl`. It wrote the two includes and the address list (mode 0640, a bad address left out), a second run changed nothing, a failed configtest put the old include back and removed the new one, and a failed `pdnsutil` kept every file. The task that starts it ("Write the forward-dns names and the DoH sources from the dyndns zones") has `failed_when: false`, so a green deploy shows nothing; the full build of `65b012fbb7` was green without any check of the files. The full mode of `tests/container_deploy.sh` now runs `tests/dyndns_sync_check.sh` in the container after the DoH checks: the result of the first run, the header of both includes, the group and mode of the address list, and a record that it adds to the zone of a second user, which has to reach the include of every zone and the address list but not the include of the admin after a second run. The full build of `a0958723dc` ran it on a real PowerDNS and Apache and every step passed: the first and the second run of the service succeeded, both includes and the address list were written (group `dnsdist`, mode 640), the record of the user `bob` was in the include of every zone and in the address list and not in the include of the admin, and Apache ran after the reload. That also confirms the output of `pdnsutil list-zone` that the script reads, for an A record. Not exercised in CI: AAAA records, and the rollback after a failed configtest (only the hand run above).
+
+### install.sh
+
+- New `install.sh`: installs the role on this machine or, with `--host`, over SSH, with the variable files of a directory. The playbooks that it runs are written by the script at runtime, so the repository has no playbook next to the role.
+  It installs the collections of `collections/requirements.yml` with `--upgrade` into `/usr/share/ansible/collections` and puts that directory first in `ANSIBLE_COLLECTIONS_PATH`, so that a machine with older collections in `~/.ansible/collections` uses the new ones.
+  The Dockerfile and `docker/mailserver-converge.sh` are unchanged.
+
+### Tests
+
+- New job "Certificate from Boulder" (`.github/workflows/tests-boulder.yml`, `tests/boulder_subject.sh`). It starts Boulder, the CA software of Let's Encrypt, issues a certificate with lego and checks that the subject has a Common Name and that the names are in the Subject Alternative Names.
+  Pebble, which the other ACME tests use, drops the Common Name, so a certificate from Pebble has an empty subject and the tests could not show how a real Let's Encrypt certificate behaves.
+  The job does not run the role and the other ACME jobs still use Pebble. The images of Boulder are kept in the container registry of GitHub and shared by the branches.
+- New job "Port 443 from the sources of the views test" (`tests/lan_source_443_container.sh`). It starts listeners on ports 443, 53 and 8443 and connects to port 443 from the default, LAN and outside test sources, so a firewall that drops TCP from one source shows in about 30 seconds and not after the 17 minutes of the full build. The recursor test runs the same probe, and unit tests cover both.
+- The full build prints firewall and kernel diagnostics (nftables rules with counters, iptables, firewalld, fail2ban) when the DoH checks fail.
+
 ## 2.8.2
 
 ### Security
@@ -21,7 +62,7 @@ Draft for the owner to review. The entries come from the commit messages, the no
 
 - The role runs in a Docker container (`Dockerfile`, `docker/`, `docs/container.md`). A full build test deploys the whole role in such a container, with a test certificate authority (Pebble), and checks the mail ports 25, 587 and 993 and the certificate. The test passes (full build on `e0b39d2c9`).
 - The full build test also checks that MariaDB, Postfix, Dovecot, Apache, fail2ban, OpenDKIM and OpenDMARC run, that the WireGuard port is open, that the state sits on a volume with `secrets.yml`, and that the config mount is gone after the run.
-- New variables for the certificate authority: `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name`. They let the role get its certificates from another authority, for example a test one. The README describes them.
+- New variables for the certificate authority: `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name`. They let the role get its certificates from another authority, for example a test one. `README.md` describes them.
 - WireGuard client configs get their routes and addresses from one place. Both VPN address pools are numbered once, and the role refuses two clients with the same address.
 - WireGuard QR codes are made with the real `qrencode` (the configuration goes in through standard input). At the end of the run the role prints the QR code of every VPN client as text. Warning: a printed QR code contains the private key of the client, so it can end up in the console output and the journal. Set `wireguard_print_qr_codes: false` to turn the printing off.
 - Service jobs run from systemd units and timers: certificate renewal, the AIDE check, the daily Postfix report, imapsync and imapdedup. A failed unit sends a notification by mail.

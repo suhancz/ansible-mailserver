@@ -11,5 +11,9 @@ SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
 SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
 Header always set Strict-Transport-Security "max-age=31536000"
 SSLUseStapling on
+
+        # DNS over HTTPS also at this name (the snippet is a file of its own,
+        # rendered or removed by tasks/httpd.yml)
+        IncludeOptional /etc/httpd/snippets/dns-over-https.inc
 </VirtualHost>
 </IfModule>

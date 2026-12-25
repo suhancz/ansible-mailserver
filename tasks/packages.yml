@@ -176,6 +176,15 @@
     - "eclipseo/golang-ng custom-1-x86_64"
   register: enable_copr_repo
   changed_when: enable_copr_repo.rc == 0
+# mod_http2 (with mod_proxy_http2, which DNS over HTTPS uses to reach DNSDist)
+# is 1.15.7 in the httpd:2.4 module of EL8; the Raven repository has 2.0.x.
+# mod_http2 is in files/dnf/base.txt, installed after this repository is set up.
+- name: Set up Raven repository
+  tags:
+    - always
+  ansible.builtin.dnf:
+    name: "https://pkgs.sysadmins.ws/el{{ ansible_distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_distribution_major_version }}.noarch.rpm"
+    disable_gpg_check: true
 # The packages are in files/dnf/base.txt, which the Docker image and the CI
 # jobs read as well (grep -v '^#' files/dnf/base.txt)
 - name: Install packages

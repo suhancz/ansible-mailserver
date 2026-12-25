@@ -35,20 +35,19 @@ class RecursorDnssecTest(unittest.TestCase):
         self.assertNotIn("dnssec", config)
         self.assertEqual(load("defaults/main.yml")["recursor_config_extra"], {})
 
-    def test_the_container_test_has_an_anchor_for_its_tld(self):
-        """All test names end in .test, so one anchor covers them."""
-        extra = load("tests/extra_vars.yml")["recursor_config_extra"]
-        anchors = extra["dnssec"]["negative_trustanchors"]
-        self.assertEqual([anchor["name"] for anchor in anchors], ["test"])
+    def test_the_container_test_has_an_anchor_for_every_test_domain(self):
+        """The names are under real TLDs, so every domain has its anchor."""
+        variables = load("tests/extra_vars.yml")
+        anchors = variables["recursor_config_extra"]["dnssec"]["negative_trustanchors"]
+        domains = [variables["mailserver_domain"]] + variables["custom_domains"]
+        self.assertEqual(sorted(anchor["name"] for anchor in anchors), sorted(domains))
         self.assertTrue(all(anchor["reason"] for anchor in anchors))
 
-    def test_the_test_domains_are_under_that_tld(self):
-        """A test domain outside .test would not be covered by the anchor."""
-        variables = load("tests/extra_vars.yml")
-        domains = [variables["mailserver_domain"]] + variables["custom_domains"]
-        for domain in domains:
-            with self.subTest(domain=domain):
-                self.assertTrue(domain.endswith(".test"))
+    def test_the_recursor_keeps_answers_for_a_short_time_in_the_test(self):
+        """The challenge records are written after the names were looked up."""
+        extra = load("tests/extra_vars.yml")["recursor_config_extra"]
+        self.assertEqual(extra["recordcache"]["max_negative_ttl"], 15)
+        self.assertEqual(extra["packetcache"]["negative_ttl"], 15)
 
 
 if __name__ == "__main__":

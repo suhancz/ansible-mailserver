@@ -55,6 +55,13 @@
 - name: Set up SSL
   ansible.builtin.import_tasks: ssl.yml
   tags: ssl
+# DNSDist gives port 443 to Apache before Apache starts with the DoH snippet
+# (tasks/dnsdist_doh_switch.yml); it only acts when DNSDist answered DoH itself
+- name: Hand port 443 from DNSDist to Apache
+  ansible.builtin.import_tasks: dnsdist_doh_switch.yml
+  tags:
+    - dns
+    - httpd
 - name: Configure LDAP
   ansible.builtin.import_tasks: ldap.yml
   tags: ldap
@@ -74,15 +81,19 @@
     - poweradmin
     - wireguard
     - webdav
+# Redis before amavisd: tasks/antivirus.yml restarts amavisd, which keeps its
+# state in Redis (tasks/redis.yml waits until Redis answers)
+- name: Configure Redis
+  ansible.builtin.import_tasks: redis.yml
+  tags:
+    - redis
+    - antivirus
 - name: Set up SPAMAssassin
   ansible.builtin.import_tasks: spamassassin.yml
   tags: spamassassin
 - name: Configure Antivirus
   ansible.builtin.import_tasks: antivirus.yml
   tags: antivirus
-- name: Configure Redis
-  ansible.builtin.import_tasks: redis.yml
-  tags: redis
 - name: Configure Postfix
   ansible.builtin.import_tasks: postfix.yml
   tags: postfix

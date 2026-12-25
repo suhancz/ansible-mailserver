@@ -51,8 +51,24 @@
 # lego asks the resolver with the address of the server for the zone of every
 # _acme-challenge name (--dns.resolvers in tasks/ssl.yml); the module finds the
 # nameservers of these names the same way, through DNSDist
+# DNSDist sends the questions of this server to the recursor only when its
+# health check has marked the recursor as up; until then it answers SERVFAIL.
+# The first question therefore waits for the answer of the whole chain, with
+# patience for a backend that comes up late (CI: three minutes), before the
+# lookup of the ACME names starts its retries.
 - name: Find the nameservers of the ACME names
   block:
+    - name: Wait until DNSDist answers through the recursor
+      community.dns.nameserver_info:
+        name:
+          - "{{ mailserver_domain }}"
+        server:
+          - "{{ ansible_default_ipv4.address }}"
+        servfail_retries: 1
+      register: dnsdist_chain
+      until: dnsdist_chain is succeeded
+      retries: 40
+      delay: 5
     - name: Look up the nameservers of the ACME names through DNSDist
       community.dns.nameserver_info:
         name: >-

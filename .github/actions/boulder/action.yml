@@ -1,0 +1,303 @@
+---
+name: Start Boulder
+description: >-
+  Starts Boulder, the ACME server of Let's Encrypt, from its own
+  docker-compose.yml, in the container boulder-run. The images come from the
+  registry of GitHub (ghcr.io) when they are there, else they are built.
+
+# Used by the jobs that deploy the role with Boulder as the ACME server (the
+# job acme of .github/workflows/full-build.yml). The caller checks out the role
+# first. The directory of Boulder is ${RUNNER_TEMP}/boulder.
+#
+# The images are kept in one package, as a small image that holds one archive of
+# all the images (docker save), the same package that .github/workflows/
+# tests-boulder.yml publishes. The tag <commit of Boulder> is for every branch;
+# the tag <branch>-<commit of Boulder> says which branch made it. A run that had
+# to build the images and may publish them does so, and then deletes the older
+# versions of its own branch.
+#
+# With doh-upstream (the host:port of the DNS service of the test container)
+# the validators of Boulder read their DNS over HTTPS (they speak DoH only)
+# from the resolver of tests/boulder-resolver, port 443, and not from
+# chall-test-srv and not from the DNSDist of the role: for DNSDist the resolver
+# is a public source, like the resolver of Let's Encrypt. The job makes two
+# certificates with their keys: one for the early DoH of DNSDist, which answers
+# it itself with a self-signed certificate until Apache is there
+# (dns_over_https_before_certificate), in ${RUNNER_TEMP}/doh-early, and one for
+# the resolver, in ${RUNNER_TEMP}/resolver (cert.pem, key.pem; the script of
+# the deployment puts the first into the test container and starts the resolver
+# with the second). Both certificates join the CA file of Boulder
+# (test/certs/ipki/minica.pem), which the validators trust, and
+# dnsStaticResolvers in their configuration names the resolver. The caller
+# joins boulder-run to the network of the host.
+
+inputs:
+  publish:
+    description: Publish the images when they had to be built (true or false)
+    default: "false"
+  doh-upstream:
+    description: Plain DNS server (host:port) for the validators, or empty
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Check out Boulder
+      id: boulder
+      shell: bash
+      env:
+        BRANCH: ${{ github.head_ref || github.ref_name }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        dir="${RUNNER_TEMP}/boulder"
+        git clone --depth 1 https://github.com/letsencrypt/boulder.git "${dir}"
+        sha="$(git -C "${dir}" rev-parse HEAD)"
+        # The name of the package and the tag of this branch: lower case,
+        # only letters, digits and hyphens
+        package="${GITHUB_REPOSITORY,,}-boulder-images"
+        slug="$(printf '%s' "${BRANCH}" | tr '[:upper:]' '[:lower:]' |
+          tr -c 'a-z0-9\n' '-' | cut -c 1-60)"
+        {
+          echo "sha=${sha}"
+          echo "package=${package}"
+          echo "image=ghcr.io/${package}"
+          echo "slug=${slug}"
+        } >> "${GITHUB_OUTPUT}"
+        docker compose version
+        docker compose -f "${dir}/docker-compose.yml" config --services
+
+    - name: Log in to the registry
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        # A failed login is not an error: the images are then built
+        printf '%s' "${GH_TOKEN}" |
+          docker login ghcr.io -u "${GITHUB_ACTOR}" --password-stdin || true
+
+    - name: Load the images of Boulder from the registry
+      id: images
+      shell: bash
+      env:
+        IMAGE: ${{ steps.boulder.outputs.image }}
+        SHA: ${{ steps.boulder.outputs.sha }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        if docker pull --quiet "${IMAGE}:${SHA}"; then
+          id="$(docker create "${IMAGE}:${SHA}" /none)"
+          docker cp "${id}:/boulder-images.tar.gz" "${RUNNER_TEMP}/boulder-images.tar.gz"
+          docker rm "${id}"
+          docker rmi "${IMAGE}:${SHA}"
+          gunzip -c "${RUNNER_TEMP}/boulder-images.tar.gz" | docker load
+          rm "${RUNNER_TEMP}/boulder-images.tar.gz"
+          echo 'cached=true' >> "${GITHUB_OUTPUT}"
+        else
+          echo "No images of Boulder ${SHA} in the registry"
+          echo 'cached=false' >> "${GITHUB_OUTPUT}"
+        fi
+
+    # The image of the resolver that the validators ask (tests/boulder-resolver):
+    # one image in its own package, tagged with the hash of the files of that
+    # directory. A job that has the doh-upstream needs it; a job that may
+    # publish makes sure that it is in the registry, so the other jobs pull it.
+    # The image also gets the fixed name boulder-resolver:ci, which
+    # tests/container_deploy.sh starts.
+    - name: Get the image of the resolver
+      if: ${{ inputs.doh-upstream != '' || inputs.publish == 'true' }}
+      shell: bash
+      env:
+        PUBLISH: ${{ inputs.publish }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        dir="${GITHUB_WORKSPACE}/tests/boulder-resolver"
+        hash="$(cat "${dir}"/* | sha256sum | cut -c 1-16)"
+        image="ghcr.io/${GITHUB_REPOSITORY,,}-boulder-resolver"
+        if docker pull --quiet "${image}:${hash}"; then
+          echo "The image of the resolver comes from the registry: ${image}:${hash}"
+        else
+          echo "No image ${image}:${hash} in the registry; building it"
+          docker build \
+            --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+            -t "${image}:${hash}" "${dir}"
+          if [ "${PUBLISH}" = true ]; then
+            docker push "${image}:${hash}" ||
+              echo 'Could not publish the image of the resolver'
+          fi
+        fi
+        docker tag "${image}:${hash}" boulder-resolver:ci
+
+    - name: Start Boulder
+      shell: bash
+      env:
+        IMAGES_CACHED: ${{ steps.images.outputs.cached }}
+        DOH_UPSTREAM: ${{ inputs.doh-upstream }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        # The line and the command of a failure are in the log, so that the
+        # report says which step of the start failed, not only that it did
+        trap 'echo "--- the start failed at line ${LINENO}: ${BASH_COMMAND}"' ERR
+        BOULDER_DIR="${RUNNER_TEMP}/boulder"
+        cd "${BOULDER_DIR}"
+        bridge="$(docker network inspect bridge -f '{{ (index .IPAM.Config 0).Gateway }}')"
+        echo "bridge=${bridge}"
+        if [ "${IMAGES_CACHED}" = true ]; then
+          echo 'The images of Boulder come from the registry'
+        else
+          # The images of these services are not published; the compose file
+          # builds them (its own warning names the three)
+          docker compose pull --quiet --ignore-buildable || true
+          docker compose build bvitess boulder bsunlight
+        fi
+        docker compose run --rm bsetup
+        # bsetup runs as root in its container and makes the files of
+        # test/certs; the runner appends the certificate of the DoH to the CA
+        # file and rewrites the configurations below, so they are the runner's
+        sudo chown -R "$(id -u):$(id -g)" test/certs test/config*
+        if [ -n "${DOH_UPSTREAM}" ]; then
+          doh_host="${DOH_UPSTREAM%:*}"
+          doh_dir="${RUNNER_TEMP}/doh-early"
+          mkdir -p "${doh_dir}"
+          # The certificate of the DoH of DNSDist: the address of the host is
+          # the name that the validators connect to
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+            -keyout "${doh_dir}/key.pem" -out "${doh_dir}/cert.pem" \
+            -subj "/CN=${doh_host}" -addext "subjectAltName=IP:${doh_host}"
+          # The validators trust the CA file that bsetup made; the certificate
+          # joins it
+          printf '\n' >> test/certs/ipki/minica.pem
+          cat "${doh_dir}/cert.pem" >> test/certs/ipki/minica.pem
+          # The validators ask the resolver of tests/boulder-resolver (Unbound,
+          # started by the deployment script on the network of the test), not
+          # DNSDist: the resolver is a public source for DNSDist, like the
+          # resolver of Let's Encrypt. It has a certificate of its own for its
+          # address, which the validators trust too. The address is the one in
+          # tests/container_deploy.sh (resolver_ip).
+          resolver_ip=172.30.0.3
+          resolver_dir="${RUNNER_TEMP}/resolver"
+          mkdir -p "${resolver_dir}"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+            -keyout "${resolver_dir}/key.pem" -out "${resolver_dir}/cert.pem" \
+            -subj "/CN=${resolver_ip}" -addext "subjectAltName=IP:${resolver_ip}"
+          printf '\n' >> test/certs/ipki/minica.pem
+          cat "${resolver_dir}/cert.pem" >> test/certs/ipki/minica.pem
+          # A static resolver (host:port, asked over DoH) replaces the lookup
+          # of the DoH services in Consul. The top-level key of va.json is va,
+          # that of the remote validators (remoteva-*.json) is rva; a file with
+          # neither is an error, not a new key that Boulder would refuse.
+          for cfg in test/config*/va.json test/config*/remoteva-*.json; do
+            [ -f "${cfg}" ] || continue
+            jq --arg server "${resolver_ip}:443" '
+              def fix: del(.dnsProvider) | .dnsStaticResolvers = [$server];
+              if has("va") then .va |= fix
+              elif has("rva") then .rva |= fix
+              else error("no va or rva in the configuration") end' \
+              "${cfg}" > "${cfg}.new"
+            mv "${cfg}.new" "${cfg}"
+          done
+          grep -n -A1 dnsStaticResolvers test/config*/va.json test/config*/remoteva-*.json
+        fi
+        # Port 4431 is the TLS port of the ACME server, port 4001 the plain
+        # HTTP port (the check below) and port 8055 the management API of
+        # chall-test-srv; lego needs HTTPS. The options --service-ports and -p
+        # cannot be used together, so the ports are published with -p.
+        docker compose run -d --name boulder-run --use-aliases \
+          -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
+          boulder ./start.py
+        # No DNS proxy: the validators ask the resolver of the test
+        state() {
+          docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}}' boulder-run 2>&1
+        }
+        for i in $(seq 1 120); do
+          if curl -fsS http://localhost:4001/directory >/dev/null 2>&1; then
+            echo "--- Boulder answered on port 4001 after $((i * 5)) seconds"
+            exit 0
+          fi
+          # A container that has stopped will not start answering
+          if [ "$(docker inspect -f '{{.State.Running}}' boulder-run 2>/dev/null)" != true ]; then
+            echo "--- the container boulder-run is not running: $(state)"
+            break
+          fi
+          if [ $((i % 12)) -eq 0 ]; then
+            echo "--- waiting for Boulder, $((i * 5)) seconds: $(state)"
+            docker logs --tail 5 boulder-run 2>&1 | cut -c 1-300
+          fi
+          sleep 5
+        done
+        echo '--- Boulder did not answer on port 4001'
+        echo "--- state: $(state)"
+        docker ps -a --format '{{.Names}} {{.Status}}'
+        if [ -n "${DOH_UPSTREAM}" ]; then
+          echo '--- the validators of Boulder use these static resolvers'
+          grep -n -B2 -A2 dnsStaticResolvers test/config*/va.json test/config*/remoteva-*.json || true
+          echo "--- the CA file of Boulder has $(grep -c 'BEGIN CERTIFICATE' test/certs/ipki/minica.pem) certificates"
+        fi
+        echo '--- the output of boulder-run'
+        docker logs --tail 300 boulder-run 2>&1 | cut -c 1-300
+        exit 1
+
+    # The output of the start goes to the log of the job only, and a start
+    # that fails stops the job before the test script makes the log that the
+    # report publishes (result/full.log). The end of that output is added to
+    # it here, every line with the tag boulder. A job that sets JOB_LOG keeps
+    # its own log.
+    - name: Add the output of a failed start to the log of the report
+      if: ${{ failure() }}
+      shell: bash
+      run: |
+        log="${RUNNER_TEMP}/boulder-start.log"
+        if [ -z "${JOB_LOG:-}" ] && [ -s "${log}" ]; then
+          mkdir -p "${GITHUB_WORKSPACE}/result"
+          {
+            echo '##### boulder: the start failed; the end of its output follows'
+            tail -n 400 "${log}" | cut -c 1-300 | sed 's/^/##### boulder: /'
+          } >> "${GITHUB_WORKSPACE}/result/full.log"
+        fi
+
+    # Only a run that had to pull and build the images publishes them, and
+    # only when Boulder started (a broken build is not kept). The images that
+    # are not on this machine (a service that did not start) are left out.
+    - name: Publish the images of Boulder
+      if: inputs.publish == 'true' && steps.images.outputs.cached != 'true'
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        IMAGE: ${{ steps.boulder.outputs.image }}
+        PACKAGE: ${{ steps.boulder.outputs.package }}
+        SHA: ${{ steps.boulder.outputs.sha }}
+        SLUG: ${{ steps.boulder.outputs.slug }}
+      run: |
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        cd "${RUNNER_TEMP}/boulder"
+        present=()
+        while read -r name; do
+          if docker image inspect "${name}" >/dev/null 2>&1; then
+            present+=("${name}")
+          fi
+        done < <(docker compose config --images | sort -u)
+        printf 'Images: %s\n' "${present[@]}"
+        mkdir "${RUNNER_TEMP}/cache-image"
+        docker save "${present[@]}" | gzip -1 > "${RUNNER_TEMP}/cache-image/boulder-images.tar.gz"
+        ls -l "${RUNNER_TEMP}/cache-image/boulder-images.tar.gz"
+        printf 'FROM scratch\nCOPY boulder-images.tar.gz /\n' > "${RUNNER_TEMP}/cache-image/Dockerfile"
+        docker build \
+          --label "org.opencontainers.image.source=https://github.com/${GITHUB_REPOSITORY}" \
+          -t "${IMAGE}:${SHA}" -t "${IMAGE}:${SLUG}-${SHA}" "${RUNNER_TEMP}/cache-image"
+        docker push "${IMAGE}:${SHA}"
+        docker push "${IMAGE}:${SLUG}-${SHA}"
+
+        # The upload worked: delete the older versions of this branch (the
+        # ones with a tag <branch>-<40 hex digits> other than the new one)
+        gh api --paginate \
+          "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${PACKAGE#*/}/versions" |
+          jq -r --arg slug "${SLUG}" --arg keep "${SLUG}-${SHA}" '
+            .[]
+            | select(any(.metadata.container.tags[]?;
+                test("^" + $slug + "-[0-9a-f]{40}$")))
+            | select(any(.metadata.container.tags[]?; . == $keep) | not)
+            | .id' |
+          while read -r version; do
+            echo "Deleting the old version ${version}"
+            gh api -X DELETE \
+              "/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${PACKAGE#*/}/versions/${version}" ||
+              echo "Could not delete the version ${version}"
+          done
