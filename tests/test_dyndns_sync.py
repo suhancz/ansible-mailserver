@@ -1,9 +1,15 @@
 """dyndns-sync: the forward-dns names of the vhosts and the DoH sources."""
 
 import pathlib
+import subprocess
 import unittest
 
 import yaml
+
+try:
+    import jinja2
+except ImportError:  # pragma: no cover
+    jinja2 = None
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -132,6 +138,55 @@ class DyndnsSyncScriptTest(unittest.TestCase):
         """A lock keeps two runs apart, and a wait lets a burst of updates end."""
         self.assertIn("flock -w 60 9", self.script)
         self.assertIn('sleep "${1:-5}"', self.script)
+
+
+@unittest.skipIf(jinja2 is None, "Jinja2 is not installed")
+class DyndnsSyncRenderTest(unittest.TestCase):
+    """The template renders to a script that bash reads."""
+
+    def render(self, exempt):
+        """Render the template with the defaults of the role and one switch."""
+        defaults = yaml.safe_load(read("defaults/main.yml"))
+        env = jinja2.Environment(undefined=jinja2.StrictUndefined)
+        env.filters["bool"] = lambda value: str(value).lower() in ("true", "yes", "1")
+        variables = {
+            "mailserver_domain": "example.org",
+            "mailserver_admin_user": "sha",
+            "dyndns_forward_dns_file": defaults["dyndns_forward_dns_file"],
+            "dyndns_forward_dns_all_file": defaults["dyndns_forward_dns_all_file"],
+            "dyndns_addresses_file": defaults["dyndns_addresses_file"],
+            "dyndns_exempt_doh": exempt,
+        }
+        template = env.from_string(read("templates/dyndns/dyndns-sync.sh.j2"))
+        return template.render(**variables)
+
+    def test_every_tag_is_replaced_and_bash_reads_the_script(self):
+        """No Jinja text is left, and bash -n finds no syntax error."""
+        for exempt in (True, False):
+            text = self.render(exempt)
+            with self.subTest(exempt=exempt):
+                self.assertNotIn("{{", text)
+                self.assertNotIn("{%", text)
+                result = subprocess.run(
+                    ["bash", "-n"],
+                    input=text,
+                    text=True,
+                    capture_output=True,
+                    check=False,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_the_assignments_have_the_values_of_the_role(self):
+        """The paths and names are in quotes, and the DoH switch follows."""
+        text = self.render(True)
+        self.assertIn('domain="example.org"', text)
+        self.assertIn('admin="sha"', text)
+        self.assertIn(
+            'include_admin="/etc/httpd/snippets/dyndns-forward-dns.inc"', text
+        )
+        self.assertIn('list="/etc/dnsdist/dyndns-addresses.list"', text)
+        self.assertIn('exempt_doh="true"', text)
+        self.assertIn('exempt_doh="false"', self.render(False))
 
 
 class DyndnsSyncVhostsTest(unittest.TestCase):
