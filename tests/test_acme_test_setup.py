@@ -16,7 +16,7 @@ import unittest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PUBLIC_TLDS = ("org", "net", "com", "info")
+PUBLIC_TLDS = ("org", "net", "com", "info", "biz")
 DEPLOY_WORKFLOWS = (
     "full-build.yml",
     "tests-acme.yml",
