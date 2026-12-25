@@ -580,7 +580,7 @@ check_doh_views() {
 # dyndns zone and runs the service again; every line it prints is "ok ..." or
 # "fail ...". The file names are the ones of defaults/main.yml.
 check_dyndns_sync() {
-	local admin admin_inc all_inc list out
+	local admin admin_inc all_inc list out line
 	admin="$(sed -n 's/^mailserver_admin_user: *//p' "${vars_file}")"
 	admin_inc="$(sed -n 's/^dyndns_forward_dns_file: *//p' defaults/main.yml)"
 	all_inc="$(sed -n 's/^dyndns_forward_dns_all_file: *//p' defaults/main.yml)"
@@ -588,7 +588,9 @@ check_dyndns_sync() {
 	docker cp tests/dyndns_sync_check.sh "${name}:/usr/local/bin/dyndns-sync-check"
 	out="$(docker exec "${name}" bash /usr/local/bin/dyndns-sync-check \
 		"${domain}" "${admin}" "${admin_inc}" "${all_inc}" "${list}" 2>&1)"
-	echo "${out}" | sed 's/^/##### dyndns-sync: /'
+	while IFS= read -r line; do
+		echo "##### dyndns-sync: ${line}"
+	done <<<"${out}"
 	! grep -q '^fail ' <<<"${out}"
 }
 
