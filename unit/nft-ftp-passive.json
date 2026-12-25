@@ -1,0 +1,68 @@
+{
+ "source": "unit/nft-ftp-passive.log",
+ "meta": {
+  "result of all tests": "success",
+  "tested commit": "ce1ea2c559387c3f724e8d58ac58d72de6d21b0e",
+  "branch": "feature/boulder-2.8.3",
+  "event": "push",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/51810202194"
+ },
+ "summary": {
+  "failed": false,
+  "failed_tasks": [],
+  "failures": [],
+  "events": {
+   "stage": 1
+  },
+  "lines": 39,
+  "dropped_sections": [
+   "Excerpt: failures"
+  ],
+  "rescued_failures": 0
+ },
+ "events": [
+  {
+   "line": 19,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "rendered file",
+   "text": "##### rendered file"
+  }
+ ],
+ "sections": [
+  {
+   "title": "Full log (masked)",
+   "lines": [
+    "Unable to find image 'ghcr.io/almalinux/almalinux:8' locally",
+    "8: Pulling from almalinux/almalinux",
+    "451a768cf333: Pulling fs layer",
+    "451a768cf333: Download complete",
+    "451a768cf333: Pull complete",
+    "Digest: sha256:e85b75cd6ce05cd1e7616d4b2590077e0acc395e7ee73a9f887b17d1591b6ef3",
+    "Status: Downloaded newer image for ghcr.io/almalinux/almalinux:8",
+    "WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv",
+    "##### rendered file",
+    "# Only vsftpd.service may receive on the passive ports of the FTP server",
+    "# (tasks/ftp.yml). firewalld opens the range; this table can only narrow",
+    "# it: a packet for the range that does not belong to a socket of the unit is",
+    "# dropped. The level is the depth of the unit in the cgroup tree of the kernel,",
+    "# the path is relative to the root of that tree (2 and system.slice/vsftpd.service",
+    "# on a server, more in a container that shares the cgroup namespace of its host).",
+    "table inet ftp_passive {",
+    "    chain input {",
+    "        type filter hook input priority filter - 1; policy accept;",
+    "        tcp dport 40000-50000 socket cgroupv2 level 1 \"ftp-passive-check\" counter accept",
+    "        # Only new connections: the replies to connections that this server",
+    "        # opens (dnf, curl, a DoH request to itself) come back to an ephemeral",
+    "        # port that can lie in the range, and they belong to no socket of the",
+    "        # unit; dropping them stalled the connection (SYN-ACK lost).",
+    "        ct state new tcp dport 40000-50000 counter drop",
+    "    }",
+    "}",
+    "ftp_passive.nft: syntax ok",
+    "ftp_passive.nft without the cgroup line: syntax ok",
+    "control: a broken file is refused"
+   ]
+  }
+ ]
+}
