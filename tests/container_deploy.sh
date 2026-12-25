@@ -573,6 +573,23 @@ check_doh_views() {
 	check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"
 }
 
+# dyndns-sync (templates/dyndns/dyndns-sync.sh.j2) has run once at the end of
+# the role. tests/dyndns_sync_check.sh reads what it wrote, adds a record to a
+# dyndns zone and runs the service again; every line it prints is "ok ..." or
+# "fail ...". The file names are the ones of defaults/main.yml.
+check_dyndns_sync() {
+	local admin admin_inc all_inc list out
+	admin="$(sed -n 's/^mailserver_admin_user: *//p' "${vars_file}")"
+	admin_inc="$(sed -n 's/^dyndns_forward_dns_file: *//p' defaults/main.yml)"
+	all_inc="$(sed -n 's/^dyndns_forward_dns_all_file: *//p' defaults/main.yml)"
+	list="$(sed -n 's/^dyndns_addresses_file: *//p' defaults/main.yml)"
+	docker cp tests/dyndns_sync_check.sh "${name}:/usr/local/bin/dyndns-sync-check"
+	out="$(docker exec "${name}" bash /usr/local/bin/dyndns-sync-check \
+		"${domain}" "${admin}" "${admin_inc}" "${all_inc}" "${list}" 2>&1)"
+	echo "${out}" | sed 's/^/##### dyndns-sync: /'
+	! grep -q '^fail ' <<<"${out}"
+}
+
 # The DNS views of the recursor mode. The test creates the VPN name in the
 # zone vpn.<domain> of the authoritative server, puts the source addresses on
 # the loopback of the container (a LAN address, an address that is in no
@@ -733,6 +750,8 @@ fi
 check_services
 check_doh_views
 echo 'DNS over HTTPS answers as intended on every name'
+check_dyndns_sync
+echo 'dyndns-sync wrote its files and picked up a new record'
 report_kolab_web
 docker exec "${name}" touch "${markers[@]}"
 secrets_before="$(docker exec "${name}" \

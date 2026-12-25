@@ -24,12 +24,10 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     Require ldap-group cn=Directory Administrators,dc={{ mailserver_domain | split('.') | join(',dc=') }}
     <RequireAny>
       Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-{% for dynamic_host_name in wg_configs.keys() | list %}
-{% if dynamic_host_name != "server" %}
-      Require forward-dns {{ dynamic_host_name }}.dyndns.{{ mailserver_domain }}
-      Require forward-dns {{ dynamic_host_name }}.{{ mailserver_admin_user }}.dyndns.{{ mailserver_domain }}
-{% endif %}
-{% endfor %}
+      # The machines of every dyndns zone, because the users of the zones
+      # manage their own zone here; kept current by dyndns-sync. Without the
+      # file only the VPN may come in
+      IncludeOptional {{ dyndns_forward_dns_all_file }}
     </RequireAny>
   </Directory>
 
@@ -48,12 +46,7 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     Require ldap-group cn=Directory Administrators,dc={{ mailserver_domain | split('.') | join(',dc=') }}
     <RequireAny>
       Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-{% for dynamic_host_name in wg_configs.keys() | list %}
-{% if dynamic_host_name != "server" %}
-      Require forward-dns {{ dynamic_host_name }}.dyndns.{{ mailserver_domain }}
-      Require forward-dns {{ dynamic_host_name }}.{{ mailserver_admin_user }}.dyndns.{{ mailserver_domain }}
-{% endif %}
-{% endfor %}
+      IncludeOptional {{ dyndns_forward_dns_all_file }}
     </RequireAny>
     # PowerAdmin 4 runs on PHP 8.3 (php83-php-fpm), beside the system PHP
     <FilesMatch \.php$>

@@ -152,6 +152,34 @@ dnsdist_internal_networks:
 # 127.0.0.1 only.
 dns_over_https: true
 dns_over_https_path: /dns-query
+# Rate limit of DoH per client address, in DNSDist (templates/dnsdist/
+# dnsdist.conf.j2): a client that sends more than dns_over_https_rate_limit
+# DoH queries per second gets the excess dropped (IPv4 per address, IPv6 per
+# /64). Plain DNS on port 53 is not limited. 0 switches the limit off. Never
+# limited: the VPN pools, the addresses of the records of the dyndns zones
+# (dyndns_addresses_file, kept current by dyndns-sync) and
+# dns_over_https_unlimited_extra, a list of networks.
+dns_over_https_rate_limit: 10
+dns_over_https_unlimited_extra: []
+# dyndns-sync runs when a dyndns update arrives (and once at the end of the
+# role). It reads the dyndns zones of PowerDNS and writes three files:
+# dyndns_addresses_file, the addresses of all their A and AAAA records (DNSDist
+# reads it for the DoH limit); dyndns_forward_dns_file, the `Require
+# forward-dns` lines of the records of dyndns.<domain> and
+# <admin user>.dyndns.<domain>, which the Kolab web administration vhost
+# includes; and dyndns_forward_dns_all_file, the same lines for every dyndns
+# zone, which only the vhost of PowerAdmin includes too (the users of the
+# dyndns zones manage their own zone there; the Kolab web administration stays
+# with the machines of the admin user). Apache is reloaded when a file changes.
+dyndns_addresses_file: /etc/dnsdist/dyndns-addresses.list
+dyndns_forward_dns_file: /etc/httpd/snippets/dyndns-forward-dns.inc
+dyndns_forward_dns_all_file: /etc/httpd/snippets/dyndns-forward-dns-all.inc
+# Whether dyndns-sync writes dyndns_addresses_file: only when DoH is on and
+# limited. A variable of its own, so that the script template has no
+# parentheses on its Jinja lines (shfmt reads the template as shell).
+dyndns_exempt_doh: >-
+  {{ dns_over_https | default(false) | bool and
+  dns_over_https_rate_limit | int > 0 }}
 # The address of DoH is the path on the host name and on the names of the host
 # name's vhost (the mail domain, the custom domains and <hostname>.vpn.<domain>),
 # for example https://<hostname>.<domain>/dns-query. On by default.

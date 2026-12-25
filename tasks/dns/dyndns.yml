@@ -408,3 +408,68 @@
   loop: "{{ ['dyndns'] + (wg_configs.keys() | list) }}"
   loop_control:
     loop_var: dyndns_item
+# dyndns-sync (templates/dyndns/dyndns-sync.sh.j2) reads the dyndns zones of
+# PowerDNS. It writes the `Require forward-dns` lines that the Kolab web admin
+# and PowerAdmin vhosts include (and reloads Apache when they change), and the
+# addresses that the DoH rate limit of DNSDist never limits. The path unit runs
+# it when the dyndns vhost logs a request, which is when an update arrives (the
+# login goes through PAM, SSSD and LDAP, tasks/dns/dyndns_endpoint.yml).
+- name: Create the directory of the Apache snippets for dyndns-sync
+  tags:
+    - dyndns
+    - poweradmin
+  when: public_dns | bool
+  ansible.builtin.file:
+    path: "{{ dyndns_forward_dns_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the dyndns-sync script
+  tags:
+    - dyndns
+    - poweradmin
+  when: public_dns | bool
+  ansible.builtin.template:
+    src: dyndns/dyndns-sync.sh.j2
+    dest: /usr/local/sbin/dyndns-sync
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the units that run it when a dyndns update arrives
+  tags:
+    - dyndns
+    - poweradmin
+  when: public_dns | bool
+  ansible.builtin.template:
+    src: "systemd/dyndns-sync.{{ dyndns_sync_unit }}.j2"
+    dest: "/etc/systemd/system/dyndns-sync.{{ dyndns_sync_unit }}"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+  loop:
+    - service
+    - path
+  loop_control:
+    loop_var: dyndns_sync_unit
+- name: Watch the dyndns updates
+  tags:
+    - dyndns
+    - poweradmin
+  when: public_dns | bool
+  ansible.builtin.systemd:
+    name: dyndns-sync.path
+    state: started
+    enabled: true
+    daemon_reload: true
+# A failed run keeps the old files, and the next dyndns update runs the script
+# again, so a failure here does not stop the role.
+- name: Write the forward-dns names and the DoH sources from the dyndns zones
+  tags:
+    - dyndns
+    - poweradmin
+  when: public_dns | bool
+  ansible.builtin.systemd:
+    name: dyndns-sync.service
+    state: started
+  failed_when: false

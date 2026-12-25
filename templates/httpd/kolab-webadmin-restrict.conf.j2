@@ -3,9 +3,9 @@
   <RequireAny>
     Require local
     Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-{% for dynamic_host_name in wg_configs.keys() | list | difference(['server']) %}
-    Require forward-dns {{ dynamic_host_name }}.dyndns.{{ mailserver_domain }}
-    Require forward-dns {{ dynamic_host_name }}.{{ wg_configs[dynamic_host_name]['owner'] | default(mailserver_admin_user) }}.dyndns.{{ mailserver_domain }}
-{% endfor %}
+    # The machines of the admin user (dyndns.<domain> and
+    # <admin>.dyndns.<domain>), kept current by dyndns-sync. Without the file
+    # only the VPN and the local host may come in
+    IncludeOptional {{ dyndns_forward_dns_file }}
   </RequireAny>
 </Location>
