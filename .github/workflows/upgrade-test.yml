@@ -2,8 +2,8 @@
 name: Upgrade test
 
 # PERMANENT (owner, 2026-12-21): the upgrade tests stay after the release of
-# 3.0.0 and run for every pull request. Step 1 (job baseline): deploy the 2.x role from
-# OLD_ROLE_REF (feature/release-2.x) exactly as its own full build does
+# 3.0.0 and run for every pull request. Step 1 (job baseline): deploy the 2.x role of
+# the latest 2.x release (a tag) exactly as its own full build does
 # (job container of its full-build.yml: the image from its Dockerfile with the
 # layer cache, Pebble, tests/container_deploy.sh) and record the addresses
 # that the machine serves. The container testhost keeps running for the
@@ -25,11 +25,10 @@ on: # yamllint disable-line rule:truthy
 permissions:
   contents: read
 
-env:
-  # Owner decision (2026-12-20): the old version of the upgrade test is always
-  # the head of the 2.x line. Change it to maintenance/2.x when that branch
-  # exists.
-  OLD_ROLE_REF: feature/release-2.x
+# Owner decision (2026-12-25): the old version of the upgrade test is the
+# latest 2.x release (the highest tag 2.N or 2.N.N, found by the step "Find the
+# latest 2.x release" of each job), not the head of the 2.x branch, which can
+# hold changes that no release has. It replaces the decision of 2026-12-20.
 
 concurrency:
   group: upgrade-test-${{ github.event_name }}-${{ github.ref_name }}
@@ -37,7 +36,7 @@ concurrency:
 
 jobs:
   baseline:
-    name: Deploy the 2.x role (feature/release-2.x) in a container
+    name: Deploy the latest 2.x release in a container
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions:
@@ -52,11 +51,21 @@ jobs:
       - name: Check out feature/kolab (the tests)
         uses: actions/checkout@main
         with:
+          fetch-tags: true
           persist-credentials: false
-      - name: Check out the 2.x role (OLD_ROLE_REF)
+      - name: Find the latest 2.x release (the old version of the test)
+        id: old
+        shell: bash
+        run: |
+          tag="$(git tag --list '2.*' | grep -E '^2[.][0-9]+([.][0-9]+)?$' |
+            sort -V | tail -n 1)"
+          test -n "${tag}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "Latest 2.x release: ${tag}"
+      - name: Check out the 2.x role (the latest 2.x release)
         uses: actions/checkout@main
         with:
-          ref: ${{ env.OLD_ROLE_REF }}
+          ref: ${{ steps.old.outputs.tag }}
           path: old
           persist-credentials: false
       - name: Log in to the registry
@@ -247,11 +256,21 @@ jobs:
       - name: Check out feature/kolab (the tests and the new role)
         uses: actions/checkout@main
         with:
+          fetch-tags: true
           persist-credentials: false
-      - name: Check out the 2.x role (OLD_ROLE_REF)
+      - name: Find the latest 2.x release (the old version of the test)
+        id: old
+        shell: bash
+        run: |
+          tag="$(git tag --list '2.*' | grep -E '^2[.][0-9]+([.][0-9]+)?$' |
+            sort -V | tail -n 1)"
+          test -n "${tag}"
+          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "Latest 2.x release: ${tag}"
+      - name: Check out the 2.x role (the latest 2.x release)
         uses: actions/checkout@main
         with:
-          ref: ${{ env.OLD_ROLE_REF }}
+          ref: ${{ steps.old.outputs.tag }}
           path: old
           persist-credentials: false
       - name: Log in to the registry
