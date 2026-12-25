@@ -28,7 +28,11 @@ big file still sees the useful part first:
   that expects a refusal) are no failures; they stay in the events and are
   counted in "rescued_failures".
   The optional keys stand before the failures, because a log with many
-  failures is long. "doh_diagnostics" is only there when the full build
+  failures is long. "host_diagnostics" is the state of the host at a failed
+  request (at most 60 lines: the banned addresses of fail2ban, the listen
+  queue of port 443, plain TCP, the firewall rules and the DoH of DNSDist on
+  the loopback, from the title of the fail2ban list to the title of the Apache
+  log). "doh_diagnostics" is only there when the full build
   printed the diagnostics of a failed DoH request: the status line, the
   headers, the first bytes of the body and the Apache lines for http2 and the
   proxy (at most 80 lines; the debug lines of the initialisation of the proxy
@@ -110,6 +114,15 @@ DOH_LINE = re.compile(
 DOH_NOISE = re.compile(r"\bAH00(?:925|927|930)\b")
 MAX_DOH_LINES = 80
 DOH_LINE_LIMIT = 220
+# The state of the host at the failed request (tests/container_deploy.sh): the
+# banned addresses of fail2ban, the listen queue, plain TCP, the firewall rules
+# and the DoH of DNSDist on the loopback. These lines start at the title of the
+# list of banned addresses and end at the title of the Apache log; every line is
+# copied, because the Apache lines of the DoH diagnostics fill their 80 lines
+HOST_START = "testhost: fail2ban banned"
+HOST_STOP = DOH_STOP
+MAX_HOST_LINES = 60
+HOST_LINE_LIMIT = 480
 # The line of tasks/httpd.yml with the Apache packages and modules, and the
 # modules of httpd -M, which any test may print ("name_module (shared)")
 MODULE_CHECK = "module-check:"
@@ -283,6 +296,27 @@ def doh_diagnostics(lines, start):
     return found[:MAX_DOH_LINES]
 
 
+def host_diagnostics(lines, start):
+    """Return the lines of the host state at a failed request.
+
+    They run from the title of the banned addresses of fail2ban to the title of
+    the Apache log: the listen queue, plain TCP, the firewall rules and the DoH
+    of DNSDist on the loopback. Every line stays (cut at HOST_LINE_LIMIT), the
+    empty ones go.
+    """
+    found = []
+    inside = False
+    for line in lines[start:]:
+        text = line.removeprefix(DIAGNOSE_PREFIX)
+        if HOST_START in text:
+            inside = True
+        elif HOST_STOP in text:
+            inside = False
+        if inside and text.strip():
+            found.append(text[:HOST_LINE_LIMIT])
+    return found[:MAX_HOST_LINES]
+
+
 def module_lines(lines, start):
     """Return the module-check lines and the modules that httpd -M listed.
 
@@ -308,10 +342,11 @@ def optional_summary(lines, start):
     """Return the keys of the summary that only some logs have.
 
     A key is only there when the log has something for it, in this order:
-    doh_diagnostics, module_checks, apache_modules.
+    host_diagnostics, doh_diagnostics, module_checks, apache_modules.
     """
     checks, modules = module_lines(lines, start)
     optional = {
+        "host_diagnostics": host_diagnostics(lines, start),
         "doh_diagnostics": doh_diagnostics(lines, start),
         "module_checks": checks,
         "apache_modules": modules,

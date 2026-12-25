@@ -281,6 +281,59 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertEqual(len(found), ci_log_to_json.MAX_DOH_LINES)
         self.assertEqual(len(found[1]), ci_log_to_json.DOH_LINE_LIMIT)
 
+    def test_host_diagnostics(self):
+        """The banned addresses and the loopback requests, all of their lines."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "##### diagnose: testhost: failed units\n"
+            "##### diagnose: before the list\n"
+            "##### diagnose: testhost: fail2ban banned: [{'sshd': ['10.0.0.9']}]\n"
+            "##### diagnose: testhost: listen queue of port 443: Recv-Q 0\n"
+            "##### diagnose: \n"
+            "##### diagnose: testhost: DoH of DNSDist on the loopback, outside\n"
+            "##### diagnose: status: NOERROR\n"
+            "##### diagnose: testhost: error log of Apache (last 25 lines)\n"
+            "##### diagnose: after the list\n"
+        )
+        summary = ci_log_to_json.convert(text, "h.log")["summary"]
+        self.assertEqual(
+            summary["host_diagnostics"],
+            [
+                "testhost: fail2ban banned: [{'sshd': ['10.0.0.9']}]",
+                "testhost: listen queue of port 443: Recv-Q 0",
+                "testhost: DoH of DNSDist on the loopback, outside",
+                "status: NOERROR",
+            ],
+        )
+
+    def test_host_diagnostics_only_when_printed(self):
+        """A log without the list of banned addresses has no such key."""
+        self.assertNotIn("host_diagnostics", self.document["summary"])
+
+    def test_host_diagnostics_are_capped(self):
+        """The number of lines and the length of a line are limited."""
+        text = "result: failure\n\n=== Full log ===\n"
+        text += "##### diagnose: testhost: fail2ban banned: " + "y" * 600 + "\n"
+        text += "##### diagnose: a line of the firewall\n" * 100
+        found = ci_log_to_json.convert(text, "c.log")["summary"]["host_diagnostics"]
+        self.assertEqual(len(found), ci_log_to_json.MAX_HOST_LINES)
+        self.assertEqual(len(found[0]), ci_log_to_json.HOST_LINE_LIMIT)
+
+    def test_host_diagnostics_come_before_doh_diagnostics(self):
+        """The host state stands first, the Apache lines fill the other key."""
+        text = (
+            "result: failure\n\n=== Full log ===\n"
+            "##### diagnose: testhost: one DoH request from the default source\n"
+            "##### diagnose: < HTTP/2 502\n"
+            "##### diagnose: testhost: fail2ban banned: none\n"
+            "##### diagnose: testhost: error log of Apache (last 25 lines)\n"
+        )
+        summary = ci_log_to_json.convert(text, "b.log")["summary"]
+        self.assertEqual(
+            list(summary)[:4],
+            ["failed", "failed_tasks", "host_diagnostics", "doh_diagnostics"],
+        )
+
     def test_module_checks(self):
         """The report of tasks/httpd.yml and every module of httpd -M."""
         check = (
