@@ -7,6 +7,15 @@ Marks: `[x]` done and verified by a test, a CI run or a log; `[ ]` to do; `[ ] i
 ## Summary
 
 - Items: done 16, in progress 8, to do 5 (29 in total)
+- 2026-12-25 (dyndns-sync check passed in CI): the full build of `a0958723dc`
+  is green and all ten steps of `tests/dyndns_sync_check.sh` passed on a real
+  PowerDNS and Apache (both runs of the service, both includes, the address
+  list with group `dnsdist` and mode 640, the record of `bob` in the include of
+  every zone and the address list but not in the include of the admin, Apache
+  active). The format of `pdnsutil list-zone` is confirmed for an A record. Not
+  exercised in CI: AAAA records and the rollback after a failed configtest. The
+  lint of the pull request is green too. The "to do" in the entry of the CI of
+  `65b012fbb7` (a check of the files) is done.
 - 2026-12-25 (dyndns-sync check written): `tests/dyndns_sync_check.sh` runs in
   the container after the DoH checks of the full mode (`check_dyndns_sync` in
   `tests/container_deploy.sh`) and reads the first run, both includes and the
