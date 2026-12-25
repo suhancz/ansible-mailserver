@@ -138,13 +138,24 @@ ask() {
 				src="$1" url="$2" qname="$3" qtype="$4" resolve="$5"
 				rm -f /tmp/doh-body /tmp/doh-hdr /tmp/doh-msg
 				python3 /usr/local/bin/doh-query build "${qname}" "${qtype}" >/tmp/doh-msg
-				w="$(curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
-						-H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg \
-						-o /tmp/doh-body -D /tmp/doh-hdr \
-						-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
-						"${url}" 2>/tmp/doh-err)"
-				rc=$?
-				echo "doh-request: rc=${rc} ${w} $(head -n 1 /tmp/doh-hdr 2>/dev/null | tr -d '\r') body=$(head -c 12 /tmp/doh-body 2>/dev/null | tr -c '[:print:]' '.')"
+				# A request that got no HTTP answer at all (curl failed) is repeated
+				# twice, 2 seconds apart; an answer with a wrong content is not
+				# repeated. The number of attempts is in the first line.
+				attempt=1
+				while :; do
+					w="$(curl -skS --http2 --max-time 10 --interface "${src}" ${resolve} \
+							-H 'content-type: application/dns-message' --data-binary @/tmp/doh-msg \
+							-o /tmp/doh-body -D /tmp/doh-hdr \
+							-w 'http=%{http_code} ct=%{time_connect} tls=%{time_appconnect} total=%{time_total}' \
+							"${url}" 2>/tmp/doh-err)"
+					rc=$?
+					if [ "${rc}" -eq 0 ] || [ "${attempt}" -ge 3 ]; then
+						break
+					fi
+					attempt=$((attempt + 1))
+					sleep 2
+				done
+				echo "doh-request: rc=${rc} attempts=${attempt} ${w} $(head -n 1 /tmp/doh-hdr 2>/dev/null | tr -d '\r') body=$(head -c 12 /tmp/doh-body 2>/dev/null | tr -c '[:print:]' '.')"
 				cat /tmp/doh-err
 				cat /tmp/doh-body 2>/dev/null | python3 /usr/local/bin/doh-query show 2>&1
 				true
@@ -623,6 +634,19 @@ check_doh_names() {
 		A 3600 "${vpn_ip}"
 	docker exec "${name}" ip addr add "${lan_source}/32" dev lo || true
 	docker exec "${name}" ip addr add "${outside_source}/32" dev lo || true
+	# Apache may need a moment after the last restart of the play: wait until it
+	# answers DoH from the default source (60 seconds at most) and log how long
+	# it took, so that a slow start shows in the log and is not hidden
+	local start="${SECONDS}" ready=0
+	while [ $((SECONDS - start)) -lt 60 ]; do
+		if docker exec "${name}" bash -c \
+			"python3 /usr/local/bin/doh-query build '${domain}' SOA | curl -sk --http2 --connect-timeout 3 --max-time 5 --resolve '${domain}:443:${host_ip}' -H 'content-type: application/dns-message' --data-binary @- -f -o /dev/null 'https://${domain}/dns-query'"; then
+			ready=1
+			break
+		fi
+		sleep 2
+	done
+	echo "##### doh: Apache answered after $((SECONDS - start)) s (ready=${ready})"
 	for target in "${host}|/dns-query" \
 		$(for domain_name in ${domain} ${custom_domains}; do
 			echo "${domain_name}|/dns-query"
