@@ -384,6 +384,47 @@ jobs:
             diff <(echo "${before}") <(echo "${after}") |
               sed 's/^/##### urls-diff: /' || true
           } 2>&1 | tee -a result/full.log
+      # The certificate step of the new role failed on the zones of the custom
+      # domains in the first run (NXDOMAIN for the challenge names), while the
+      # fresh deployment passes. This shows the zones of PowerDNS and the
+      # answers of each hop for the challenge names, so that the cause is in
+      # the log.
+      - name: Show the DNS state of the upgraded machine
+        if: ${{ failure() }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          mkdir -p result
+          vars_file=old/tests/extra_vars.yml
+          domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
+          prog='/^custom_domains:/ {f = 1; next}'
+          prog+=' f && /^  - / {print $2; next} {f = 0}'
+          custom="$(awk "${prog}" "${vars_file}")"
+          {
+            echo 'zones of pdns:'
+            docker exec testhost pdnsutil list-all-zones || true
+            for name in "${domain}" ${custom}; do
+              for endpoint in 127.0.0.1:5300 172.30.0.10:53 172.30.0.3:53; do
+                echo "TXT _acme-challenge.${name} at ${endpoint}"
+                server="${endpoint%:*}"
+                port="${endpoint##*:}"
+                docker exec testhost dig "@${server}" -p "${port}" \
+                  +time=3 +tries=1 +noall +comments +answer TXT \
+                  "_acme-challenge.${name}" 2>&1 |
+                  grep -E 'status:|TXT|timed out' || true
+              done
+              echo "SOA ${name} in pdns"
+              docker exec testhost pdnsutil list-zone "${name}" 2>&1 |
+                head -n 3 || true
+            done
+            echo 'resolver of the validators:'
+            docker logs --tail 30 boulder-resolver 2>&1 || true
+            echo 'dnsdist configuration (networks and pools):'
+            docker exec testhost grep -n -i -E 'pool|network|acl' \
+              /etc/dnsdist/dnsdist.conf 2>&1 | head -n 40 || true
+          } 2>&1 | cut -c 1-300 |
+            awk '{ print "##### upgrade-dns: " $0 }' |
+            tee -a result/full.log
       - name: Add the logs of the new role and the journal to the log
         if: ${{ always() }}
         shell: bash
