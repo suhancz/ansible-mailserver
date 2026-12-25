@@ -27,7 +27,7 @@ Kolab role complete and releasable as 3.0.0: tested backups and restore, no copi
 
 ## Resume prompt
 
-In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. First check whether 2.8.0 is released; then merge the released `main` here. Read the CI logs of the head commit on `ci-results` and close proven in-progress items; fix what is red. The older resume prompt, with the list of tests to read in order, is at the end of [decisions and findings](TODO-decisions-and-findings.md); the next steps of 2026-12-15 are in the current state file. A JSON log is longer than some tools show at once: read it from the end or in parts. Do not call backups working until a backup and restore ran in CI.
+In `suhancz/ansible-mailserver`, work on `feature/kolab` (draft PR #65). Read `suhancz/ai-agent-config` first, then `AGENTS.md` (its local overrides win), then this index, then only the category files the task touches, each whole. `main` 2.9.1 is merged here (2026-12-25, state in [upgrade-test](todo/upgrade-test.md)); check whether a newer release exists and merge it. Read the CI logs of the head commit on `ci-results` and close proven in-progress items; fix what is red. The older resume prompt, with the list of tests to read in order, is at the end of [decisions and findings](TODO-decisions-and-findings.md); the next steps of 2026-12-15 are in the current state file. A JSON log is longer than some tools show at once: read it from the end or in parts. Do not call backups working until a backup and restore ran in CI.
 
 ## Categories
 

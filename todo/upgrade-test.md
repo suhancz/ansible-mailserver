@@ -4,6 +4,28 @@
 
 Owner request (2026-12-18): test both a fresh Kolab install and an upgrade in CI. The upgrade test builds a machine with the old role (Horde, Dovecot, PostfixAdmin), then applies the role of `feature/kolab` to it. Owner decision (2026-12-20, replaces the one of 2026-12-18): the old role is always the head of the 2.x line, `feature/release-2.x` (2.8.1 at this date), set in `OLD_ROLE_REF` of `.github/workflows/upgrade-test.yml`; it becomes `maintenance/2.x` when that branch exists (after 3.x is released, issue #77). It is not `main` and not a tag. The baseline job is blocking (no `continue-on-error`). Owner decision (2026-12-21, replaces the plan to delete them): the upgrade tests, from 2.x and from 3.x, and their tools and configs (`.github/workflows/upgrade-test.yml`, `tests/upgrade/`, the fresh host check) stay after the release and run for every pull request. Only `TODO.md`, `TODO-*.md` and `todo/` are deleted before the merge, so what a reader needs later (how the tests work, how the old version is chosen, how to read their logs) moves into a permanent file under `docs/` first.
 
+## State of 2026-12-25 (handover)
+
+This section replaces the old-version and ACME statements below where they differ: the old role is the latest 2.x release tag, and the ACME server of the upgrade test is Boulder. Marks stay `in progress` until a run on a runner proves them.
+
+- Branch `feature/kolab`, PR #65, pushed head `a0c56e49ad`. `main` is `d017114d57` (2.9.1, tag `2.9.1`). Five commits on top of `6629b97c00`: `7f0b4797de` (merge of `main` 2.9.1; kolab's tree kept on conflicts), `eb5ef905ed` (dyndns-sync and the DoH rate limit), `8e8fe1e322` (CI jobs and checks of 2.9), `518ec525ff` (the upgrade test takes the latest `2.N` or `2.N.N` tag, 2.9.1 now) and `a0c56e49ad` (Boulder in the upgrade test).
+- Ported from 2.9: dyndns-sync (design approved by the owner: it reads `/var/log/httpd/dyndns_access.log`, the admin-zone address list goes into `kolab-webadmin-restrict.conf.j2`, the all-zone list into the PowerAdmin vhost), the DoH rate limit defaults, the FTP checks and the `ct state new` rule. Already in kolab and not ported again: the empty-subject certificate fix in `certificate-reload.sh`, `nft -c` for the FTP firewall file, the DNSSEC already-secure handling and the temporary DoH certificate.
+- Boulder in the upgrade test (`a0c56e49ad`): the baseline and upgrade jobs start Boulder with `.github/actions/boulder` (`doh-upstream: 172.30.0.10:53`); `tests/upgrade/baseline_image.sh` restore builds the network, joins `boulder-run`, starts `boulder-resolver`, and copies the Boulder CA and the early DoH certificate, as `start_boulder` and `start_container` of `tests/container_deploy.sh` do; `tests/upgrade/extra_vars.yml` is the 2.9.1 `tests/extra_vars.yml` (domain `mailserver-ci.org`, Boulder refuses `example.test`). Pebble is gone from `upgrade-test.yml`.
+
+### Checked and not checked
+
+- Run here, passed: `test_dyndns_sync` (29), `test_doh_rate_limit` (5), `test_ftp` (14), `test_lan_source_443` (5), `test_release_workflow` (3), `test_dnsdist_networks` (12), `test_service_order` (24), `test_ci_log_to_json` (28), `test_acme_test_setup` (19, after the fix of the two hardcoded view addresses). These read files; none of them starts a container.
+- Not run: the full suite (timed out here), anything in a container, the baseline fresh build with 2.9.1 on Boulder, the restore of a saved baseline image, the upgrade job, the new container checks of 2.9 (dyndns-sync, DoH rate limit), and `shellcheck`/`shfmt` on `baseline_image.sh`.
+- CI after the push of `a0c56e49ad` was running and its results were not read. Read the check runs of PR #65 and `ci-results` for the head before closing anything.
+
+### Risks
+
+- The restore path is a copy of `start_boulder` and `start_container`, not shared code. If one changes, the other must follow; the test `test_the_restore_starts_the_same_boulder_as_the_deployment` compares the constants only.
+- A saved baseline image built on Pebble (old cache key) must not be restored into a Boulder run; check that the cache key includes the 2.x tag and the ACME server, or the first run restores a stale image.
+- The upgrade vars must be kept the same as `old/tests/extra_vars.yml`; a new 2.x release with other names breaks the restore silently. A test that compares the two files at run time is not written.
+- The new role runs on a machine whose certificates came from a Boulder of the baseline job; a new Boulder in the upgrade job does not know the lego account (the account directory is removed first, as before).
+- Five commits are not in `main`; the merge order (release 2.9.1 done, kolab next) is in [release](release.md).
+
 ## State of 2026-12-21 (handover)
 
 - Branch `feature/kolab`, PR #65. `origin/feature/kolab` was `655b986b53` (merge of `main` 2.8.2) before the push of this state; `main` is `e5c5210525` (2.8.2) and has no newer commit. Five commits sit on top: `e736d76770` (lint fixes of the merge), `038bbc2184` (diagnostics for a directory server that dies after the certificate import), `c39b1b2e8b` (the upgrade job), `fb290b3562` (the fresh host check) and `2741f5175b` (the 3.x to 3.x item below), then the commit of this note.
