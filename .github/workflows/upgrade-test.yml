@@ -398,6 +398,7 @@ jobs:
           vars_file=old/tests/extra_vars.yml
           domain="$(sed -n 's/^mailserver_domain: *//p' "${vars_file}")"
           prog='/^custom_domains:/ {f = 1; next}'
+          # shellcheck disable=SC2016
           prog+=' f && /^  - / {print $2; next} {f = 0}'
           custom="$(awk "${prog}" "${vars_file}")"
           {
