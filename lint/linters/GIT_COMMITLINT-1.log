@@ -1,22 +1,14 @@
-command: commitlint --verbose --from d017114d571529fc5d472126c8db1f93ae85a14c --to bb058f2e9a28069eadad1fa5724b61dbd2b2e896 --cwd /github/workspace
+command: commitlint --verbose --from bb058f2e9a28069eadad1fa5724b61dbd2b2e896 --to e111f5d5da5de68076d72e8a82643a63704248c1 --cwd /github/workspace
 exit: 0
 
 === stdout ===
 ⧗   --- input ---
-ci: make the Galaxy scripts executable
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-ci: retry Galaxy and fall back to git for the collections
+ci: use the Galaxy fallback in the image build; publish the logs of cancelled runs
 
-Backport from feature/kolab: install.sh and the Dockerfile try Galaxy three times, then
-collections/requirements-git.yml; ansible-lint runs offline on collections installed first;
-the workflow collections-pin.yml writes the tags of what Galaxy installed.
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-ci: enforce conventional commits with commitlint
-
-Add .commitlintrc.yml, fail the lint job when it is missing, give the commits of the repair
-job a type, and release 2.9.2.
+The image build ran ansible-galaxy directly, so a 503 from Galaxy failed the full build, the
+ACME test and the recursor test. It runs tests/galaxy_install.sh now. The unit test of the
+linter repair reads the new message of the repair commit. The lint report job and the
+result of tests.yml say cancelled, as on feature/kolab.
 ✔   found 0 problems, 0 warnings
 
 === stderr ===
