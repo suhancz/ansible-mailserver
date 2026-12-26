@@ -12,6 +12,9 @@
 FROM ghcr.io/almalinux/8-init:latest
 
 ENV container=docker
+# The folder of the collections of the role: the image build installs them here,
+# and the scripts of docker/ set the same folder for the playbooks they run
+ENV ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
 
 # The tooling comes from the requirements files of the role, the same files that
 # a server and the CI jobs read: the DNF packages of files/dnf/controller.txt
@@ -24,7 +27,7 @@ COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
 COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml
 COPY collections/requirements-git.yml /tmp/install/collections/requirements-git.yml
-COPY tests/galaxy_install.sh /tmp/install/tests/galaxy_install.sh
+COPY collections/install.sh /tmp/install/collections/install.sh
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3041,DL3013
 RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \
@@ -33,8 +36,9 @@ RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \
     && python3.12 -m pip install --no-cache-dir --upgrade pip \
     && python3.12 -m pip install --no-cache-dir \
       -r /tmp/install/files/python/requirements-controller.txt \
-    && bash /tmp/install/tests/galaxy_install.sh \
+    && bash /tmp/install/collections/install.sh \
       /tmp/install/collections/requirements.yml \
+      "${ANSIBLE_COLLECTIONS_PATH}" \
     && rm -rf /tmp/install
 
 # The repositories and the packages of the role: the package tasks of the role

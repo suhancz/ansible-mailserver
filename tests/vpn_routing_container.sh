@@ -21,10 +21,14 @@ dnf_install() {
 
 dnf_install epel-release
 dnf_install wireguard-tools iproute iptables nftables iputils procps-ng gawk \
-	strace util-linux python3.12 python3.12-pip qrencode
+	strace util-linux python3.12 python3.12-pip qrencode git
 python3.12 -m venv /opt/venv
 /opt/venv/bin/pip install --quiet ansible-core
 export PATH="/opt/venv/bin:${PATH}"
+# The collections of the role, in a folder of their own (the repository is
+# mounted read only), before any playbook runs
+export ANSIBLE_COLLECTIONS_PATH=/opt/collections
+bash collections/install.sh collections/requirements.yml
 # The repository is mounted read only
 export PYTHONDONTWRITEBYTECODE=1
 
