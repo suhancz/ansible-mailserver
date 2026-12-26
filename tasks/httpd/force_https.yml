@@ -183,7 +183,7 @@
     - name: Ask Apache over HTTP through the address of the server
       # checkov:skip=CKV2_ANSIBLE_1:The point of the request is the redirect
       ansible.builtin.uri:
-        url: "http://{{ ansible_default_ipv4.address }}/"
+        url: "http://{{ ansible_facts.default_ipv4.address }}/"
         headers:
           Host: "{{ item }}"
         follow_redirects: none

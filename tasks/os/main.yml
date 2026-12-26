@@ -17,7 +17,7 @@
   ansible.builtin.assert:
     that:
       - >-
-        ansible_nodename == mailserver_hostname ~ '.' ~ mailserver_domain
+        ansible_facts.nodename == mailserver_hostname ~ '.' ~ mailserver_domain
     fail_msg: >-
       Start the container with the full host name {{ mailserver_hostname }}.{{
       mailserver_domain }} (hostname in docker-compose.yml)
@@ -43,7 +43,7 @@
 
 - name: Enable IPv6
   when: >-
-    ansible_default_ipv6.address is not defined and not
+    ansible_facts.default_ipv6.address is not defined and not
     (mailserver_container | default(false) | bool)
   block:
     - name: Enable IPv6 via sysctl
@@ -54,7 +54,7 @@
         sysctl_set: true
       loop:
         - "net.ipv6.conf.all.disable_ipv6"
-        - "net.ipv6.conf.{{ ansible_default_ipv4.interface }}.disable_ipv6"
+        - "net.ipv6.conf.{{ ansible_facts.default_ipv4.interface }}.disable_ipv6"
       register: ipv6_enable
     # A handler would run at the end of the play, the reboot is needed now
     - name: Reboot to pick up changes # noqa no-handler

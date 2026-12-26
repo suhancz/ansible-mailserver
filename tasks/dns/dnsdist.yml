@@ -53,7 +53,7 @@
       - -addext
       - >-
         subjectAltName=DNS:{{ mailserver_hostname }}.{{ mailserver_domain }},DNS:{{
-        mailserver_domain }},IP:{{ ansible_default_ipv4.address }}
+        mailserver_domain }},IP:{{ ansible_facts.default_ipv4.address }}
     creates: "{{ dns_over_https_temporary_key }}"
 - name: Set the owners of the files of the temporary DoH certificate
   when: dns_over_https_temporary | bool

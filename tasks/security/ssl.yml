@@ -48,10 +48,10 @@
 - name: Remove the LEGO environment variables from the profile of root
   no_log: true
   ansible.builtin.lineinfile:
-    # ansible_env has no HOME in a container
+    # ansible_facts.env has no HOME in a container
     path: >-
       {{ '/root' if (mailserver_container | default(false) | bool)
-      else ansible_env.HOME }}/.profile
+      else ansible_facts.env.HOME }}/.profile
     regexp: "^{{ item }}="
     state: absent
     backup: false
@@ -140,7 +140,7 @@
   ansible.builtin.command:
     argv: >-
       {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
-      '4242', '--dns.resolvers', ansible_default_ipv4.address, '--email',
+      '4242', '--dns.resolvers', ansible_facts.default_ipv4.address, '--email',
       'ssl@' ~ mailserver_domain, '--dns', 'pdns']
       + (['-d'] | product(lego_names) | map('list') | flatten)
       + ['--server', acme_directory, '--path', '/etc/letsencrypt',

@@ -38,6 +38,13 @@ cat >"${playbook}" <<'EOF'
 EOF
 export ANSIBLE_ROLES_PATH="${roles_path}"
 export ANSIBLE_FORCE_COLOR=0
+# The Dockerfile has installed the collections into this folder in the layer
+# before; stop here when they are not there, not in the middle of the playbook.
+export ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
+if [ ! -d "${ANSIBLE_COLLECTIONS_PATH}/ansible_collections" ]; then
+	echo "No collections in ${ANSIBLE_COLLECTIONS_PATH}" >&2
+	exit 1
+fi
 ansible-playbook -i localhost, -c local \
 	-e ansible_python_interpreter=/usr/bin/python3.12 \
 	"${playbook}"
