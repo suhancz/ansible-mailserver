@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.9.2
+
+### Fixed
+
+- The role uses `ansible_facts` and no longer the injected fact variables (`ansible_distribution`, `ansible_default_ipv4` and the others), which current Ansible deprecates. The result is the same on a server; the deprecation warnings are gone.
+- The collections that the git fallback installs are the release tags of `collections/requirements.yml` (`collections/requirements-git.yml`). The fallback followed `main`, and `community.mysql` on `main` only redirects its modules to `ansible.mysql`, which was not installed, so `community.mysql.mysql_user` in `tasks/mariadb.yml` could not be resolved and the full build failed. `community.dns` has no tag for its version, so it uses its newest tag. A test in `tests/test_galaxy_requirements.py` rejects an entry that follows a branch, a repository that is not named like its collection, and a collection of the tasks that is missing from the file.
+
+### Collections
+
+- One script, `collections/install.sh` (moved from `tests/galaxy_install.sh`), installs the collections for the server install, the image, the converge script and the CI jobs. It tries Galaxy three times with 20 seconds between the tries, then installs `collections/requirements-git.yml`, and fails when that fails too. The folder is its second argument, else the first folder of `ANSIBLE_COLLECTIONS_PATH`. It does nothing when every collection of the requirements is in the folder already. With `--upgrade` it always downloads and replaces older versions.
+- `install.sh` calls that script with `--upgrade` instead of its own copy of the loop, so the notes of 2.9.0 about its installation still hold: the collections go to `/usr/share/ansible/collections` and that folder is first in `ANSIBLE_COLLECTIONS_PATH`.
+- The folder is set and the collections are in it before every playbook runs: the Dockerfile sets `ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections` and installs into it, `docker/mailserver-converge.sh` and `docker/mailserver-packages.sh` use the same folder, and the jobs of `tests.yml` that run a playbook and `tests/vpn_routing_container.sh` call the script first. `tests/test_collections_before_playbooks.py` checks the order and that no other file runs `ansible-galaxy collection install`.
+
+### Continuous integration
+
+- Commit messages are checked: `.commitlintrc.yml` extends `@commitlint/config-conventional` and Super-Linter runs commitlint on the commits of a pull request. `ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true` fails the lint job when the configuration is missing, and the commits of the repair job of the linter start with `ci:`. A squash merge takes the title of the pull request, so that title has to be a Conventional Commit too.
+- The jobs of `linter.yml` and `tests.yml` publish their logs on the `ci-results` branch also when the workflow is cancelled, as `full-build.yml` already did.
+
 ## 2.9.1
 
 ### Fixed
