@@ -48,6 +48,19 @@
         owner: root
         group: root
       no_log: true
+    # backups/backup_before_deploy.yml has stopped the directory server of the
+    # 2.x machine at the start of the run (the upgrade test: ldapsearch could
+    # not contact the server), so it is started again for the dump and the wait
+    # ends when LDAPS answers. The instance is stopped and removed below.
+    - name: Start the old directory server instance for the dump
+      ansible.builtin.systemd_service:
+        name: "dirsrv@{{ mailserver_hostname }}"
+        state: started
+    - name: Wait until the old directory server answers on LDAPS
+      ansible.builtin.wait_for:
+        host: 127.0.0.1
+        port: 636
+        timeout: 120
     # Over LDAPS on the host itself; the certificate is checked by the
     # clients of the role later, here a name that does not match must not stop
     # the dump.
