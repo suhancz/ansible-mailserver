@@ -221,7 +221,7 @@ jobs:
               | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
             git -c user.name='github-actions[bot]' \
               -c user.email="$bot_email" \
-              commit -m 'Apply the executable mode of files with a shebang'
+              commit -m 'ci: apply the executable mode of files with a shebang'
             committed=true
           fi
           git add --renormalize .
@@ -229,7 +229,7 @@ jobs:
             git diff --cached --name-only
             git -c user.name='github-actions[bot]' \
               -c user.email="$bot_email" \
-              commit -m 'Normalize line endings according to .gitattributes'
+              commit -m 'ci: normalize line endings according to .gitattributes'
             committed=true
           fi
           if [[ "$committed" == false ]]; then
@@ -307,6 +307,9 @@ jobs:
           SAVE_SUPER_LINTER_SUMMARY: true
           GITHUB_ACTIONS_ZIZMOR_CONFIG_FILE: zizmor.yml
           FAIL_ON_CONFLICTING_TOOLS_ENABLED: true
+          # Conventional Commits (.commitlintrc.yml); a missing configuration
+          # fails the job instead of switching the check off
+          ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
           VALIDATE_PYTHON_FLAKE8: false
