@@ -92,7 +92,7 @@
     path: /var/mail/SpamToJunk.svbin
   register: spam_sieve_compiled
 - name: Enable sieve config
-  ansible.builtin.command: sievec /var/mail/SpamToJunk.sieve
+  ansible.builtin.command: sievec /var/mail/SpamToJunk.sieve /var/mail/SpamToJunk.svbin
   when: spam_sieve_upload is changed or not spam_sieve_compiled.stat.exists
   register: spam_sieve_compile
   changed_when: spam_sieve_compile.rc == 0
