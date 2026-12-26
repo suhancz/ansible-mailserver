@@ -69,6 +69,38 @@
             grep -v -i -e '^config$' -e '^monitor$' -e '^default indexes$'
       register: legacy_ldap_databases
       changed_when: false
+    # The backup is made offline (dsctl db2bak) and restored (dsctl bak2db)
+    # before the export, so the export is of the restored backup: a backup
+    # that does not restore stops the run. dsctl backups lists the backups of
+    # the instance, the last line is the new one, and its second word is the
+    # path (the backup service of the role reads it the same way).
+    - name: Make a backup of the old directory server
+      ansible.builtin.command:
+        cmd: "dsctl {{ mailserver_hostname }} db2bak"
+      changed_when: true
+    - name: Find the new backup of the old directory server
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -o pipefail
+          dsctl {{ mailserver_hostname }} backups | tail -n 1 |
+            awk '{print $2}'
+      register: legacy_ldap_backup
+      changed_when: false
+      failed_when: legacy_ldap_backup.stdout | trim == ''
+    - name: Keep a copy of the backup of the old directory server
+      community.general.archive:
+        path: "{{ legacy_ldap_backup.stdout | trim }}"
+        dest: >-
+          {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x-backup.tar.bz2
+        format: bz2
+        mode: u=rw,go=
+    - name: Restore the backup into the old directory server
+      ansible.builtin.command:
+        cmd: >-
+          dsctl {{ mailserver_hostname }} bak2db
+          {{ legacy_ldap_backup.stdout | trim }}
+      changed_when: true
     - name: Export the old directory server
       ansible.builtin.command:
         argv: >-
