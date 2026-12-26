@@ -1,7 +1,31 @@
-command: commitlint --verbose --from e111f5d5da5de68076d72e8a82643a63704248c1 --to aae67d5619420542d75b54066e1106ac6a5122f1 --cwd /github/workspace
+command: commitlint --verbose --from d017114d571529fc5d472126c8db1f93ae85a14c --to dc8392ab69f00b0583dc39eac41287b9f0321c84 --cwd /github/workspace
 exit: 0
 
 === stdout ===
+⧗   --- input ---
+ci: install the collections with one script and set their folder before every playbook run
+
+collections/install.sh (moved from tests/galaxy_install.sh) is the only script that runs
+ansible-galaxy to install the collections: Galaxy three times, then requirements-git.yml, then
+failure. It uses INSTALL_PATH or ANSIBLE_COLLECTIONS_PATH, skips the download when the
+collections are there, and --upgrade replaces older ones, which is what install.sh uses now.
+The image sets /usr/share/ansible/collections, the converge and package scripts export it,
+the template, systemd and VPN tests install the collections first, and tests check the order.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+fix: pin the git fallback of the collections to release tags
+
+The fallback followed main. community.mysql on main only redirects its modules to ansible.mysql,
+which was not installed, so community.mysql.mysql_user could not be resolved. The entries are
+the tags of collections/requirements.yml now (community.dns: its newest tag), and a test
+rejects an entry that is not a release tag.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+style: fix the formatting that the linters found in the ansible_facts change
+
+prettier reformats three task files, shfmt realigns the comments of the two NAT templates, and
+the test of the collections gets the docstrings that pylint asks for.
+✔   found 0 problems, 0 warnings
 ⧗   --- input ---
 fix: name community.mysql in the git fallback of the collections
 
@@ -16,6 +40,30 @@ fix: read the facts from ansible_facts, not from injected variables
 ansible-core 2.24 removes INJECT_FACTS_AS_VARS, so ansible_default_ipv4 and the other top-level
 fact variables will be gone. The role reads ansible_facts.default_ipv4, default_ipv6, fqdn,
 distribution_major_version, env and date_time instead. The VPN routing test sets ansible_facts.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: use the Galaxy fallback in the image build; publish the logs of cancelled runs
+
+The image build ran ansible-galaxy directly, so a 503 from Galaxy failed the full build, the
+ACME test and the recursor test. It runs tests/galaxy_install.sh now. The unit test of the
+linter repair reads the new message of the repair commit. The lint report job and the
+result of tests.yml say cancelled, as on feature/kolab.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: make the Galaxy scripts executable
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: retry Galaxy and fall back to git for the collections
+
+Backport from feature/kolab: install.sh and the Dockerfile try Galaxy three times, then
+collections/requirements-git.yml; ansible-lint runs offline on collections installed first;
+the workflow collections-pin.yml writes the tags of what Galaxy installed.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: enforce conventional commits with commitlint
+
+Add .commitlintrc.yml, fail the lint job when it is missing, give the commits of the repair
+job a type, and release 2.9.2.
 ✔   found 0 problems, 0 warnings
 
 === stderr ===

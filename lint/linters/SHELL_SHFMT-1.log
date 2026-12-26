@@ -1,43 +1,7 @@
-command: shfmt --apply-ignore --diff /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
-exit: 1
+command: shfmt --apply-ignore --diff /github/workspace/docker/mailserver-converge.sh /github/workspace/docker/mailserver-packages.sh /github/workspace/tests/vpn_routing_container.sh /github/workspace/install.sh /github/workspace/collections/install.sh /github/workspace/templates/wireguard/add-nat-routing.sh.j2 /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
+exit: 0
 
 === stdout ===
-diff /github/workspace/templates/wireguard/add-nat-routing.sh.j2.orig /github/workspace/templates/wireguard/add-nat-routing.sh.j2
---- /github/workspace/templates/wireguard/add-nat-routing.sh.j2.orig
-+++ /github/workspace/templates/wireguard/add-nat-routing.sh.j2
-@@ -3,10 +3,10 @@
- IPT6="/sbin/ip6tables"
- 
- IN_FACE="{{ ansible_facts.default_ipv4.alias }}" # NIC connected to the internet
--WG_FACE="{{ wireguard.interface }}"        # WG NIC
--SUB_NET="{{ wireguard.ipv4_pool }}"        # WG IPv4 sub/net aka CIDR
--WG_PORT="{{ wireguard.listen_port }}"      # WG udp port
--SUB_NET_6="{{ wireguard.ipv6_pool }}"      # WG IPv6 sub/net
-+WG_FACE="{{ wireguard.interface }}"              # WG NIC
-+SUB_NET="{{ wireguard.ipv4_pool }}"              # WG IPv4 sub/net aka CIDR
-+WG_PORT="{{ wireguard.listen_port }}"            # WG udp port
-+SUB_NET_6="{{ wireguard.ipv6_pool }}"            # WG IPv6 sub/net
- 
- ## IPv4 ##
- $IPT -t nat -I POSTROUTING 1 -s "$SUB_NET" -o "$IN_FACE" -j MASQUERADE
-diff /github/workspace/templates/wireguard/remove-nat-routing.sh.j2.orig /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
---- /github/workspace/templates/wireguard/remove-nat-routing.sh.j2.orig
-+++ /github/workspace/templates/wireguard/remove-nat-routing.sh.j2
-@@ -3,10 +3,10 @@
- IPT6="/sbin/ip6tables"
- 
- IN_FACE="{{ ansible_facts.default_ipv4.alias }}" # NIC connected to the internet
--WG_FACE="{{ wireguard.interface }}"        # WG NIC
--SUB_NET="{{ wireguard.ipv4_pool }}"        # WG IPv4 sub/net aka CIDR
--WG_PORT="{{ wireguard.listen_port }}"      # WG udp port
--SUB_NET_6="{{ wireguard.ipv6_pool }}"      # WG IPv6 sub/net
-+WG_FACE="{{ wireguard.interface }}"              # WG NIC
-+SUB_NET="{{ wireguard.ipv4_pool }}"              # WG IPv4 sub/net aka CIDR
-+WG_PORT="{{ wireguard.listen_port }}"            # WG udp port
-+SUB_NET_6="{{ wireguard.ipv6_pool }}"            # WG IPv6 sub/net
- 
- # IPv4 rules #
- $IPT -t nat -D POSTROUTING -s "$SUB_NET" -o "$IN_FACE" -j MASQUERADE
 
 === stderr ===
 
