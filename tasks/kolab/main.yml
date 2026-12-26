@@ -133,7 +133,7 @@
     group: root
     mode: u=rw,og=r
     backup: true
-  with_items:
+  loop:
     - regexp: "ServerTokens"
       line: "ServerTokens ProductOnly"
     - regexp: "ServerSignature"
@@ -183,7 +183,7 @@
     mode: u=rw,g=r,o=
     backup: true
   register: kolab_configure
-  with_items:
+  loop:
     - key: "quota"
       value: "0"
     - key: "partition"

@@ -415,7 +415,7 @@ fi
 if [ "${remote}" = true ]; then
 	printf '[servers]\ntarget ansible_host=%s ansible_port=%s ansible_user=%s%s\n' \
 		"${host}" "${port}" "${user}" \
-		"${key:+ ansible_ssh_private_key_file=${key}}" \
+		"${key:+ ansible_private_key_file=${key}}" \
 		>"${work}/inventory.ini"
 	run_args=(-i "${work}/inventory.ini")
 	if [ "${become}" = true ]; then
