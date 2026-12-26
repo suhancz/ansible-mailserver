@@ -10,6 +10,7 @@ BASE = "dc=mailserver-ci,dc=org"
 SPEC = importlib.util.spec_from_file_location(
     "ldap_to_kolab", ROOT / "files/ldap/ldap_to_kolab.py"
 )
+assert SPEC is not None and SPEC.loader is not None
 ldap_to_kolab = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ldap_to_kolab)
 
