@@ -1,7 +1,22 @@
-command: commitlint --verbose --from d017114d571529fc5d472126c8db1f93ae85a14c --to e111f5d5da5de68076d72e8a82643a63704248c1 --cwd /github/workspace
+command: commitlint --verbose --from d017114d571529fc5d472126c8db1f93ae85a14c --to aae67d5619420542d75b54066e1106ac6a5122f1 --cwd /github/workspace
 exit: 0
 
 === stdout ===
+⧗   --- input ---
+fix: name community.mysql in the git fallback of the collections
+
+requirements-git.yml listed ansible.mysql, a repository that does not exist, so a build that
+fell back to git had no community.mysql and failed on community.mysql.mysql_user. The new test
+checks that the fallback names the same collections as requirements.yml and that each
+repository is named like its collection.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+fix: read the facts from ansible_facts, not from injected variables
+
+ansible-core 2.24 removes INJECT_FACTS_AS_VARS, so ansible_default_ipv4 and the other top-level
+fact variables will be gone. The role reads ansible_facts.default_ipv4, default_ipv6, fqdn,
+distribution_major_version, env and date_time instead. The VPN routing test sets ansible_facts.
+✔   found 0 problems, 0 warnings
 ⧗   --- input ---
 ci: use the Galaxy fallback in the image build; publish the logs of cancelled runs
 
