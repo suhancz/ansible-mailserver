@@ -37,6 +37,14 @@ class GalaxyRequirementsTest(unittest.TestCase):
                 name,
             )
 
+    def test_no_entry_follows_a_branch(self):
+        """community.mysql on main only redirects to ansible.mysql."""
+        text = (COLLECTIONS / "requirements-git.yml").read_text()
+        versions = re.findall(r"^\s*version: (\S+)\s*$", text, re.M)
+        self.assertEqual(len(versions), len(git_entries()))
+        for version in versions:
+            self.assertRegex(version, r"^v?\d+\.\d+\.\d+$")
+
     def test_the_roles_collections_are_required(self):
         """The collections of the tasks are in the requirements."""
         used = set()
