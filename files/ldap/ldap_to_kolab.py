@@ -117,9 +117,7 @@ def clean_attributes(attributes: Entry) -> Entry:
 def add_kolab_classes(attributes: Entry) -> Entry:
     """A person gets the object classes of a Kolab user."""
     classes = [
-        value.lower()
-        for name, _, value in attributes
-        if name.lower() == "objectclass"
+        value.lower() for name, _, value in attributes if name.lower() == "objectclass"
     ]
     if "inetorgperson" not in classes:
         return attributes
