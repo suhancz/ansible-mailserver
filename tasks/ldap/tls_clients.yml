@@ -1,0 +1,18 @@
+---
+# With a production certificate of Let's Encrypt the clients of the directory
+# server (SSSD, ldapsearch and the like) check it against the system CA bundle
+# and demand a valid certificate. The staging CA of Let's Encrypt is not in the
+# bundle, so without production the clients keep the self-signed CA of the
+# instance and accept what they get. The role connects with mailserver_domain,
+# which is in the certificate. The certificate reaches the directory server in
+# ldap/certificate.yml and in the renewal hook (certificate-reload). The facts
+# are used by tasks/ldap/main.yml; tests/ldap_sudo_ssh.yml runs this file with
+# every value of production.
+- name: Choose the CA file and the certificate check of the LDAP clients
+  ansible.builtin.set_fact:
+    ldap_tls_ca_file: >-
+      {{ '/etc/pki/tls/certs/ca-bundle.crt'
+      if (production | default(false) | bool)
+      else '/etc/dirsrv/slapd-' ~ mailserver_hostname ~ '/ca.crt' }}
+    ldap_tls_reqcert: >-
+      {{ 'demand' if (production | default(false) | bool) else 'allow' }}

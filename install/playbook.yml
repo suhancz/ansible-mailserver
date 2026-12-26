@@ -1,0 +1,39 @@
+---
+# The playbook of install.sh: it runs the role against the machine of the
+# inventory that install.sh writes (this machine, or the server of --host).
+# The variables come from the same kind of files as on any Ansible setup: every
+# *.yml, *.yaml and *.json file in mailserver_install_config_dir (Ansible Vault
+# files work too), loaded like a directory of group_vars, after the optional
+# file of generated passwords (mailserver_install_secrets_file), so a value that
+# the administrator sets wins. They are variables, not extra vars, so the role
+# can change `users` with set_fact as usual. The files are read on the machine
+# that runs Ansible, not on the target. Extra vars (-e) are given to install.sh
+# and reach Ansible as files. The connection comes from install.sh (local or
+# ssh). The facts are gathered as in any playbook of a server (tests/test.yml).
+# The two pre_tasks have tags: always, so that they also run when only some
+# tags of the role run (ANSIBLE_RUN_TAGS, the ACME test of the container job):
+# Ansible skips every task without a matching tag, and the role needs the
+# variables.
+- name: Install the mail server with the role
+  hosts: all
+  gather_facts: true
+  pre_tasks:
+    - name: Load the file of generated passwords
+      ansible.builtin.include_vars:
+        file: "{{ mailserver_install_secrets_file }}"
+      when: mailserver_install_secrets_file is defined
+      no_log: true
+      tags: always
+    - name: Load the variable files of the administrator
+      ansible.builtin.include_vars:
+        dir: "{{ mailserver_install_config_dir }}"
+        depth: 1
+        extensions:
+          - yml
+          - yaml
+          - json
+      when: mailserver_install_has_files | bool
+      no_log: true
+      tags: always
+  roles:
+    - ansible_mailserver

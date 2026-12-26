@@ -1,0 +1,144 @@
+---
+# Checks how the role finds the PHP series for the build directory, that a
+# rebuilt set of packages is complete, and the pspell check.
+# It writes to /etc, /var and /root, so it runs only in the disposable container
+# of the CI job (the first task checks MAILSERVER_TEST_CONTAINER=1). Run it from
+# the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/php_series_and_packages.yml
+- name: Find the PHP series and check the rebuilt packages
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - task_test_vars.yml
+  vars:
+    series_cases:
+      - { name: loaded, probe: { stdout: "7.4", rc: 0 }, expect: "7.4" }
+      - {
+          name: missing extension,
+          probe: { stdout: "7.4", rc: 1 },
+          expect: "7.4",
+        }
+      - { name: no php, probe: { stdout: "", rc: 127 }, expect: unknown }
+      - {
+          name: garbage,
+          probe: { stdout: "PHP Fatal error", rc: 255 },
+          expect: unknown,
+        }
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - ansible.builtin.import_tasks: task_test_handlers.yml
+  tasks:
+    - name: Prepare the container of the test
+      ansible.builtin.include_tasks: task_test_setup.yml
+
+    - name: The PHP series, the package check and the pspell check
+      block:
+        - name: Pull the series task out of php_kolabformat.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/php_kolabformat.yml
+            fx_out: php_series.yml
+            fx_specs:
+              - Name the PHP series for the build directory
+        - name: Run the cases of the series
+          ansible.builtin.include_tasks: php_series_case.yml
+          loop: "{{ series_cases }}"
+          loop_control:
+            loop_var: case
+            label: "{{ case.name }}"
+        - name: Pull the package check out of rebuild_kolab_package.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/rebuild_kolab_package.yml
+            fx_out: rebuild_assert.yml
+            fx_specs:
+              - "~Check that every package was built for"
+        - name: A complete build passes the check
+          ansible.builtin.include_tasks: "{{ work_dir }}/rebuild_assert.yml"
+          vars:
+            kolab_package:
+              name: libkolabxml
+              install:
+                - libkolabxml
+                - libkolabxml-devel
+                - php-kolabformat
+            kolab_rebuilt:
+              files:
+                - path: /x/libkolabxml-1.2.0-1.el8.x86_64.rpm
+                - path: /x/libkolabxml-devel-1.2.0-1.el8.x86_64.rpm
+                - path: /x/php-kolabformat-1.2.0-1.el8.x86_64.rpm
+        - name: A build with three files but without the devel package fails
+          block:
+            - name: Run the check
+              ansible.builtin.include_tasks: "{{ work_dir }}/rebuild_assert.yml"
+              vars:
+                kolab_package:
+                  name: libkolabxml
+                  install:
+                    - libkolabxml
+                    - libkolabxml-devel
+                    - php-kolabformat
+                kolab_rebuilt:
+                  files:
+                    - path: /x/libkolabxml-1.2.0-1.el8.x86_64.rpm
+                    - path: /x/libkolabxml-1.3.0-1.el8.x86_64.rpm
+                    - path: /x/php-kolabformat-1.2.0-1.el8.x86_64.rpm
+            - name: Note that the check did not fail
+              ansible.builtin.set_fact:
+                rebuild_check_failed: false
+          rescue:
+            - name: Note that the check failed
+              ansible.builtin.set_fact:
+                rebuild_check_failed: true
+        - name: Check that the incomplete build was caught
+          ansible.builtin.assert:
+            that:
+              - rebuild_check_failed
+            quiet: true
+        - name: Pull the pspell check out of options.yml
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/kolab/options.yml
+            fx_out: pspell.yml
+            fx_specs:
+              - "Check for the PHP pspell extension::sub=ansible_facts.packages=>test_packages"
+        - name: Run the pspell check with the package
+          ansible.builtin.include_tasks: "{{ work_dir }}/pspell.yml"
+          vars:
+            test_packages:
+              php-pspell: []
+              kolab: []
+        - name: Check that the package is found
+          ansible.builtin.assert:
+            that:
+              - kolab_pspell_present | bool
+            quiet: true
+        - name: Run the pspell check without the package
+          ansible.builtin.include_tasks: "{{ work_dir }}/pspell.yml"
+          vars:
+            test_packages:
+              kolab: []
+        - name: Check that the missing package is found
+          ansible.builtin.assert:
+            that:
+              - not (kolab_pspell_present | bool)
+            quiet: true
+        - name: Check that PHP is checked before the packages are locked
+          vars:
+            php_text: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/kolab/php_kolabformat.yml') }}"
+          ansible.builtin.assert:
+            that:
+              - >-
+                php_text.index('- name: Check that PHP loads the Kolab extensions')
+                < php_text.index('- name: Keep the rebuilt packages at their version')
+            quiet: true
+
+    - name: Clean up the container of the test
+      ansible.builtin.include_tasks: task_test_teardown.yml

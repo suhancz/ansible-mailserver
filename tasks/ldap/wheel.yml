@@ -1,0 +1,36 @@
+---
+# The POSIX group wheel (gid 10) with the admin user as member. The entry is
+# added when it is missing; the membership is set in either case. It runs once,
+# after the admin groups (ldap/add_admin_user_to_ldap_groups.yml).
+- name: Set up the wheel POSIX group in LDAP
+  vars:
+    wheel_dn: >-
+      cn=wheel,ou=Groups,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+    wheel_member: >-
+      uid={{ mailserver_admin_user }},ou=people,dc={{ mailserver_domain |
+      split('.') | join(',dc=') }}
+  module_defaults:
+    community.general.ldap_entry: &ldap_connection
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
+  block:
+    - name: Add the wheel POSIX group to LDAP
+      community.general.ldap_entry:
+        dn: "{{ wheel_dn }}"
+        objectClass:
+          - top
+          - posixGroup
+          - groupOfUniqueNames
+        attributes:
+          cn: wheel
+          gidNumber: "10"
+          uniqueMember: "{{ wheel_member }}"
+    - name: Make the admin user a member of the wheel group
+      community.general.ldap_attrs:
+        dn: "{{ wheel_dn }}"
+        attributes:
+          uniqueMember: "{{ wheel_member }}"
+        state: present

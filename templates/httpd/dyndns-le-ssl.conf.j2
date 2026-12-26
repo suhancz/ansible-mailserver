@@ -3,21 +3,29 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
   ServerName dyndns.{{ mailserver_domain }}
 
-  DocumentRoot /var/www/poweradmin/
+  DocumentRoot /var/www/dyndns/
 
-  ErrorLog /var/log/httpd/poweradmin_error.log
-  CustomLog /var/log/httpd/poweradmin_access.log combined
+  ErrorLog /var/log/httpd/dyndns_error.log
+  CustomLog /var/log/httpd/dyndns_access.log combined
 
   <Directory />
-    Options FollowSymLinks
-    AllowOverride All
+    Options None
+    AllowOverride None
   </Directory>
 
-  <Directory /var/www/poweradmin/>
-    Options FollowSymLinks MultiViews
-    AllowOverride All
-    Order allow,deny
-    allow from all
+  # The login goes through PAM and SSSD to LDAP. The PAM service httpd-dyndns
+  # (files/pam/httpd-dyndns) is the only one that lets the generic account
+  # dyndns pass; SSSD refuses that account in every other PAM service
+  # (ldap_access_filter in tasks/ldap/main.yml). The update script
+  # (files/dyndns/dynamic_update.php) reads the user from REMOTE_USER
+  <Directory /var/www/dyndns/>
+    Options None
+    AllowOverride None
+    AuthType Basic
+    AuthName "Dynamic DNS"
+    AuthBasicProvider PAM
+    AuthPAMService httpd-dyndns
+    Require valid-user
   </Directory>
 
 

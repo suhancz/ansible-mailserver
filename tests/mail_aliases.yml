@@ -1,0 +1,58 @@
+---
+# Checks that the mail alias of a user replaces the line of the same address in
+# the manual alias file and leaves the lines of other addresses alone.
+# It writes to /etc, /var and /root, so it runs only in the disposable container
+# of the CI job (the first task checks MAILSERVER_TEST_CONTAINER=1). Run it from
+# the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/mail_aliases.yml
+- name: Replace the mail alias line of a user
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - task_test_vars.yml
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - ansible.builtin.import_tasks: task_test_handlers.yml
+  tasks:
+    - name: Prepare the container of the test
+      ansible.builtin.include_tasks: task_test_setup.yml
+
+    - name: The mail aliases of a user replace the line of the same address
+      vars:
+        mailserver_domain: example.org
+      block:
+        - name: Write the alias file of the test
+          ansible.builtin.copy:
+            dest: /etc/postfix/virtual_alias_maps_manual.cf
+            mode: u=rw,og=r
+            content: |
+              sales@example.org old@example.org
+              sales@example.org.evil other@example.org
+        - name: Set up the aliases of a user with an alias
+          ansible.builtin.include_tasks: "{{ role_dir }}/tasks/mail/user_mail_alias.yml"
+          vars:
+            user:
+              name: alice
+              aliases:
+                - sales@example.org
+        - name: Set up the aliases of a user without the key
+          ansible.builtin.include_tasks: "{{ role_dir }}/tasks/mail/user_mail_alias.yml"
+          vars:
+            user:
+              name: bob
+        - name: Check the alias file
+          ansible.builtin.assert:
+            that:
+              - >-
+                lookup('ansible.builtin.file',
+                '/etc/postfix/virtual_alias_maps_manual.cf').splitlines() ==
+                ['sales@example.org alice@example.org',
+                'sales@example.org.evil other@example.org']
+            quiet: true
+
+    - name: Clean up the container of the test
+      ansible.builtin.include_tasks: task_test_teardown.yml

@@ -1,12 +1,12 @@
 ---
-# The backup services that archive paths with tar. tasks/backup_units.yml loads
-# this file and renders templates/systemd/tarball-backup.service.j2 for every
-# entry; tests/backups_functional.yml reads the same file, so the role and its
-# test cannot drift apart. Fields: name (backup directory and unit name),
-# paths (archived with a trailing *), service (the backup waits for the unit),
-# unit (the unit name if it differs from name), mboxlist_dump (dump the Cyrus
-# mailbox list before the archive), incremental (weekly full archive plus
-# daily incremental ones, see files/mailserver-incremental-backup.sh).
+# The backup services that archive paths with tar. tasks/backups/backup_units.yml
+# loads this file and renders templates/systemd/tarball-backup.service.j2 for
+# every entry; tests/backups_functional.yml reads the same file, so the role
+# and its test cannot drift apart. Fields: name (backup directory and unit
+# name), paths (archived with a trailing *), service (the backup waits for
+# the unit), unit (the unit name if it differs from name), mboxlist_dump (dump
+# the Cyrus mailbox list before the archive), incremental (weekly full
+# archive plus daily incremental ones, see files/mailserver-incremental-backup.sh).
 backup_tarball_services:
   - name: opendkim
     service: true
@@ -18,19 +18,32 @@ backup_tarball_services:
     paths:
       - /etc/opendmarc
       - /etc/opendmarc.conf
-  - name: horde
+  - name: kolab
     paths:
-      - /etc/horde
-  - name: dovecot
+      - /etc/kolab
+      - /etc/roundcubemail
+      - /etc/iRony
+      - /etc/kolab-freebusy
+  - name: cyrus-imap
+    unit: cyrus-imapd
     service: true
     paths:
-      - /etc/dovecot
+      - /etc/imapd.conf
+      - /etc/cyrus.conf
+      - /etc/imap
+      - /etc/cyrus-imap
+  - name: cyrus-imap-data
+    unit: cyrus-imapd
+    service: true
+    mboxlist_dump: true
+    paths:
+      - /var/lib/imap
+      - /var/spool/imap
   - name: postfix
     service: true
     incremental: true
     paths:
       - /etc/postfix
-      - /etc/mail/postfixadmin
       - /var/vmail
   - name: ssl
     paths:
@@ -46,19 +59,22 @@ backup_tarball_services:
     paths:
       - /etc/wireguard
 
-# Every service that is backed up before a deploy (tasks/backup_before_deploy.yml).
-# name is the name of the backup service (<name>-backup.service), detect is a
-# path that exists only if the service was set up before, unit is the systemd
-# unit that is stopped after the backup (none for plain files). The order is
-# the order of the backups and of stopping: the front-ends first, the
-# databases last.
+# Every service that is backed up before a deploy
+# (tasks/backups/backup_before_deploy.yml). name is the name of the backup
+# service (<name>-backup.service), detect is a path that exists only if the
+# service was set up before, unit is the systemd unit that is stopped after the
+# backup (none for plain files). The order is the order of the backups and of
+# stopping: the front-ends first, the databases last.
 backup_predeploy_services:
   - name: postfix
     unit: postfix
     detect: /etc/postfix
-  - name: dovecot
-    unit: dovecot
-    detect: /etc/dovecot
+  - name: cyrus-imap
+    unit: cyrus-imapd
+    detect: /etc/imapd.conf
+  - name: cyrus-imap-data
+    unit: cyrus-imapd
+    detect: /var/lib/imap
   - name: opendmarc
     unit: opendmarc
     detect: /etc/opendmarc
@@ -74,8 +90,8 @@ backup_predeploy_services:
   - name: wg_vpn
     unit: wg_vpn
     detect: /etc/wireguard
-  - name: horde
-    detect: /etc/horde
+  - name: kolab
+    detect: /etc/kolab
   - name: ssl
     detect: /etc/letsencrypt
   - name: ldap
@@ -85,16 +101,20 @@ backup_predeploy_services:
     unit: mariadb
     detect: /var/lib/mysql
 
-# What tasks/restore.yml extracts from the backups made before a deploy: the
-# data and the secrets only, because the configuration files are written by
-# the role itself and a restore would revert them. The paths are the member
-# names of the archives (no leading slash). MariaDB and LDAP are restored
-# completely and are not listed here. A service that is not listed (dovecot,
-# horde, opendmarc, pdns) is not restored automatically. A backup that the
-# caller passes in <name>_backup_path is always restored completely.
+# What tasks/backups/restore.yml extracts from the backups made before a
+# deploy: the data and the secrets only, because the configuration files are
+# written by the role itself and a restore would revert them. The paths are the
+# member names of the archives (no leading slash). MariaDB and LDAP are
+# restored completely and are not listed here. A service that is not listed
+# (kolab, cyrus-imap, opendmarc, pdns) is not restored automatically. A backup
+# that the caller passes in <name>_backup_path (hyphens become underscores) is
+# always restored completely.
 backup_restore_include:
   postfix:
     - var/vmail
+  cyrus-imap-data:
+    - var/lib/imap
+    - var/spool/imap
   ssl:
     - etc/letsencrypt
   opendkim:

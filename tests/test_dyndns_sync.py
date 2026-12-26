@@ -198,10 +198,10 @@ class DyndnsSyncContainerCheckTest(unittest.TestCase):
 
     def test_the_check_runs_after_the_doh_checks_of_the_full_mode(self):
         """A record added to a zone must not disturb the checks of DoH."""
-        start = self.deploy.index("check_port_443\ncheck_doh_names\n")
+        start = self.deploy.index("check_services\ncheck_doh_views\n")
         call = self.deploy.index("check_dyndns_sync\n", start)
         self.assertLess(start, call)
-        self.assertLess(call, self.deploy.index("##### full build: ok"))
+        self.assertLess(call, self.deploy.index("report_kolab_web\ndocker exec"))
 
     def test_the_paths_come_from_the_defaults(self):
         """The check reads the three file names from defaults/main.yml."""
@@ -242,27 +242,28 @@ class DyndnsSyncContainerCheckTest(unittest.TestCase):
 class DyndnsSyncVhostsTest(unittest.TestCase):
     """The vhosts take the forward-dns names from the includes."""
 
+    # template: (variable, number of RequireAny blocks)
     VHOSTS = {
-        "postfixadmin": "dyndns_forward_dns_file",
-        "poweradmin": "dyndns_forward_dns_all_file",
+        "kolab-webadmin-restrict.conf.j2": ("dyndns_forward_dns_file", 1),
+        "poweradmin-le-ssl.conf.j2": ("dyndns_forward_dns_all_file", 2),
     }
 
     def test_both_require_blocks_include_the_file_of_the_vhost(self):
-        """PowerAdmin takes every zone, PostfixAdmin the zones of the admin."""
-        for vhost, variable in self.VHOSTS.items():
-            text = read(f"templates/httpd/{vhost}-le-ssl.conf.j2")
+        """PowerAdmin takes every zone, the Kolab web admin the admin zones."""
+        for vhost, (variable, blocks) in self.VHOSTS.items():
+            text = read(f"templates/httpd/{vhost}")
             with self.subTest(vhost=vhost):
                 self.assertEqual(
-                    text.count("IncludeOptional {{ " + variable + " }}"), 2
+                    text.count("IncludeOptional {{ " + variable + " }}"), blocks
                 )
-                self.assertEqual(text.count("IncludeOptional {{ dyndns"), 2)
-                self.assertEqual(text.count("<RequireAny>"), 2)
+                self.assertEqual(text.count("IncludeOptional {{ dyndns"), blocks)
+                self.assertEqual(text.count("<RequireAny>"), blocks)
                 self.assertNotIn("wg_configs", text)
 
     def test_the_include_is_inside_the_require_blocks(self):
         """A name that does not match leaves the VPN pools, not everybody."""
         for vhost in self.VHOSTS:
-            text = read(f"templates/httpd/{vhost}-le-ssl.conf.j2")
+            text = read(f"templates/httpd/{vhost}")
             with self.subTest(vhost=vhost):
                 start = text.index("<RequireAny>")
                 end = text.index("</RequireAny>")
@@ -310,7 +311,7 @@ class DyndnsSyncUnitsTest(unittest.TestCase):
         """The path unit starts the service when the access log changes."""
         path = read("templates/systemd/dyndns-sync.path.j2")
         vhost = read("templates/httpd/dyndns-le-ssl.conf.j2")
-        log = "/var/log/httpd/poweradmin_access.log"
+        log = "/var/log/httpd/dyndns_access.log"
         self.assertIn(f"PathModified={log}", path)
         self.assertIn(log, vhost)
         self.assertIn("Unit=dyndns-sync.service", path)
@@ -325,7 +326,7 @@ class DyndnsSyncUnitsTest(unittest.TestCase):
     def test_the_tasks_install_and_start_everything_for_public_dns(self):
         """The tasks need public_dns and install, watch and run the script."""
         tasks = {
-            task["name"]: task for task in yaml.safe_load(read("tasks/dyndns.yml"))
+            task["name"]: task for task in yaml.safe_load(read("tasks/dns/dyndns.yml"))
         }
         names = (
             "Create the directory of the Apache snippets for dyndns-sync",

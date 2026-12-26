@@ -1,0 +1,84 @@
+---
+# One case of the Cyrus restore conditions. Included by
+# tests/restore_after_deploy.yml with restore_case (name, config, data).
+# The automatic restore is off, so only the paths set here are restored. The
+# files are read on the target (slurp), not with a lookup.
+- name: "Reset the Cyrus files: {{ restore_case.name }}"
+  ansible.builtin.copy:
+    dest: "{{ item }}"
+    content: "deployed\n"
+    mode: u=rw,go=r
+  loop: "{{ config_files['cyrus-imap'] }}"
+- name: "Delete the Cyrus data files: {{ restore_case.name }}"
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ data_files['cyrus-imap-data'] }}"
+- name: "Restore without paths: {{ restore_case.name }}"
+  when: not restore_case.config and not restore_case.data
+  ansible.builtin.include_role:
+    name: ansible_mailserver
+    tasks_from: backups/restore.yml
+  vars:
+    mailserver_restore_backups: false # noqa var-naming[no-role-prefix]
+- name: "Restore with the config path: {{ restore_case.name }}"
+  when: restore_case.config and not restore_case.data
+  ansible.builtin.include_role:
+    name: ansible_mailserver
+    tasks_from: backups/restore.yml
+  vars:
+    mailserver_restore_backups: false # noqa var-naming[no-role-prefix]
+    cyrus_imap_backup_path: "{{ mailserver_backup_archives['cyrus-imap'] }}"
+- name: "Restore with the data path: {{ restore_case.name }}"
+  when: restore_case.data and not restore_case.config
+  ansible.builtin.include_role:
+    name: ansible_mailserver
+    tasks_from: backups/restore.yml
+  vars:
+    mailserver_restore_backups: false # noqa var-naming[no-role-prefix]
+    cyrus_imap_data_backup_path: "{{ mailserver_backup_archives['cyrus-imap-data'] }}"
+- name: "Restore with both paths: {{ restore_case.name }}"
+  when: restore_case.config and restore_case.data
+  ansible.builtin.include_role:
+    name: ansible_mailserver
+    tasks_from: backups/restore.yml
+  vars:
+    mailserver_restore_backups: false # noqa var-naming[no-role-prefix]
+    cyrus_imap_backup_path: "{{ mailserver_backup_archives['cyrus-imap'] }}"
+    cyrus_imap_data_backup_path: "{{ mailserver_backup_archives['cyrus-imap-data'] }}"
+- name: "Check that nothing was restored automatically: {{ restore_case.name }}"
+  ansible.builtin.assert:
+    that:
+      - mailserver_auto_restored == []
+- name: "Read the Cyrus config files: {{ restore_case.name }}"
+  ansible.builtin.slurp:
+    src: "{{ item }}"
+  loop: "{{ config_files['cyrus-imap'] }}"
+  register: cyrus_config_content
+- name: "Check the Cyrus config files: {{ restore_case.name }}"
+  ansible.builtin.assert:
+    that:
+      - >-
+        (restore_case.config and (marker ~ ' cyrus-imap') in (item.content | b64decode))
+        or (not restore_case.config and 'deployed' in (item.content | b64decode))
+  loop: "{{ cyrus_config_content.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+- name: "Look for the Cyrus data files: {{ restore_case.name }}"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop: "{{ data_files['cyrus-imap-data'] }}"
+  register: cyrus_data_state
+- name: "Check the Cyrus data files: {{ restore_case.name }}"
+  ansible.builtin.assert:
+    that:
+      - item.stat.exists == restore_case.data
+  loop: "{{ cyrus_data_state.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+- name: "Check that cyrus-imapd runs: {{ restore_case.name }}"
+  # yamllint disable-line rule:line-length
+  ansible.builtin.command: systemctl is-active cyrus-imapd # noqa command-instead-of-module
+  register: cyrus_state
+  changed_when: false
+  failed_when: cyrus_state.stdout != 'active'

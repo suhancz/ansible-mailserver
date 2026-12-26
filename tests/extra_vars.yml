@@ -1,7 +1,7 @@
 ---
-# Variables of the full build test (tests/container_deploy.sh). The passwords
-# are placeholders of the test, so the secret scanners are told inline:
-# checkov:skip for Checkov and gitleaks:allow for Gitleaks.
+# Variables of the container deployment test (tests/container_deploy.sh).
+# The passwords are placeholders of the test, so the secret scanners are told
+# inline: checkov:skip for Checkov and gitleaks:allow for Gitleaks.
 # tests/container_deploy.sh reads mailserver_hostname and mailserver_domain
 # with sed: keep both as plain values on one line.
 # The names look like real ones, because the ACME test server is Boulder, which
@@ -9,40 +9,66 @@
 mailserver_hostname: testhost
 mailserver_domain: mailserver-ci.org
 mailserver_admin_user: alice
+mailserver_no_log: false
 users:
   - name: alice
+    firstname: Alice
+    surname: Example
     # checkov:skip=CKV_SECRET_6: placeholder password of the test
     password: DummyPass-alice-1 # gitleaks:allow
-  - name: bob
+    display_name: Alice Example
+    aliases:
+      - alice@mailserver-ci.net
+      - shop@mailserver-ci.org
+      - billing@mailserver-ci.net
+      - list@mailserver-ci.com
+    imap_dedup: true
+    vpn:
+      - name: Laptop
+      - name: Phone
+  - firstname: Ágnes
+    surname: Kovács
     # checkov:skip=CKV_SECRET_6: placeholder password of the test
-    password: DummyPass-bob-1 # gitleaks:allow
+    password: DummyPass-agnes-1 # gitleaks:allow
 custom_domains:
   - mailserver-ci.net
+  - mailserver-ci.com
+  - mailserver-ci.info
+undeliverable_exceptions:
+  - mailserver-ci.org
+  - mailserver-ci.net
+  - partner-ci.net
+  - bank-ci.net
+production: false
+# The test generates its DH parameters with 2048 bits: 4096 bits took more than
+# 19 minutes of one CPU on the runner and ended the ACME job at its time limit.
+dhparam_size: 2048
 # The certificates come from lego with the pdns provider (DNS-01 against
-# Boulder); the role sets up the public DNS service only with public_dns true
-public_dns: true
+# Boulder). That needs the authoritative PowerDNS with its API on port 8081,
+# the zones of the test domains and DNSDist on port 53 for the validators of
+# Boulder, and the role sets them up only with public_dns "yes".
+public_dns: "yes"
 # The DNS over HTTPS of the role is tested here, not used by the validators of
 # Boulder (they ask the resolver below). Until Apache is there the DNSDist of
 # the test answers it on port 443 with a self-signed certificate that the job
-# made before it started Boulder (the script puts the files into the
-# container, tests/container_deploy.sh); Apache takes over after the
-# certificate.
+# made before it started Boulder (the job puts the files into the container,
+# tests/container_deploy.sh); Apache takes over after the certificate.
 dns_over_https: true
 dns_over_https_before_certificate: true
 dns_over_https_temporary_certificate: /etc/dnsdist-doh-temporary.pem
 dns_over_https_temporary_key: /etc/dnsdist-doh-temporary.key
-# The test generates its DH parameters with 2048 bits: 4096 bits took more than
-# 19 minutes of one CPU on the runner and ended the ACME job at its time limit.
-dhparam_size: 2048
 # The test names are under real TLDs, which the container cannot prove
 # unsigned (no route to the root), so the recursor answers SERVFAIL with the
 # extended error 12 (NSEC Missing). A negative trust anchor for every test
 # domain stops its validation there (todo/ci.md; whether a real server needs
 # one is open, todo/release.md).
-# The challenge records are written after the names were looked up (the
-# nameservers, the SOA checks of lego): the recursor kept the earlier answer
-# and gave it to the validators. So it keeps answers for the least time that
-# it accepts, 15 seconds.
+# The validators of Boulder do not ask the recursor any more (see the resolver
+# below), but the lookups of lego and of the test still do. The challenge
+# records are written after the names were looked up (the nameservers, the SOA
+# checks of lego): the recursor kept the earlier answer (the wildcard SPF
+# record, NXDOMAIN, no TXT record) and gave it to the validators, which was the
+# failure of the earlier runs. So it keeps answers for the least time that it
+# accepts, 15 seconds.
 recursor_config_extra:
   recordcache:
     max_ttl: 15
@@ -56,14 +82,18 @@ recursor_config_extra:
         reason: test names of the container deployment
       - name: mailserver-ci.net
         reason: test names of the container deployment
+      - name: mailserver-ci.com
+        reason: test names of the container deployment
+      - name: mailserver-ci.info
+        reason: test names of the container deployment
 # The resolver of the validators of Boulder (172.30.0.3, tests/boulder-resolver)
-# is a public source of DNSDist, like the resolver of Let's Encrypt: the
-# default list has 172.16.0.0/12, which holds the network of the test, so this
-# list leaves it out. The resolver answers the CAA records of the TLD (org,
-# net) by itself and asks the authoritative server of the role for the zones of
-# the test. The test container (172.30.0.10) is added to the list by the
-# template. The views test (tests/container_deploy.sh) has its own LAN and
-# outside sources on the loopback of the container.
+# is a public source of DNSDist, like the resolver of Let's Encrypt: the default
+# list has 172.16.0.0/12, which holds the network of the test, so this list
+# leaves it out. The resolver answers the CAA records of the TLD (org, com) by
+# itself and asks the authoritative server of the role for the zones of the
+# test. The test container (172.30.0.10) is added to the list by the template.
+# The views test (tests/container_deploy.sh) has its own LAN and outside sources
+# on the loopback of the container.
 dnsdist_internal_networks:
   - 127.0.0.0/8
   - 10.0.0.0/8
@@ -72,3 +102,4 @@ dnsdist_internal_networks:
   - ::1/128
   - fc00::/7
   - fe80::/10
+default_surname: Example

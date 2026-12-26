@@ -1,0 +1,97 @@
+---
+# Loads the dump of the old directory (kolab/legacy_ldap_dump.yml) into the
+# directory server that setup-kolab made. It runs after tasks/ldap/main.yml, so
+# the schema of the sudo rules, the SSH keys and WireGuard and the users of the
+# role are there. files/ldap/ldap_to_kolab.py makes LDIF for ldapmodify of the
+# dump: the entries get the Kolab object classes, and a second record per
+# password replaces the hash of a user that the role made again. ldapmodify -c
+# skips the entries that exist; the file with the ending .loaded marks a
+# finished load, so a later run does not load it again, and a run that stopped
+# half way (the dump is there, the marker is not) loads it on the next run.
+- name: Look for the dump of the old directory
+  ansible.builtin.stat:
+    path: "/var/backups/mailserver-ldap/{{ mailserver_hostname }}-2x.ldif"
+  register: legacy_ldap_dump_file
+- name: Look for the mark of a finished load
+  ansible.builtin.stat:
+    path: >-
+      /var/backups/mailserver-ldap/{{ mailserver_hostname }}-2x.ldif.loaded
+  register: legacy_ldap_loaded_mark
+- name: Load the old directory into the new one
+  when:
+    - legacy_ldap_dump_file.stat.exists
+    - not legacy_ldap_loaded_mark.stat.exists
+  vars:
+    legacy_ldap_dir: /var/backups/mailserver-ldap
+    legacy_ldap_base: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+  block:
+    - name: Make the directory of the tools
+      ansible.builtin.file:
+        path: /opt/mailserver/bin
+        state: directory
+        mode: u=rwx,go=rx
+        owner: root
+        group: root
+    - name: Install the conversion of the old directory
+      ansible.builtin.copy:
+        src: files/ldap/ldap_to_kolab.py
+        dest: /opt/mailserver/bin/ldap_to_kolab.py
+        mode: u=rwx,go=rx
+        owner: root
+        group: root
+    - name: Make LDIF for Kolab from the dump
+      ansible.builtin.shell:
+        cmd: >-
+          umask 077 && /usr/bin/python3 /opt/mailserver/bin/ldap_to_kolab.py
+          {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif
+          "{{ legacy_ldap_base }}"
+          > {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-kolab.ldif
+      changed_when: true
+    - name: Write the password of the Directory Manager for the load
+      ansible.builtin.copy:
+        content: "{{ ldap_admin_password }}"
+        dest: "{{ legacy_ldap_dir }}/.dm-password"
+        mode: u=rw,go=
+        owner: root
+        group: root
+      no_log: true
+    # Only the error that an entry exists is expected (ldapmodify -c goes on
+    # after it); another line on stderr stops the run.
+    - name: Load the entries into the directory server
+      ansible.builtin.command:
+        argv:
+          - ldapmodify
+          - -x
+          - -c
+          - -a
+          - -H
+          - "ldaps://{{ mailserver_domain }}"
+          - -D
+          - cn=Directory Manager
+          - -y
+          - "{{ legacy_ldap_dir }}/.dm-password"
+          - -f
+          - "{{ legacy_ldap_dir }}/{{ mailserver_hostname }}-kolab.ldif"
+      register: legacy_ldap_load
+      changed_when: true
+      failed_when: >-
+        legacy_ldap_load.rc != 0 and (legacy_ldap_load.stderr_lines
+        | reject('match', '^(ldap_add: Already exists [(]68[)]|[ \t]*additional
+        info: .*|[ \t]*)$') | list | length > 0)
+    - name: Mark the load as finished
+      ansible.builtin.copy:
+        content: "loaded\n"
+        dest: >-
+          {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif.loaded
+        mode: u=rw,go=
+        owner: root
+        group: root
+  always:
+    - name: Remove the password file of the load
+      ansible.builtin.file:
+        path: "{{ legacy_ldap_dir }}/.dm-password"
+        state: absent
+    - name: Remove the LDIF that was made for Kolab
+      ansible.builtin.file:
+        path: "{{ legacy_ldap_dir }}/{{ mailserver_hostname }}-kolab.ldif"
+        state: absent

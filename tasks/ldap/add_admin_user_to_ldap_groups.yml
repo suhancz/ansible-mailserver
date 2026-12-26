@@ -1,0 +1,17 @@
+---
+# Makes the admin user a member of the group in group_dn (one of the groups
+# that tasks/ldap/main.yml loops over). The LDAP module adds the value only when
+# the group does not hold it yet, so a second run changes nothing.
+- name: >-
+    Add admin user as {{ group_dn | split(',') | first | split('=') | last }}
+  community.general.ldap_attrs:
+    dn: "{{ group_dn }}"
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: cn=Directory Manager
+    bind_pw: "{{ ldap_admin_password }}"
+    attributes:
+      uniqueMember: >-
+        uid={{ mailserver_admin_user }},ou=people,dc={{ mailserver_domain |
+        split('.') | join(',dc=') }}
+    state: present
+  no_log: true

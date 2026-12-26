@@ -1,25 +1,26 @@
 #!/bin/bash
-# Runs the role against this container. It is started by
+# Runs the install script of the role against this container. It is started by
 # mailserver-converge.service on every start of the container and does nothing
 # when the input did not change since the last successful run in this
 # container. See docs/container.md.
 #
-# The input is the variable files in /config (*.yml, *.yaml, *.json) and the
-# variable MAILSERVER_EXTRA_VARS (one -e of ansible-playbook: a JSON or YAML
-# mapping). It is only needed while the role runs. When the run has succeeded,
-# or the container is already configured, /config is unmounted and the
-# environment variable is removed from the environment that systemd gives to
-# the services, so nothing of the input stays reachable in the running
-# container.
+# The input (the variable files in /config and MAILSERVER_EXTRA_VARS) is only
+# needed while the role runs. When the run has succeeded, or the container is
+# already configured, /config is unmounted and the environment variable is
+# removed from the environment that systemd gives to the services, so nothing
+# of the input stays reachable in the running container.
 set -euo pipefail
 
 config_dir=/config
 state_dir=/var/lib/mailserver-state
 secrets_file="${state_dir}/secrets.yml"
 marker=/etc/mailserver-converged.sha256
+# One `-e` of ansible-playbook: a JSON or YAML mapping, or @file. The service
+# passes it on from the environment of the container; install.sh reads it.
 extra_vars="${MAILSERVER_EXTRA_VARS:-}"
-# Optional, for tests: a comma-separated list of tags of the role. Not for a
-# real server, which needs the whole role.
+# Optional, for tests: a comma-separated list of tags of the role. Only the
+# tasks with these tags (and those tagged always) run. Not for a real server,
+# which needs the whole role.
 tags="${MAILSERVER_TAGS:-}"
 
 hide_input() {
@@ -51,13 +52,13 @@ fi
 install -d -m 0700 "${state_dir}"
 
 # The role generates these passwords into /tmp when they are not set, which is
-# lost with the container. They are created once here and kept on the
-# persistent volume of the state directory; a value of the administrator wins.
+# lost with the container. They are created once here, kept on the persistent
+# volume of the state directory and loaded by install.sh before the variables
+# of the administrator, which win.
 if [ ! -s "${secrets_file}" ]; then
 	umask 077
-	for name in postfixadmin_db_password horde_db_password \
-		powerdns_db_password powerdns_api_key mysql_root_password \
-		ldap_admin_password mariabackup_password horde_secret_key; do
+	for name in powerdns_db_password powerdns_api_key mysql_root_password \
+		mariabackup_password; do
 		value="$(head -c 48 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' | cut -c1-32)"
 		echo "${name}: \"${value}\""
 	done >"${secrets_file}"
@@ -77,46 +78,25 @@ if [ -f "${marker}" ] && [ "$(cat "${marker}")" = "${current}" ]; then
 	exit 0
 fi
 
-# The order is the order of precedence: the generated passwords, the files of
-# the administrator, then the extra vars
-args=(-e "@${secrets_file}")
-while IFS= read -r -d '' file; do
-	args+=(-e "@${file}")
-done < <(find "${config_dir}" -maxdepth 1 -type f \
-	\( -name '*.yml' -o -name '*.yaml' -o -name '*.json' \) -print0 | sort -z)
 if [ -n "${extra_vars}" ]; then
 	echo 'Using extra vars from MAILSERVER_EXTRA_VARS'
-	args+=(-e "${extra_vars}")
-fi
-if [ -n "${tags}" ]; then
-	echo "Running only the tags: ${tags}"
-	args+=(--tags "${tags}")
 fi
 
-# The modules run with the Python 3.12 of the image (files/dnf/controller.txt
-# and files/python/requirements-controller.txt)
-# The playbook is written here and not kept as a file of the repository: a
-# playbook next to the role makes ansible-lint look for the role in the folder
-# of the playbook
-playbook=/run/mailserver-playbook.yml
-cat >"${playbook}" <<'EOF'
----
-- name: Install the mail server with the role
-  hosts: all
-  gather_facts: true
-  roles:
-    - ansible_mailserver
-EOF
-export ANSIBLE_ROLES_PATH=/opt/ansible/roles
-export ANSIBLE_FORCE_COLOR=0
+if [ -n "${tags}" ]; then
+	echo "Running only the tags: ${tags}"
+	export ANSIBLE_RUN_TAGS="${tags}"
+fi
+
 # The time of every task and a list of the slowest ones at the end of the run
 # (callback profile_tasks of ansible.posix), for the log of the CI
 export ANSIBLE_CALLBACKS_ENABLED=ansible.posix.profile_tasks
 export PROFILE_TASKS_TASK_OUTPUT_LIMIT=50
-ansible-playbook -i localhost, -c local \
-	-e ansible_python_interpreter=/usr/bin/python3.12 \
-	-e mailserver_container=true \
-	"${args[@]}" "${playbook}"
+
+# The tooling and the packages are in the image (install.sh --tooling-only and
+# --packages-only at build time)
+bash /opt/ansible/roles/ansible_mailserver/install.sh \
+	--container --skip-tooling \
+	--config "${config_dir}" --secrets-file "${secrets_file}"
 
 echo "${current}" >"${marker}"
 hide_input

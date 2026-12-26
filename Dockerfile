@@ -1,4 +1,4 @@
-# Image of the 2.x mail server deployment. The image holds the tooling
+# Image of the whole mail server deployment. The image holds the tooling
 # (systemd as PID 1, Ansible and this role) and the repositories and packages
 # of the role, installed at the build by the package tasks of the role from
 # the lists of files/dnf and files/python, where a server has them. The
@@ -13,39 +13,46 @@ FROM ghcr.io/almalinux/8-init:latest
 
 ENV container=docker
 
-# The tooling comes from the requirements files of the role, the same files that
-# a server and the CI jobs read: the DNF packages of files/dnf/controller.txt
-# (Python 3.12, the build tools, git), the Python packages of
-# files/python/requirements-controller.txt (the latest ansible-core and the
-# modules it needs) and the collections of collections/requirements.yml. Only
-# these three files are copied first, so the layer stays cached when other
-# files change.
+# The tooling comes from the install script of the role, the same as on a
+# server: the packages of the lists files/dnf/controller.txt and
+# files/python/requirements-controller.txt (Python 3.12, the build tools, the
+# latest ansible-core, Unidecode for the helper scripts of the role, and
+# python-ldap for the LDAP modules) and the collections. Only the script, the
+# two lists and the collection list are copied first, so the layer stays
+# cached when other files change. The role installs the same lists on the
+# target again (tasks/os), which changes nothing in the image.
+COPY install.sh /tmp/install/install.sh
 COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
 COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-# hadolint ignore=DL3041,DL3013
-RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \
-      | xargs dnf -y install iproute \
-    && dnf clean all \
-    && python3.12 -m pip install --no-cache-dir --upgrade pip \
-    && python3.12 -m pip install --no-cache-dir \
-      -r /tmp/install/files/python/requirements-controller.txt \
-    && ansible-galaxy collection install \
-      -r /tmp/install/collections/requirements.yml \
+RUN bash /tmp/install/install.sh --tooling-only \
     && rm -rf /tmp/install
 
-# The repositories and the packages of the role: the package tasks of the role
-# (tasks/packages.yml) run with the lists of files/dnf and files/python. Only
-# the files that these tasks need are copied, so the layer stays cached (the
-# buildx cache of the CI jobs) when the rest of the role changes.
-COPY meta/main.yml /tmp/roles/ansible_mailserver/meta/main.yml
-COPY tasks/packages.yml /tmp/roles/ansible_mailserver/tasks/packages.yml
-COPY files/dnf /tmp/roles/ansible_mailserver/files/dnf
-COPY files/python /tmp/roles/ansible_mailserver/files/python
-COPY docker/mailserver-packages.sh /tmp/mailserver-packages.sh
-RUN bash /tmp/mailserver-packages.sh /tmp/roles \
-    && rm -rf /tmp/roles /tmp/mailserver-packages.sh
+# A server has the ip command; Ansible needs it to find the default route
+# (ansible_default_ipv4), and the role uses it for the network setup.
+# The package is not pinned on purpose, like the rest of the tooling.
+# hadolint ignore=DL3041
+RUN dnf -y install iproute \
+    && dnf clean all
+
+# The repositories and the packages of the role: install.sh runs the package
+# tasks of the role (tasks/os/packages.yml) with the lists of files/dnf and
+# files/python. Only the files that these tasks need are copied, so the layer
+# stays cached (the buildx cache of the CI jobs) when the rest of the role
+# changes. tasks/main.yml is there for install.sh, which takes this directory
+# for the role when it has that file.
+COPY install.sh /tmp/role/install.sh
+COPY install/packages.yml /tmp/role/install/packages.yml
+COPY meta/main.yml /tmp/role/meta/main.yml
+COPY tasks/main.yml /tmp/role/tasks/main.yml
+COPY tasks/os /tmp/role/tasks/os
+COPY handlers/main.yml /tmp/role/handlers/main.yml
+COPY filter_plugins /tmp/role/filter_plugins
+COPY files/dnf /tmp/role/files/dnf
+COPY files/python /tmp/role/files/python
+COPY files/ldap /tmp/role/files/ldap
+RUN bash /tmp/role/install.sh --container --skip-tooling --packages-only \
+    && rm -rf /tmp/role
 
 COPY . /opt/ansible/roles/ansible_mailserver
 COPY docker/mailserver-converge.sh /usr/local/sbin/mailserver-converge
@@ -56,11 +63,11 @@ RUN chmod 0755 /usr/local/sbin/mailserver-converge \
 
 # Mail (SMTP, submission, SMTPS, IMAP, IMAPS, POP3, POP3S, ManageSieve), web, FTP,
 # DNS and WireGuard; publish only what you use
-EXPOSE 25 465 587 143 993 110 995 80 443 21 53/tcp 53/udp 25472/udp
+EXPOSE 25 465 587 143 993 110 995 4190 80 443 21 53/tcp 53/udp 25472/udp
 
 # Healthy when the first-start configuration is done and the main services run
 HEALTHCHECK --start-period=90m --interval=60s --timeout=20s \
-  CMD ["systemctl", "is-active", "--quiet", "mailserver-converge.service", "postfix", "dovecot", "httpd", "mariadb"]
+  CMD ["systemctl", "is-active", "--quiet", "mailserver-converge.service", "postfix", "cyrus-imapd", "httpd", "mariadb"]
 
 # systemd shuts down on SIGRTMIN+3, not on SIGTERM
 STOPSIGNAL SIGRTMIN+3

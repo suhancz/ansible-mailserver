@@ -1,15 +1,15 @@
 <VirtualHost *:80>
         ServerName {{ mailserver_hostname }}.{{ mailserver_domain }}
-        ServerAlias {{ ([mailserver_domain] + custom_domains) | join(' ') }}
+        ServerAlias {{ ([mailserver_domain] + custom_domains + [mailserver_hostname ~ '.vpn.' ~ mailserver_domain]) | join(' ') }}
+{% if httpd_force_https | default(true) | bool %}
 
         RewriteEngine on
         RewriteCond %{HTTPS} off
-{% for custom_domain in [mailserver_hostname ~ '.' ~ mailserver_domain] + [mailserver_domain] + custom_domains %}
-        RewriteCond %{SERVER_NAME} ={{ custom_domain }}
-{%- if loop.index != loop.length %}
-         [OR]
-{% endif %}
+        RewriteCond %{REMOTE_ADDR} !^(127\.[0-9.]+|::1)$
+{% for name in [mailserver_hostname ~ '.' ~ mailserver_domain] + [mailserver_domain] + custom_domains + [mailserver_hostname ~ '.vpn.' ~ mailserver_domain] %}
+        RewriteCond %{SERVER_NAME} ={{ name }}{{ ' [OR]' if not loop.last else '' }}
 {% endfor %}
 
         RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+{% endif %}
 </VirtualHost>

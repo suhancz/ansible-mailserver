@@ -10,16 +10,25 @@ SCRIPT = Path(__file__).with_name("ci_log_layout.sh")
 MOVES = {
     "test-users.log": "unit/users.log",
     "test-unit.log": "unit/unit.log",
+    "test-backups.log": "unit/backups.log",
+    "test-wireguard-addresses.log": "unit/wireguard-addresses.log",
     "test-backups-functional.log": "systemd/backups-functional.log",
     "test-backup-before-deploy.log": "systemd/backup-before-deploy.log",
     "test-backup-restore-ldap.log": "systemd/backup-restore-ldap.log",
-    "test-backup-restore-vsftpd.log": "systemd/backup-restore-vsftpd.log",
     "test-restore-after-deploy.log": "systemd/restore-after-deploy.log",
-    "test-backup-templates.log": "systemd/backup-templates.log",
+    "test-ssh-backups-functional.log": "systemd-ssh/backups-functional.log",
+    "test-ssh-restore-after-deploy.log": "systemd-ssh/restore-after-deploy.log",
     "test-container.log": "container/container.log",
-    "test-container-certificate-reload.log": "container/certificate-reload.log",
-    "test-acme.log": "container/acme.log",
-    "probe-upgrade_baseline.log": "probes/upgrade_baseline.log",
+    "test-acme.log": "acme/acme.log",
+    "test-sssd.log": "sssd/sssd.log",
+    "test-pdns-recursor.log": "pdns-recursor/pdns-recursor.log",
+    "test-postfix-config.log": "postfix-config/postfix-config.log",
+    "test-manticore-dropin.log": "manticore-dropin/manticore-dropin.log",
+    "test-systemd-hardening.log": "systemd-hardening/systemd-hardening.log",
+    "test-vpn-routing.log": "vpn/routing.log",
+    "probe-summary.log": "probes/summary.log",
+    "probe-kolab_fresh_install.log": "probes/kolab_fresh_install.log",
+    "kolab-patches.log": "probes/kolab-patches.log",
 }
 
 
@@ -52,6 +61,42 @@ class CiLogLayoutTest(unittest.TestCase):
             self.layout(root)
             found = sorted(str(path.relative_to(root)) for path in root.rglob("*.log"))
             self.assertEqual(found, ["lint.log", "lint/a.log", "other.log"])
+
+    def test_the_diagnosis_of_a_log_goes_to_files_by_topic(self):
+        """The lines of a topic move to <name>.<topic>.log, the rest stays."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "test-acme.log").write_text(
+                "##### progress: 30 s\n"
+                "##### acme-dns: a\n"
+                "##### acme-boulder: b\n"
+                "##### acme-dns: c\n"
+            )
+            self.layout(root)
+            self.assertEqual(
+                (root / "acme/acme.dns.log").read_text(),
+                "##### acme-dns: a\n##### acme-dns: c\n",
+            )
+            self.assertEqual(
+                (root / "acme/acme.boulder.log").read_text(),
+                "##### acme-boulder: b\n",
+            )
+            main = (root / "acme/acme.log").read_text()
+            self.assertIn("##### progress: 30 s", main)
+            self.assertNotIn("acme-dns: a", main)
+            self.assertIn("##### diagnosis: in acme.<topic>.log", main)
+
+    def test_a_second_run_does_not_split_the_topic_files_again(self):
+        """The files of the topics are not split into files of files."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "test-container.log").write_text("##### acme-host: a\n")
+            self.layout(root)
+            self.layout(root)
+            found = sorted(str(path.relative_to(root)) for path in root.rglob("*.log"))
+            self.assertEqual(
+                found, ["container/container.host.log", "container/container.log"]
+            )
 
     def test_empty_directory_passes(self):
         """A directory without logs is not an error."""

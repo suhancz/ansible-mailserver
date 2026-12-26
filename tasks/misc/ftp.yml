@@ -1,0 +1,197 @@
+---
+- name: Open firewall
+  ansible.builtin.include_tasks: security/firewall.yml
+  vars:
+    mailserver_firewall_port: "{{ item }}"
+  loop:
+    - ftp
+    - 989-990/tcp
+    - "{{ ftp_passive_min_port }}-{{ ftp_passive_max_port }}/tcp"
+# Only vsftpd.service may receive on the passive ports, whatever else listens
+# there (the socket of the packet is matched by its cgroup). firewalld opens the
+# range; this table can only narrow it. nft finds the cgroup of the unit when it
+# reads the rules, and the cgroup exists only while vsftpd runs, so the unit
+# loads the file after vsftpd has started. The template task checks the file
+# with nft -c before it installs it, without the line that names the cgroup
+# (sed deletes it for the check); that line is checked by the CI job
+# nft-ftp-passive, which creates a cgroup.
+# The match needs the place of the unit in the cgroup tree of the kernel: its
+# level (the number of cgroups above it) and its path. systemd puts the units
+# under its own cgroup, so both come from the cgroup of the init process. It
+# is the root of the tree on a server (init.scope is the cgroup of systemd
+# itself, not part of the base). A container that shares the cgroup namespace
+# of its host has the base of its own cgroup in front of system.slice. A
+# container with a cgroup namespace of its own sees its cgroup as the root, and
+# the real depth is not visible from inside: the table is left out there.
+- name: Read the cgroup of the init process
+  ansible.builtin.slurp:
+    src: /proc/1/cgroup
+  register: ftp_init_cgroup
+- name: Find the base of the cgroup tree of the unit
+  ansible.builtin.set_fact:
+    ftp_cgroup_base: >-
+      {{ ftp_init_cgroup.content | b64decode
+      | regex_findall('^0::/(.*)$', multiline=True) | first | default('')
+      | regex_replace('(^|/)init\.scope$', '') }}
+- name: Place vsftpd.service in the cgroup tree
+  ansible.builtin.set_fact:
+    ftp_cgroup_path: >-
+      {{ (ftp_cgroup_base ~ '/' if ftp_cgroup_base else '') ~
+      'system.slice/vsftpd.service' }}
+    ftp_cgroup_level: >-
+      {{ ftp_cgroup_base.split('/') | select | list | length + 2 }}
+    ftp_cgroup_known: >-
+      {{ ftp_cgroup_base != '' or
+      not (mailserver_container | default(false) | bool) }}
+- name: Say why the nftables rules of the FTP passive ports are left out
+  when: not (ftp_cgroup_known | bool)
+  ansible.builtin.debug:
+    msg: >-
+      The container has a cgroup namespace of its own, so the depth of
+      vsftpd.service in the cgroup tree is not known: only firewalld limits
+      the passive ports. Start the container with the cgroup namespace of the
+      host (docker run --cgroupns=host) to get the nftables rules too.
+- name: Create the directory of the nftables rules
+  when: ftp_cgroup_known | bool
+  ansible.builtin.file:
+    path: /etc/nftables
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Install the nftables rules of the FTP passive ports
+  when: ftp_cgroup_known | bool
+  ansible.builtin.template:
+    src: nftables/ftp_passive.nft.j2
+    dest: /etc/nftables/ftp_passive.nft
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    validate: >-
+      /bin/sh -c 'sed "/socket cgroupv2/d" %s | /usr/sbin/nft -c -f -'
+  notify: Restart ftp-passive-firewall
+- name: Install the unit that loads the nftables rules of the FTP passive ports
+  when: ftp_cgroup_known | bool
+  ansible.builtin.template:
+    src: systemd/ftp-passive-firewall.service.j2
+    dest: /etc/systemd/system/ftp-passive-firewall.service
+    owner: root
+    group: root
+    mode: u=rw,og=r
+  notify: Restart ftp-passive-firewall
+# FTP logins go through PAM and SSSD to LDAP, like the web logins of WebDAV
+# (tasks/httpd/webdav.yml): the PAM service has only pam_sss, SSSD answers from
+# its credential cache when LDAP is down, and an account that is only local
+# cannot log in over FTP. The role writes its SSSD entries into system-auth
+# (tasks/ldap/main.yml); the service vsftpd that the package ships includes
+# password-auth instead, so FTP has a service of its own. Who may log in is
+# decided in LDAP: only the members of the group ftp (tasks/ldap/ftp_group.yml)
+# pass the PAM service, so the role keeps no list of FTP users (vsftpd's own
+# user list is off).
+- name: Install the PAM service of the FTP logins
+  ansible.builtin.copy:
+    src: pam/vsftpd-sssd
+    dest: /etc/pam.d/vsftpd-sssd
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  notify: Restart vsftpd
+- name: Configure VSFTPD
+  ansible.builtin.lineinfile:
+    line: "{{ item.key }}={{ item.value }}"
+    regexp: "^{{ item.key }}="
+    path: /etc/vsftpd/vsftpd.conf
+    mode: u=rw
+    owner: root
+    group: root
+    state: present
+    backup: true
+  loop:
+    - { key: "anonymous_enable", value: "NO" }
+    - { key: "local_enable", value: "YES" }
+    - { key: "write_enable", value: "YES" }
+    - { key: "local_umask", value: "022" }
+    - { key: "dirmessage_enable", value: "YES" }
+    - { key: "xferlog_enable", value: "YES" }
+    - { key: "connect_from_port_20", value: "YES" }
+    - { key: "xferlog_std_format", value: "YES" }
+    - { key: "listen", value: "NO" }
+    - { key: "listen_ipv6", value: "YES" }
+    - { key: "pam_service_name", value: "vsftpd-sssd" }
+    - { key: "userlist_enable", value: "NO" }
+    # The vsftpd of EL8 is built without TCP wrappers (Red Hat removed them in
+    # RHEL 8); tcp_wrappers=YES then ends in "500 OOPS: tcp_wrappers is set to
+    # YES but no tcp wrapper support compiled in". Access is the job of
+    # firewalld, nftables and the PAM service.
+    - { key: "tcp_wrappers", value: "NO" }
+    - { key: "chroot_local_user", value: "YES" }
+    - { key: "allow_writeable_chroot", value: "NO" }
+    - { key: "user_sub_token", value: "$USER" }
+    - { key: "local_root", value: "/home/$USER/ftp" }
+    - { key: "ssl_enable", value: "YES" }
+    # Only TLS 1.2: SSLv2, SSLv3, TLS 1.0 and TLS 1.1 are off (the SSLv2 and
+    # SSLv3 lines said YES before)
+    - { key: "ssl_tlsv1_2", value: "YES" }
+    - { key: "ssl_tlsv1_1", value: "NO" }
+    - { key: "ssl_tlsv1", value: "NO" }
+    - { key: "ssl_sslv2", value: "NO" }
+    - { key: "ssl_sslv3", value: "NO" }
+    - key: "rsa_cert_file"
+      value: "/etc/letsencrypt/live/{{ mailserver_domain }}/fullchain.pem"
+    - key: "rsa_private_key_file"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+    - { key: "allow_anon_ssl", value: "NO" }
+    - { key: "force_local_data_ssl", value: "YES" }
+    - { key: "force_local_logins_ssl", value: "YES" }
+    - { key: "require_ssl_reuse", value: "NO" }
+    - { key: "ssl_ciphers", value: "HIGH" }
+    - { key: "pasv_min_port", value: "{{ ftp_passive_min_port }}" }
+    - { key: "pasv_max_port", value: "{{ ftp_passive_max_port }}" }
+    - { key: "debug_ssl", value: "NO" }
+    - { key: "syslog_enable", value: "YES" }
+    - { key: "dual_log_enable", value: "YES" }
+  notify: Restart vsftpd
+# A container has no getenforce: no stdout counts as SELinux off
+- name: Set SELinux booleans
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
+  ansible.posix.seboolean:
+    name: ftpd_full_access
+    state: true
+    persistent: true
+# The root of the chroot is not writable and not owned by the user. It is not
+# recursive: a recursive change would set the owner and the mode of everything
+# below it on every run, and the next task would change it back.
+- name: Create user FTP roots
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/ftp"
+    state: directory
+    owner: nobody
+    group: nobody
+    mode: a-w
+  loop: "{{ users }}"
+  no_log: true
+  tags:
+    - users
+- name: Create user FTP directories
+  ansible.builtin.file:
+    path: "/home/{{ item.name }}/ftp/files"
+    state: directory
+    recurse: true
+    owner: "{{ item.name }}"
+    group: "{{ item.name }}"
+    mode: u=rwX
+  loop: "{{ users }}"
+  no_log: true
+  tags:
+    - users
+# vsftpd is completely configured here (the login goes through SSSD, the
+# certificate exists, the passive ports are narrowed): it starts now, with the
+# jail on its log
+- name: Start vsftpd and enable its fail2ban jail
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: vsftpd
+    fail2ban_start: true
+    fail2ban_logs:
+      - { jail: vsftpd, dir: /var/log, pattern: vsftpd.log }

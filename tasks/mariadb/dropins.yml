@@ -1,0 +1,26 @@
+---
+# pdns opens its gmysql connection when it starts (tasks/dns/pdns.yml), so on
+# a reboot it must start after MariaDB. Postfix and Cyrus IMAP read LDAP here,
+# not MariaDB, so they need no drop-in. Wants=, not Requires=: a restart of
+# MariaDB must not restart or stop pdns. The drop-in is installed right after
+# MariaDB is configured, before pdns is started.
+- name: Create the drop-in directory of pdns
+  ansible.builtin.file:
+    path: /etc/systemd/system/pdns.service.d
+    state: directory
+    mode: u=rwx,og=rx
+    owner: root
+    group: root
+- name: Make pdns start after MariaDB
+  ansible.builtin.copy:
+    content: |
+      [Unit]
+      After=mariadb.service
+      Wants=mariadb.service
+    dest: /etc/systemd/system/pdns.service.d/after-mariadb.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+- name: Read the new drop-in
+  ansible.builtin.systemd_service:
+    daemon_reload: true

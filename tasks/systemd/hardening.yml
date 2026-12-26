@@ -1,0 +1,49 @@
+---
+# SELinux is permissive where Kolab is installed (tasks/kolab/main.yml), so
+# these units get the sandboxing of systemd instead, the part of it that does
+# not depend on the paths a service writes: the kernel settings for Apache,
+# vsftpd and the directory server, and no new privileges for the last two.
+# ProtectSystem, ReadWritePaths and PrivateTmp are not set: a path that is
+# missing from the list stops the service, and a container run shows only part
+# of the paths (todo/selinux.md). The drop-in of the directory server is for
+# the template dirsrv@, so it covers the instance of the role. The handlers
+# reload systemd and restart the services; tests/systemd-hardening.sh checks
+# the files in a container with systemd.
+- name: Create the drop-in directories of the hardened services
+  ansible.builtin.file:
+    path: "/etc/systemd/system/{{ item }}.service.d"
+    state: directory
+    mode: u=rwx,og=rx
+    owner: root
+    group: root
+  loop:
+    - httpd
+    - vsftpd
+    - dirsrv@
+- name: Install the sandboxing drop-ins of the services
+  ansible.builtin.copy:
+    src: "systemd/{{ item.file }}"
+    dest: "/etc/systemd/system/{{ item.unit }}.service.d/{{ item.file }}"
+    mode: u=rw,og=r
+    backup: true
+    owner: root
+    group: root
+  notify: "{{ item.handler }}"
+  loop:
+    - file: hardening-kernel.conf
+      unit: httpd
+      handler: Restart httpd
+    - file: hardening-kernel.conf
+      unit: vsftpd
+      handler: Restart vsftpd
+    - file: hardening-privileges.conf
+      unit: vsftpd
+      handler: Restart vsftpd
+    - file: hardening-kernel.conf
+      unit: dirsrv@
+      handler: Restart the directory server
+    - file: hardening-privileges.conf
+      unit: dirsrv@
+      handler: Restart the directory server
+  loop_control:
+    label: "{{ item.unit }}: {{ item.file }}"

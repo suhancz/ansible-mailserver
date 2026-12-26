@@ -1,0 +1,151 @@
+---
+# yamllint disable-line rule:line-length
+- name: "Read DKIM keys for {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.slurp:
+    src: "/etc/opendkim/keys/{{ domain_item }}/{{ dkim_selector }}.txt"
+  register: dkim_keys
+# yamllint disable-line rule:line-length
+- name: "Parse DKIM keys for {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.set_fact:
+    # yamllint disable-line rule:line-length
+    desired_dkim_record: "{{ (dkim_keys.content | b64decode).replace(dkim_selector ~ '._domainkey\tIN\tTXT\t( \"', '').replace('\t', '').replace('\n', '').replace('\"  \"', '').replace('\" )  ; ----- DKIM key ' ~ dkim_selector ~ ' for ' ~ domain_item, '') }}" # noqa no-tabs we need tabs in this content
+    # yamllint disable-line rule:line-length
+    current_dkim_record: '{{ lookup(''community.general.dig'', dkim_selector ~ ''._domainkey.'' ~ domain_item ~ ''./TXT'').replace(''" "'', '''') }}' # noqa no-tabs we need tabs in this content
+- name: Publish DKIM in local public DNS
+  when: public_dns | bool
+  block:
+    # yamllint disable-line rule:line-length
+    - name: "Set up the {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record" # noqa name[template] we need to be informative, even if we deviate from the standards
+      ansible.builtin.import_tasks: dns/add_dns_record.yml
+      vars:
+        record:
+          zone: "{{ domain_item }}"
+          name: "{{ dkim_selector }}._domainkey"
+          ttl: "3600"
+          type: TXT
+          content: "{{ desired_dkim_record }}"
+    # The DNS services are restarted only when the record was added or
+    # updated; they used to restart on every run, once for every domain
+    - name: Reload PowerDNS config
+      when: >-
+        (add_record | default({})) is changed or
+        (update_record | default({})) is changed
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        daemon_reload: true
+        enabled: true
+        state: restarted
+      loop:
+        - pdns
+        - pdns-recursor
+        - dnsdist
+    - name: Wait for DNS server to come up
+      when: >-
+        (add_record | default({})) is changed or
+        (update_record | default({})) is changed
+      ansible.builtin.wait_for:
+        # yamllint disable-line rule:line-length
+        port: "{{ item }}" # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
+      loop:
+        - 5300
+        - 5301
+        - 53
+    # A new selector leaves the TXT record of the old one in the zone; the
+    # mail of the domain is signed with the new selector only (Selector in
+    # opendkim.conf, KeyTable and SigningTable in tasks/mail/dkim.yml), so the
+    # old records are deleted here, through the API of the PowerDNS of this
+    # server, which is the authoritative DNS of the domain with public_dns.
+    # Without public_dns the zone is at another DNS provider; this block does
+    # not run, and an old record has to be removed there by hand. The
+    # delegation at the registrar is not touched in either case.
+    - name: "Read the records of the zone of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+      # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
+      ansible.builtin.uri:
+        url: >-
+          http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+          domain_item }}.
+        headers:
+          X-API-Key: "{{ powerdns_api_key }}"
+        status_code: 200
+      register: dkim_zone
+      no_log: true
+    - name: "Find the DKIM selectors of {{ domain_item }} that are not in use" # noqa name[template] we need to be informative, even if we deviate from the standards
+      ansible.builtin.set_fact:
+        old_dkim_names: >-
+          {{ dkim_zone.json.rrsets
+          | selectattr('type', 'equalto', 'TXT')
+          | map(attribute='name')
+          | select('match', '^[^.]+\\._domainkey\\.'
+          ~ (domain_item | regex_escape) ~ '\\.$')
+          | reject('match', '^' ~ (dkim_selector | regex_escape) ~ '\\.')
+          | list }}
+    - name: "Delete the DKIM records of old selectors of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+      # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
+      ansible.builtin.uri:
+        url: >-
+          http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+          domain_item }}.
+        method: PATCH
+        headers:
+          X-API-Key: "{{ powerdns_api_key }}"
+        body_format: json
+        body:
+          rrsets: >-
+            {{ old_dkim_names | map('community.general.dict_kv', 'name')
+            | map('combine', {'type': 'TXT', 'changetype': 'DELETE'})
+            | list }}
+        status_code: 204
+      when: old_dkim_names | length > 0
+      no_log: true
+    - name: "Rectify the zone of {{ domain_item }} after the deletions" # noqa name[template] we need to be informative, even if we deviate from the standards
+      # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
+      ansible.builtin.uri:
+        url: >-
+          http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+          domain_item }}./rectify
+        method: PUT
+        headers:
+          X-API-Key: "{{ powerdns_api_key }}"
+        status_code:
+          - 200
+          - 204
+      when: old_dkim_names | length > 0
+      no_log: true
+- name: Verify the DKIM record when it differs
+  when: desired_dkim_record != current_dkim_record
+  block:
+    # yamllint disable-line rule:line-length
+    - name: "Warn user to set up the {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record with the DKIM keys" # noqa name[template] we need to be informative, even if we deviate from the standards
+      ansible.builtin.debug:
+        msg:
+          - ""
+          - >-
+            Please, set up the following TXT record with your DNS provider if not
+            done yet:
+          # yamllint disable-line rule:line-length
+          - "==============================================================================="
+          - ""
+          - "domain: *.{{ domain_item }}"
+          - "record: {{ dkim_selector }}._domainkey.{{ domain_item }}"
+          - "type: TXT"
+          - "value: {{ desired_dkim_record }}"
+          - ""
+    # yamllint disable-line rule:line-length
+    - name: "Wait for {{ dkim_selector }}._domainkey.{{ domain_item }} TXT record to get propagated" # noqa name[template] we need to be informative, even if we deviate from the standards
+      community.dns.wait_for_txt:
+        always_ask_default_resolver: false
+        max_sleep: 42
+        query_retry: 42
+        query_timeout: 42
+        records:
+          - name: "{{ dkim_selector }}._domainkey.{{ domain_item }}"
+            values: "{{ desired_dkim_record }}"
+            mode: equals
+      # The wait is for the record to be visible through the public delegation
+      # of the domain (the nameservers that the registrar names; with
+      # public_dns these are this server). A container has no such delegation
+      # for its test zone, and the module retries for longer than the whole
+      # deployment may take (full build of feature/release-2.8: 48 minutes on
+      # this task, then the 60 minute limit). Why the lookup never succeeds
+      # there is not found yet.
+      when: not (mailserver_container | default(false) | bool)

@@ -1,0 +1,50 @@
+---
+# The first part of fail2ban, right after the OS packages: from here on, a
+# service that the role starts and opens in the firewall is already watched for
+# failed logins. Only the jails whose logs exist on every host are enabled
+# here: fail2ban does not start when a jail has no log file, and the log of the
+# other services appears only when the service has run. The jails of those
+# services are enabled by tasks/security/fail2ban.yml, at the end of the role.
+# The VPN pools are the addresses that are assigned to the VPN clients (and
+# the server). WireGuard drops a packet whose source address is outside the
+# AllowedIPs of the peer that sent it, so only an authenticated client can
+# have an address of a pool, and a failed login from there is never banned.
+- name: Set the fail2ban ignore list
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: DEFAULT
+    option: ignoreip
+    value: >-
+      127.0.0.1/8, ::1, {{ wireguard.ipv4_pool }}, {{ wireguard.ipv6_pool }}
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  notify: Restart fail2ban
+- name: Enable the fail2ban jails of SSH
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: "{{ item }}"
+    option: enabled
+    value: "true"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - sshd
+    - selinux-ssh
+  notify: Restart fail2ban
+# fail2ban bans through firewalld (fail2ban-firewalld), so firewalld runs first
+- name: Ensure firewall is enabled
+  ansible.builtin.systemd_service:
+    name: firewalld
+    daemon_reload: true
+    enabled: true
+    state: started
+- name: Make sure fail2ban is running
+  ansible.builtin.systemd_service:
+    name: fail2ban
+    daemon_reload: true
+    enabled: true
+    state: started

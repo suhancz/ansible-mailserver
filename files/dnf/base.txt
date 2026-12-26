@@ -1,15 +1,20 @@
-# The DNF packages of the role that every run installs (tasks/packages.yml,
-# task "Install packages"). One package for each line; lines that start with #
-# and empty lines are ignored. The same file is read outside of Ansible
-# (grep -v '^#' files/dnf/base.txt), so the Docker image and the CI jobs install
-# the same packages and nothing is written in two places. Packages that only
-# the tasks of one tag need belong to the list of that tag.
-postfix
+# Packages that every run installs (tag: always): the basic services (Apache,
+# MariaDB, LDAP clients, SSSD), the tools and the build dependencies that
+# the tasks of several tags share. A package that only one tag needs belongs
+# in the list of that tag, next to this file; move packages there when a
+# check shows that nothing else uses them.
+#
+# The development packages libedit, boost, lua, libsodium, systemd and ragel
+# are build dependencies of dnsdist. They stay here until the DNS tasks are
+# checked for them. bindfs stays because the tasks of SSL, Apache, WebDAV,
+# the backups and WireGuard all mount it. golang stays because the Go
+# toolset module and the Go path of the role are not tied to one tag. sssd and
+# oddjob-mkhomedir stay because the authselect block of the Kolab tasks
+# (tag ldap) switches the system to them. The PHP libraries (ImageMagick,
+# aspell, tidy, gd, GeoIP, gettext) stay as options that Roundcube and the
+# PHP 7.4 extensions can use.
 mailx
-certbot
 httpd
-python3-certbot-apache
-dovecot
 mariadb-server
 mariadb
 python3-mysqlclient
@@ -20,28 +25,15 @@ rpm-build
 setools-console
 policycoreutils-python3
 policycoreutils-devel
-postfix-mysql
-dovecot-mysql
-pypolicyd-spf
-opendkim
-opendkim-tools
 perl-Getopt-Long
-opendmarc
 bind-utils
-postgrey
-postfix-perl-scripts
 NetworkManager-libnm
 nm-connection-editor
-spamassassin
-spamass-milter
-dovecot-pigeonhole
 ImageMagick
 aspell
-memcached
 mod_ssl
 mod_http2
 php-bcmath
-libmemcached
 gettext
 gettext-common-devel
 gettext-devel
@@ -58,9 +50,6 @@ intltool
 curl
 libcurl
 libcurl-devel
-vsftpd
-nftables
-java-1.8.0-openjdk
 python3-dns
 python3-py3dns
 mariadb-backup
@@ -85,24 +74,14 @@ mod_ldap
 openssh-ldap
 openssh-ldap-authkeys
 openssh-server
-postfix-ldap
 sssd-ldap
-389-ds-base
 fortune-mod
-mongodb-org
-fail2ban-all
-fail2ban-firewalld
-fail2ban-selinux
-fail2ban-sendmail
-fail2ban-server
-fail2ban-systemd
-fail2ban
 procmail
 fetchmail
 mutt
 moreutils
+cronie
 incron
-sudo
 perl-DBI
 perl-MIME-Base64
 perl-File-Temp
@@ -113,38 +92,26 @@ telnet
 htop
 iotop
 screen
-amavisd-milter
-clamav-unofficial-sigs
-clamav-milter
-clamav-update
-iptables-services
-conntrack-tools
-pdns
-pdns-backend-mysql
-pdns-recursor
 libedit-devel
 boost-devel
 lua-devel
 libsodium-devel
 systemd-devel
 ragel
-dnsdist
 python3-netaddr
-redis
-mod_authnz_pam
-mod_authnz_external
-pwauth
-wireguard-tools
 bindfs
 golang
 python3-pyyaml
 python3-jinja2
-qrencode
 python3-pip
-python3.12
-python3.12-pip
-golang-github-acme-lego
 perl-Proc-ProcessTable
 perl-CGI
-imapsync
 aide
+php-fpm
+php-pecl-memcache
+sssd
+oddjob-mkhomedir
+authselect
+openssl-perl
+openldap-servers
+nss-pam-ldapd

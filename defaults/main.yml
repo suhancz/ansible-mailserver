@@ -8,45 +8,83 @@ authorized_submit_users:
   - apache
 undeliverable_exceptions: "{{ [mailserver_domain] + custom_domains }}"
 # Empty: an update keeps the selector of the keys that exist, a new install
-# takes the date of its first run (YYYYMMDD); see tasks/dkim.yml
+# takes the date of its first run (YYYYMMDD); see tasks/mail/dkim.yml
 dkim_selector: ""
-public_dns: false
-# The passive ports of the FTP server: vsftpd (pasv_min_port, pasv_max_port),
-# the firewall and the nftables rules of tasks/ftp.yml use this range
+# The passive ports of the FTP server (tasks/misc/ftp.yml): vsftpd, the
+# firewalld rule and the nftables rule that only vsftpd.service may receive
+# there
 ftp_passive_min_port: 40000
 ftp_passive_max_port: 50000
-# The state of the packages that the role keeps current: the DNF packages, the
-# PEAR package and the Python packages that are installed with --upgrade
-# (tasks/packages.yml).
+# The state of the packages that the role keeps current: the DNF packages and
+# the Python packages that are installed with --upgrade (tasks/os).
 # Why this is not simply latest: the Docker image installs all of them at the
-# build, with the package tasks of the role (docker/mailserver-packages.sh sets
-# latest there, and mailserver_image_build), and the build is a cached layer (the buildx cache of the CI jobs, the
+# build, with the package tasks of the role (install/packages.yml sets latest
+# there, and mailserver_image_build), and the build is a cached layer (the buildx cache of the CI jobs, the
 # layer cache of Docker): while the package lists do not change, the layer is
 # reused as it is, with the newest versions that were installed into it. The
 # role runs again when a container starts (docker/mailserver-converge.sh), and
-# with state latest every task asks the repositories, and the Horde PEAR
-# channel, whether something newer exists. The cache cannot save that: it is a
-# network request at run time, not a layer, and it takes minutes. So a
-# container that is not at the image build uses present: what the image has
-# stays, and a package that is missing is still installed. A newer version
-# arrives with a rebuilt image (change a list or build without the cache). A
-# server, and the image build itself, use latest.
+# with state latest every task asks the repositories whether something newer
+# exists. The cache cannot save that: it is a network request at run time, not
+# a layer, and it takes minutes. So a container that is not at the image build
+# uses present: what the image has stays, and a package that is missing is
+# still installed. A newer version arrives with a rebuilt image (change a list
+# or build without the cache). A server, and the image build itself, use
+# latest.
 mailserver_package_state: >-
   {{ 'present' if (mailserver_container | default(false) | bool)
   and not (mailserver_image_build | default(false) | bool)
   else 'latest' }}
+# The user web sites (<user>.<domain>, tasks/httpd/userhosts.yml). The password
+# of the read-only LDAP account that the helper of Apache binds with is made
+# once and kept in /tmp, like the other generated passwords. The helper reads
+# the users from the directory server by content synchronization: the server
+# sends every change, nothing runs on a timer (without the plugins it reads
+# them again when a name is unknown, a new user). A label in
+# userhost_reserved_labels is never a user site; the task adds
+# mailserver_hostname to this list.
+userhost_ldap_password: >-
+  {{ lookup('ansible.builtin.password',
+  '/tmp/ansible-mailserver-install.userhost_ldap_password
+  chars=ascii_letters,digits length=32') }}
+userhost_reserved_labels:
+  - www
+  - mail
+  - smtp
+  - imap
+  - pop
+  - ftp
+  - ns
+  - ns1
+  - ns2
+  - kolab
+  - autodiscover
+  - autoconfig
+  - mta-sts
+  - webdav
+  - poweradmin
+  - postfixadmin
+  - vpn
+  - dyndns
+  - admin
+  - root
+  - localhost
+public_dns: false
+# The commit of PowerAdmin whose addons/dynamic_dns_client.py is the Python
+# DynDNS client (tasks/dns/dyndns.yml); its DEFAULTS are not in a release yet
+dyndns_client_ref: ede6556c6b1d25c6b2f7c5484aef3a9038f65048
 reset: false
-# PowerDNS Recursor (tasks/pdns_recursor_config.yml). recursor_config is the
+forgotten_mariadb_root_password: false
+# PowerDNS Recursor (tasks/dns/pdns_recursor_config.yml). recursor_config is the
 # default configuration in the YAML format of Recursor 5 and later. Set
 # recursor_config_extra to change or add settings: it is merged over
 # recursor_config (dictionaries key by key, lists are replaced), so name only
 # what differs. recursor_zones are the zones that the recursor forwards to the
 # authoritative server on port 5300: the mail domain, the custom domains and
 # the zones vpn. and dyndns. of the mail domain. Those two are zones of their
-# own with a delegation in the parent zone, so without an entry of their own
-# the recursor may follow that delegation instead of asking the local server.
-# Only internal clients reach the recursor, DNSDist refuses the VPN names for
-# every other source.
+# own with a delegation in the parent zone (tasks/dns/dns_records.yml), so
+# without an entry of their own the recursor may follow that delegation instead
+# of asking the local server (todo/ci.md). Only internal clients reach the
+# recursor, DNSDist refuses the VPN names for every other source.
 recursor_conf_path: /etc/pdns-recursor/recursor.conf
 recursor_conf_owner: pdns-recursor
 recursor_zones: >-
@@ -72,10 +110,11 @@ recursor_config:
       - "::"
 # DNSSEC of the forwarded zones: the recursor validates by default. A zone that
 # it forwards to the local pdns but that has a signed parent without a
-# delegation, or a recursor that cannot reach the root, answers SERVFAIL with
-# the extended error 12 (NSEC Missing). If that happens, add a negative trust
-# anchor for the zone (recursor 5.1.0 and later); the container test does this
-# for the TLD of its test names in tests/extra_vars.yml:
+# delegation (the VPN and DynDNS zones may be like that), or a recursor that
+# cannot reach the root, answers SERVFAIL with the extended error 12 (NSEC
+# Missing). Not seen on a real server yet (todo/release.md). If it happens, add
+# a negative trust anchor for the zone (recursor 5.1.0 and later); the container
+# test does this for the TLD of its test names in tests/extra_vars.yml:
 #   recursor_config_extra:
 #     dnssec:
 #       negative_trustanchors:
@@ -89,9 +128,7 @@ recursor_config_extra: {}
 # except the challenge names _acme-challenge.* and the SOA, NS, DNSKEY and CAA
 # records of vpn.<domain> itself, which an ACME server reads. The template adds
 # the address of the server and, with WireGuard, both VPN pools. The default
-# is the local and private ranges, so the internet is public. The container
-# test drops 172.16.0.0/12, so that the resolver of the validators of Boulder
-# (172.30.0.3) is a public source like Let's Encrypt (tests/extra_vars.yml).
+# is the local and private ranges, so the internet is public.
 dnsdist_internal_networks:
   - 127.0.0.0/8
   - 10.0.0.0/8
@@ -103,9 +140,9 @@ dnsdist_internal_networks:
   - fe80::/10
 # DNS over HTTPS (RFC 8484), next to the plain DNS on port 53. On by default,
 # and it needs public_dns. Apache serves it on port 443, at
-# https://<name>/dns-query on every name of the HTTPS vhosts, with the
-# certificate of the server (so it is there once the role has that
-# certificate). The snippet
+# https://<dns_over_https_subdomain>.<domain>/dns-query and, with
+# dns_over_https_on_main_domain, on the host name too, with the certificate of
+# the server (so it is there once the role has that certificate). The snippet
 # with the proxy is a file of its own (templates/httpd/dns-over-https.inc.j2).
 # Apache passes the query as plain HTTP/2 to DNSDist on the loopback port
 # dnsdist_doh_port. DNSDist takes the address of the client from the
@@ -129,11 +166,11 @@ dns_over_https_unlimited_extra: []
 # dyndns_addresses_file, the addresses of all their A and AAAA records (DNSDist
 # reads it for the DoH limit); dyndns_forward_dns_file, the `Require
 # forward-dns` lines of the records of dyndns.<domain> and
-# <admin user>.dyndns.<domain>, which the vhosts of PostfixAdmin and PowerAdmin
-# include; and dyndns_forward_dns_all_file, the same lines for every dyndns
+# <admin user>.dyndns.<domain>, which the Kolab web administration vhost
+# includes; and dyndns_forward_dns_all_file, the same lines for every dyndns
 # zone, which only the vhost of PowerAdmin includes too (the users of the
-# dyndns zones manage their own zone there; PostfixAdmin stays with the
-# machines of the admin user). Apache is reloaded when a file changes.
+# dyndns zones manage their own zone there; the Kolab web administration stays
+# with the machines of the admin user). Apache is reloaded when a file changes.
 dyndns_addresses_file: /etc/dnsdist/dyndns-addresses.list
 dyndns_forward_dns_file: /etc/httpd/snippets/dyndns-forward-dns.inc
 dyndns_forward_dns_all_file: /etc/httpd/snippets/dyndns-forward-dns-all.inc
@@ -144,9 +181,14 @@ dyndns_exempt_doh: >-
   {{ dns_over_https | default(false) | bool and
   dns_over_https_rate_limit | int > 0 }}
 # The address of DoH is the path on the host name and on the names of the host
-# name's vhost (the mail domain and the custom domains), for example
-# https://<hostname>.<domain>/dns-query. On by default.
+# name's vhost (the mail domain, the custom domains and <hostname>.vpn.<domain>),
+# for example https://<hostname>.<domain>/dns-query. On by default.
 dns_over_https_on_main_domain: true
+# A vhost of its own for the names <dns_over_https_subdomain>.<domain> of the mail
+# domain and of every custom domain (they use the wildcard certificate and the
+# wildcard record of their zones). It rewrites a request for the root to the path
+# and proxies it like the host name does. Empty for no such vhost.
+dns_over_https_subdomain: doh
 dnsdist_doh_port: 8053
 # Apache comes after the certificate (lego) in the role, so on the first
 # deployment there is no DoH while the certificate is requested. An ACME server
@@ -154,68 +196,87 @@ dnsdist_doh_port: 8053
 # port 53) needs it then: with this switch DNSDist answers DoH itself on port
 # 443 of the server, with a self-signed certificate, from the DNS tasks until
 # the certificate exists. The role then switches that off before Apache starts
-# (tasks/dnsdist_doh_switch.yml) and Apache serves the path as above. The
+# (tasks/dns/dnsdist_doh_switch.yml) and Apache serves the path as above. The
 # role makes the temporary certificate and key if the files are not there; a CA
 # that is to trust it (as in the CI tests) gets them in advance. Off by default.
 dns_over_https_before_certificate: false
 dns_over_https_temporary_certificate: /etc/dnsdist/doh-temporary.pem
 dns_over_https_temporary_key: /etc/dnsdist/doh-temporary.key
-forgotten_mariadb_root_password: false
 helo_access:
-  - { key: "optimus-webapi-prod-2.localdomain", value: "OK" }
-  - { key: "va-massmail-02.rakutenmarketing.com", value: "OK" }
+  - key: "optimus-webapi-prod-2.localdomain"
+    value: "OK"
+  - key: "va-massmail-02.rakutenmarketing.com"
+    value: "OK"
 postgrey_whitelist_clients:
   - facebook.com
   - bounce.twitter.com
   - blogger.com
   - email.medium.com
 rbl_override:
-  - { key: "verifier.port25.com", value: "OK" }
+  - key: "verifier.port25.com"
+    value: "OK"
 spamassassin_rules:
-  - { type: "score", key: "MISSING_FROM", value: "5.0" }
-  - { type: "score", key: "MISSING_DATE", value: "5.0" }
-  - { type: "score", key: "MISSING_HEADERS", value: "3.0" }
-  - { type: "score", key: "PDS_FROM_2_EMAILS", value: "3.0" }
-  - { type: "score", key: "EMPTY_MESSAGE", value: "5.0" }
-  - { type: "score", key: "FREEMAIL_DISPTO", value: "2.0" }
-  - { type: "score", key: "FREEMAIL_FORGED_REPLYTO", value: "3.5" }
-  - { type: "score", key: "DKIM_ADSP_NXDOMAIN", value: "5.0" }
-  - { type: "score", key: "FORGED_GMAIL_RCVD", value: "2.5" }
-  - {
-      type: "header",
-      key: "FROM_SAME_AS_TO",
-      value: 'ALL=~/\nFrom: ([^\n]+)\nTo: \1/sm',
-    }
-  - {
-      type: "describe",
-      key: "FROM_SAME_AS_TO",
-      value: "From address is the same as To address.",
-    }
-  - { type: "score", key: "FROM_SAME_AS_TO", value: "2.0" }
-  - { type: "header", key: "EMPTY_RETURN_PATH", value: "ALL =~ /<>/i" }
-  - {
-      type: "describe",
-      key: "EMPTY_RETURN_PATH",
-      value: "empty address in the Return Path header.",
-    }
-  - { type: "score", key: "EMPTY_RETURN_PATH", value: "3.0" }
-  - {
-      type: "header",
-      key: "CUSTOM_DMARC_FAIL",
-      value: "Authentication-Results =~ /dmarc=fail/",
-    }
-  - {
-      type: "describe",
-      key: "CUSTOM_DMARC_FAIL",
-      value: "This email failed DMARC check",
-    }
-  - { type: "score", key: "CUSTOM_DMARC_FAIL", value: "3.0" }
+  - type: "score"
+    key: "MISSING_FROM"
+    value: "5.0"
+  - type: "score"
+    key: "MISSING_DATE"
+    value: "5.0"
+  - type: "score"
+    key: "MISSING_HEADERS"
+    value: "3.0"
+  - type: "score"
+    key: "PDS_FROM_2_EMAILS"
+    value: "3.0"
+  - type: "score"
+    key: "EMPTY_MESSAGE"
+    value: "5.0"
+  - type: "score"
+    key: "FREEMAIL_DISPTO"
+    value: "2.0"
+  - type: "score"
+    key: "FREEMAIL_FORGED_REPLYTO"
+    value: "3.5"
+  - type: "score"
+    key: "DKIM_ADSP_NXDOMAIN"
+    value: "5.0"
+  - type: "score"
+    key: "FORGED_GMAIL_RCVD"
+    value: "2.5"
+  - type: "header"
+    key: "FROM_SAME_AS_TO"
+    value: 'ALL=~/\nFrom: ([^\n]+)\nTo: \1/sm'
+  - type: "describe"
+    key: "FROM_SAME_AS_TO"
+    value: "From address is the same as To address."
+  - type: "score"
+    key: "FROM_SAME_AS_TO"
+    value: "2.0"
+  - type: "header"
+    key: "EMPTY_RETURN_PATH"
+    value: "ALL =~ /<>/i"
+  - type: "describe"
+    key: "EMPTY_RETURN_PATH"
+    value: "empty address in the Return Path header."
+  - type: "score"
+    key: "EMPTY_RETURN_PATH"
+    value: "3.0"
+  - type: "header"
+    key: "CUSTOM_DMARC_FAIL"
+    value: "Authentication-Results =~ /dmarc=fail/"
+  - type: "describe"
+    key: "CUSTOM_DMARC_FAIL"
+    value: "This email failed DMARC check"
+  - type: "score"
+    key: "CUSTOM_DMARC_FAIL"
+    value: "3.0"
   - type: "body"
     key: "BE_POLITE"
-    # noqa jinja[spacing] some pipes here are for regex purposes and not for Jinja2
+    # noqa jinja[spacing] some pipes here are regex, not Jinja2
     value: >
       /(hi|hello|dear) (
-      {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %}
+      {%- set mail_users = ['root','postmaster','abuse',
+      'hostmaster','webmaster','dmarc-reports'] %}
       {%- for user in users | default( [] ) %}
       {%- set mail_users = mail_users.append( user['name'] ) %}
       {%- endfor %}
@@ -227,65 +288,80 @@ spamassassin_rules:
       {%- endfor %}
       {{- domains | join('|') -}}
       )/i
-  - {
-      type: "describe",
-      key: "BE_POLITE",
-      value: "This email doesn't use a proper name for the recipient",
-    }
-  - { type: "score", key: "BE_POLITE", value: "5.0" }
-  - {
-      type: "body",
-      key: "GOOD_EMAIL",
-      value: "/(debian|ubuntu|linux mint|centos|red hat|RHEL|OpenSUSE|Fedora|Arch Linux|Raspberry Pi|Kali Linux)/i",
-    }
-  - {
-      type: "describe",
-      key: "GOOD_EMAIL",
-      value: "I don't think spammer would include these words in the email body.",
-    }
-  - { type: "score", key: "GOOD_EMAIL", value: "-4.0" }
-  - {
-      type: "body",
-      key: "BOUNCE_MSG",
-      value: "/(Undelivered Mail Returned to Sender|Undeliverable|Auto-Reply|Automatic reply)/i",
-    }
-  - {
-      type: "describe",
-      key: "BOUNCE_MSG",
-      value: "Undelivered mail notifications or auto-reply messages",
-    }
-  - { type: "score", key: "BOUNCE_MSG", value: "-1.5" }
-  - { type: "body", key: "__RESUME", value: "/(C.V|Resume)/i" }
-  - { type: "meta", key: "RESUME_VIRUS", value: "(__RESUME && __MIME_BASE64)" }
-  - {
-      type: "describe",
-      key: "RESUME_VIRUS",
-      value: "The attachment contains virus.",
-    }
-  - { type: "score", key: "RESUME_VIRUS", value: "5.5" }
-  - {
-      type: "rawbody",
-      key: "__MIME_BASE64",
-      value: "eval:check_for_mime('mime_base64_count')",
-    }
-  - {
-      type: "describe",
-      key: "__MIME_BASE64",
-      value: "Includes a base64 attachment",
-    }
-  - { type: "header", key: "__AT_IN_FROM", value: 'From =~ /\@/' }
-  - { type: "meta", key: "NO_AT_IN_FROM", value: "!__AT_IN_FROM" }
-  - { type: "score", key: "NO_AT_IN_FROM", value: "4.0" }
-  - { type: "header", key: "__DOT_IN_FROM", value: 'From =~ /\./' }
-  - { type: "meta", key: "NO_DOT_IN_FROM", value: "!__DOT_IN_FROM" }
-  - { type: "score", key: "NO_DOT_IN_FROM", value: "4.0" }
-  - { type: "allow_user_rules", key: "1", value: "# Allow user rules" }
+  - type: "describe"
+    key: "BE_POLITE"
+    value: "This email doesn't use a proper name for the recipient"
+  - type: "score"
+    key: "BE_POLITE"
+    value: "5.0"
+  - type: "body"
+    key: "GOOD_EMAIL"
+    value: >-
+      /(debian|ubuntu|linux mint|centos|red hat|RHEL|OpenSUSE|Fedora|Arch
+      Linux|Raspberry Pi|Kali Linux)/i
+  - type: "describe"
+    key: "GOOD_EMAIL"
+    value: "I don't think spammer would include these words in the email body."
+  - type: "score"
+    key: "GOOD_EMAIL"
+    value: "-4.0"
+  - type: "body"
+    key: "BOUNCE_MSG"
+    value: >-
+      /(Undelivered Mail Returned to Sender|Undeliverable|Auto-Reply|Automatic
+      reply)/i
+  - type: "describe"
+    key: "BOUNCE_MSG"
+    value: "Undelivered mail notifications or auto-reply messages"
+  - type: "score"
+    key: "BOUNCE_MSG"
+    value: "-1.5"
+  - type: "body"
+    key: "__RESUME"
+    value: "/(C.V|Resume)/i"
+  - type: "meta"
+    key: "RESUME_VIRUS"
+    value: "(__RESUME && __MIME_BASE64)"
+  - type: "describe"
+    key: "RESUME_VIRUS"
+    value: "The attachment contains virus."
+  - type: "score"
+    key: "RESUME_VIRUS"
+    value: "5.5"
+  - type: "rawbody"
+    key: "__MIME_BASE64"
+    value: "eval:check_for_mime('mime_base64_count')"
+  - type: "describe"
+    key: "__MIME_BASE64"
+    value: "Includes a base64 attachment"
+  - type: "header"
+    key: "__AT_IN_FROM"
+    value: 'From =~ /\@/'
+  - type: "meta"
+    key: "NO_AT_IN_FROM"
+    value: "!__AT_IN_FROM"
+  - type: "score"
+    key: "NO_AT_IN_FROM"
+    value: "4.0"
+  - type: "header"
+    key: "__DOT_IN_FROM"
+    value: 'From =~ /\./'
+  - type: "meta"
+    key: "NO_DOT_IN_FROM"
+    value: "!__DOT_IN_FROM"
+  - type: "score"
+    key: "NO_DOT_IN_FROM"
+    value: "4.0"
+  - type: "allow_user_rules"
+    key: "1"
+    value: "# Allow user rules"
   - type: "header"
     key: "SUBJECT_SPAM"
-    # noqa jinja[spacing] some pipes here are as plain text and not for Jinja2
+    # noqa jinja[spacing] some pipes here are plain text, not Jinja2
     value: >
       Subject =~ /(
-      {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %}
+      {%- set mail_users = ['root','postmaster','abuse',
+      'hostmaster','webmaster','dmarc-reports'] %}
       {%- for user in users | default( [] ) %}
       {%- set mail_users = mail_users.append( user['name'] ) %}
       {%- endfor %}
@@ -297,15 +373,15 @@ spamassassin_rules:
       {%- endfor %}
       {{- domains | join('|') -}}
       )/i
-  - {
-      type: "describe",
-      key: "SUBJECT_SPAM",
-      value: "Subject contains my email address.",
-    }
-  - { type: "score", key: "SUBJECT_SPAM", value: "4.0" }
+  - type: "describe"
+    key: "SUBJECT_SPAM"
+    value: "Subject contains my email address."
+  - type: "score"
+    key: "SUBJECT_SPAM"
+    value: "4.0"
   - type: "header"
     key: "__DOMAIN_IN_TO"
-    # noqa jinja[spacing] some pipes here are as plain text and not for Jinja2
+    # noqa jinja[spacing] some pipes here are plain text, not Jinja2
     value: >
       To =~ /(
       {%- set domains = [mailserver_domain] %}
@@ -314,124 +390,104 @@ spamassassin_rules:
       {%- endfor %}
       {{- domains | join('|') -}}
       )/
-  - { type: "meta", key: "NO_DOMAIN_IN_TO", value: "!__DOMAIN_IN_TO" }
-  - { type: "score", key: "NO_DOMAIN_IN_TO", value: "3.0" }
+  - type: "meta"
+    key: "NO_DOMAIN_IN_TO"
+    value: "!__DOMAIN_IN_TO"
+  - type: "score"
+    key: "NO_DOMAIN_IN_TO"
+    value: "3.0"
+# A host without IPv6 has no ansible_default_ipv6.address: the records with that
+# address get an empty content here, and default_dns_records_to_add (below)
+# leaves them out
 default_dns_records:
-  - { type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - {
-      type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-    }
-  - {
-      name: "{{ mailserver_hostname }}",
-      type: "A",
-      content: "{{ ansible_default_ipv4.address }}",
-    }
-  - {
-      name: "{{ mailserver_hostname }}",
-      type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-    }
-  - { name: "ns", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - {
-      name: "ns",
-      type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-    }
-  - {
-      type: "MX",
-      content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}",
-    }
-  - { type: "TXT", content: "v=spf1 mx ~all" }
-  - {
-      name: "mail",
-      type: "MX",
-      content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}",
-    }
-  - {
-      name: "mail2",
-      type: "MX",
-      content: "5 {{ mailserver_hostname }}.{{ mailserver_domain }}",
-    }
-  - {
-      name: "smtp",
-      type: "MX",
-      content: "10 {{ mailserver_hostname }}.{{ mailserver_domain }}",
-    }
-  - { name: "mail", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "mail2", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "smtp", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - {
-      name: "mail",
-      type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-    }
-  - {
-      name: "mail2",
-      type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-    }
-  - {
-      name: "smtp",
-      type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-    }
-  - { type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
-  - {
-      name: "mail",
-      type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
-      append: true,
-    }
-  - {
-      name: "mail2",
-      type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
-      append: true,
-    }
-  - {
-      name: "smtp",
-      type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
-      append: true,
-    }
-  - {
-      type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-      append: true,
-    }
-  - {
-      name: "mail",
-      type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-      append: true,
-    }
-  - {
-      name: "mail2",
-      type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-      append: true,
-    }
-  - {
-      name: "smtp",
-      type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-      append: true,
-    }
-  - {
-      name: "{{ mailserver_hostname }}",
-      type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
-      append: true,
-    }
-  - {
-      name: "{{ mailserver_hostname }}",
-      type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-      append: true,
-    }
-httpd_pam_deny_users:
-  - root
+  - type: "A"
+    content: "{{ ansible_default_ipv4.address }}"
+  - type: "AAAA"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+  - name: "{{ mailserver_hostname }}"
+    type: "A"
+    content: "{{ ansible_default_ipv4.address }}"
+  - name: "{{ mailserver_hostname }}"
+    type: "AAAA"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+  - name: "ns"
+    type: "A"
+    content: "{{ ansible_default_ipv4.address }}"
+  - name: "ns"
+    type: "AAAA"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+  - type: "MX"
+    content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}"
+  - type: "TXT"
+    content: "v=spf1 mx ~all"
+  - name: "mail"
+    type: "MX"
+    content: "1 {{ mailserver_hostname }}.{{ mailserver_domain }}"
+  - name: "mail2"
+    type: "MX"
+    content: "5 {{ mailserver_hostname }}.{{ mailserver_domain }}"
+  - name: "smtp"
+    type: "MX"
+    content: "10 {{ mailserver_hostname }}.{{ mailserver_domain }}"
+  - name: "mail"
+    type: "A"
+    content: "{{ ansible_default_ipv4.address }}"
+  - name: "mail2"
+    type: "A"
+    content: "{{ ansible_default_ipv4.address }}"
+  - name: "smtp"
+    type: "A"
+    content: "{{ ansible_default_ipv4.address }}"
+  - name: "mail"
+    type: "AAAA"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+  - name: "mail2"
+    type: "AAAA"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+  - name: "smtp"
+    type: "AAAA"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+  - type: "PTR"
+    content: "{{ ansible_default_ipv4.address }}"
+    append: true
+  - name: "mail"
+    type: "PTR"
+    content: "{{ ansible_default_ipv4.address }}"
+    append: true
+  - name: "mail2"
+    type: "PTR"
+    content: "{{ ansible_default_ipv4.address }}"
+    append: true
+  - name: "smtp"
+    type: "PTR"
+    content: "{{ ansible_default_ipv4.address }}"
+    append: true
+  - type: "PTR"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+    append: true
+  - name: "mail"
+    type: "PTR"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+    append: true
+  - name: "mail2"
+    type: "PTR"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+    append: true
+  - name: "smtp"
+    type: "PTR"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+    append: true
+  - name: "{{ mailserver_hostname }}"
+    type: "PTR"
+    content: "{{ ansible_default_ipv4.address }}"
+    append: true
+  - name: "{{ mailserver_hostname }}"
+    type: "PTR"
+    content: "{{ ansible_default_ipv6.address | default('') }}"
+    append: true
+# The records that have an address (27 with IPv6, 16 without)
+default_dns_records_to_add: >-
+  {{ default_dns_records | rejectattr('content', 'equalto', '') | list }}
 # The routes of a VPN client (templates/wireguard/client.conf.j2), used when
 # wireguard.allowed_ips is not set: the VPN pools (all clients and the server,
 # so the clients reach the server and each other), the extra routes, and the
@@ -444,7 +500,7 @@ httpd_pam_deny_users:
 # server would send the encrypted packets into the tunnel itself. When the
 # server is behind a NAT and its public address is another one, set
 # wireguard_endpoint_ips to that address. The IPv6 Internet is routed only
-# when the server has an IPv6 default route. Set wireguard_internet to false to
+# when the server has an IPv6 default route. Set wireguard_internet to no to
 # route only the VPN pools and the extra routes, wireguard_extra_routes for
 # more routes (for example the LAN of the server), or wireguard.allowed_ips
 # to replace the whole list.
@@ -490,3 +546,11 @@ wireguard:
   #   # - "{{ ansible_default_ipv6.address }}"
   listen_port: 25472
   keepalive: 42
+family_mode: true
+default_surname: Doe
+# The range of the user and group numbers (uidNumber, gidNumber) that the role
+# gives to a user without a local account. These are the defaults of UID_MIN and
+# UID_MAX in /etc/login.defs: set the values of that file if it was changed. A
+# user with a local account keeps the number of that account.
+mailserver_uid_min: 1000
+mailserver_uid_max: 60000

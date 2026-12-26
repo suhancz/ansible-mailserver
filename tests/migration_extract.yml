@@ -1,0 +1,64 @@
+---
+# Checks the extract of the local users for the migration: it matches user names
+# exactly (ad is in, admx is out), the files are private and no work directory is
+# left behind.
+# It writes to /etc, /var and /root, so it runs only in the disposable container
+# of the CI job (the first task checks MAILSERVER_TEST_CONTAINER=1). Run it from
+# the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/migration_extract.yml
+- name: Extract the users of the migration
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - task_test_vars.yml
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - ansible.builtin.import_tasks: task_test_handlers.yml
+  tasks:
+    - name: Prepare the container of the test
+      ansible.builtin.include_tasks: task_test_setup.yml
+
+    - name: The migration extract matches users exactly and is private
+      block:
+        - name: Make sure that the group shadow file exists
+          ansible.builtin.copy:
+            dest: /etc/gshadow
+            content: ""
+            force: false
+            mode: u=,go=
+        - name: Run the extract script
+          ansible.builtin.command:
+            argv:
+              - bash
+              - "{{ role_dir }}/files/ldap/extract_user_data_to_migrate.sh"
+          changed_when: false
+        - name: Look at the extracted shadow file
+          ansible.builtin.stat:
+            path: /var/tmp/shadow.mig
+          register: shadow_stat
+        - name: Look for leftover work directories
+          ansible.builtin.find:
+            paths: /var/tmp
+            patterns: mailserver-migration.*
+            file_type: directory
+          register: leftovers
+        - name: Check the extracted files
+          vars:
+            shadow_mig: "{{ lookup('ansible.builtin.file', '/var/tmp/shadow.mig').splitlines() }}"
+            passwd_mig: "{{ lookup('ansible.builtin.file', '/var/tmp/passwd.mig').splitlines() }}"
+          ansible.builtin.assert:
+            that:
+              - shadow_mig | select('match', '^ad:') | list | length == 1
+              - shadow_mig | select('match', '^admx:') | list | length == 0
+              - passwd_mig | select('match', '^ad:') | list | length == 1
+              - passwd_mig | select('match', '^admx:') | list | length == 0
+              - shadow_stat.stat.mode == '0600'
+              - leftovers.matched == 0
+            quiet: true
+
+    - name: Clean up the container of the test
+      ansible.builtin.include_tasks: task_test_teardown.yml

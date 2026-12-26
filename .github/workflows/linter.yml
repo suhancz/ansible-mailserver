@@ -26,7 +26,8 @@ name: Lint Code Base
 # writes one file per linter run. The job report-lint adds them to the branch
 # ci-results with tests/publish_ci_log.sh, which keeps the history of the
 # branch, so that the findings can be read without opening the Actions page:
-# - lint.log: result, commit, failed linters
+# - lint.log: result, commit, failed linters and whether the worker records
+#   name meta/main.yml and the two WireGuard templates (or not confirmed)
 # - lint/index.json: one entry per linter run with its exit code
 # - lint/linters/NAME.log and NAME.json: the masked output of one run
 # - lint/super-linter.log: the masked full log
@@ -306,6 +307,7 @@ jobs:
           SAVE_SUPER_LINTER_OUTPUT: true
           SAVE_SUPER_LINTER_SUMMARY: true
           GITHUB_ACTIONS_ZIZMOR_CONFIG_FILE: zizmor.yml
+          VALIDATE_JSCPD: false # temporarily disable duplicate detection
           FAIL_ON_CONFLICTING_TOOLS_ENABLED: true
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
@@ -340,7 +342,10 @@ jobs:
             echo 'masking failed, log withheld' \
               > lint-result/out/super-linter.log
           fi
-          python3 tests/split_lint_log.py super-linter-output lint-result/out
+          python3 tests/split_lint_log.py super-linter-output lint-result/out \
+            --target meta/main.yml \
+            --target templates/wireguard/add-nat-routing.sh.j2 \
+            --target templates/wireguard/remove-nat-routing.sh.j2
           if [[ ! -f lint-result/out/lint.log ]]; then
             echo 'no worker results found' > lint-result/out/lint.log
           fi

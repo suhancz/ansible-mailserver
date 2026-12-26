@@ -1,0 +1,15 @@
+# WireGuard tools (tags: wireguard, dyndns, poweradmin). The kernel module
+# is in wireguard-kernel.txt.
+wireguard-tools
+# Makes the QR codes of the client configurations (task Generate QR codes
+# in tasks/wireguard/)
+qrencode
+# The NAT routing scripts of WireGuard (templates/wireguard/) call iptables
+# and ip6tables; the conntrack module is loaded by a task with this tag
+iptables-services
+conntrack-tools
+# The DynDNS client script (templates/dyndns/dynamic_dns_client.sh.j2) decodes
+# its password with base64, which coreutils and coreutils-single both have;
+# every system has one of the two and they exclude each other, so this list
+# names neither (the container image has coreutils-single); it calls curl
+# (base.txt)

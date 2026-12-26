@@ -1,0 +1,60 @@
+---
+# Tests for tasks/kolab/build_ldap_aliases.yml, the task that add_kolab_user.yml
+# uses for the LDAP alias attribute. Run it from the repository root:
+#   ansible-playbook -i localhost, -c local tests/kolab_aliases.yml
+- name: A user with two aliases keeps the primary address and both aliases
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_domain: example.org
+    user:
+      name: alice
+      aliases:
+        - sales@example.org
+        - support@example.net
+  tasks:
+    - name: Build the aliases
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/kolab/build_ldap_aliases.yml"
+    - name: Check the aliases
+      ansible.builtin.assert:
+        that:
+          - >-
+            kolab_user_email_aliases == ['alice@example.org',
+            'sales@example.org', 'support@example.net']
+
+- name: A user with an empty alias list gets only the primary address
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_domain: example.org
+    user:
+      name: bob
+      aliases: []
+  tasks:
+    - name: Build the aliases
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/kolab/build_ldap_aliases.yml"
+    - name: Check the aliases
+      ansible.builtin.assert:
+        that:
+          - kolab_user_email_aliases == ['bob@example.org']
+
+- name: A user without the aliases key gets only the primary address
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    mailserver_domain: example.org
+    user:
+      name: carol
+  tasks:
+    - name: Build the aliases
+      ansible.builtin.include_tasks:
+        file: "{{ playbook_dir }}/../tasks/kolab/build_ldap_aliases.yml"
+    - name: Check the aliases
+      ansible.builtin.assert:
+        that:
+          - kolab_user_email_aliases == ['carol@example.org']

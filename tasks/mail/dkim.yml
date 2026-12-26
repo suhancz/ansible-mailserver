@@ -1,0 +1,159 @@
+---
+# - name: Open firewall
+#   ansible.builtin.import_tasks: security/firewall.yml
+#   vars:
+# yamllint disable-line rule:line-length
+#     port: 8891/tcp # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
+# The selector names the OpenDKIM keys and the DNS record. An empty
+# dkim_selector keeps the selector of the keys that exist (the one of
+# opendkim.conf when its key exists, else the newest key) and takes the date of
+# the first run (YYYYMMDD) when there is no key. An update never changes the
+# selector of a running server this way. A selector that the user sets is used
+# as it is.
+- name: Find the OpenDKIM keys of the main domain
+  ansible.builtin.find:
+    paths: "/etc/opendkim/keys/{{ mailserver_domain }}"
+    patterns: "*.private"
+  register: dkim_existing_keys
+  when: dkim_selector | string | length == 0
+- name: Read the OpenDKIM configuration
+  ansible.builtin.slurp:
+    src: /etc/opendkim.conf
+  register: dkim_conf
+  failed_when: false
+  when: dkim_selector | string | length == 0
+- name: Choose the DKIM selector
+  ansible.builtin.set_fact:
+    dkim_selector: >-
+      {%- set names = dkim_existing_keys.files | map(attribute='path')
+      | map('basename') | map('regex_replace', '\\.private$', '') | list -%}
+      {%- set configured = (dkim_conf.content | default('') | b64decode)
+      | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%}
+      {%- if configured in names -%}{{ configured }}
+      {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime')
+      | last).path | basename | regex_replace('\\.private$', '') }}
+      {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}
+  when: dkim_selector | string | length == 0
+- name: Configure OpenDKIM
+  ansible.builtin.lineinfile:
+    regexp: '^\s*#?\s*{{ item.key }}\s'
+    line: "{{ '#' if item.comment else '' }}{{ item.key }}\t{{ item.value }}"
+    path: /etc/opendkim.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: true
+  loop:
+    - { key: "Mode", value: "sv", comment: false }
+    - key: "ReportAddress"
+      value: >-
+        "{{ mailserver_domain }} Postmaster" <postmaster@{{ mailserver_domain
+        }}>
+      comment: false
+    - key: "KeyFile"
+      value: "/etc/opendkim/keys/default.private"
+      comment: true
+    - { key: "KeyTable", value: "/etc/opendkim/KeyTable", comment: false }
+    - key: "SigningTable"
+      value: "refile:/etc/opendkim/SigningTable"
+      comment: false
+    - key: "ExternalIgnoreList"
+      value: "refile:/etc/opendkim/TrustedHosts"
+      comment: false
+    - key: "InternalHosts"
+      value: "refile:/etc/opendkim/TrustedHosts"
+      comment: false
+    - { key: "Selector", value: "{{ dkim_selector }}", comment: false }
+    - { key: "RequireSafeKeys", value: "false", comment: false }
+  notify: Restart opendkim
+# The files below belong to opendkim, like the rest of /etc/opendkim (the task
+# "Ensure OpenDKIM key directory permissions" sets that recursively). With the
+# owner root here, the two tasks changed the owner back and forth, so both
+# reported a change on every run and opendkim was restarted every time.
+- name: Configure OpenDKIM key table
+  ansible.builtin.lineinfile:
+    regexp: '^{{ dkim_selector | regex_escape }}\._domainkey\.{{ item | regex_escape }}\s'
+    line: >-
+      {{ dkim_selector }}._domainkey.{{ item }} {{ item }}:{{ dkim_selector
+      }}:/etc/opendkim/keys/{{ item }}/{{ dkim_selector }}.private
+    path: /etc/opendkim/KeyTable
+    mode: u=rw,og=r
+    owner: opendkim
+    group: opendkim
+    state: present
+    backup: true
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  notify: Restart opendkim
+# The key of an old selector stays on the disk, only its entry goes: OpenDKIM
+# signs with the selector of the Selector setting and the signing table
+- name: Remove the OpenDKIM key table entries of old selectors
+  ansible.builtin.lineinfile:
+    regexp: >-
+      ^(?!{{ dkim_selector | regex_escape }}\.)\S+\._domainkey\.{{
+      item | regex_escape }}\s
+    path: /etc/opendkim/KeyTable
+    state: absent
+    backup: true
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  notify: Restart opendkim
+- name: Configure OpenDKIM trusted hosts
+  ansible.builtin.lineinfile:
+    regexp: '^\*\.{{ item | regex_escape }}\s*$'
+    line: "*.{{ item }}"
+    path: /etc/opendkim/TrustedHosts
+    mode: u=rw,og=r
+    owner: opendkim
+    group: opendkim
+    state: present
+    backup: true
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  notify: Restart opendkim
+- name: Configure OpenDKIM signing table
+  ansible.builtin.lineinfile:
+    regexp: '^\*@{{ item | regex_escape }}\s'
+    line: "*@{{ item }} {{ dkim_selector }}._domainkey.{{ item }}"
+    path: /etc/opendkim/SigningTable
+    mode: u=rw,o=r
+    owner: opendkim
+    group: opendkim
+    state: present
+    backup: true
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  notify: Restart opendkim
+- name: Create OpenDKIM key directories
+  ansible.builtin.file:
+    state: directory
+    path: "/etc/opendkim/keys/{{ item }}"
+    mode: u=rwX,og-rwX
+    owner: opendkim
+    group: opendkim
+    recurse: true
+  loop: "{{ [''] + [mailserver_domain] + custom_domains }}"
+- name: Create OpenDKIM keys
+  ansible.builtin.command: >-
+    opendkim-genkey -b 2048 -d {{ item }} -D /etc/opendkim/keys/{{ item }} -s {{
+    dkim_selector }} -v
+  args:
+    creates: "/etc/opendkim/keys/{{ item }}/{{ dkim_selector }}.private"
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  notify: Restart opendkim
+- name: Ensure OpenDKIM key directory permissions
+  ansible.builtin.file:
+    state: directory
+    path: /etc/opendkim
+    owner: opendkim
+    group: opendkim
+    recurse: true
+- name: Add Postfix user to the OpenDKIM group
+  ansible.builtin.user:
+    name: postfix
+    groups: opendkim
+    append: true
+- name: Check DKIM TXT records
+  ansible.builtin.include_tasks: dns/propagate_dkim_txt_records.yml
+  vars:
+    current_domain: "{{ domain_item }}"
+  loop: "{{ [mailserver_domain] + custom_domains }}"
+  loop_control:
+    loop_var: domain_item

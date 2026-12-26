@@ -1,0 +1,17 @@
+dn: ou=SUDOers,dc={{ mailserver_domain | split('.') | join(',dc=') }}
+changetype: add
+objectClass: top
+objectClass: organizationalUnit
+ou: SUDOers
+
+dn: cn={{ mailserver_admin_user }},ou=SUDOers,dc={{ mailserver_domain | split('.') | join(',dc=') }}
+changetype: add
+objectClass: top
+objectClass: sudoRole
+cn: {{ mailserver_admin_user }}
+description: The admin may run every command as every user and group
+sudoUser: {{ mailserver_admin_user }}
+sudoHost: ALL
+sudoRunAsUser: ALL
+sudoRunAsGroup: ALL
+sudoCommand: ALL

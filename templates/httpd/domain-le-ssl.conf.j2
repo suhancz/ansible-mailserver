@@ -2,7 +2,7 @@
 SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
         ServerName {{ mailserver_hostname }}.{{ mailserver_domain }}
-        ServerAlias {{ ([mailserver_domain] + custom_domains) | join(' ') }}
+        ServerAlias {{ ([mailserver_domain] + custom_domains + [mailserver_hostname ~ '.vpn.' ~ mailserver_domain]) | join(' ') }}
         
         DocumentRoot /var/www/html/
 
@@ -11,9 +11,11 @@ SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
 SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
 Header always set Strict-Transport-Security "max-age=31536000"
 SSLUseStapling on
+{% if (dns_over_https | default(false) | bool) and (public_dns | default(false) | bool) and (dns_over_https_on_main_domain | default(false) | bool) %}
 
-        # DNS over HTTPS also at this name (the snippet is a file of its own,
-        # rendered or removed by tasks/httpd.yml)
-        IncludeOptional /etc/httpd/snippets/dns-over-https.inc
+        # DNS over HTTPS also at this name (the snippet is rendered by
+        # tasks/httpd/main.yml)
+        Include /etc/httpd/snippets/dns-over-https.inc
+{% endif %}
 </VirtualHost>
 </IfModule>

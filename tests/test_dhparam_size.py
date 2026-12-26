@@ -1,9 +1,9 @@
 """Tests of the size of the DH parameters.
 
 The role generates /etc/letsencrypt/dh.pem with the variable dhparam_size and
-4096 bits as the default, so a server gets the strong size. The full build
-test sets 2048: 4096 bits took more than 19 minutes of one CPU on the runner
-and ended the ACME job at its time limit.
+4096 bits as the default, so a server gets the strong size. The tests of the
+deployment (container and ACME jobs) set 2048: 4096 bits took more than 19
+minutes of one CPU on the runner and ended the ACME job at its time limit.
 
 The tests read the files; nothing runs. Run: python3 -m unittest discover -s
 tests -v (PyYAML is needed).
@@ -31,7 +31,7 @@ class DhparamSizeTest(unittest.TestCase):
 
     def test_the_task_uses_the_variable_with_a_default_of_4096(self):
         """A server without the variable gets 4096 bits."""
-        tasks = load("tasks/ssl.yml")
+        tasks = load("tasks/security/ssl.yml")
         found = [
             task for task in tasks if task.get("name") == "Generate OpenSSL DHParam"
         ]

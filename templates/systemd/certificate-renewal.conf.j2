@@ -1,9 +1,15 @@
-# Managed by Ansible. Read by /usr/local/sbin/certificate-renewal (shell
-# syntax). Every entry is hook|names. The first name of a certificate is the
-# name of its files.
+# Managed by Ansible. Read by /usr/local/sbin/certificate-renewal and
+# certificate-reload (shell syntax).
+# Every entry is hook|names. The first name of a certificate is the name of its
+# files. The hook of the main certificate is certificate-reload; it also puts
+# the certificate into the directory server instance directory_instance.
 renewal_resolver='{{ ansible_default_ipv4.address }}'
 renewal_email='ssl@{{ mailserver_domain }}'
 renewal_server='{{ acme_directory }}'
+renewal_main_name='{{ lego_certificates[0].names[0] }}'
+directory_instance='{{ mailserver_hostname }}'
 renewal_certificates=(
-  '/usr/bin/systemctl reload httpd postfix dovecot|{{ ([mailserver_domain] + custom_domains + ([mailserver_domain] + custom_domains) | map('regex_replace', '^', '*.') | list + ['*.dyndns.' ~ mailserver_domain, '*.vpn.' ~ mailserver_domain]) | join(' ') }}'
+{% for cert in lego_certificates %}
+  '/usr/local/sbin/certificate-reload|{{ cert.names | join(' ') }}'
+{% endfor %}
 )

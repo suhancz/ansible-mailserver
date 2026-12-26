@@ -1,0 +1,11 @@
+# ANSIBLE MANAGED: restricts the Kolab web admin (tasks/wireguard/main.yml)
+<Location "/kolab-webadmin">
+  <RequireAny>
+    Require local
+    Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
+    # The machines of the admin user (dyndns.<domain> and
+    # <admin>.dyndns.<domain>), kept current by dyndns-sync. Without the file
+    # only the VPN and the local host may come in
+    IncludeOptional {{ dyndns_forward_dns_file }}
+  </RequireAny>
+</Location>

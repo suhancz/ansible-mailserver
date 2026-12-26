@@ -1,0 +1,198 @@
+---
+# Checks the numbers and the password that an LDAP user gets: the numbers of the
+# local account, new numbers when there is no local account, and a refusal when
+# another account has the same user number. The directory server is replaced by
+# test data; the local accounts and groups are real.
+# It writes to /etc, /var and /root, so it runs only in the disposable container
+# of the CI job (the first task checks MAILSERVER_TEST_CONTAINER=1). Run it from
+# the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/kolab_user_numbers.yml
+- name: Give an LDAP user its numbers and password
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - task_test_vars.yml
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - ansible.builtin.import_tasks: task_test_handlers.yml
+  tasks:
+    - name: Prepare the container of the test
+      ansible.builtin.include_tasks: task_test_setup.yml
+
+    - name: A missing LDAP user gets the identity of the local account
+      vars:
+        mailserver_domain: example.org
+        default_surname: Test
+        kolab_user_email_aliases:
+          - ldaptest@example.org
+        kolab_user_entry:
+          results: []
+        kolab_ldap_numbers:
+          results: []
+        user:
+          name: ldaptest
+      block:
+        - name: Run the tasks that provision a new user
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_user.yml
+            fx_specs:
+              - Set user attributes
+              - Check whether the user needs POSIX numbers
+              - Read the local passwd entry without consulting SSSD
+              - Take the numbers of the local account
+              - Read all local accounts without consulting SSSD
+              - Read all local groups without consulting SSSD
+              - Check that no other account has the user number of the local account
+              - Choose the POSIX numbers
+              - Read the local password hash without consulting SSSD
+              - "Create the new LDAP entry::debug=attributes::reg=created_entry"
+        - name: Check the entry of a user with a password
+          ansible.builtin.assert:
+            that:
+              - created_entry.msg.uidNumber == '4711'
+              - created_entry.msg.gidNumber == '4712'
+              - created_entry.msg.uid == 'ldaptest'
+              - created_entry.msg.mail == 'ldaptest@example.org'
+              - created_entry.msg.userPassword == '{crypt}$6$testsalt$abcdef'
+            quiet: true
+        - name: Run the same tasks for a locked account
+          ansible.builtin.include_tasks: "{{ work_dir }}/kolab_user.yml"
+          vars:
+            user:
+              name: ldaplock
+            kolab_user_email_aliases:
+              - ldaplock@example.org
+        - name: Check that the locked account gets no password
+          ansible.builtin.assert:
+            that:
+              - created_entry.msg.uidNumber == '4713'
+              - "'userPassword' not in created_entry.msg"
+            quiet: true
+        - name: Pull the lookup filter and the update DN out of the file
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            user:
+              name: 'a*b(c)\d'
+            kolab_user_entry:
+              results:
+                - dn: uid=x,ou=people,dc=example,dc=org
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_filter.yml
+            fx_specs:
+              - "Find the user by uid::debug=filter::reg=rendered_filter"
+              - "Update the attributes of the LDAP entry::debug=dn::reg=update_dn"
+        - name: Check the escaped filter and the DN of the update
+          ansible.builtin.assert:
+            that:
+              - >-
+                rendered_filter.msg ==
+                ('(uid=a%c2ab%c28c%c29%c5cd)' | format(92, 92, 92, 92))
+              - update_dn.msg == 'uid=x,ou=people,dc=example,dc=org'
+            fail_msg: >-
+              Filter {{ rendered_filter.msg | to_json }}, DN
+              {{ update_dn.msg | to_json }}
+            quiet: true
+
+    # The directory server is not asked: its numbers are the variable below.
+    # The local accounts and groups of the container are real, and none of them
+    # has a number above 30000, so the next number is the one above the highest
+    # number of the directory
+    - name: A missing LDAP user without a local account gets new numbers
+      vars:
+        mailserver_domain: example.org
+        default_surname: Test
+        mailserver_uid_min: 1000
+        mailserver_uid_max: 60000
+        kolab_user_email_aliases:
+          - ldapnew@example.org
+        kolab_user_entry:
+          results: []
+        kolab_ldap_numbers:
+          results:
+            - dn: uid=a,ou=people,dc=example,dc=org
+              uidNumber: "30000"
+              gidNumber: "30001"
+            - dn: uid=dyndns,ou=people,dc=example,dc=org
+              uidNumber: "60053"
+              gidNumber: "60053"
+            - dn: cn=ftp,ou=groups,dc=example,dc=org
+              gidNumber: "60054"
+        user:
+          name: ldapnew
+          # checkov:skip=CKV_SECRET_6: placeholder password of the test
+          password: Placeholder-pw-1 # gitleaks:allow
+      block:
+        - name: Run the tasks that provision a new user
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_new_user.yml
+            fx_specs:
+              - Set user attributes
+              - Check whether the user needs POSIX numbers
+              - Read the local passwd entry without consulting SSSD
+              - Take the numbers of the local account
+              - Read all local accounts without consulting SSSD
+              - Read all local groups without consulting SSSD
+              - Choose the POSIX numbers
+              - Read the local password hash without consulting SSSD
+              - "Create the new LDAP entry::debug=attributes::reg=created_entry"
+        - name: Check the numbers, the group and the password of the new entry
+          ansible.builtin.assert:
+            that:
+              - created_entry.msg.uidNumber == '30002'
+              - created_entry.msg.gidNumber == '30002'
+              - created_entry.msg.uid == 'ldapnew'
+              - created_entry.msg.userPassword.startswith('{crypt}$6$')
+            quiet: true
+
+    # The local account ldaptest has the user number 4711; another entry of the
+    # directory has it too
+    - name: A user number that another account has is refused
+      vars:
+        mailserver_domain: example.org
+        default_surname: Test
+        kolab_user_email_aliases:
+          - ldaptest@example.org
+        kolab_user_entry:
+          results: []
+        kolab_ldap_numbers:
+          results:
+            - dn: uid=other,ou=people,dc=example,dc=org
+              uid: other
+              uidNumber: "4711"
+              gidNumber: "4711"
+        user:
+          name: ldaptest
+      block:
+        - name: Run the tasks up to the check
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_source: tasks/kolab/add_kolab_user.yml
+            fx_out: kolab_conflict.yml
+            fx_specs:
+              - Check whether the user needs POSIX numbers
+              - Read the local passwd entry without consulting SSSD
+              - Take the numbers of the local account
+              - Read all local accounts without consulting SSSD
+              - Check that no other account has the user number of the local account
+        - name: Fail because the shared number was accepted
+          ansible.builtin.fail:
+            msg: accepted
+      rescue:
+        - name: Check the reason
+          ansible.builtin.assert:
+            that:
+              - "'4711' in ansible_failed_result.msg"
+              - "'other' in ansible_failed_result.msg"
+              - "'must not share' in ansible_failed_result.msg"
+            quiet: true
+
+    - name: Clean up the container of the test
+      ansible.builtin.include_tasks: task_test_teardown.yml

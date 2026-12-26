@@ -1,7 +1,8 @@
 [Unit]
 Description=Renew the Let's Encrypt certificates with lego
 # lego asks DNSDist, which asks the recursor, which asks pdns: all three are
-# started and waited for before the run
+# started and waited for before the run (their own order is in the drop-ins
+# of tasks/dns/)
 Wants=network-online.target pdns.service pdns-recursor.service dnsdist.service
 After=network-online.target pdns.service pdns-recursor.service dnsdist.service
 OnFailure=mailserver-notify-failure@%n.service

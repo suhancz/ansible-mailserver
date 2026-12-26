@@ -4,31 +4,13 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   ServerName postfixadmin.vpn.{{ mailserver_domain }}
   ServerAlias postfixadmin.{{ mailserver_domain }}
 
-  DocumentRoot /var/www/postfixadmin/public/
-
+  # PostfixAdmin is removed. The old address leads to the Kolab web admin,
+  # which only the VPN and the dynamic hosts reach (tasks/wireguard/main.yml).
   ErrorLog /var/log/httpd/postfixadmin_error.log
   CustomLog /var/log/httpd/postfixadmin_access.log combined
 
-  <Directory />
-    Options FollowSymLinks
-    AllowOverride All
-    <RequireAny>
-      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-      # The machines of the admin user, kept current by dyndns-sync; without
-      # the file only the VPN may come in
-      IncludeOptional {{ dyndns_forward_dns_file }}
-    </RequireAny>
-  </Directory>
-
-  <Directory /var/www/postfixadmin/public/>
-    Options FollowSymLinks MultiViews
-    AllowOverride All
-    <RequireAny>
-      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-      IncludeOptional {{ dyndns_forward_dns_file }}
-    </RequireAny>
-  </Directory>
-
+  RewriteEngine on
+  RewriteRule ^ https://kolab.{{ mailserver_domain }}/kolab-webadmin/ [END,NE,R=permanent]
 
 SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
 SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key

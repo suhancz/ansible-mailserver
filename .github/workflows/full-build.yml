@@ -3,8 +3,7 @@ name: Full build
 
 # Builds the image from the Dockerfile, deploys the whole role in a container
 # with Boulder as the ACME server (tests/container_deploy.sh) and checks the
-# services, the ports and DNS over HTTPS (Apache owns port 443 after the
-# certificate). The masked log goes to the branch ci-results as
+# services. The masked log goes to the branch ci-results as
 # container/container.json (tests/publish_ci_log.sh). This is the test that has
 # to pass before the release is made (VERSION).
 
@@ -17,6 +16,7 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: >-
@@ -29,11 +29,9 @@ jobs:
     name: Full build in a container on AlmaLinux 8
     runs-on: ubuntu-latest
     # A step has its own limit that fits a healthy run, so that a hung step
-    # fails alone and the log is still published
-    timeout-minutes: 140
-    permissions:
-      contents: read
-      packages: read
+    # fails alone and the log is still published. The start of Boulder takes
+    # up to 45 minutes when its images are not in the registry yet.
+    timeout-minutes: 145
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -61,8 +59,9 @@ jobs:
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
       - name: Start Boulder, the ACME test server
-        # Up to 45 minutes when its images are not in the registry yet
         timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
         uses: ./.github/actions/boulder
         with:
           doh-upstream: 172.30.0.10:53
@@ -161,18 +160,14 @@ jobs:
 
   acme:
     name: ACME test on AlmaLinux 8
-    # Issues the certificates with lego from Boulder, the CA software of Let's
-    # Encrypt, without the rest of the role (tests/container_deploy.sh acme: the
-    # tags os, mariadb, dns and ssl). Much shorter than the full build, so a
-    # failure of the ACME part shows early and alone, and the two runs can be
-    # compared. The full build still uses Pebble.
+    # Issues the certificates with lego from Boulder without the rest of the
+    # role (tests/container_deploy.sh acme: the tags os, mariadb, dns and ssl).
+    # Much shorter than the full build, so a failure of the ACME part shows
+    # early and alone, and the two runs can be compared.
     runs-on: ubuntu-latest
     # The start of Boulder takes up to 45 minutes when its images are not in
     # the registry yet
     timeout-minutes: 100
-    permissions:
-      contents: read
-      packages: read
     # Blocking, like the full build above: both have to pass for the release
     steps:
       - name: Check out the repository
@@ -197,10 +192,9 @@ jobs:
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
       - name: Start Boulder, the ACME test server
-        # Up to 45 minutes when its images are not in the registry yet. The
-        # validators ask the resolver of tests/boulder-resolver, which asks
-        # the DNS service of the test container (172.30.0.10)
         timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
         uses: ./.github/actions/boulder
         with:
           doh-upstream: 172.30.0.10:53
@@ -212,6 +206,14 @@ jobs:
           set -o pipefail
           mkdir -p result
           bash tests/container_deploy.sh acme 2>&1 | tee result/full.log
+      # What the DNS hops and Boulder say about the challenge names, for a
+      # failed issue of the certificates (tests/acme_diagnostics.sh)
+      - name: Add the DNS and Boulder diagnostics to the log
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          bash tests/acme_diagnostics.sh testhost >> result/full.log 2>&1 || true
       - name: Add the journal of the container to the log
         if: ${{ always() }}
         shell: bash
@@ -240,7 +242,6 @@ jobs:
             echo '=== Excerpt: failures and recap ==='
             grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
               -e 'Error:' -e 'mailserver-converge' -e 'Boulder issued' \
-              -e '##### ' \
               result/masked.log | tail -n 120 || true
             echo
             echo '=== Full log (masked) ==='

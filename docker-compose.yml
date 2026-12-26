@@ -1,0 +1,76 @@
+---
+# Example of running the mail server in a container, see docs/container.md.
+# Build and start it with: docker compose up -d --build
+services:
+  mailserver:
+    build: .
+    image: ansible-mailserver:latest
+    # The container name has to be the full host name of the server
+    hostname: kolab1.example.org
+    stop_signal: SIGRTMIN+3
+    # systemd needs a writable cgroup tree and tmpfs directories. The tested
+    # setup (the CI jobs) is a privileged container; reducing this to a set of
+    # capabilities is not tested yet
+    privileged: true
+    cgroup: host
+    tmpfs:
+      - /run
+      - /run/lock
+      - /tmp
+    sysctls:
+      net.ipv4.ip_forward: "1"
+      net.ipv6.conf.all.forwarding: "1"
+    ports:
+      - "25:25"
+      - "465:465"
+      - "587:587"
+      - "143:143"
+      - "993:993"
+      - "80:80"
+      - "443:443"
+      - "25472:25472/udp"
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+      - ./config:/config:ro
+      # Data that must survive the container
+      - mysql:/var/lib/mysql
+      - dirsrv-data:/var/lib/dirsrv
+      - dirsrv-etc:/etc/dirsrv
+      - imap-lib:/var/lib/imap
+      - imap-spool:/var/spool/imap
+      - postfix-spool:/var/spool/postfix
+      - vmail:/var/vmail
+      - letsencrypt:/etc/letsencrypt
+      - opendkim:/etc/opendkim
+      - wireguard:/etc/wireguard
+      - home:/home
+      - state:/var/lib/mailserver-state
+      - backup:/backup
+      # Configuration with generated secrets
+      - kolab:/etc/kolab
+      - roundcubemail:/etc/roundcubemail
+      - irony:/etc/iRony
+      - kolab-freebusy:/etc/kolab-freebusy
+      - postfix-etc:/etc/postfix
+      - opendmarc:/etc/opendmarc
+
+volumes:
+  mysql:
+  dirsrv-data:
+  dirsrv-etc:
+  imap-lib:
+  imap-spool:
+  postfix-spool:
+  vmail:
+  letsencrypt:
+  opendkim:
+  wireguard:
+  home:
+  state:
+  backup:
+  kolab:
+  roundcubemail:
+  irony:
+  kolab-freebusy:
+  postfix-etc:
+  opendmarc:

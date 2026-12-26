@@ -1,0 +1,45 @@
+# SELinux: permissive for Kolab and the measures that SELinux no longer covers
+
+[Index](../TODO.md) · [Role status](role.md)
+
+High priority (owner, 2026-12-16). `setup-kolab` stops with "SELinux configured to enforce a policy on startup" (container deployment, run 49901033269 on `21a093877`), and the Kolab installation guide says that the web admin panel and Cyrus IMAP with the Kolab SASL daemon do not work with SELinux enforcing the targeted policy. Upstream: Kolab T978 (open) and T992 (resolved), both only a check that stops `setup-kolab`; no upstream task for enforcing support was found. GitHub issue #75 tracks the return to enforcing. Nothing below was run.
+
+What pykolab reads (from the Kolab review D85, the diff was not read in full): the config line `SELINUX=enforcing`, and the current mode. The CI container has no `getenforce`, so the role counts it as SELinux off, but its config file may still say enforcing (not checked).
+
+## Equivalents of SELinux (2026-12-17)
+
+Read from the code, not run. Already in place, no change made: the ACL script `files/httpd/userhome_acl.sh` gives `apache` only `--x` on the home directory and `r-x` on `public_html` (symbolic link and owner checks included); the BindFS mounts of the certificates are read-only; `/etc/shadow` is `root:root 0000` and the web PAM services have `pam_sss` only; `tasks/security/firewall.yml` opens only the ports and services that a task asks for (the role sets no rule for 3306, 5300, 5301 or 8081); vsftpd has `chroot_local_user=YES` and `userlist_enable=NO` in `tasks/misc/ftp.yml`. Written, not run: `tasks/mariadb/main.yml` sets `bind-address=127.0.0.1`, so MariaDB listens on the loopback address only (PowerDNS uses `localhost`, so the socket; Kolab uses 127.0.0.1). Also in place (found by the check of 2026-12-17): `tasks/misc/ftp.yml` installs an nftables table that lets only `vsftpd.service` receive on the FTP passive ports (matched by cgroup; not in a container). Written, not run in a play: `tasks/systemd/hardening.yml` (imported in `tasks/main.yml` after the Apache tasks, tags `httpd`, `ftp`, `ldap`, `security`) installs systemd drop-ins: `ProtectKernelTunables`, `ProtectKernelModules` and `ProtectControlGroups` for httpd, vsftpd and `dirsrv@` (`files/systemd/hardening-kernel.conf`), and `NoNewPrivileges` for vsftpd and `dirsrv@` only (`hardening-privileges.conf`; not for Apache, which runs the PHP of Kolab and of the user sites). The handlers restart the three services when a drop-in changes. Tests: `tests/test_systemd_hardening.py` (6 unit tests, run) and the job `systemd-hardening` (`.github/workflows/systemd-hardening.yml`, `tests/systemd-hardening.sh`: real httpd and vsftpd and a fake `dirsrv@` in an AlmaLinux 8 container with systemd, with an unsandboxed control unit; has not run yet, the first result is the CI log `systemd-hardening/`). The container deployment job is the first run with the real directory server, and a failure of `dirsrv@` there points at these drop-ins. Not done: `ProtectSystem`, `ReadWritePaths` and `PrivateTmp` (a path that is missing from the list stops a service, and no job exercises all the paths: the web login through SSSD, the MariaDB PAM plug-in and the FTP login are not tested); ClamAV (the role does not start its unit; `clamd@amavisd` is started by the Kolab packages, and its unit name was not confirmed); the PowerDNS ports 5300 and 5301, which listen on all addresses and are private only through the firewall (`tasks/dns/pdns.yml`).
+
+## Handover (2026-12-17, 03:41 CET, head `cc21513fb`)
+
+Pushed: `94429c7c7` (MariaDB listens on `127.0.0.1` only) and `cc21513fb` (systemd drop-ins for httpd, vsftpd and `dirsrv@`, the job `systemd-hardening`, 6 unit tests, this file). None of it has run in CI yet; the unit tests pass locally.
+
+Not validated:
+
+- the first results of the job `systemd-hardening` and of the container deployment for `cc21513fb`; the deployment is the first run of the real `dirsrv@` with the drop-ins, so a failure there points at them first
+- the ACME fix of `d001f6d75` (local `alice` and `agnes`); its run had not finished at the last check
+- the Kolab FQDN warning (open), and the overall failure status of `pdns-recursor` and `sssd` with no failed task (unexplained)
+- the MariaDB loopback bind (written, not run)
+- `shellcheck` and `shfmt` are not in the checkout, so `tests/systemd-hardening.sh` was not linted
+
+Next steps, in order:
+
+1. Read the two results above and the ACME result; fix `dirsrv@` first if it fails.
+2. Confirm the ClamAV unit name and decide what it may scan.
+3. Add the web login (SSSD), MariaDB PAM and FTP login checks to CI, then consider `ProtectSystem` and `ReadWritePaths`.
+4. Finish the items below: the readme text, issue #72, and the CI check that a second run changes nothing.
+5. No merge to `main` and no release until every todo item is resolved (owner).
+
+## To do
+
+- [ ] in progress: set SELinux to permissive wherever Kolab is installed (owner, 2026-12-16). Written, not run: the first tasks of `tasks/kolab/main.yml`, before `Setup kolab`, all tagged `users`. `ansible.builtin.replace` changes `SELINUX=enforcing` to `SELINUX=permissive` in `/etc/selinux/config` (the config file decides, so the CI container takes the same path; a file that says `disabled` is left alone); `getenforce` is read again (it may fail in a container); `setenforce 0` runs when the mode is Enforcing; `getenforce` is read into the shared result of `tasks/os/main.yml`; an assert stops the run before `setup-kolab` if SELinux still enforces. The variable `kolab_selinux_permissive` (default true, set inline with `default(true)`, not in `defaults/main.yml`) turns the tasks off. Not `ansible.posix.selinux` (needs the Python 3.6 bindings, see [ci](ci.md)). The 215 unit tests pass; `yamllint` and `ansible-lint` report nothing for the new lines. Open: permissive for good (the Kolab guide says the services need it) or only while `setup-kolab` runs; whether the config file of the CI image says enforcing (not read). Closes when the `container` job gets past `Setup kolab`.
+- [ ] to do: find the measures that were left out because SELinux was said to cover them (owner, 2026-12-16: the earlier statement could not be found in the repository or the notes) and add them, because permissive does not enforce. Read the role for places where SELinux is the stated or assumed protection; name each one here.
+- [ ] to do: user sites: Apache reads `~/public_html` of the users (`httpd_enable_homedirs`, `httpd_read_user_content`); under permissive the only limit is the ACL script `files/httpd/userhome_acl.sh` (`setfacl` for `apache` on the home directory and `public_html`, interactive logins only). Check that Apache cannot read more than `public_html`, and what happens for users who never log in to a shell.
+- [ ] to do: BindFS mounts of the certificates: the mounts are read-only with the context `httpd_sys_content_t`, and `httpd_use_fusefs` stays off, which limits what Apache may read from FUSE mounts; under permissive nothing limits it. Keep the read-only option, and decide if another limit is needed (the mounts only inside the web roots that need them).
+- [ ] to do: web logins through PAM and SSSD: the closing condition "no AVC for `httpd_t`" proves nothing under permissive (`todo/role.md`). Keep `/etc/shadow` at `root:root 0000` and the PAM service with `pam_sss` only as the protection, and change the condition.
+- [ ] to do: MariaDB login with LDAP: `README.md` says "Do not switch SELinux off for this" and names the `mysqld_t` policy risk; issue #72 describes the policy module. Under permissive the denial is gone and `mysqld` is not confined. Update the readme and issue #72. Written 2026-12-17, not run: `mysqld` now listens on 127.0.0.1 only (`tasks/mariadb/main.yml`), which replaces the port confinement, not the file confinement.
+- [ ] in progress: vsftpd and ClamAV: `ftpd_full_access` and `antivirus_can_scan_system` only widen what the confined daemon may do, so under permissive both daemons are unconfined. vsftpd: chroot, PAM group check, the nftables rule of the passive ports and, written 2026-12-17, the systemd drop-ins above. ClamAV: nothing yet; decide the paths it may scan and confirm the unit name before a drop-in.
+- [ ] to do: `tasks/dns/poweradmin_check.yml` asserts that no AVC denial names php-fpm. Permissive logs the denials, so it still reports them, but it does not stop them. Keep, and say it in the comment.
+- [ ] to do: `README.md`: write that Kolab needs SELinux permissive, what that removes, and how to return to enforcing (issue #75).
+- [ ] to do: a CI check that the Kolab tasks set the mode in a container whose config file says enforcing, and that a second run changes nothing (the unit tests cannot show this).
+- [ ] to do: when upstream Kolab supports enforcing (issue #75, Kolab T978): remove the permissive task, run the role on a host with SELinux enforcing, review the booleans and contexts of the list in the issue, and add the `mysqld_t` policy.

@@ -1,0 +1,24 @@
+---
+# The packages of the role without the configuration: install.sh
+# --packages-only runs this playbook at the build of the container image. It
+# runs tasks/os/packages.yml, the same tasks that a server runs, so the
+# repositories, the DNF packages of files/dnf and the Python packages of
+# files/python are installed where the role puts them, and the first start of
+# the container finds them in place (the same tasks then change nothing). No
+# service is configured or started, and the handlers that restart services
+# skip the image build (mailserver_image_build).
+- name: Install the repositories and the packages of the role
+  hosts: all
+  gather_facts: true
+  vars:
+    mailserver_image_build: true
+    # The Dockerfile copies only the package tasks, the lists and meta/ into
+    # this layer, not defaults/main.yml, so the variable that the tasks use is
+    # set here; the image gets the newest versions (a container start keeps
+    # them, see defaults/main.yml).
+    mailserver_package_state: latest
+  tasks:
+    - name: Run the package tasks of the role
+      ansible.builtin.include_role:
+        name: ansible_mailserver
+        tasks_from: os/packages.yml

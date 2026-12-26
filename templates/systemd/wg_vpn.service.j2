@@ -1,6 +1,9 @@
 [Unit]
 Description=Restart WireGuard
-After=network.target
+# The tunnel is brought up after the firewall (its NAT rules are added by
+# wg-quick) and the mail is sent through Postfix
+Wants=network-online.target
+After=network-online.target firewalld.service postfix.service
 
 [Service]
 Type=oneshot

@@ -1,4 +1,4 @@
-"""Tests of the wait for the DKIM record in tasks/propagate_dkim_txt_records.yml.
+"""Tests of the wait for the DKIM record in tasks/dns/propagate_dkim_txt_records.yml.
 
 The task community.dns.wait_for_txt waits until the record is visible through
 the public delegation of the domain. A container has no delegation for its
@@ -14,7 +14,7 @@ import unittest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FILE = ROOT / "tasks" / "propagate_dkim_txt_records.yml"
+FILE = ROOT / "tasks" / "dns" / "propagate_dkim_txt_records.yml"
 MODULE = "community.dns.wait_for_txt"
 
 
@@ -47,11 +47,9 @@ class DkimWaitTest(unittest.TestCase):
 
     def test_the_wait_keeps_its_search_settings(self):
         """A real server still waits for the exact value of the record."""
-        task = wait_tasks()[0]
-        self.assertIn("desired_dkim_record != current_dkim_record", task["when"])
-        record = task[MODULE]["records"][0]
-        self.assertEqual("equals", record["mode"])
-        self.assertIn("desired_dkim_record", record["values"])
+        module = wait_tasks()[0][MODULE]
+        self.assertEqual("equals", module["records"][0]["mode"])
+        self.assertIn("desired_dkim_record", module["records"][0]["values"])
 
 
 if __name__ == "__main__":

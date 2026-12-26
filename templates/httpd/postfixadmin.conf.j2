@@ -1,9 +1,13 @@
 <VirtualHost *:80>
   ServerName postfixadmin.vpn.{{ mailserver_domain }}
   ServerAlias postfixadmin.{{ mailserver_domain }}
+{% if httpd_force_https | default(true) | bool %}
 
   RewriteEngine on
+  RewriteCond %{HTTPS} off
+  RewriteCond %{REMOTE_ADDR} !^(127\.[0-9.]+|::1)$
   RewriteCond %{SERVER_NAME} =postfixadmin.vpn.{{ mailserver_domain }}
 
   RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+{% endif %}
 </VirtualHost>

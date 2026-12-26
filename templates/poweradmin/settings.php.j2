@@ -1,0 +1,30 @@
+<?php
+// Managed by Ansible. PowerAdmin 4 settings: its own database, and the zones
+// through the PowerDNS API (dns.backend = api).
+return [
+    'database' => [
+        'host' => 'localhost',
+        'user' => 'poweradmin',
+        'password' => '{{ poweradmin_db_password | replace("\\", "\\\\") | replace("'", "\\'") }}',
+        'name' => 'poweradmin',
+        'type' => 'mysql',
+    ],
+    'security' => [
+        'session_key' => '{{ poweradmin_session_key | replace("\\", "\\\\") | replace("'", "\\'") }}',
+    ],
+    'dns' => [
+        'backend' => 'api',
+        'hostmaster' => 'hostmaster.{{ mailserver_domain }}',
+        'ns1' => 'ns.{{ mailserver_domain }}',
+        'ns2' => 'ns.{{ mailserver_domain }}',
+    ],
+    'pdns_api' => [
+        'display_name' => '{{ mailserver_domain }}',
+        'url' => 'http://127.0.0.1:8081',
+        'key' => '{{ powerdns_api_key | replace("\\", "\\\\") | replace("'", "\\'") }}',
+        'server_name' => 'localhost',
+    ],
+    'interface' => [
+        'application_url' => 'https://poweradmin.{{ mailserver_domain }}',
+    ],
+];

@@ -1,0 +1,10 @@
+---
+# Clean-up that the tests which run role tasks against test data share.
+- name: Remove the local test accounts and the crontab of the test
+  ansible.builtin.lineinfile:
+    path: "{{ item }}"
+    regexp: "^(ldaptest|ldaplock|ad|admx|alice):"
+    state: absent
+  loop:
+    - /etc/passwd
+    - /etc/shadow

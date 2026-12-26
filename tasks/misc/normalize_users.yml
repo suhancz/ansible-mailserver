@@ -1,0 +1,114 @@
+---
+# Works out the effective system username (`name`) of every entry in `users`
+# once, so every other task can keep using `item.name`.
+#
+# Source: explicit `name` > family mode: first name
+#         > otherwise: first initial + surname
+# Every username, derived or explicit, is converted to lowercase Latin ASCII on
+# the target host (files/misc/ascii_name.py, which needs the Unidecode package;
+# one call converts the names of all users). The explicit `name` is kept as
+# `name_input` (it can be a nickname with any characters);
+# generate_addresses.yml uses it for the display names. The rules of the
+# derivation are in filter_plugins/mailserver_users.py (unit tests in
+# tests/test_mailserver_users.py); tests/normalize_users.yml runs this file.
+#
+# The tasks that carry user data hide their output (`no_log`). Set
+# `mailserver_no_log: false` (only with test data!) to see why they fail.
+- name: Check that every user has enough data to derive a username
+  ansible.builtin.assert:
+    that:
+      - >-
+        user_item.name is defined
+        or (user_item.firstname | default('', true) | length > 0)
+      - >-
+        user_item.name is defined
+        or (family_mode | bool)
+        or (user_item.surname | default('', true) | length > 0)
+    fail_msg: >-
+      Cannot derive a username: set `name`, or give `firstname`
+      (and `surname` when family_mode is off).
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user_item
+    label: "{{ user_item.name | default(user_item.firstname | default('?')) }}"
+  tags: always
+# The script runs with the Python of Ansible, so Unidecode has to be there. The
+# pip module without an executable runs "python -m pip" with that Python. The
+# package of the distribution (python3-unidecode) is for the system Python 3.6
+# of AlmaLinux 8, which does not run the modules. install.sh, the Dockerfile and
+# tasks/os/python.yml install the same package; this task makes sure of it
+# before the first use, because this file runs before os/python.yml.
+- name: Make sure Unidecode is available for the Python of Ansible
+  when: users | length > 0
+  tags: always
+  ansible.builtin.pip:
+    name: Unidecode
+    state: present
+- name: Convert the usernames to plain Latin ASCII
+  when: users | length > 0
+  check_mode: false
+  changed_when: false
+  ansible.builtin.script:
+    # yamllint disable-line rule:line-length
+    # The names go over as ASCII-only JSON, so the locale of the target does not matter
+    cmd: "files/misc/ascii_name.py {{ raw_names | to_json | quote }}"
+    executable: "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
+  vars:
+    raw_names: "{{ users | mailserver_raw_usernames(family_mode | bool) }}"
+  register: ascii_name_result
+  no_log: "{{ mailserver_no_log | default(true) }}"
+  tags: always
+- name: Derive effective usernames
+  ansible.builtin.set_fact:
+    normalized_users: "{{ users | mailserver_effective_users(converted_names) }}"
+  vars:
+    converted_names: "{{ ascii_name_result.stdout | default('[]') | from_json }}"
+  no_log: "{{ mailserver_no_log | default(true) }}"
+  tags: always
+# The username is the login name of the operating system and a label of DNS
+# names (the DynDNS names of the user's VPN clients). So it follows both
+# rules: a DNS label (no
+# underscore, no hyphen at the end) and the names that every Linux tool takes
+# (a letter first, at most 31 characters: useradd of EL8 stops at 32, and
+# utmp and systemd at 31). The names are lowercase here.
+- name: Check that the usernames are valid POSIX names and DNS labels
+  ansible.builtin.assert:
+    that: user_item.name is match('^[a-z]([a-z0-9-]{0,29}[a-z0-9])?$')
+    fail_msg: >-
+      Username '{{ user_item.name }}' is not valid: lowercase ASCII letters,
+      digits and hyphens only, starting with a letter, not ending in a
+      hyphen, at most 31 characters. Set `name` explicitly for this user.
+  loop: "{{ normalized_users }}"
+  loop_control:
+    loop_var: user_item
+    label: "{{ user_item.name }}"
+  tags: always
+- name: Check that no two users share a username
+  ansible.builtin.assert:
+    that: duplicate_names | length == 0
+    fail_msg: >-
+      These usernames belong to more than one user:
+      {{ duplicate_names | join(', ') }}. Set `name` explicitly for all
+      but one of them.
+  vars:
+    duplicate_names: >-
+      {{ normalized_users | map(attribute='name') | mailserver_duplicates }}
+  tags: always
+- name: Use the users with effective names from now on
+  ansible.builtin.set_fact:
+    users: "{{ normalized_users }}"
+  no_log: "{{ mailserver_no_log | default(true) }}"
+  tags: always
+# Ansible never lets a task change an extra var (-e): if `users` came from
+# -e, the set_fact above has no effect and the tasks that follow would read the
+# list without effective names and addresses.
+- name: Check that the users with effective names are in use
+  ansible.builtin.assert:
+    that: >-
+      users | selectattr('name_input', 'defined') | list | length
+      == users | length
+    fail_msg: >-
+      The variable `users` cannot be changed by the role, because it was given
+      as an extra var (-e or MAILSERVER_EXTRA_VARS). Give `users` in a
+      variable file (the directory of --config) instead.
+  tags: always
