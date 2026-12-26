@@ -23,6 +23,7 @@ ENV container=docker
 COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
 COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml
+COPY collections/requirements-git.yml /tmp/install/collections/requirements-git.yml
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3041,DL3013
 RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \

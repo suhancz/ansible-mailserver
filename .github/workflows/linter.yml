@@ -288,10 +288,22 @@ jobs:
           )"
           git -c http.extraheader="$header" fetch --no-tags origin "$MERGE_SHA"
           git cat-file -e "$MERGE_SHA^{commit}"
+      - name: Install the collections for ansible-lint
+        # ansible-lint runs offline (.github/linters/.ansible-lint.yml) and
+        # finds the collections in the folder below; Galaxy is tried three
+        # times and then the repositories of collections/requirements-git.yml
+        shell: bash
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet ansible-core
+          PATH="/tmp/venv/bin:${PATH}" bash tests/galaxy_install.sh \
+            collections/requirements.yml .ansible/collections
       - name: Lint Code Base
         uses: super-linter/super-linter@latest # zizmor: ignore[unpinned-uses]
         env:
           VALIDATE_ALL_CODEBASE: false
+          # The workspace of the runner is /github/workspace in the container
+          ANSIBLE_COLLECTIONS_PATH: /github/workspace/.ansible/collections
           DEFAULT_BRANCH: main
           # The package lists hold package names (php-horde-Horde-Pdf), not
           # text; textlint asks for "PDF" and its exclude option is not applied

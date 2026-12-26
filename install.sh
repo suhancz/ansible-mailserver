@@ -238,7 +238,21 @@ install_tooling() {
 }
 
 install_collections() {
-	ansible-galaxy collection install --upgrade -r "$1" -p "$2"
+	# Galaxy answers 503 now and then, so the download is tried three times;
+	# then the repositories of requirements-git.yml (the tags of what Galaxy
+	# installed last, written by the workflow collections-pin.yml) are tried
+	local attempt git_requirements
+	git_requirements="$(dirname "$1")/requirements-git.yml"
+	for attempt in 1 2 3; do
+		ansible-galaxy collection install --upgrade -r "$1" -p "$2" &&
+			return 0
+		[[ ${attempt} -lt 3 ]] && sleep 20
+	done
+	grep -q 'type: git' "${git_requirements}" 2>/dev/null || return 1
+	echo "Galaxy did not answer: the collections come from ${git_requirements}" >&2
+	# --no-deps: the dependencies are in that file too, and Galaxy is not asked
+	ansible-galaxy collection install --upgrade --no-deps \
+		-r "${git_requirements}" -p "$2"
 }
 
 # Remote mode: the target gets the same packages as the machine that runs
