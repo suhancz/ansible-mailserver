@@ -480,7 +480,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TEST_RESULT: >-
-            ${{ (needs.templates.result == 'success' &&
+            ${{ contains(needs.*.result, 'cancelled') && 'cancelled' ||
+            (needs.templates.result == 'success' &&
             needs.unit.result == 'success' &&
             needs.systemd.result == 'success' &&
             needs.vpn-routing.result == 'success' &&

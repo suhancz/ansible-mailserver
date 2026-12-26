@@ -24,6 +24,7 @@ COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
 COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml
 COPY collections/requirements-git.yml /tmp/install/collections/requirements-git.yml
+COPY tests/galaxy_install.sh /tmp/install/tests/galaxy_install.sh
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 # hadolint ignore=DL3041,DL3013
 RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \
@@ -32,8 +33,8 @@ RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \
     && python3.12 -m pip install --no-cache-dir --upgrade pip \
     && python3.12 -m pip install --no-cache-dir \
       -r /tmp/install/files/python/requirements-controller.txt \
-    && ansible-galaxy collection install \
-      -r /tmp/install/collections/requirements.yml \
+    && bash /tmp/install/tests/galaxy_install.sh \
+      /tmp/install/collections/requirements.yml \
     && rm -rf /tmp/install
 
 # The repositories and the packages of the role: the package tasks of the role

@@ -33,7 +33,8 @@ name: Lint Code Base
 # The folder lint is replaced by every run.
 #
 # Superseded runs: a new run of the same event and branch cancels the run in
-# progress (the concurrency group below). A cancelled run publishes nothing.
+# progress (the concurrency group below). A cancelled run publishes the log it
+# has; its result line says cancelled.
 #
 # Documentation:
 # https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions
@@ -372,9 +373,9 @@ jobs:
     name: Publish the lint log on the ci-results branch
     needs: [check-permissions, lint]
     # Pull requests from forks only get a read-only token; a cancelled
-    # (superseded) run publishes nothing
+    # (superseded) run publishes its log
     if: >-
-      ${{ !cancelled() && needs.lint.result != 'skipped' && (github.event_name !=
+      ${{ always() && needs.lint.result != 'skipped' && (github.event_name !=
       'pull_request' || github.event.pull_request.head.repo.full_name ==
       github.repository) }}
     runs-on: ubuntu-latest
