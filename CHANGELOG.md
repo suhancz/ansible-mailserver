@@ -5,7 +5,7 @@
 ### Fixed
 
 - The role uses `ansible_facts` and no longer the injected fact variables (`ansible_distribution`, `ansible_default_ipv4` and the others), which current Ansible deprecates. The result is the same on a server; the deprecation warnings are gone.
-- The collections that the git fallback installs are the release tags of `collections/requirements.yml` (`collections/requirements-git.yml`). The fallback followed `main`, and `community.mysql` on `main` only redirects its modules to `ansible.mysql`, which was not installed, so `community.mysql.mysql_user` in `tasks/mariadb.yml` could not be resolved and the full build failed. `community.dns` has no tag for its version, so it uses its newest tag. A test in `tests/test_galaxy_requirements.py` rejects an entry that follows a branch, a repository that is not named like its collection, and a collection of the tasks that is missing from the file.
+- The collections that the Git fallback installs are the release tags of `collections/requirements.yml` (`collections/requirements-git.yml`). The fallback followed `main`, and `community.mysql` on `main` only redirects its modules to `ansible.mysql`, which was not installed, so `community.mysql.mysql_user` in `tasks/mariadb.yml` could not be resolved and the full build failed. `community.dns` has no tag for its version, so it uses its newest tag. A test in `tests/test_galaxy_requirements.py` rejects an entry that follows a branch, a repository that is not named like its collection, and a collection of the tasks that is missing from the file.
 
 ### Collections
 
