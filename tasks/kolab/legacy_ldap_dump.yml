@@ -74,18 +74,33 @@
         argv: >-
           {{ ['dsctl', mailserver_hostname, 'db2ldif']
           + legacy_ldap_databases.stdout_lines }}
+      register: legacy_ldap_export
       changed_when: true
-    # The exports of the last minutes are the ones just made; dsctl writes
-    # them to the folder ldif of the instance.
+    # The exports of the last minutes are the ones just made. dsctl is meant
+    # to write them to the folder ldif of the instance (the first run of this
+    # step found nothing there), so the whole tree of the instances is searched,
+    # with links followed, without the backups.
     - name: Put the exports into the dump
       ansible.builtin.shell:
         cmd: >-
-          umask 077 && find {{ legacy_ldap_exports }} -name '*.ldif'
-          -mmin -10 -exec cat {} +
+          umask 077 && find -L /var/lib/dirsrv/ -name '*.ldif'
+          -not -path '*/bak/*' -mmin -10 -exec cat {} +
           > {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif
       changed_when: true
-    # grep -c exits with 1 when it counts nothing, which stops the run before
-    # the instance is removed
+    - name: List what the instance has in its folders for the failure message
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -o pipefail
+          ls -la {{ legacy_ldap_exports }} \
+            /var/lib/dirsrv/slapd-{{ mailserver_hostname }} \
+            /var/lib/dirsrv/slapd-{{ mailserver_hostname }}/db 2>&1 |
+            head -n 60
+      register: legacy_ldap_folders
+      changed_when: false
+      failed_when: false
+    # grep -c exits with 1 when it counts nothing; the check stops the run
+    # before the instance is removed and says what the export did
     - name: Count the entries of the dump
       ansible.builtin.command:
         cmd: >-
@@ -93,6 +108,17 @@
           {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif
       register: legacy_ldap_entries
       changed_when: false
+      failed_when: false
+    - name: Check that the dump has entries
+      ansible.builtin.assert:
+        that:
+          - legacy_ldap_entries.stdout | int > 0
+        fail_msg: >-
+          The export of the old directory has no entry.
+          Databases: {{ legacy_ldap_databases.stdout_lines }}.
+          dsctl said: {{ legacy_ldap_export.stdout | default('') }}
+          {{ legacy_ldap_export.stderr | default('') }}.
+          The folders: {{ legacy_ldap_folders.stdout_lines }}
     - name: Keep the configuration of the old instance
       ansible.builtin.command:
         cmd: >-
