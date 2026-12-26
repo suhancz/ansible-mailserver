@@ -2,33 +2,3056 @@
  "source": "container/acme.log",
  "meta": {
   "result of the job": "failure",
-  "tested commit": "bb058f2e9a28069eadad1fa5724b61dbd2b2e896",
+  "tested commit": "e111f5d5da5de68076d72e8a82643a63704248c1",
   "branch": "feature/commitlint",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/51994707500"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/51996236864"
  },
  "summary": {
-  "failed": false,
+  "failed": true,
   "failed_tasks": [],
-  "failures": [],
-  "events": {},
-  "lines": 12,
+  "host_diagnostics": [
+   "testhost: fail2ban banned: 2026-12-26 19:36:43,214 fail2ban                [387]: ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running? ",
+   "testhost: listen queue of port 443: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess ",
+   "testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)",
+   "port 443: connect failed (45)",
+   "port 53: connect failed (45)",
+   "1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever",
+   "1: lo    inet6 ::1/128 scope host \\       valid_lft forever preferred_lft forever",
+   "RTNETLINK answers: Network is unreachable",
+   "testhost: what could drop port 443 from the source of the views test (firewalld, nftables, iptables, kernel)",
+   "services: active inactive inactive inactive ",
+   "firewalld default zone: public, active: ",
+   "firewalld rich rules:  ",
+   "firewalld log-denied: off, panic: no",
+   "firewalld public zone:",
+   "  target: default",
+   "  interfaces: ",
+   "  sources: ",
+   "  services: cockpit dhcpv6-client ssh",
+   "  rich rules: ",
+   "nft tables: table ip nat table ip filter table ip6 filter table bridge filter table ip security table ip raw table ip mangle table ip6 security table ip6 raw table ip6 mangle table ip6 nat table bridge nat table inet firewalld table ip firewalld table ip6 firewalld ",
+   "nft rules with the test sources, port 443, drop or reject (the hook and policy accept lines are left out):",
+   "212:\t\tmeta nfproto ipv6 fib saddr . mark . iif oif missing drop # handle 163",
+   "224:\t\tct state invalid drop # handle 136",
+   "225:\t\treject with icmpx admin-prohibited # handle 137",
+   "233:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 169",
+   "240:\t\tct state invalid drop # handle 154",
+   "241:\t\treject with icmpx admin-prohibited # handle 155",
+   "248:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 167",
+   "iptables (filter, raw, mangle) with the test sources, port 443, DROP, REJECT or a policy:",
+   "-P INPUT ACCEPT",
+   "-P FORWARD ACCEPT",
+   "-P OUTPUT ACCEPT",
+   "-P PREROUTING ACCEPT",
+   "-P OUTPUT ACCEPT",
+   "-P PREROUTING ACCEPT",
+   "-P INPUT ACCEPT",
+   "-P FORWARD ACCEPT",
+   "-P OUTPUT ACCEPT",
+   "-P POSTROUTING ACCEPT",
+   "kernel rp_filter all/lo, accept_local all/lo, route_localnet, ip_forward: 1 2 0 0 0 1 ",
+   "ip rule: 0:\tfrom all lookup local;32766:\tfrom all lookup main;32767:\tfrom all lookup default;",
+   "local routes of the test addresses: local 172.30.0.10 dev eth0 proto kernel scope host src 172.30.0.10 ;broadcast 172.30.0.255 dev eth0 proto kernel scope link src 172.30.0.10 ;",
+   "TCP counters that changed after one connect to port 443 from the source: IpInAddrErrors 0 0.0;IpInDiscards 0 0.0;TcpExtListenOverflows 0 0.0;TcpExtListenDrops 0 0.0;TcpExtTCPTimeouts 0 0.0;TcpExtTCPReqQFullDoCookies 0 0.0;TcpExtTCPReqQFullDrop 0 0.0;TcpExtTCPSynRetrans 0 0.0;",
+   "fail2ban banned addresses: ",
+   "testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)",
+   "python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused",
+   "testhost: DoH of DNSDist directly on the loopback, forwarded for the outside source",
+   "python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused"
+  ],
+  "doh_diagnostics": [
+   "testhost: one DoH request from the default source, curl -v (last 25 lines)",
+   "ls: cannot access '/tmp/doh-body': No such file or directory",
+   "head: cannot open '/tmp/doh-body' for reading: No such file or directory",
+   "testhost: the same from the source of the views test (curl -v, last 25 lines)",
+   "ls: cannot access '/tmp/doh-body': No such file or directory",
+   "testhost: the same with the query piped, a body without a length (curl -v, last 25 lines)",
+   "ls: cannot access '/tmp/doh-body': No such file or directory",
+   "testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off",
+   "testhost: fail2ban banned: 2026-12-26 19:36:43,214 fail2ban                [387]: ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running? ",
+   "testhost: listen queue of port 443: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess ",
+   "testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)",
+   "port 443: connect failed (45)",
+   "port 53: connect failed (45)",
+   "testhost: what could drop port 443 from the source of the views test (firewalld, nftables, iptables, kernel)",
+   "testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)",
+   "curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused",
+   "testhost: DoH of DNSDist directly on the loopback, forwarded for the outside source",
+   "curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused"
+  ],
+  "apache_modules": [
+   "headers_module (shared)",
+   "rewrite_module (shared)",
+   "proxy_module (shared)",
+   "proxy_ajp_module (shared)",
+   "proxy_balancer_module (shared)",
+   "proxy_connect_module (shared)",
+   "proxy_express_module (shared)",
+   "proxy_fcgi_module (shared)",
+   "proxy_fdpass_module (shared)",
+   "proxy_ftp_module (shared)",
+   "proxy_http_module (shared)",
+   "proxy_hcheck_module (shared)",
+   "proxy_scgi_module (shared)",
+   "proxy_uwsgi_module (shared)",
+   "proxy_wstunnel_module (shared)",
+   "ssl_module (shared)",
+   "http2_module (shared)",
+   "proxy_http2_module (shared)"
+  ],
+  "failures": [
+   {
+    "line": 136,
+    "section": "Full log (masked)",
+    "kind": "failed_stage",
+    "name": "deploy: FAILED mailserver-converge is failed",
+    "text": "##### deploy: FAILED mailserver-converge is failed"
+   },
+   {
+    "line": 507,
+    "section": "mailserver-converge.service (last 300 lines)",
+    "kind": "error",
+    "text": "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: [ERROR]: couldn't resolve module/action 'community.mysql.mysql_user'. This often indicates a misspelling, missing collection, or in"
+   }
+  ],
+  "events": {
+   "stage": 359,
+   "failed_stage": 1,
+   "error": 1
+  },
+  "lines": 515,
   "dropped_sections": [
    "Excerpt: failures and recap"
   ],
   "rescued_failures": 0
  },
- "events": [],
+ "events": [
+  {
+   "line": 133,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "deploy: started, waiting up to 35 minutes",
+   "text": "##### deploy: started, waiting up to 35 minutes"
+  },
+  {
+   "line": 134,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "progress: 0 s, , task: none yet",
+   "text": "##### progress: 0 s, , task: none yet"
+  },
+  {
+   "line": 135,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "progress: 30 s, failed, task: none yet",
+   "text": "##### progress: 30 s, failed, task: none yet"
+  },
+  {
+   "line": 136,
+   "section": "Full log (masked)",
+   "kind": "failed_stage",
+   "name": "deploy: FAILED mailserver-converge is failed",
+   "text": "##### deploy: FAILED mailserver-converge is failed"
+  },
+  {
+   "line": 137,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: mailserver-converge (last 60 lines)",
+   "text": "##### diagnose: testhost: mailserver-converge (last 60 lines)"
+  },
+  {
+   "line": 138,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting Configure the mail server with the Ansible role...",
+   "text": "##### diagnose: Starting Configure the mail server with the Ansible role..."
+  },
+  {
+   "line": 139,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Using extra vars from MAILSERVER_EXTRA_VARS",
+   "text": "##### diagnose: Using extra vars from MAILSERVER_EXTRA_VARS"
+  },
+  {
+   "line": 140,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Running only the tags: os,mariadb,dns,ssl",
+   "text": "##### diagnose: Running only the tags: os,mariadb,dns,ssl"
+  },
+  {
+   "line": 141,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.",
+   "text": "##### diagnose: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm."
+  },
+  {
+   "line": 142,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:   from cryptography.hazmat.primitives.asymmetric.dsa import (",
+   "text": "##### diagnose:   from cryptography.hazmat.primitives.asymmetric.dsa import ("
+  },
+  {
+   "line": 143,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: [WARNING]: Found reserved tagnames in tags: ['all'], we do not recommend doing this as it might give unexpected results",
+   "text": "##### diagnose: [WARNING]: Found reserved tagnames in tags: ['all'], we do not recommend doing this as it might give unexpected results"
+  },
+  {
+   "line": 144,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Origin: /opt/ansible/roles/ansible_mailserver/tasks/os.yml:84:5",
+   "text": "##### diagnose: Origin: /opt/ansible/roles/ansible_mailserver/tasks/os.yml:84:5"
+  },
+  {
+   "line": 145,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 82   notify: Warn on passwords",
+   "text": "##### diagnose: 82   notify: Warn on passwords"
+  },
+  {
+   "line": 146,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 83   tags:",
+   "text": "##### diagnose: 83   tags:"
+  },
+  {
+   "line": 147,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 84     - all",
+   "text": "##### diagnose: 84     - all"
+  },
+  {
+   "line": 148,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:        ^ column 5",
+   "text": "##### diagnose:        ^ column 5"
+  },
+  {
+   "line": 149,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: [ERROR]: couldn't resolve module/action 'community.mysql.mysql_user'. This often indicates a misspelling, missing collection, or incorrect module path.",
+   "text": "##### diagnose: [ERROR]: couldn't resolve module/action 'community.mysql.mysql_user'. This often indicates a misspelling, missing collection, or incorrect module path."
+  },
+  {
+   "line": 150,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Origin: /opt/ansible/roles/ansible_mailserver/tasks/mariadb.yml:10:7",
+   "text": "##### diagnose: Origin: /opt/ansible/roles/ansible_mailserver/tasks/mariadb.yml:10:7"
+  },
+  {
+   "line": 151,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  8 - name: Set MariaDB root password",
+   "text": "##### diagnose:  8 - name: Set MariaDB root password"
+  },
+  {
+   "line": 152,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  9   block:",
+   "text": "##### diagnose:  9   block:"
+  },
+  {
+   "line": 153,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 10     - name: Set the MariaDB root password",
+   "text": "##### diagnose: 10     - name: Set the MariaDB root password"
+  },
+  {
+   "line": 154,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:          ^ column 7",
+   "text": "##### diagnose:          ^ column 7"
+  },
+  {
+   "line": 155,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: mailserver-converge.service: Main process exited, code=exited, status=4/NOPERMISSION",
+   "text": "##### diagnose: mailserver-converge.service: Main process exited, code=exited, status=4/NOPERMISSION"
+  },
+  {
+   "line": 156,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: mailserver-converge.service: Failed with result 'exit-code'.",
+   "text": "##### diagnose: mailserver-converge.service: Failed with result 'exit-code'."
+  },
+  {
+   "line": 157,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Failed to start Configure the mail server with the Ansible role.",
+   "text": "##### diagnose: Failed to start Configure the mail server with the Ansible role."
+  },
+  {
+   "line": 158,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: failed units",
+   "text": "##### diagnose: testhost: failed units"
+  },
+  {
+   "line": 159,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:   UNIT                        LOAD   ACTIVE SUB    DESCRIPTION                                    ",
+   "text": "##### diagnose:   UNIT                        LOAD   ACTIVE SUB    DESCRIPTION                                    "
+  },
+  {
+   "line": 160,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ● mailserver-converge.service loaded failed failed Configure the mail server with the Ansible role",
+   "text": "##### diagnose: ● mailserver-converge.service loaded failed failed Configure the mail server with the Ansible role"
+  },
+  {
+   "line": 161,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 162,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: LOAD   = Reflects whether the unit definition was properly loaded.",
+   "text": "##### diagnose: LOAD   = Reflects whether the unit definition was properly loaded."
+  },
+  {
+   "line": 163,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ACTIVE = The high-level unit activation state, i.e. generalization of SUB.",
+   "text": "##### diagnose: ACTIVE = The high-level unit activation state, i.e. generalization of SUB."
+  },
+  {
+   "line": 164,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: SUB    = The low-level unit activation state, values depend on unit type.",
+   "text": "##### diagnose: SUB    = The low-level unit activation state, values depend on unit type."
+  },
+  {
+   "line": 165,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 166,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 1 loaded units listed. Pass --all to see loaded but inactive units, too.",
+   "text": "##### diagnose: 1 loaded units listed. Pass --all to see loaded but inactive units, too."
+  },
+  {
+   "line": 167,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: To show all installed unit files use 'systemctl list-unit-files'.",
+   "text": "##### diagnose: To show all installed unit files use 'systemctl list-unit-files'."
+  },
+  {
+   "line": 168,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: fail2ban (journal, last 30 lines)",
+   "text": "##### diagnose: testhost: fail2ban (journal, last 30 lines)"
+  },
+  {
+   "line": 169,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: fail2ban configuration test",
+   "text": "##### diagnose: testhost: fail2ban configuration test"
+  },
+  {
+   "line": 170,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: OK: configuration test is successful",
+   "text": "##### diagnose: OK: configuration test is successful"
+  },
+  {
+   "line": 171,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: fail2ban log (last 40 lines)",
+   "text": "##### diagnose: testhost: fail2ban log (last 40 lines)"
+  },
+  {
+   "line": 172,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: tail: cannot open '/var/log/fail2ban.log' for reading: No such file or directory",
+   "text": "##### diagnose: tail: cannot open '/var/log/fail2ban.log' for reading: No such file or directory"
+  },
+  {
+   "line": 173,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: log files that the stock jails read",
+   "text": "##### diagnose: testhost: log files that the stock jails read"
+  },
+  {
+   "line": 174,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/var/log/maillog': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/var/log/maillog': No such file or directory"
+  },
+  {
+   "line": 175,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/var/log/secure': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/var/log/secure': No such file or directory"
+  },
+  {
+   "line": 176,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/var/log/audit/audit.log': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/var/log/audit/audit.log': No such file or directory"
+  },
+  {
+   "line": 177,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/var/log/mariadb/mariadb.log': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/var/log/mariadb/mariadb.log': No such file or directory"
+  },
+  {
+   "line": 178,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: drwxr-x--- 2 apache root 4096 Jun 15  2020 /var/log/horde",
+   "text": "##### diagnose: drwxr-x--- 2 apache root 4096 Jun 15  2020 /var/log/horde"
+  },
+  {
+   "line": 179,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: drwx------ 2 root   root 4096 Nov 12 12:30 /var/log/httpd",
+   "text": "##### diagnose: drwx------ 2 root   root 4096 Nov 12 12:30 /var/log/httpd"
+  },
+  {
+   "line": 180,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: log files of the jails",
+   "text": "##### diagnose: testhost: log files of the jails"
+  },
+  {
+   "line": 181,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/var/log/vsftpd.log': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/var/log/vsftpd.log': No such file or directory"
+  },
+  {
+   "line": 182,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/var/log/php-fpm/www-error.log': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/var/log/php-fpm/www-error.log': No such file or directory"
+  },
+  {
+   "line": 183,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: wg-quick@wg0 (journal, last 30 lines)",
+   "text": "##### diagnose: testhost: wg-quick@wg0 (journal, last 30 lines)"
+  },
+  {
+   "line": 184,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: sockets",
+   "text": "##### diagnose: testhost: sockets"
+  },
+  {
+   "line": 185,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess",
+   "text": "##### diagnose: State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess"
+  },
+  {
+   "line": 186,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: LISTEN 0      128          0.0.0.0:22         0.0.0.0:*          ",
+   "text": "##### diagnose: LISTEN 0      128          0.0.0.0:22         0.0.0.0:*          "
+  },
+  {
+   "line": 187,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: LISTEN 0      128        127.0.0.1:27017      0.0.0.0:*          ",
+   "text": "##### diagnose: LISTEN 0      128        127.0.0.1:27017      0.0.0.0:*          "
+  },
+  {
+   "line": 188,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: LISTEN 0      4096      127.0.0.11:37879      0.0.0.0:*          ",
+   "text": "##### diagnose: LISTEN 0      4096      127.0.0.11:37879      0.0.0.0:*          "
+  },
+  {
+   "line": 189,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: LISTEN 0      128             [::]:22            [::]:*          ",
+   "text": "##### diagnose: LISTEN 0      128             [::]:22            [::]:*          "
+  },
+  {
+   "line": 190,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: boulder: log (last 60 lines) and the resolver of its validators",
+   "text": "##### diagnose: boulder: log (last 60 lines) and the resolver of its validators"
+  },
+  {
+   "line": 191,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.137121+00:00Z 3755b4fa8702 unknown nonce-service[5331]: 6 nonce-service 7r_bKw grpc listening on 10.77.77.77:9501",
+   "text": "##### diagnose: 2026-12-26T19:35:59.137121+00:00Z 3755b4fa8702 unknown nonce-service[5331]: 6 nonce-service 7r_bKw grpc listening on 10.77.77.77:9501"
+  },
+  {
+   "line": 192,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.137203+00:00Z 3755b4fa8702 unknown nonce-service[5331]: 6 nonce-service ZfDxSA Nonce server listening on 10.77.77.77:9501 with prefix \"Zy_ps6C1\"",
+   "text": "##### diagnose: 2026-12-26T19:35:59.137203+00:00Z 3755b4fa8702 unknown nonce-service[5331]: 6 nonce-service ZfDxSA Nonce server listening on 10.77.77.77:9501 with prefix \"Zy_ps6C1\""
+  },
+  {
+   "line": 193,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 1O8PoA {\"time\":\"2026-12-26T19:35:59.221523738Z\",\"level\":\"INFO\",\"msg\":\"Waiting for MTC issuance log DB to be initialized\",\"mtclogid\":\"44947.4.2.0.3\"}",
+   "text": "##### diagnose: 1O8PoA {\"time\":\"2026-12-26T19:35:59.221523738Z\",\"level\":\"INFO\",\"msg\":\"Waiting for MTC issuance log DB to be initialized\",\"mtclogid\":\"44947.4.2.0.3\"}"
+  },
+  {
+   "line": 194,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service remoteva-d",
+   "text": "##### diagnose: Starting service remoteva-d"
+  },
+  {
+   "line": 195,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service salesforce-test-srv",
+   "text": "##### diagnose: Starting service salesforce-test-srv"
+  },
+  {
+   "line": 196,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026/12/26 19:35:59 salesforce-test-srv Salesforce REST API and OAuth server listening at :9601",
+   "text": "##### diagnose: 2026/12/26 19:35:59 salesforce-test-srv Salesforce REST API and OAuth server listening at :9601"
+  },
+  {
+   "line": 197,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026/12/26 19:35:59 salesforce-test-srv Salesforce Pardot API server listening at :9602",
+   "text": "##### diagnose: 2026/12/26 19:35:59 salesforce-test-srv Salesforce Pardot API server listening at :9602"
+  },
+  {
+   "line": 198,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-mtca-2",
+   "text": "##### diagnose: Starting service boulder-mtca-2"
+  },
+  {
+   "line": 199,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.475321+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca GP09YQ Debug server listening on :8028",
+   "text": "##### diagnose: 2026-12-26T19:35:59.475321+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca GP09YQ Debug server listening on :8028"
+  },
+  {
+   "line": 200,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.475391+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca 6znu_w [AUDIT] Process starting JSON={\"Command\":\"boulder-mtca\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:35:59.475391+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca 6znu_w [AUDIT] Process starting JSON={\"Command\":\"boulder-mtca\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 201,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.744679+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca ZXhD5Q grpc listening on :9399",
+   "text": "##### diagnose: 2026-12-26T19:35:59.744679+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca ZXhD5Q grpc listening on :9399"
+  },
+  {
+   "line": 202,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service crl-storer",
+   "text": "##### diagnose: Starting service crl-storer"
+  },
+  {
+   "line": 203,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.799191+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer Wj7fKQ Debug server listening on :9667",
+   "text": "##### diagnose: 2026-12-26T19:35:59.799191+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer Wj7fKQ Debug server listening on :9667"
+  },
+  {
+   "line": 204,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.799234+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer H9puvw [AUDIT] Process starting JSON={\"Command\":\"crl-storer\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:35:59.799234+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer H9puvw [AUDIT] Process starting JSON={\"Command\":\"crl-storer\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 205,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.803386+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer LMOBNA grpc listening on :9309",
+   "text": "##### diagnose: 2026-12-26T19:35:59.803386+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer LMOBNA grpc listening on :9309"
+  },
+  {
+   "line": 206,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-ra-sct-provider-1",
+   "text": "##### diagnose: Starting service boulder-ra-sct-provider-1"
+  },
+  {
+   "line": 207,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.905388+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra 7MTSSw Debug server listening on :8118",
+   "text": "##### diagnose: 2026-12-26T19:35:59.905388+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra 7MTSSw Debug server listening on :8118"
+  },
+  {
+   "line": 208,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.905647+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:35:59.905647+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 209,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.906671+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+   "text": "##### diagnose: 2026-12-26T19:35:59.906671+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081"
+  },
+  {
+   "line": 210,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.910214+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+   "text": "##### diagnose: 2026-12-26T19:35:59.910214+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z"
+  },
+  {
+   "line": 211,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:35:59.915050+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra anh_nw grpc listening on :9594",
+   "text": "##### diagnose: 2026-12-26T19:35:59.915050+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra anh_nw grpc listening on :9594"
+  },
+  {
+   "line": 212,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-ra-sct-provider-2",
+   "text": "##### diagnose: Starting service boulder-ra-sct-provider-2"
+  },
+  {
+   "line": 213,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.024465+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra evTVPA Debug server listening on :8119",
+   "text": "##### diagnose: 2026-12-26T19:36:00.024465+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra evTVPA Debug server listening on :8119"
+  },
+  {
+   "line": 214,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.024523+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:36:00.024523+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 215,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.024564+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+   "text": "##### diagnose: 2026-12-26T19:36:00.024564+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081"
+  },
+  {
+   "line": 216,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.028138+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+   "text": "##### diagnose: 2026-12-26T19:36:00.028138+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z"
+  },
+  {
+   "line": 217,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.032416+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra M8Y5nQ grpc listening on :9694",
+   "text": "##### diagnose: 2026-12-26T19:36:00.032416+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra M8Y5nQ grpc listening on :9694"
+  },
+  {
+   "line": 218,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service email-exporter",
+   "text": "##### diagnose: Starting service email-exporter"
+  },
+  {
+   "line": 219,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.144929+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter x4hkQg Debug server listening on :8114",
+   "text": "##### diagnose: 2026-12-26T19:36:00.144929+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter x4hkQg Debug server listening on :8114"
+  },
+  {
+   "line": 220,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.144968+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter MRJXFw [AUDIT] Process starting JSON={\"Command\":\"email-exporter\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:36:00.144968+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter MRJXFw [AUDIT] Process starting JSON={\"Command\":\"email-exporter\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 221,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.149009+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter 2eif0g grpc listening on :9603",
+   "text": "##### diagnose: 2026-12-26T19:36:00.149009+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter 2eif0g grpc listening on :9603"
+  },
+  {
+   "line": 222,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-ca-1",
+   "text": "##### diagnose: Starting service boulder-ca-1"
+  },
+  {
+   "line": 223,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: tw-uVQ {\"time\":\"2026-12-26T19:36:00.264461139Z\",\"level\":\"INFO\",\"msg\":\"Published checkpoint to mirror\",\"mirrorID\":\"32473.9\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+   "text": "##### diagnose: tw-uVQ {\"time\":\"2026-12-26T19:36:00.264461139Z\",\"level\":\"INFO\",\"msg\":\"Published checkpoint to mirror\",\"mirrorID\":\"32473.9\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}"
+  },
+  {
+   "line": 224,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: JpmjtQ {\"time\":\"2026-12-26T19:36:00.265674515Z\",\"level\":\"INFO\",\"msg\":\"Published checkpoint to mirror\",\"mirrorID\":\"32473.10\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+   "text": "##### diagnose: JpmjtQ {\"time\":\"2026-12-26T19:36:00.265674515Z\",\"level\":\"INFO\",\"msg\":\"Published checkpoint to mirror\",\"mirrorID\":\"32473.10\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}"
+  },
+  {
+   "line": 225,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 8Ix3aA {\"time\":\"2026-12-26T19:36:00.267822393Z\",\"level\":\"INFO\",\"msg\":\"Received checkpoint cosignature from mirror\",\"mirrorID\":\"32473.10\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+   "text": "##### diagnose: 8Ix3aA {\"time\":\"2026-12-26T19:36:00.267822393Z\",\"level\":\"INFO\",\"msg\":\"Received checkpoint cosignature from mirror\",\"mirrorID\":\"32473.10\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}"
+  },
+  {
+   "line": 226,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: APT4ew {\"time\":\"2026-12-26T19:36:00.268129351Z\",\"level\":\"INFO\",\"msg\":\"Received and stored checkpoint cosignature from mirror\",\"mirrorID\":\"32473.9\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+   "text": "##### diagnose: APT4ew {\"time\":\"2026-12-26T19:36:00.268129351Z\",\"level\":\"INFO\",\"msg\":\"Received and stored checkpoint cosignature from mirror\",\"mirrorID\":\"32473.9\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}"
+  },
+  {
+   "line": 227,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-ca-2",
+   "text": "##### diagnose: Starting service boulder-ca-2"
+  },
+  {
+   "line": 228,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-ra-2",
+   "text": "##### diagnose: Starting service boulder-ra-2"
+  },
+  {
+   "line": 229,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.711418+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra sxwcsg Debug server listening on :8102",
+   "text": "##### diagnose: 2026-12-26T19:36:00.711418+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra sxwcsg Debug server listening on :8102"
+  },
+  {
+   "line": 230,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.711459+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:36:00.711459+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 231,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.711516+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+   "text": "##### diagnose: 2026-12-26T19:36:00.711516+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081"
+  },
+  {
+   "line": 232,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.714953+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+   "text": "##### diagnose: 2026-12-26T19:36:00.714953+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z"
+  },
+  {
+   "line": 233,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.719336+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra XRK9ng grpc listening on :9494",
+   "text": "##### diagnose: 2026-12-26T19:36:00.719336+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra XRK9ng grpc listening on :9494"
+  },
+  {
+   "line": 234,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-ra-1",
+   "text": "##### diagnose: Starting service boulder-ra-1"
+  },
+  {
+   "line": 235,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.833342+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra hHbesw Debug server listening on :8002",
+   "text": "##### diagnose: 2026-12-26T19:36:00.833342+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra hHbesw Debug server listening on :8002"
+  },
+  {
+   "line": 236,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.833437+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:36:00.833437+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 237,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.833487+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+   "text": "##### diagnose: 2026-12-26T19:36:00.833487+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081"
+  },
+  {
+   "line": 238,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.836062+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+   "text": "##### diagnose: 2026-12-26T19:36:00.836062+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z"
+  },
+  {
+   "line": 239,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:00.841045+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra 2ATymw grpc listening on :9394",
+   "text": "##### diagnose: 2026-12-26T19:36:00.841045+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra 2ATymw grpc listening on :9394"
+  },
+  {
+   "line": 240,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service bad-key-revoker",
+   "text": "##### diagnose: Starting service bad-key-revoker"
+  },
+  {
+   "line": 241,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service boulder-wfe2",
+   "text": "##### diagnose: Starting service boulder-wfe2"
+  },
+  {
+   "line": 242,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:01.063669+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 U3fC3Q Debug server listening on :8013",
+   "text": "##### diagnose: 2026-12-26T19:36:01.063669+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 U3fC3Q Debug server listening on :8013"
+  },
+  {
+   "line": 243,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:01.063730+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 kVpjsQ [AUDIT] Process starting JSON={\"Command\":\"boulder-wfe2\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:36:01.063730+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 kVpjsQ [AUDIT] Process starting JSON={\"Command\":\"boulder-wfe2\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 244,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:01.068293+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 7351yQ Server running, listening on :4001....",
+   "text": "##### diagnose: 2026-12-26T19:36:01.068293+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 7351yQ Server running, listening on :4001...."
+  },
+  {
+   "line": 245,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:01.068831+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 BMBqTQ TLS server listening on :4431",
+   "text": "##### diagnose: 2026-12-26T19:36:01.068831+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 BMBqTQ TLS server listening on :4431"
+  },
+  {
+   "line": 246,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: Starting service sfe",
+   "text": "##### diagnose: Starting service sfe"
+  },
+  {
+   "line": 247,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:01.159582+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe ZtKhNA Debug server listening on :8015",
+   "text": "##### diagnose: 2026-12-26T19:36:01.159582+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe ZtKhNA Debug server listening on :8015"
+  },
+  {
+   "line": 248,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:01.159657+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe 9QElHw [AUDIT] Process starting JSON={\"Command\":\"sfe\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+   "text": "##### diagnose: 2026-12-26T19:36:01.159657+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe 9QElHw [AUDIT] Process starting JSON={\"Command\":\"sfe\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}"
+  },
+  {
+   "line": 249,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2026-12-26T19:36:01.162636+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe Gk0Gqw Server running, listening on 0.0.0.0:4003....",
+   "text": "##### diagnose: 2026-12-26T19:36:01.162636+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe Gk0Gqw Server running, listening on 0.0.0.0:4003...."
+  },
+  {
+   "line": 250,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: All servers running. Hit ^C to kill.",
+   "text": "##### diagnose: All servers running. Hit ^C to kill."
+  },
+  {
+   "line": 251,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: unbound-checkconf: no errors in /tmp/unbound.conf",
+   "text": "##### diagnose: unbound-checkconf: no errors in /tmp/unbound.conf"
+  },
+  {
+   "line": 252,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: [1798313768] unbound[1:0] notice: init module 0: iterator",
+   "text": "##### diagnose: [1798313768] unbound[1:0] notice: init module 0: iterator"
+  },
+  {
+   "line": 253,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: [1798313768] unbound[1:0] info: start of service (unbound 1.17.1).",
+   "text": "##### diagnose: [1798313768] unbound[1:0] info: start of service (unbound 1.17.1)."
+  },
+  {
+   "line": 254,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: CA file and name of boulder",
+   "text": "##### diagnose: testhost: CA file and name of boulder"
+  },
+  {
+   "line": 255,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -rw-r--r-- 1 1001 1001 3033 Dec 26 19:36 /etc/boulder.minica.pem",
+   "text": "##### diagnose: -rw-r--r-- 1 1001 1001 3033 Dec 26 19:36 /etc/boulder.minica.pem"
+  },
+  {
+   "line": 256,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 172.30.0.2      boulder",
+   "text": "##### diagnose: 172.30.0.2      boulder"
+  },
+  {
+   "line": 257,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: port 443 (who listens) and the DoH of DNSDist",
+   "text": "##### diagnose: testhost: port 443 (who listens) and the DoH of DNSDist"
+  },
+  {
+   "line": 258,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess",
+   "text": "##### diagnose: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess"
+  },
+  {
+   "line": 259,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess",
+   "text": "##### diagnose: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess"
+  },
+  {
+   "line": 260,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/etc/httpd/snippets': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/etc/httpd/snippets': No such file or directory"
+  },
+  {
+   "line": 261,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: Apache DoH snippet and the modules of the proxy",
+   "text": "##### diagnose: testhost: Apache DoH snippet and the modules of the proxy"
+  },
+  {
+   "line": 262,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: grep: /etc/httpd/snippets/dns-over-https.inc: No such file or directory",
+   "text": "##### diagnose: grep: /etc/httpd/snippets/dns-over-https.inc: No such file or directory"
+  },
+  {
+   "line": 263,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  headers_module (shared)",
+   "text": "##### diagnose:  headers_module (shared)"
+  },
+  {
+   "line": 264,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  rewrite_module (shared)",
+   "text": "##### diagnose:  rewrite_module (shared)"
+  },
+  {
+   "line": 265,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_module (shared)",
+   "text": "##### diagnose:  proxy_module (shared)"
+  },
+  {
+   "line": 266,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_ajp_module (shared)",
+   "text": "##### diagnose:  proxy_ajp_module (shared)"
+  },
+  {
+   "line": 267,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_balancer_module (shared)",
+   "text": "##### diagnose:  proxy_balancer_module (shared)"
+  },
+  {
+   "line": 268,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_connect_module (shared)",
+   "text": "##### diagnose:  proxy_connect_module (shared)"
+  },
+  {
+   "line": 269,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_express_module (shared)",
+   "text": "##### diagnose:  proxy_express_module (shared)"
+  },
+  {
+   "line": 270,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_fcgi_module (shared)",
+   "text": "##### diagnose:  proxy_fcgi_module (shared)"
+  },
+  {
+   "line": 271,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_fdpass_module (shared)",
+   "text": "##### diagnose:  proxy_fdpass_module (shared)"
+  },
+  {
+   "line": 272,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_ftp_module (shared)",
+   "text": "##### diagnose:  proxy_ftp_module (shared)"
+  },
+  {
+   "line": 273,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_http_module (shared)",
+   "text": "##### diagnose:  proxy_http_module (shared)"
+  },
+  {
+   "line": 274,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_hcheck_module (shared)",
+   "text": "##### diagnose:  proxy_hcheck_module (shared)"
+  },
+  {
+   "line": 275,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_scgi_module (shared)",
+   "text": "##### diagnose:  proxy_scgi_module (shared)"
+  },
+  {
+   "line": 276,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_uwsgi_module (shared)",
+   "text": "##### diagnose:  proxy_uwsgi_module (shared)"
+  },
+  {
+   "line": 277,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_wstunnel_module (shared)",
+   "text": "##### diagnose:  proxy_wstunnel_module (shared)"
+  },
+  {
+   "line": 278,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  ssl_module (shared)",
+   "text": "##### diagnose:  ssl_module (shared)"
+  },
+  {
+   "line": 279,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  http2_module (shared)",
+   "text": "##### diagnose:  http2_module (shared)"
+  },
+  {
+   "line": 280,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:  proxy_http2_module (shared)",
+   "text": "##### diagnose:  proxy_http2_module (shared)"
+  },
+  {
+   "line": 281,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: debug logging of Apache for http2 and proxy, on for the requests below",
+   "text": "##### diagnose: testhost: debug logging of Apache for http2 and proxy, on for the requests below"
+  },
+  {
+   "line": 282,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: httpd.service is not active, cannot reload.",
+   "text": "##### diagnose: httpd.service is not active, cannot reload."
+  },
+  {
+   "line": 283,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: inactive",
+   "text": "##### diagnose: inactive"
+  },
+  {
+   "line": 284,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: one DoH request from the default source, curl -v (last 25 lines)",
+   "text": "##### diagnose: testhost: one DoH request from the default source, curl -v (last 25 lines)"
+  },
+  {
+   "line": 285,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "text": "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory"
+  },
+  {
+   "line": 286,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache",
+   "text": "##### diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache"
+  },
+  {
+   "line": 287,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Hostname mailserver-ci.org was found in DNS cache",
+   "text": "##### diagnose: * Hostname mailserver-ci.org was found in DNS cache"
+  },
+  {
+   "line": 288,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: *   Trying 172.30.0.10...",
+   "text": "##### diagnose: *   Trying 172.30.0.10..."
+  },
+  {
+   "line": 289,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * TCP_NODELAY set",
+   "text": "##### diagnose: * TCP_NODELAY set"
+  },
+  {
+   "line": 290,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * connect to 172.30.0.10 port 443 failed: Connection refused",
+   "text": "##### diagnose: * connect to 172.30.0.10 port 443 failed: Connection refused"
+  },
+  {
+   "line": 291,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Failed to connect to mailserver-ci.org port 443: Connection refused",
+   "text": "##### diagnose: * Failed to connect to mailserver-ci.org port 443: Connection refused"
+  },
+  {
+   "line": 292,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Closing connection 0",
+   "text": "##### diagnose: * Closing connection 0"
+  },
+  {
+   "line": 293,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/tmp/doh-body': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/tmp/doh-body': No such file or directory"
+  },
+  {
+   "line": 294,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: head: cannot open '/tmp/doh-body' for reading: No such file or directory",
+   "text": "##### diagnose: head: cannot open '/tmp/doh-body' for reading: No such file or directory"
+  },
+  {
+   "line": 295,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 0000000",
+   "text": "##### diagnose: 0000000"
+  },
+  {
+   "line": 296,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: the same from the source of the views test (curl -v, last 25 lines)",
+   "text": "##### diagnose: testhost: the same from the source of the views test (curl -v, last 25 lines)"
+  },
+  {
+   "line": 297,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache",
+   "text": "##### diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache"
+  },
+  {
+   "line": 298,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Hostname mailserver-ci.org was found in DNS cache",
+   "text": "##### diagnose: * Hostname mailserver-ci.org was found in DNS cache"
+  },
+  {
+   "line": 299,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: *   Trying 172.30.0.10...",
+   "text": "##### diagnose: *   Trying 172.30.0.10..."
+  },
+  {
+   "line": 300,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * TCP_NODELAY set",
+   "text": "##### diagnose: * TCP_NODELAY set"
+  },
+  {
+   "line": 301,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Name '10.99.0.7' family 2 resolved to '10.99.0.7' family 2",
+   "text": "##### diagnose: * Name '10.99.0.7' family 2 resolved to '10.99.0.7' family 2"
+  },
+  {
+   "line": 302,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * bind failed with errno 99: Cannot assign requested address",
+   "text": "##### diagnose: * bind failed with errno 99: Cannot assign requested address"
+  },
+  {
+   "line": 303,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Closing connection 0",
+   "text": "##### diagnose: * Closing connection 0"
+  },
+  {
+   "line": 304,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/tmp/doh-body': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/tmp/doh-body': No such file or directory"
+  },
+  {
+   "line": 305,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: the same with the query piped, a body without a length (curl -v, last 25 lines)",
+   "text": "##### diagnose: testhost: the same with the query piped, a body without a length (curl -v, last 25 lines)"
+  },
+  {
+   "line": 306,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "text": "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory"
+  },
+  {
+   "line": 307,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache",
+   "text": "##### diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache"
+  },
+  {
+   "line": 308,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Hostname mailserver-ci.org was found in DNS cache",
+   "text": "##### diagnose: * Hostname mailserver-ci.org was found in DNS cache"
+  },
+  {
+   "line": 309,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: *   Trying 172.30.0.10...",
+   "text": "##### diagnose: *   Trying 172.30.0.10..."
+  },
+  {
+   "line": 310,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * TCP_NODELAY set",
+   "text": "##### diagnose: * TCP_NODELAY set"
+  },
+  {
+   "line": 311,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * connect to 172.30.0.10 port 443 failed: Connection refused",
+   "text": "##### diagnose: * connect to 172.30.0.10 port 443 failed: Connection refused"
+  },
+  {
+   "line": 312,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Failed to connect to mailserver-ci.org port 443: Connection refused",
+   "text": "##### diagnose: * Failed to connect to mailserver-ci.org port 443: Connection refused"
+  },
+  {
+   "line": 313,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: * Closing connection 0",
+   "text": "##### diagnose: * Closing connection 0"
+  },
+  {
+   "line": 314,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ls: cannot access '/tmp/doh-body': No such file or directory",
+   "text": "##### diagnose: ls: cannot access '/tmp/doh-body': No such file or directory"
+  },
+  {
+   "line": 315,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off",
+   "text": "##### diagnose: testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off"
+  },
+  {
+   "line": 316,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: httpd.service is not active, cannot reload.",
+   "text": "##### diagnose: httpd.service is not active, cannot reload."
+  },
+  {
+   "line": 317,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: fail2ban banned: 2026-12-26 19:36:43,214 fail2ban                [387]: ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running? ",
+   "text": "##### diagnose: testhost: fail2ban banned: 2026-12-26 19:36:43,214 fail2ban                [387]: ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running? "
+  },
+  {
+   "line": 318,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: listen queue of port 443: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess ",
+   "text": "##### diagnose: testhost: listen queue of port 443: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess "
+  },
+  {
+   "line": 319,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)",
+   "text": "##### diagnose: testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)"
+  },
+  {
+   "line": 320,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: port 443: connect failed (45)",
+   "text": "##### diagnose: port 443: connect failed (45)"
+  },
+  {
+   "line": 321,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: port 53: connect failed (45)",
+   "text": "##### diagnose: port 53: connect failed (45)"
+  },
+  {
+   "line": 322,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever",
+   "text": "##### diagnose: 1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever"
+  },
+  {
+   "line": 323,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 1: lo    inet6 ::1/128 scope host \\       valid_lft forever preferred_lft forever",
+   "text": "##### diagnose: 1: lo    inet6 ::1/128 scope host \\       valid_lft forever preferred_lft forever"
+  },
+  {
+   "line": 324,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: RTNETLINK answers: Network is unreachable",
+   "text": "##### diagnose: RTNETLINK answers: Network is unreachable"
+  },
+  {
+   "line": 325,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: what could drop port 443 from the source of the views test (firewalld, nftables, iptables, kernel)",
+   "text": "##### diagnose: testhost: what could drop port 443 from the source of the views test (firewalld, nftables, iptables, kernel)"
+  },
+  {
+   "line": 326,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: services: active inactive inactive inactive ",
+   "text": "##### diagnose: services: active inactive inactive inactive "
+  },
+  {
+   "line": 327,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: firewalld default zone: public, active: ",
+   "text": "##### diagnose: firewalld default zone: public, active: "
+  },
+  {
+   "line": 328,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: firewalld rich rules:  ",
+   "text": "##### diagnose: firewalld rich rules:  "
+  },
+  {
+   "line": 329,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: firewalld log-denied: off, panic: no",
+   "text": "##### diagnose: firewalld log-denied: off, panic: no"
+  },
+  {
+   "line": 330,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: firewalld public zone:",
+   "text": "##### diagnose: firewalld public zone:"
+  },
+  {
+   "line": 331,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:   target: default",
+   "text": "##### diagnose:   target: default"
+  },
+  {
+   "line": 332,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:   interfaces: ",
+   "text": "##### diagnose:   interfaces: "
+  },
+  {
+   "line": 333,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:   sources: ",
+   "text": "##### diagnose:   sources: "
+  },
+  {
+   "line": 334,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:   services: cockpit dhcpv6-client ssh",
+   "text": "##### diagnose:   services: cockpit dhcpv6-client ssh"
+  },
+  {
+   "line": 335,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:   rich rules: ",
+   "text": "##### diagnose:   rich rules: "
+  },
+  {
+   "line": 336,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: nft tables: table ip nat table ip filter table ip6 filter table bridge filter table ip security table ip raw table ip mangle table ip6 security table ip6 raw table ip6 mangle table ip6 nat table bridge nat table inet firewalld table ip firewalld table ip6 firewalld ",
+   "text": "##### diagnose: nft tables: table ip nat table ip filter table ip6 filter table bridge filter table ip security table ip raw table ip mangle table ip6 security table ip6 raw table ip6 mangle table ip6 nat table bridge nat table inet firewalld table ip firewalld table ip6 firewalld "
+  },
+  {
+   "line": 337,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: nft rules with the test sources, port 443, drop or reject (the hook and policy accept lines are left out):",
+   "text": "##### diagnose: nft rules with the test sources, port 443, drop or reject (the hook and policy accept lines are left out):"
+  },
+  {
+   "line": 338,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 212:\t\tmeta nfproto ipv6 fib saddr . mark . iif oif missing drop # handle 163",
+   "text": "##### diagnose: 212:\t\tmeta nfproto ipv6 fib saddr . mark . iif oif missing drop # handle 163"
+  },
+  {
+   "line": 339,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 224:\t\tct state invalid drop # handle 136",
+   "text": "##### diagnose: 224:\t\tct state invalid drop # handle 136"
+  },
+  {
+   "line": 340,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 225:\t\treject with icmpx admin-prohibited # handle 137",
+   "text": "##### diagnose: 225:\t\treject with icmpx admin-prohibited # handle 137"
+  },
+  {
+   "line": 341,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 233:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 169",
+   "text": "##### diagnose: 233:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 169"
+  },
+  {
+   "line": 342,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 240:\t\tct state invalid drop # handle 154",
+   "text": "##### diagnose: 240:\t\tct state invalid drop # handle 154"
+  },
+  {
+   "line": 343,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 241:\t\treject with icmpx admin-prohibited # handle 155",
+   "text": "##### diagnose: 241:\t\treject with icmpx admin-prohibited # handle 155"
+  },
+  {
+   "line": 344,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 248:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 167",
+   "text": "##### diagnose: 248:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 167"
+  },
+  {
+   "line": 345,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: iptables (filter, raw, mangle) with the test sources, port 443, DROP, REJECT or a policy:",
+   "text": "##### diagnose: iptables (filter, raw, mangle) with the test sources, port 443, DROP, REJECT or a policy:"
+  },
+  {
+   "line": 346,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P INPUT ACCEPT",
+   "text": "##### diagnose: -P INPUT ACCEPT"
+  },
+  {
+   "line": 347,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P FORWARD ACCEPT",
+   "text": "##### diagnose: -P FORWARD ACCEPT"
+  },
+  {
+   "line": 348,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P OUTPUT ACCEPT",
+   "text": "##### diagnose: -P OUTPUT ACCEPT"
+  },
+  {
+   "line": 349,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P PREROUTING ACCEPT",
+   "text": "##### diagnose: -P PREROUTING ACCEPT"
+  },
+  {
+   "line": 350,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P OUTPUT ACCEPT",
+   "text": "##### diagnose: -P OUTPUT ACCEPT"
+  },
+  {
+   "line": 351,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P PREROUTING ACCEPT",
+   "text": "##### diagnose: -P PREROUTING ACCEPT"
+  },
+  {
+   "line": 352,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P INPUT ACCEPT",
+   "text": "##### diagnose: -P INPUT ACCEPT"
+  },
+  {
+   "line": 353,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P FORWARD ACCEPT",
+   "text": "##### diagnose: -P FORWARD ACCEPT"
+  },
+  {
+   "line": 354,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P OUTPUT ACCEPT",
+   "text": "##### diagnose: -P OUTPUT ACCEPT"
+  },
+  {
+   "line": 355,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P POSTROUTING ACCEPT",
+   "text": "##### diagnose: -P POSTROUTING ACCEPT"
+  },
+  {
+   "line": 356,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: kernel rp_filter all/lo, accept_local all/lo, route_localnet, ip_forward: 1 2 0 0 0 1 ",
+   "text": "##### diagnose: kernel rp_filter all/lo, accept_local all/lo, route_localnet, ip_forward: 1 2 0 0 0 1 "
+  },
+  {
+   "line": 357,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ip rule: 0:\tfrom all lookup local;32766:\tfrom all lookup main;32767:\tfrom all lookup default;",
+   "text": "##### diagnose: ip rule: 0:\tfrom all lookup local;32766:\tfrom all lookup main;32767:\tfrom all lookup default;"
+  },
+  {
+   "line": 358,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: local routes of the test addresses: local 172.30.0.10 dev eth0 proto kernel scope host src 172.30.0.10 ;broadcast 172.30.0.255 dev eth0 proto kernel scope link src 172.30.0.10 ;",
+   "text": "##### diagnose: local routes of the test addresses: local 172.30.0.10 dev eth0 proto kernel scope host src 172.30.0.10 ;broadcast 172.30.0.255 dev eth0 proto kernel scope link src 172.30.0.10 ;"
+  },
+  {
+   "line": 359,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: TCP counters that changed after one connect to port 443 from the source: IpInAddrErrors 0 0.0;IpInDiscards 0 0.0;TcpExtListenOverflows 0 0.0;TcpExtListenDrops 0 0.0;TcpExtTCPTimeouts 0 0.0;TcpExtTCPReqQFullDoCookies 0 0.0;TcpExtTCPReqQFullDrop 0 0.0;TcpExtTCPSynRetrans 0 0.0;",
+   "text": "##### diagnose: TCP counters that changed after one connect to port 443 from the source: IpInAddrErrors 0 0.0;IpInDiscards 0 0.0;TcpExtListenOverflows 0 0.0;TcpExtListenDrops 0 0.0;TcpExtTCPTimeouts 0 0.0;TcpExtTCPReqQFullDoCookies 0 0.0;TcpExtTCPReqQFullDrop 0 0.0;TcpExtTCPSynRetrans 0 0.0;"
+  },
+  {
+   "line": 360,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: fail2ban banned addresses: ",
+   "text": "##### diagnose: fail2ban banned addresses: "
+  },
+  {
+   "line": 361,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)",
+   "text": "##### diagnose: testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)"
+  },
+  {
+   "line": 362,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "text": "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory"
+  },
+  {
+   "line": 363,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "text": "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory"
+  },
+  {
+   "line": 364,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused",
+   "text": "##### diagnose: curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused"
+  },
+  {
+   "line": 365,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: DoH of DNSDist directly on the loopback, forwarded for the outside source",
+   "text": "##### diagnose: testhost: DoH of DNSDist directly on the loopback, forwarded for the outside source"
+  },
+  {
+   "line": 366,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "text": "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory"
+  },
+  {
+   "line": 367,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+   "text": "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory"
+  },
+  {
+   "line": 368,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused",
+   "text": "##### diagnose: curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused"
+  },
+  {
+   "line": 369,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: error log of Apache (last 25 lines) and journal of DNSDist (last 15 lines)",
+   "text": "##### diagnose: testhost: error log of Apache (last 25 lines) and journal of DNSDist (last 15 lines)"
+  },
+  {
+   "line": 370,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --",
+   "text": "##### diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --"
+  },
+  {
+   "line": 371,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -- No entries --",
+   "text": "##### diagnose: -- No entries --"
+  },
+  {
+   "line": 372,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: network: containers and addresses",
+   "text": "##### diagnose: network: containers and addresses"
+  },
+  {
+   "line": 373,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: boulder-run=172.30.0.2/24 boulder-resolver=172.30.0.3/24 testhost=172.30.0.10/24 ",
+   "text": "##### diagnose: boulder-run=172.30.0.2/24 boulder-resolver=172.30.0.3/24 testhost=172.30.0.10/24 "
+  },
+  {
+   "line": 374,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: network: bridge and neighbours of the runner",
+   "text": "##### diagnose: network: bridge and neighbours of the runner"
+  },
+  {
+   "line": 375,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: docker0          UP             172.17.0.1/16 fe80::68d2:9fff:fe6c:14bb/64 ",
+   "text": "##### diagnose: docker0          UP             172.17.0.1/16 fe80::68d2:9fff:fe6c:14bb/64 "
+  },
+  {
+   "line": 376,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: br-82846d9c4815  DOWN           172.18.0.1/16 fe80::2cdb:4dff:fe27:e1f5/64 ",
+   "text": "##### diagnose: br-82846d9c4815  DOWN           172.18.0.1/16 fe80::2cdb:4dff:fe27:e1f5/64 "
+  },
+  {
+   "line": 377,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: br-2a9500877451  UP             10.77.77.128/24 fe80::ecc3:d4ff:fe29:305a/64 ",
+   "text": "##### diagnose: br-2a9500877451  UP             10.77.77.128/24 fe80::ecc3:d4ff:fe29:305a/64 "
+  },
+  {
+   "line": 378,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: br-fb66e11f2fa8  UP             64.112.117.1/25 fe80::b469:1cff:fec3:7e6f/64 ",
+   "text": "##### diagnose: br-fb66e11f2fa8  UP             64.112.117.1/25 fe80::b469:1cff:fec3:7e6f/64 "
+  },
+  {
+   "line": 379,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: br-497c7a72b89d  UP             64.112.117.129/25 fe80::4c1d:14ff:fea6:b200/64 ",
+   "text": "##### diagnose: br-497c7a72b89d  UP             64.112.117.129/25 fe80::4c1d:14ff:fea6:b200/64 "
+  },
+  {
+   "line": 380,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: br-253ee4b02ecb  UP             172.30.0.1/24 fe80::a45c:1dff:fe6f:3861/64 ",
+   "text": "##### diagnose: br-253ee4b02ecb  UP             172.30.0.1/24 fe80::a45c:1dff:fe6f:3861/64 "
+  },
+  {
+   "line": 381,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 172.30.0.3 dev br-253ee4b02ecb lladdr ea:90:55:6f:34:46 STALE ",
+   "text": "##### diagnose: 172.30.0.3 dev br-253ee4b02ecb lladdr ea:90:55:6f:34:46 STALE "
+  },
+  {
+   "line": 382,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 172.30.0.2 dev br-253ee4b02ecb lladdr b6:f1:cd:a6:94:fb STALE ",
+   "text": "##### diagnose: 172.30.0.2 dev br-253ee4b02ecb lladdr b6:f1:cd:a6:94:fb STALE "
+  },
+  {
+   "line": 383,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: network: firewall rules of the runner (FORWARD, DOCKER-USER)",
+   "text": "##### diagnose: network: firewall rules of the runner (FORWARD, DOCKER-USER)"
+  },
+  {
+   "line": 384,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P FORWARD DROP",
+   "text": "##### diagnose: -P FORWARD DROP"
+  },
+  {
+   "line": 385,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -A FORWARD -j DOCKER-USER",
+   "text": "##### diagnose: -A FORWARD -j DOCKER-USER"
+  },
+  {
+   "line": 386,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -A FORWARD -j DOCKER-FORWARD",
+   "text": "##### diagnose: -A FORWARD -j DOCKER-FORWARD"
+  },
+  {
+   "line": 387,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -N DOCKER-USER",
+   "text": "##### diagnose: -N DOCKER-USER"
+  },
+  {
+   "line": 388,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: addresses, routes and neighbours",
+   "text": "##### diagnose: testhost: addresses, routes and neighbours"
+  },
+  {
+   "line": 389,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000",
+   "text": "##### diagnose: 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000"
+  },
+  {
+   "line": 390,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:     inet 127.0.0.1/8 scope host lo",
+   "text": "##### diagnose:     inet 127.0.0.1/8 scope host lo"
+  },
+  {
+   "line": 391,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:        valid_lft forever preferred_lft forever",
+   "text": "##### diagnose:        valid_lft forever preferred_lft forever"
+  },
+  {
+   "line": 392,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 2: eth0@if30: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default  link-netnsid 0",
+   "text": "##### diagnose: 2: eth0@if30: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default  link-netnsid 0"
+  },
+  {
+   "line": 393,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:     inet 172.30.0.10/24 brd 172.30.0.255 scope global eth0",
+   "text": "##### diagnose:     inet 172.30.0.10/24 brd 172.30.0.255 scope global eth0"
+  },
+  {
+   "line": 394,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose:        valid_lft forever preferred_lft forever",
+   "text": "##### diagnose:        valid_lft forever preferred_lft forever"
+  },
+  {
+   "line": 395,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: default via 172.30.0.1 dev eth0 ",
+   "text": "##### diagnose: default via 172.30.0.1 dev eth0 "
+  },
+  {
+   "line": 396,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 172.30.0.0/24 dev eth0 proto kernel scope link src 172.30.0.10 ",
+   "text": "##### diagnose: 172.30.0.0/24 dev eth0 proto kernel scope link src 172.30.0.10 "
+  },
+  {
+   "line": 397,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: network units (active or not)",
+   "text": "##### diagnose: testhost: network units (active or not)"
+  },
+  {
+   "line": 398,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: active",
+   "text": "##### diagnose: active"
+  },
+  {
+   "line": 399,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: inactive",
+   "text": "##### diagnose: inactive"
+  },
+  {
+   "line": 400,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: inactive",
+   "text": "##### diagnose: inactive"
+  },
+  {
+   "line": 401,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: inactive",
+   "text": "##### diagnose: inactive"
+  },
+  {
+   "line": 402,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: inactive",
+   "text": "##### diagnose: inactive"
+  },
+  {
+   "line": 403,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: inactive",
+   "text": "##### diagnose: inactive"
+  },
+  {
+   "line": 404,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: firewall rules inside the container",
+   "text": "##### diagnose: testhost: firewall rules inside the container"
+  },
+  {
+   "line": 405,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # Warning: table ip nat is managed by iptables-nft, do not touch!",
+   "text": "##### diagnose: # Warning: table ip nat is managed by iptables-nft, do not touch!"
+  },
+  {
+   "line": 406,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: table ip nat {",
+   "text": "##### diagnose: table ip nat {"
+  },
+  {
+   "line": 407,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain DOCKER_OUTPUT {",
+   "text": "##### diagnose: \tchain DOCKER_OUTPUT {"
+  },
+  {
+   "line": 408,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\tip daddr 127.0.0.11 tcp dport 53 counter packets 0 bytes 0 dnat to 127.0.0.11:37879",
+   "text": "##### diagnose: \t\tip daddr 127.0.0.11 tcp dport 53 counter packets 0 bytes 0 dnat to 127.0.0.11:37879"
+  },
+  {
+   "line": 409,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\tip daddr 127.0.0.11 udp dport 53 counter packets 2 bytes 180 dnat to 127.0.0.11:51426",
+   "text": "##### diagnose: \t\tip daddr 127.0.0.11 udp dport 53 counter packets 2 bytes 180 dnat to 127.0.0.11:51426"
+  },
+  {
+   "line": 410,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 411,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 412,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain OUTPUT {",
+   "text": "##### diagnose: \tchain OUTPUT {"
+  },
+  {
+   "line": 413,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\ttype nat hook output priority -100; policy accept;",
+   "text": "##### diagnose: \t\ttype nat hook output priority -100; policy accept;"
+  },
+  {
+   "line": 414,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\tip daddr 127.0.0.11 counter packets 2 bytes 180 jump DOCKER_OUTPUT",
+   "text": "##### diagnose: \t\tip daddr 127.0.0.11 counter packets 2 bytes 180 jump DOCKER_OUTPUT"
+  },
+  {
+   "line": 415,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 416,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 417,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain DOCKER_POSTROUTING {",
+   "text": "##### diagnose: \tchain DOCKER_POSTROUTING {"
+  },
+  {
+   "line": 418,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\tip saddr 127.0.0.11 tcp sport 37879 counter packets 0 bytes 0 snat to :53",
+   "text": "##### diagnose: \t\tip saddr 127.0.0.11 tcp sport 37879 counter packets 0 bytes 0 snat to :53"
+  },
+  {
+   "line": 419,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\tip saddr 127.0.0.11 udp sport 51426 counter packets 0 bytes 0 snat to :53",
+   "text": "##### diagnose: \t\tip saddr 127.0.0.11 udp sport 51426 counter packets 0 bytes 0 snat to :53"
+  },
+  {
+   "line": 420,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 421,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 422,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain POSTROUTING {",
+   "text": "##### diagnose: \tchain POSTROUTING {"
+  },
+  {
+   "line": 423,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\ttype nat hook postrouting priority srcnat; policy accept;",
+   "text": "##### diagnose: \t\ttype nat hook postrouting priority srcnat; policy accept;"
+  },
+  {
+   "line": 424,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\tip daddr 127.0.0.11 counter packets 2 bytes 180 jump DOCKER_POSTROUTING",
+   "text": "##### diagnose: \t\tip daddr 127.0.0.11 counter packets 2 bytes 180 jump DOCKER_POSTROUTING"
+  },
+  {
+   "line": 425,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 426,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 427,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain PREROUTING {",
+   "text": "##### diagnose: \tchain PREROUTING {"
+  },
+  {
+   "line": 428,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\ttype nat hook prerouting priority dstnat; policy accept;",
+   "text": "##### diagnose: \t\ttype nat hook prerouting priority dstnat; policy accept;"
+  },
+  {
+   "line": 429,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 430,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 431,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain INPUT {",
+   "text": "##### diagnose: \tchain INPUT {"
+  },
+  {
+   "line": 432,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\ttype nat hook input priority 100; policy accept;",
+   "text": "##### diagnose: \t\ttype nat hook input priority 100; policy accept;"
+  },
+  {
+   "line": 433,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 434,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: }",
+   "text": "##### diagnose: }"
+  },
+  {
+   "line": 435,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: table ip filter {",
+   "text": "##### diagnose: table ip filter {"
+  },
+  {
+   "line": 436,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain INPUT {",
+   "text": "##### diagnose: \tchain INPUT {"
+  },
+  {
+   "line": 437,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\ttype filter hook input priority filter; policy accept;",
+   "text": "##### diagnose: \t\ttype filter hook input priority filter; policy accept;"
+  },
+  {
+   "line": 438,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 439,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 440,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain FORWARD {",
+   "text": "##### diagnose: \tchain FORWARD {"
+  },
+  {
+   "line": 441,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t\ttype filter hook forward priority filter; policy accept;",
+   "text": "##### diagnose: \t\ttype filter hook forward priority filter; policy accept;"
+  },
+  {
+   "line": 442,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \t}",
+   "text": "##### diagnose: \t}"
+  },
+  {
+   "line": 443,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 444,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: \tchain OUTPUT {",
+   "text": "##### diagnose: \tchain OUTPUT {"
+  },
+  {
+   "line": 445,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P INPUT ACCEPT",
+   "text": "##### diagnose: -P INPUT ACCEPT"
+  },
+  {
+   "line": 446,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P FORWARD ACCEPT",
+   "text": "##### diagnose: -P FORWARD ACCEPT"
+  },
+  {
+   "line": 447,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -P OUTPUT ACCEPT",
+   "text": "##### diagnose: -P OUTPUT ACCEPT"
+  },
+  {
+   "line": 448,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: sockets of port 53",
+   "text": "##### diagnose: testhost: sockets of port 53"
+  },
+  {
+   "line": 449,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: resolv.conf",
+   "text": "##### diagnose: testhost: resolv.conf"
+  },
+  {
+   "line": 450,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # Generated by Docker Engine.",
+   "text": "##### diagnose: # Generated by Docker Engine."
+  },
+  {
+   "line": 451,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # This file can be edited; Docker Engine will not make further changes once it",
+   "text": "##### diagnose: # This file can be edited; Docker Engine will not make further changes once it"
+  },
+  {
+   "line": 452,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # has been modified.",
+   "text": "##### diagnose: # has been modified."
+  },
+  {
+   "line": 453,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 454,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: nameserver 127.0.0.11",
+   "text": "##### diagnose: nameserver 127.0.0.11"
+  },
+  {
+   "line": 455,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: search tmoj2e0icjuejntdwxlctb5w2f.gx.internal.cloudapp.net",
+   "text": "##### diagnose: search tmoj2e0icjuejntdwxlctb5w2f.gx.internal.cloudapp.net"
+  },
+  {
+   "line": 456,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: options edns0 trust-ad ndots:0",
+   "text": "##### diagnose: options edns0 trust-ad ndots:0"
+  },
+  {
+   "line": 457,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ",
+   "text": "##### diagnose: "
+  },
+  {
+   "line": 458,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # Based on host file: '/etc/resolv.conf' (internal resolver)",
+   "text": "##### diagnose: # Based on host file: '/etc/resolv.conf' (internal resolver)"
+  },
+  {
+   "line": 459,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # ExtServers: [host(127.0.0.53)]",
+   "text": "##### diagnose: # ExtServers: [host(127.0.0.53)]"
+  },
+  {
+   "line": 460,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # Overrides: []",
+   "text": "##### diagnose: # Overrides: []"
+  },
+  {
+   "line": 461,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: # Option ndots from: internal",
+   "text": "##### diagnose: # Option ndots from: internal"
+  },
+  {
+   "line": 462,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: journal of NetworkManager and systemd-resolved (last 15 lines)",
+   "text": "##### diagnose: testhost: journal of NetworkManager and systemd-resolved (last 15 lines)"
+  },
+  {
+   "line": 463,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --",
+   "text": "##### diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --"
+  },
+  {
+   "line": 464,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -- No entries --",
+   "text": "##### diagnose: -- No entries --"
+  },
+  {
+   "line": 465,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: journal of dnsdist, pdns-recursor and pdns (last 30 lines)",
+   "text": "##### diagnose: testhost: journal of dnsdist, pdns-recursor and pdns (last 30 lines)"
+  },
+  {
+   "line": 466,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --",
+   "text": "##### diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --"
+  },
+  {
+   "line": 467,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: -- No entries --",
+   "text": "##### diagnose: -- No entries --"
+  },
+  {
+   "line": 468,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: testhost: TXT of the challenge names from pdns, the recursor and DNSDist",
+   "text": "##### diagnose: testhost: TXT of the challenge names from pdns, the recursor and DNSDist"
+  },
+  {
+   "line": 469,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.mailserver-ci.org at 127.0.0.1:5300",
+   "text": "##### diagnose: _acme-challenge.mailserver-ci.org at 127.0.0.1:5300"
+  },
+  {
+   "line": 470,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 471,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.mailserver-ci.org at 127.0.0.1:5301",
+   "text": "##### diagnose: _acme-challenge.mailserver-ci.org at 127.0.0.1:5301"
+  },
+  {
+   "line": 472,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 473,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.mailserver-ci.org at 172.30.0.10:53",
+   "text": "##### diagnose: _acme-challenge.mailserver-ci.org at 172.30.0.10:53"
+  },
+  {
+   "line": 474,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 475,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.vpn.mailserver-ci.org at 127.0.0.1:5300",
+   "text": "##### diagnose: _acme-challenge.vpn.mailserver-ci.org at 127.0.0.1:5300"
+  },
+  {
+   "line": 476,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 477,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.vpn.mailserver-ci.org at 127.0.0.1:5301",
+   "text": "##### diagnose: _acme-challenge.vpn.mailserver-ci.org at 127.0.0.1:5301"
+  },
+  {
+   "line": 478,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 479,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.vpn.mailserver-ci.org at 172.30.0.10:53",
+   "text": "##### diagnose: _acme-challenge.vpn.mailserver-ci.org at 172.30.0.10:53"
+  },
+  {
+   "line": 480,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 481,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.dyndns.mailserver-ci.org at 127.0.0.1:5300",
+   "text": "##### diagnose: _acme-challenge.dyndns.mailserver-ci.org at 127.0.0.1:5300"
+  },
+  {
+   "line": 482,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 483,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.dyndns.mailserver-ci.org at 127.0.0.1:5301",
+   "text": "##### diagnose: _acme-challenge.dyndns.mailserver-ci.org at 127.0.0.1:5301"
+  },
+  {
+   "line": 484,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 485,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: _acme-challenge.dyndns.mailserver-ci.org at 172.30.0.10:53",
+   "text": "##### diagnose: _acme-challenge.dyndns.mailserver-ci.org at 172.30.0.10:53"
+  },
+  {
+   "line": 486,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 487,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: probe: a new container on the network of the test asks DNSDist (UDP, TCP)",
+   "text": "##### diagnose: probe: a new container on the network of the test asks DNSDist (UDP, TCP)"
+  },
+  {
+   "line": 488,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; connection timed out; no servers could be reached",
+   "text": "##### diagnose: ;; connection timed out; no servers could be reached"
+  },
+  {
+   "line": 489,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: ;; Connection to 172.30.0.10#53(172.30.0.10) for mailserver-ci.org failed: host unreachable.",
+   "text": "##### diagnose: ;; Connection to 172.30.0.10#53(172.30.0.10) for mailserver-ci.org failed: host unreachable."
+  },
+  {
+   "line": 490,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: 172.30.0.10 dev eth0 lladdr 42:ec:67:1a:10:4e REACHABLE ",
+   "text": "##### diagnose: 172.30.0.10 dev eth0 lladdr 42:ec:67:1a:10:4e REACHABLE "
+  },
+  {
+   "line": 491,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: boulder: state",
+   "text": "##### diagnose: boulder: state"
+  },
+  {
+   "line": 492,
+   "section": "Full log (masked)",
+   "kind": "stage",
+   "name": "diagnose: running exit=0",
+   "text": "##### diagnose: running exit=0"
+  },
+  {
+   "line": 507,
+   "section": "mailserver-converge.service (last 300 lines)",
+   "kind": "error",
+   "text": "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: [ERROR]: couldn't resolve module/action 'community.mysql.mysql_user'. This often indicates a misspelling, missing collection, or incorrect module path."
+  }
+ ],
  "sections": [
   {
    "title": "Full log (masked)",
    "lines": [
+    "253ee4b02ecbcfabf02dc29f6dad88841f5ec33372267e7f321e4d2975b72a9f",
+    "45426a72b26a827dc508eeaf7c869502e043ffded0c2be3fc30e98c62b59ca5c",
+    "84f0943b418afd76b3510101af066a9b687af247710a46d436ab02b60829c426",
+    "testhost",
+    "##### deploy: started, waiting up to 35 minutes",
+    "##### progress: 0 s, , task: none yet",
+    "##### progress: 30 s, failed, task: none yet",
+    "##### deploy: FAILED mailserver-converge is failed",
+    "##### diagnose: testhost: mailserver-converge (last 60 lines)",
+    "##### diagnose: Starting Configure the mail server with the Ansible role...",
+    "##### diagnose: Using extra vars from MAILSERVER_EXTRA_VARS",
+    "##### diagnose: Running only the tags: os,mariadb,dns,ssl",
+    "##### diagnose: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.",
+    "##### diagnose:   from cryptography.hazmat.primitives.asymmetric.dsa import (",
+    "##### diagnose: [WARNING]: Found reserved tagnames in tags: ['all'], we do not recommend doing this as it might give unexpected results",
+    "##### diagnose: Origin: /opt/ansible/roles/ansible_mailserver/tasks/os.yml:84:5",
+    "##### diagnose: 82   notify: Warn on passwords",
+    "##### diagnose: 83   tags:",
+    "##### diagnose: 84     - all",
+    "##### diagnose:        ^ column 5",
+    "##### diagnose: [ERROR]: couldn't resolve module/action 'community.mysql.mysql_user'. This often indicates a misspelling, missing collection, or incorrect module path.",
+    "##### diagnose: Origin: /opt/ansible/roles/ansible_mailserver/tasks/mariadb.yml:10:7",
+    "##### diagnose:  8 - name: Set MariaDB root password",
+    "##### diagnose:  9   block:",
+    "##### diagnose: 10     - name: Set the MariaDB root password",
+    "##### diagnose:          ^ column 7",
+    "##### diagnose: mailserver-converge.service: Main process exited, code=exited, status=4/NOPERMISSION",
+    "##### diagnose: mailserver-converge.service: Failed with result 'exit-code'.",
+    "##### diagnose: Failed to start Configure the mail server with the Ansible role.",
+    "##### diagnose: testhost: failed units",
+    "##### diagnose:   UNIT                        LOAD   ACTIVE SUB    DESCRIPTION                                    ",
+    "##### diagnose: ● mailserver-converge.service loaded failed failed Configure the mail server with the Ansible role",
+    "##### diagnose: ",
+    "##### diagnose: LOAD   = Reflects whether the unit definition was properly loaded.",
+    "##### diagnose: ACTIVE = The high-level unit activation state, i.e. generalization of SUB.",
+    "##### diagnose: SUB    = The low-level unit activation state, values depend on unit type.",
+    "##### diagnose: ",
+    "##### diagnose: 1 loaded units listed. Pass --all to see loaded but inactive units, too.",
+    "##### diagnose: To show all installed unit files use 'systemctl list-unit-files'.",
+    "##### diagnose: testhost: fail2ban (journal, last 30 lines)",
+    "##### diagnose: testhost: fail2ban configuration test",
+    "##### diagnose: OK: configuration test is successful",
+    "##### diagnose: testhost: fail2ban log (last 40 lines)",
+    "##### diagnose: tail: cannot open '/var/log/fail2ban.log' for reading: No such file or directory",
+    "##### diagnose: testhost: log files that the stock jails read",
+    "##### diagnose: ls: cannot access '/var/log/maillog': No such file or directory",
+    "##### diagnose: ls: cannot access '/var/log/secure': No such file or directory",
+    "##### diagnose: ls: cannot access '/var/log/audit/audit.log': No such file or directory",
+    "##### diagnose: ls: cannot access '/var/log/mariadb/mariadb.log': No such file or directory",
+    "##### diagnose: drwxr-x--- 2 apache root 4096 Jun 15  2020 /var/log/horde",
+    "##### diagnose: drwx------ 2 root   root 4096 Nov 12 12:30 /var/log/httpd",
+    "##### diagnose: testhost: log files of the jails",
+    "##### diagnose: ls: cannot access '/var/log/vsftpd.log': No such file or directory",
+    "##### diagnose: ls: cannot access '/var/log/php-fpm/www-error.log': No such file or directory",
+    "##### diagnose: testhost: wg-quick@wg0 (journal, last 30 lines)",
+    "##### diagnose: testhost: sockets",
+    "##### diagnose: State  Recv-Q Send-Q Local Address:Port  Peer Address:PortProcess",
+    "##### diagnose: LISTEN 0      128          0.0.0.0:22         0.0.0.0:*          ",
+    "##### diagnose: LISTEN 0      128        127.0.0.1:27017      0.0.0.0:*          ",
+    "##### diagnose: LISTEN 0      4096      127.0.0.11:37879      0.0.0.0:*          ",
+    "##### diagnose: LISTEN 0      128             [::]:22            [::]:*          ",
+    "##### diagnose: boulder: log (last 60 lines) and the resolver of its validators",
+    "##### diagnose: 2026-12-26T19:35:59.137121+00:00Z 3755b4fa8702 unknown nonce-service[5331]: 6 nonce-service 7r_bKw grpc listening on 10.77.77.77:9501",
+    "##### diagnose: 2026-12-26T19:35:59.137203+00:00Z 3755b4fa8702 unknown nonce-service[5331]: 6 nonce-service ZfDxSA Nonce server listening on 10.77.77.77:9501 with prefix \"Zy_ps6C1\"",
+    "##### diagnose: 1O8PoA {\"time\":\"2026-12-26T19:35:59.221523738Z\",\"level\":\"INFO\",\"msg\":\"Waiting for MTC issuance log DB to be initialized\",\"mtclogid\":\"44947.4.2.0.3\"}",
+    "##### diagnose: Starting service remoteva-d",
+    "##### diagnose: Starting service salesforce-test-srv",
+    "##### diagnose: 2026/12/26 19:35:59 salesforce-test-srv Salesforce REST API and OAuth server listening at :9601",
+    "##### diagnose: 2026/12/26 19:35:59 salesforce-test-srv Salesforce Pardot API server listening at :9602",
+    "##### diagnose: Starting service boulder-mtca-2",
+    "##### diagnose: 2026-12-26T19:35:59.475321+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca GP09YQ Debug server listening on :8028",
+    "##### diagnose: 2026-12-26T19:35:59.475391+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca 6znu_w [AUDIT] Process starting JSON={\"Command\":\"boulder-mtca\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:35:59.744679+00:00Z 3755b4fa8702 unknown boulder-mtca[5373]: 6 boulder-mtca ZXhD5Q grpc listening on :9399",
+    "##### diagnose: Starting service crl-storer",
+    "##### diagnose: 2026-12-26T19:35:59.799191+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer Wj7fKQ Debug server listening on :9667",
+    "##### diagnose: 2026-12-26T19:35:59.799234+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer H9puvw [AUDIT] Process starting JSON={\"Command\":\"crl-storer\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:35:59.803386+00:00Z 3755b4fa8702 unknown crl-storer[5390]: 6 crl-storer LMOBNA grpc listening on :9309",
+    "##### diagnose: Starting service boulder-ra-sct-provider-1",
+    "##### diagnose: 2026-12-26T19:35:59.905388+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra 7MTSSw Debug server listening on :8118",
+    "##### diagnose: 2026-12-26T19:35:59.905647+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:35:59.906671+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+    "##### diagnose: 2026-12-26T19:35:59.910214+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+    "##### diagnose: 2026-12-26T19:35:59.915050+00:00Z 3755b4fa8702 unknown boulder-ra[5401]: 6 boulder-ra anh_nw grpc listening on :9594",
+    "##### diagnose: Starting service boulder-ra-sct-provider-2",
+    "##### diagnose: 2026-12-26T19:36:00.024465+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra evTVPA Debug server listening on :8119",
+    "##### diagnose: 2026-12-26T19:36:00.024523+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:36:00.024564+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+    "##### diagnose: 2026-12-26T19:36:00.028138+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+    "##### diagnose: 2026-12-26T19:36:00.032416+00:00Z 3755b4fa8702 unknown boulder-ra[5417]: 6 boulder-ra M8Y5nQ grpc listening on :9694",
+    "##### diagnose: Starting service email-exporter",
+    "##### diagnose: 2026-12-26T19:36:00.144929+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter x4hkQg Debug server listening on :8114",
+    "##### diagnose: 2026-12-26T19:36:00.144968+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter MRJXFw [AUDIT] Process starting JSON={\"Command\":\"email-exporter\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:36:00.149009+00:00Z 3755b4fa8702 unknown email-exporter[5433]: 6 email-exporter 2eif0g grpc listening on :9603",
+    "##### diagnose: Starting service boulder-ca-1",
+    "##### diagnose: tw-uVQ {\"time\":\"2026-12-26T19:36:00.264461139Z\",\"level\":\"INFO\",\"msg\":\"Published checkpoint to mirror\",\"mirrorID\":\"32473.9\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+    "##### diagnose: JpmjtQ {\"time\":\"2026-12-26T19:36:00.265674515Z\",\"level\":\"INFO\",\"msg\":\"Published checkpoint to mirror\",\"mirrorID\":\"32473.10\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+    "##### diagnose: 8Ix3aA {\"time\":\"2026-12-26T19:36:00.267822393Z\",\"level\":\"INFO\",\"msg\":\"Received checkpoint cosignature from mirror\",\"mirrorID\":\"32473.10\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+    "##### diagnose: APT4ew {\"time\":\"2026-12-26T19:36:00.268129351Z\",\"level\":\"INFO\",\"msg\":\"Received and stored checkpoint cosignature from mirror\",\"mirrorID\":\"32473.9\",\"mtclogid\":\"44947.4.2.0.3\",\"id\":1,\"treesize\":1}",
+    "##### diagnose: Starting service boulder-ca-2",
+    "##### diagnose: Starting service boulder-ra-2",
+    "##### diagnose: 2026-12-26T19:36:00.711418+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra sxwcsg Debug server listening on :8102",
+    "##### diagnose: 2026-12-26T19:36:00.711459+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:36:00.711516+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+    "##### diagnose: 2026-12-26T19:36:00.714953+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+    "##### diagnose: 2026-12-26T19:36:00.719336+00:00Z 3755b4fa8702 unknown boulder-ra[5474]: 6 boulder-ra XRK9ng grpc listening on :9494",
+    "##### diagnose: Starting service boulder-ra-1",
+    "##### diagnose: 2026-12-26T19:36:00.833342+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra hHbesw Debug server listening on :8002",
+    "##### diagnose: 2026-12-26T19:36:00.833437+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra EVVk2g [AUDIT] Process starting JSON={\"Command\":\"boulder-ra\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:36:00.833487+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra 0nqAJg loading identifier policy, sha256: 1a26c61555418759016c103372a066cc021e5d6659f6833ba251f7b64a896081",
+    "##### diagnose: 2026-12-26T19:36:00.836062+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra yOtH0g CT log horizon: 3070-01-01T00:00:00Z",
+    "##### diagnose: 2026-12-26T19:36:00.841045+00:00Z 3755b4fa8702 unknown boulder-ra[5490]: 6 boulder-ra 2ATymw grpc listening on :9394",
+    "##### diagnose: Starting service bad-key-revoker",
+    "##### diagnose: Starting service boulder-wfe2",
+    "##### diagnose: 2026-12-26T19:36:01.063669+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 U3fC3Q Debug server listening on :8013",
+    "##### diagnose: 2026-12-26T19:36:01.063730+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 kVpjsQ [AUDIT] Process starting JSON={\"Command\":\"boulder-wfe2\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:36:01.068293+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 7351yQ Server running, listening on :4001....",
+    "##### diagnose: 2026-12-26T19:36:01.068831+00:00Z 3755b4fa8702 unknown boulder-wfe2[5514]: 6 boulder-wfe2 BMBqTQ TLS server listening on :4431",
+    "##### diagnose: Starting service sfe",
+    "##### diagnose: 2026-12-26T19:36:01.159582+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe ZtKhNA Debug server listening on :8015",
+    "##### diagnose: 2026-12-26T19:36:01.159657+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe 9QElHw [AUDIT] Process starting JSON={\"Command\":\"sfe\",\"BuildID\":\"Unspecified\",\"BuildTime\":\"Unspecified\",\"GoVersion\":\"go1.27.4\",\"BuildHost\":\"Unspecified\"}",
+    "##### diagnose: 2026-12-26T19:36:01.162636+00:00Z 3755b4fa8702 unknown sfe[5524]: 6 sfe Gk0Gqw Server running, listening on 0.0.0.0:4003....",
+    "##### diagnose: All servers running. Hit ^C to kill.",
+    "##### diagnose: unbound-checkconf: no errors in /tmp/unbound.conf",
+    "##### diagnose: [1798313768] unbound[1:0] notice: init module 0: iterator",
+    "##### diagnose: [1798313768] unbound[1:0] info: start of service (unbound 1.17.1).",
+    "##### diagnose: testhost: CA file and name of boulder",
+    "##### diagnose: -rw-r--r-- 1 1001 1001 3033 Dec 26 19:36 /etc/boulder.minica.pem",
+    "##### diagnose: 172.30.0.2      boulder",
+    "##### diagnose: testhost: port 443 (who listens) and the DoH of DNSDist",
+    "##### diagnose: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess",
+    "##### diagnose: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess",
+    "##### diagnose: ls: cannot access '/etc/httpd/snippets': No such file or directory",
+    "##### diagnose: testhost: Apache DoH snippet and the modules of the proxy",
+    "##### diagnose: grep: /etc/httpd/snippets/dns-over-https.inc: No such file or directory",
+    "##### diagnose:  headers_module (shared)",
+    "##### diagnose:  rewrite_module (shared)",
+    "##### diagnose:  proxy_module (shared)",
+    "##### diagnose:  proxy_ajp_module (shared)",
+    "##### diagnose:  proxy_balancer_module (shared)",
+    "##### diagnose:  proxy_connect_module (shared)",
+    "##### diagnose:  proxy_express_module (shared)",
+    "##### diagnose:  proxy_fcgi_module (shared)",
+    "##### diagnose:  proxy_fdpass_module (shared)",
+    "##### diagnose:  proxy_ftp_module (shared)",
+    "##### diagnose:  proxy_http_module (shared)",
+    "##### diagnose:  proxy_hcheck_module (shared)",
+    "##### diagnose:  proxy_scgi_module (shared)",
+    "##### diagnose:  proxy_uwsgi_module (shared)",
+    "##### diagnose:  proxy_wstunnel_module (shared)",
+    "##### diagnose:  ssl_module (shared)",
+    "##### diagnose:  http2_module (shared)",
+    "##### diagnose:  proxy_http2_module (shared)",
+    "##### diagnose: testhost: debug logging of Apache for http2 and proxy, on for the requests below",
+    "##### diagnose: httpd.service is not active, cannot reload.",
+    "##### diagnose: inactive",
+    "##### diagnose: testhost: one DoH request from the default source, curl -v (last 25 lines)",
+    "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+    "##### diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache",
+    "##### diagnose: * Hostname mailserver-ci.org was found in DNS cache",
+    "##### diagnose: *   Trying 172.30.0.10...",
+    "##### diagnose: * TCP_NODELAY set",
+    "##### diagnose: * connect to 172.30.0.10 port 443 failed: Connection refused",
+    "##### diagnose: * Failed to connect to mailserver-ci.org port 443: Connection refused",
+    "##### diagnose: * Closing connection 0",
+    "##### diagnose: ls: cannot access '/tmp/doh-body': No such file or directory",
+    "##### diagnose: head: cannot open '/tmp/doh-body' for reading: No such file or directory",
+    "##### diagnose: 0000000",
+    "##### diagnose: testhost: the same from the source of the views test (curl -v, last 25 lines)",
+    "##### diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache",
+    "##### diagnose: * Hostname mailserver-ci.org was found in DNS cache",
+    "##### diagnose: *   Trying 172.30.0.10...",
+    "##### diagnose: * TCP_NODELAY set",
+    "##### diagnose: * Name '10.99.0.7' family 2 resolved to '10.99.0.7' family 2",
+    "##### diagnose: * bind failed with errno 99: Cannot assign requested address",
+    "##### diagnose: * Closing connection 0",
+    "##### diagnose: ls: cannot access '/tmp/doh-body': No such file or directory",
+    "##### diagnose: testhost: the same with the query piped, a body without a length (curl -v, last 25 lines)",
+    "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+    "##### diagnose: * Added mailserver-ci.org:443:172.30.0.10 to DNS cache",
+    "##### diagnose: * Hostname mailserver-ci.org was found in DNS cache",
+    "##### diagnose: *   Trying 172.30.0.10...",
+    "##### diagnose: * TCP_NODELAY set",
+    "##### diagnose: * connect to 172.30.0.10 port 443 failed: Connection refused",
+    "##### diagnose: * Failed to connect to mailserver-ci.org port 443: Connection refused",
+    "##### diagnose: * Closing connection 0",
+    "##### diagnose: ls: cannot access '/tmp/doh-body': No such file or directory",
+    "##### diagnose: testhost: error log of Apache for http2 and proxy (last 60 lines), then debug logging off",
+    "##### diagnose: httpd.service is not active, cannot reload.",
+    "##### diagnose: testhost: fail2ban banned: 2026-12-26 19:36:43,214 fail2ban                [387]: ERROR   Failed to access socket path: /var/run/fail2ban/fail2ban.sock. Is fail2ban running? ",
+    "##### diagnose: testhost: listen queue of port 443: State Recv-Q Send-Q Local Address:Port Peer Address:PortProcess ",
+    "##### diagnose: testhost: plain TCP to port 443 and to port 53 from that source (bash /dev/tcp)",
+    "##### diagnose: port 443: connect failed (45)",
+    "##### diagnose: port 53: connect failed (45)",
+    "##### diagnose: 1: lo    inet 127.0.0.1/8 scope host lo\\       valid_lft forever preferred_lft forever",
+    "##### diagnose: 1: lo    inet6 ::1/128 scope host \\       valid_lft forever preferred_lft forever",
+    "##### diagnose: RTNETLINK answers: Network is unreachable",
+    "##### diagnose: testhost: what could drop port 443 from the source of the views test (firewalld, nftables, iptables, kernel)",
+    "##### diagnose: services: active inactive inactive inactive ",
+    "##### diagnose: firewalld default zone: public, active: ",
+    "##### diagnose: firewalld rich rules:  ",
+    "##### diagnose: firewalld log-denied: off, panic: no",
+    "##### diagnose: firewalld public zone:",
+    "##### diagnose:   target: default",
+    "##### diagnose:   interfaces: ",
+    "##### diagnose:   sources: ",
+    "##### diagnose:   services: cockpit dhcpv6-client ssh",
+    "##### diagnose:   rich rules: ",
+    "##### diagnose: nft tables: table ip nat table ip filter table ip6 filter table bridge filter table ip security table ip raw table ip mangle table ip6 security table ip6 raw table ip6 mangle table ip6 nat table bridge nat table inet firewalld table ip firewalld table ip6 firewalld ",
+    "##### diagnose: nft rules with the test sources, port 443, drop or reject (the hook and policy accept lines are left out):",
+    "##### diagnose: 212:\t\tmeta nfproto ipv6 fib saddr . mark . iif oif missing drop # handle 163",
+    "##### diagnose: 224:\t\tct state invalid drop # handle 136",
+    "##### diagnose: 225:\t\treject with icmpx admin-prohibited # handle 137",
+    "##### diagnose: 233:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 169",
+    "##### diagnose: 240:\t\tct state invalid drop # handle 154",
+    "##### diagnose: 241:\t\treject with icmpx admin-prohibited # handle 155",
+    "##### diagnose: 248:\t\tip6 daddr { ::/96, ::ffff:0.0.0.0/96, 2002::/24, 2002:a00::/24, 2002:7f00::/24, 2002:a9fe::/32, 2002:ac10::/28, 2002:c0a8::/32, 2002:e000::/19 } reject with icmpv6 addr-unreachable # handle 167",
+    "##### diagnose: iptables (filter, raw, mangle) with the test sources, port 443, DROP, REJECT or a policy:",
+    "##### diagnose: -P INPUT ACCEPT",
+    "##### diagnose: -P FORWARD ACCEPT",
+    "##### diagnose: -P OUTPUT ACCEPT",
+    "##### diagnose: -P PREROUTING ACCEPT",
+    "##### diagnose: -P OUTPUT ACCEPT",
+    "##### diagnose: -P PREROUTING ACCEPT",
+    "##### diagnose: -P INPUT ACCEPT",
+    "##### diagnose: -P FORWARD ACCEPT",
+    "##### diagnose: -P OUTPUT ACCEPT",
+    "##### diagnose: -P POSTROUTING ACCEPT",
+    "##### diagnose: kernel rp_filter all/lo, accept_local all/lo, route_localnet, ip_forward: 1 2 0 0 0 1 ",
+    "##### diagnose: ip rule: 0:\tfrom all lookup local;32766:\tfrom all lookup main;32767:\tfrom all lookup default;",
+    "##### diagnose: local routes of the test addresses: local 172.30.0.10 dev eth0 proto kernel scope host src 172.30.0.10 ;broadcast 172.30.0.255 dev eth0 proto kernel scope link src 172.30.0.10 ;",
+    "##### diagnose: TCP counters that changed after one connect to port 443 from the source: IpInAddrErrors 0 0.0;IpInDiscards 0 0.0;TcpExtListenOverflows 0 0.0;TcpExtListenDrops 0 0.0;TcpExtTCPTimeouts 0 0.0;TcpExtTCPReqQFullDoCookies 0 0.0;TcpExtTCPReqQFullDrop 0 0.0;TcpExtTCPSynRetrans 0 0.0;",
+    "##### diagnose: fail2ban banned addresses: ",
+    "##### diagnose: testhost: DoH of DNSDist directly on the loopback (h2c, with the forwarded header)",
+    "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+    "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+    "##### diagnose: curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused",
+    "##### diagnose: testhost: DoH of DNSDist directly on the loopback, forwarded for the outside source",
+    "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+    "##### diagnose: python3: can't open file '/usr/local/bin/doh-query': [Errno 2] No such file or directory",
+    "##### diagnose: curl: (7) Failed to connect to 127.0.0.1 port 8053: Connection refused",
+    "##### diagnose: testhost: error log of Apache (last 25 lines) and journal of DNSDist (last 15 lines)",
+    "##### diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --",
+    "##### diagnose: -- No entries --",
+    "##### diagnose: network: containers and addresses",
+    "##### diagnose: boulder-run=172.30.0.2/24 boulder-resolver=172.30.0.3/24 testhost=172.30.0.10/24 ",
+    "##### diagnose: network: bridge and neighbours of the runner",
+    "##### diagnose: docker0          UP             172.17.0.1/16 fe80::68d2:9fff:fe6c:14bb/64 ",
+    "##### diagnose: br-82846d9c4815  DOWN           172.18.0.1/16 fe80::2cdb:4dff:fe27:e1f5/64 ",
+    "##### diagnose: br-2a9500877451  UP             10.77.77.128/24 fe80::ecc3:d4ff:fe29:305a/64 ",
+    "##### diagnose: br-fb66e11f2fa8  UP             64.112.117.1/25 fe80::b469:1cff:fec3:7e6f/64 ",
+    "##### diagnose: br-497c7a72b89d  UP             64.112.117.129/25 fe80::4c1d:14ff:fea6:b200/64 ",
+    "##### diagnose: br-253ee4b02ecb  UP             172.30.0.1/24 fe80::a45c:1dff:fe6f:3861/64 ",
+    "##### diagnose: 172.30.0.3 dev br-253ee4b02ecb lladdr ea:90:55:6f:34:46 STALE ",
+    "##### diagnose: 172.30.0.2 dev br-253ee4b02ecb lladdr b6:f1:cd:a6:94:fb STALE ",
+    "##### diagnose: network: firewall rules of the runner (FORWARD, DOCKER-USER)",
+    "##### diagnose: -P FORWARD DROP",
+    "##### diagnose: -A FORWARD -j DOCKER-USER",
+    "##### diagnose: -A FORWARD -j DOCKER-FORWARD",
+    "##### diagnose: -N DOCKER-USER",
+    "##### diagnose: testhost: addresses, routes and neighbours",
+    "##### diagnose: 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000",
+    "##### diagnose:     inet 127.0.0.1/8 scope host lo",
+    "##### diagnose:        valid_lft forever preferred_lft forever",
+    "##### diagnose: 2: eth0@if30: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UP group default  link-netnsid 0",
+    "##### diagnose:     inet 172.30.0.10/24 brd 172.30.0.255 scope global eth0",
+    "##### diagnose:        valid_lft forever preferred_lft forever",
+    "##### diagnose: default via 172.30.0.1 dev eth0 ",
+    "##### diagnose: 172.30.0.0/24 dev eth0 proto kernel scope link src 172.30.0.10 ",
+    "##### diagnose: testhost: network units (active or not)",
+    "##### diagnose: active",
+    "##### diagnose: inactive",
+    "##### diagnose: inactive",
+    "##### diagnose: inactive",
+    "##### diagnose: inactive",
+    "##### diagnose: inactive",
+    "##### diagnose: testhost: firewall rules inside the container",
+    "##### diagnose: # Warning: table ip nat is managed by iptables-nft, do not touch!",
+    "##### diagnose: table ip nat {",
+    "##### diagnose: \tchain DOCKER_OUTPUT {",
+    "##### diagnose: \t\tip daddr 127.0.0.11 tcp dport 53 counter packets 0 bytes 0 dnat to 127.0.0.11:37879",
+    "##### diagnose: \t\tip daddr 127.0.0.11 udp dport 53 counter packets 2 bytes 180 dnat to 127.0.0.11:51426",
+    "##### diagnose: \t}",
+    "##### diagnose: ",
+    "##### diagnose: \tchain OUTPUT {",
+    "##### diagnose: \t\ttype nat hook output priority -100; policy accept;",
+    "##### diagnose: \t\tip daddr 127.0.0.11 counter packets 2 bytes 180 jump DOCKER_OUTPUT",
+    "##### diagnose: \t}",
+    "##### diagnose: ",
+    "##### diagnose: \tchain DOCKER_POSTROUTING {",
+    "##### diagnose: \t\tip saddr 127.0.0.11 tcp sport 37879 counter packets 0 bytes 0 snat to :53",
+    "##### diagnose: \t\tip saddr 127.0.0.11 udp sport 51426 counter packets 0 bytes 0 snat to :53",
+    "##### diagnose: \t}",
+    "##### diagnose: ",
+    "##### diagnose: \tchain POSTROUTING {",
+    "##### diagnose: \t\ttype nat hook postrouting priority srcnat; policy accept;",
+    "##### diagnose: \t\tip daddr 127.0.0.11 counter packets 2 bytes 180 jump DOCKER_POSTROUTING",
+    "##### diagnose: \t}",
+    "##### diagnose: ",
+    "##### diagnose: \tchain PREROUTING {",
+    "##### diagnose: \t\ttype nat hook prerouting priority dstnat; policy accept;",
+    "##### diagnose: \t}",
+    "##### diagnose: ",
+    "##### diagnose: \tchain INPUT {",
+    "##### diagnose: \t\ttype nat hook input priority 100; policy accept;",
+    "##### diagnose: \t}",
+    "##### diagnose: }",
+    "##### diagnose: table ip filter {",
+    "##### diagnose: \tchain INPUT {",
+    "##### diagnose: \t\ttype filter hook input priority filter; policy accept;",
+    "##### diagnose: \t}",
+    "##### diagnose: ",
+    "##### diagnose: \tchain FORWARD {",
+    "##### diagnose: \t\ttype filter hook forward priority filter; policy accept;",
+    "##### diagnose: \t}",
+    "##### diagnose: ",
+    "##### diagnose: \tchain OUTPUT {",
+    "##### diagnose: -P INPUT ACCEPT",
+    "##### diagnose: -P FORWARD ACCEPT",
+    "##### diagnose: -P OUTPUT ACCEPT",
+    "##### diagnose: testhost: sockets of port 53",
+    "##### diagnose: testhost: resolv.conf",
+    "##### diagnose: # Generated by Docker Engine.",
+    "##### diagnose: # This file can be edited; Docker Engine will not make further changes once it",
+    "##### diagnose: # has been modified.",
+    "##### diagnose: ",
+    "##### diagnose: nameserver 127.0.0.11",
+    "##### diagnose: search tmoj2e0icjuejntdwxlctb5w2f.gx.internal.cloudapp.net",
+    "##### diagnose: options edns0 trust-ad ndots:0",
+    "##### diagnose: ",
+    "##### diagnose: # Based on host file: '/etc/resolv.conf' (internal resolver)",
+    "##### diagnose: # ExtServers: [host(127.0.0.53)]",
+    "##### diagnose: # Overrides: []",
+    "##### diagnose: # Option ndots from: internal",
+    "##### diagnose: testhost: journal of NetworkManager and systemd-resolved (last 15 lines)",
+    "##### diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --",
+    "##### diagnose: -- No entries --",
+    "##### diagnose: testhost: journal of dnsdist, pdns-recursor and pdns (last 30 lines)",
+    "##### diagnose: -- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:36:43 UTC. --",
+    "##### diagnose: -- No entries --",
+    "##### diagnose: testhost: TXT of the challenge names from pdns, the recursor and DNSDist",
+    "##### diagnose: _acme-challenge.mailserver-ci.org at 127.0.0.1:5300",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.mailserver-ci.org at 127.0.0.1:5301",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.mailserver-ci.org at 172.30.0.10:53",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.vpn.mailserver-ci.org at 127.0.0.1:5300",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.vpn.mailserver-ci.org at 127.0.0.1:5301",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.vpn.mailserver-ci.org at 172.30.0.10:53",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.dyndns.mailserver-ci.org at 127.0.0.1:5300",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.dyndns.mailserver-ci.org at 127.0.0.1:5301",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: _acme-challenge.dyndns.mailserver-ci.org at 172.30.0.10:53",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: probe: a new container on the network of the test asks DNSDist (UDP, TCP)",
+    "##### diagnose: ;; connection timed out; no servers could be reached",
+    "##### diagnose: ;; Connection to 172.30.0.10#53(172.30.0.10) for mailserver-ci.org failed: host unreachable.",
+    "##### diagnose: 172.30.0.10 dev eth0 lladdr 42:ec:67:1a:10:4e REACHABLE ",
+    "##### diagnose: boulder: state",
+    "##### diagnose: running exit=0",
     ""
    ]
   },
   {
    "title": "mailserver-converge.service (last 300 lines)",
    "lines": [
-    "Error response from daemon: No such container: testhost"
+    "-- Logs begin at Sat 2026-12-26 19:36:09 UTC, end at Sat 2026-12-26 19:37:15 UTC. --",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org systemd[1]: Starting Configure the mail server with the Ansible role...",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[46]: Using extra vars from MAILSERVER_EXTRA_VARS",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[46]: Running only the tags: os,mariadb,dns,ssl",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]:   from cryptography.hazmat.primitives.asymmetric.dsa import (",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: [WARNING]: Found reserved tagnames in tags: ['all'], we do not recommend doing this as it might give unexpected results",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/os.yml:84:5",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: 82   notify: Warn on passwords",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: 83   tags:",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: 84     - all",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]:        ^ column 5",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: [ERROR]: couldn't resolve module/action 'community.mysql.mysql_user'. This often indicates a misspelling, missing collection, or incorrect module path.",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: Origin: /opt/ansible/roles/ansible_mailserver/tasks/mariadb.yml:10:7",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]:  8 - name: Set MariaDB root password",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]:  9   block:",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]: 10     - name: Set the MariaDB root password",
+    "Dec 26 19:36:10 testhost.mailserver-ci.org mailserver-converge[122]:          ^ column 7",
+    "Dec 26 19:36:11 testhost.mailserver-ci.org systemd[1]: mailserver-converge.service: Main process exited, code=exited, status=4/NOPERMISSION",
+    "Dec 26 19:36:11 testhost.mailserver-ci.org systemd[1]: mailserver-converge.service: Failed with result 'exit-code'.",
+    "Dec 26 19:36:11 testhost.mailserver-ci.org systemd[1]: Failed to start Configure the mail server with the Ansible role."
    ]
   }
  ]
