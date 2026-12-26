@@ -74,7 +74,7 @@
 - name: Delete anonymous MySQL server user for ansible_fqdn
   community.mysql.mysql_user:
     user: ""
-    host: "{{ ansible_fqdn }}"
+    host: "{{ ansible_facts.fqdn }}"
     state: absent
     login_user: root
     login_password: "{{ mysql_root_password }}"
@@ -114,7 +114,7 @@
   community.mysql.mysql_user:
     user: root
     password: "{{ mysql_root_password }}"
-    host: "{{ ansible_fqdn }}"
+    host: "{{ ansible_facts.fqdn }}"
     login_user: root
     login_password: "{{ mysql_root_password }}"
   no_log: true

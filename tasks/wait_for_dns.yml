@@ -32,7 +32,7 @@
       port: 5300
     - host: 127.0.0.1
       port: 5301
-    - host: "{{ ansible_default_ipv4.address }}"
+    - host: "{{ ansible_facts.default_ipv4.address }}"
       port: 53
 - name: Wait until the PowerDNS API serves the zone of the mail domain
   # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
@@ -63,7 +63,7 @@
         name:
           - "{{ mailserver_domain }}"
         server:
-          - "{{ ansible_default_ipv4.address }}"
+          - "{{ ansible_facts.default_ipv4.address }}"
         servfail_retries: 1
       register: dnsdist_chain
       until: dnsdist_chain is succeeded
@@ -76,7 +76,7 @@
           'vpn.' ~ mailserver_domain] + custom_domains) |
           map('regex_replace', '^', '_acme-challenge.') | list }}
         server:
-          - "{{ ansible_default_ipv4.address }}"
+          - "{{ ansible_facts.default_ipv4.address }}"
         servfail_retries: 3
       register: acme_nameservers
       until: acme_nameservers is succeeded
@@ -93,7 +93,7 @@
         dig_servers: >-
           {{ [{'server': '127.0.0.1', 'port': 5300},
           {'server': '127.0.0.1', 'port': 5301},
-          {'server': ansible_default_ipv4.address, 'port': 53}] }}
+          {'server': ansible_facts.default_ipv4.address, 'port': 53}] }}
         dig_questions: >-
           {{ [{'type': 'SOA', 'name': mailserver_domain, 'extra': ''},
           {'type': 'NS', 'name': '_acme-challenge.' ~ mailserver_domain,

@@ -13,7 +13,7 @@
   changed_when: set_hostname.rc == 0
 - name: Enable IPv6
   # No reboot in a container: it has the IPv6 that its network gives it
-  when: ansible_default_ipv6.address is not defined and not (mailserver_container | bool)
+  when: ansible_facts.default_ipv6.address is not defined and not (mailserver_container | bool)
   block:
     - name: Enable IPv6 via sysctl
       ansible.posix.sysctl:
@@ -23,7 +23,7 @@
         sysctl_set: true
       loop:
         - "net.ipv6.conf.all.disable_ipv6"
-        - "net.ipv6.conf.{{ ansible_default_ipv4.interface }}.disable_ipv6"
+        - "net.ipv6.conf.{{ ansible_facts.default_ipv4.interface }}.disable_ipv6"
       register: ipv6_enable
     - name: Reboot to pick up changes
       when: ipv6_enable.changed # noqa no-handler the reboot must happen before the facts are gathered again

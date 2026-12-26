@@ -3,9 +3,9 @@
 -- are answered by the recursor. Every other source, like the internet, reaches
 -- only the authoritative server, and the VPN names are refused to it, apart
 -- from what an ACME server reads (see below).
-{% set own_ipv6 = ansible_default_ipv6.address | default('') %}
+{% set own_ipv6 = ansible_facts.default_ipv6.address | default('') %}
 {% set internal_networks = dnsdist_internal_networks +
-[ansible_default_ipv4.address ~ '/32'] %}
+[ansible_facts.default_ipv4.address ~ '/32'] %}
 {% if own_ipv6 | length > 0 %}
 {% set internal_networks = internal_networks + [own_ipv6 ~ '/128'] %}
 {% endif %}
@@ -15,7 +15,7 @@
 
 setLocal('127.0.0.1:53')
 addLocal('[::1]:53')
-addLocal('{{ ansible_default_ipv4.address }}:53')
+addLocal('{{ ansible_facts.default_ipv4.address }}:53')
 {% if own_ipv6 | length > 0 %}
 addLocal('[{{ own_ipv6 }}]:53')
 {% endif %}
@@ -39,7 +39,7 @@ addDOHLocal('127.0.0.1:{{ dnsdist_doh_port }}', nil, nil, '{{ dns_over_https_pat
 -- a self-signed certificate. A client sees the real address of its peer, so
 -- there is no forwarded header to trust. tasks/dnsdist_doh_switch.yml takes
 -- this listener away before Apache starts, and Apache serves the path then.
-addDOHLocal('{{ ansible_default_ipv4.address }}:443', '{{ dns_over_https_temporary_certificate }}', '{{ dns_over_https_temporary_key }}', '{{ dns_over_https_path }}')
+addDOHLocal('{{ ansible_facts.default_ipv4.address }}:443', '{{ dns_over_https_temporary_certificate }}', '{{ dns_over_https_temporary_key }}', '{{ dns_over_https_path }}')
 {% endif %}
 {% endif %}
 
