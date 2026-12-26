@@ -1,0 +1,18 @@
+---
+# Redirects and links to old services are only for servers where the old
+# service existed before; a new deployment gets none. Horde existed on a
+# server if its install directory or an Apache config with its name is there.
+# The result is the fact horde_legacy.
+- name: Look for the install directory of an earlier Horde
+  ansible.builtin.stat:
+    path: /var/www/horde
+  register: horde_legacy_dir
+- name: Look for the Apache configs of an earlier Horde
+  ansible.builtin.find:
+    paths: /etc/httpd/conf.d
+    patterns: "*horde*"
+  register: horde_legacy_configs
+- name: Remember whether Horde existed on this server
+  ansible.builtin.set_fact:
+    horde_legacy: >-
+      {{ horde_legacy_dir.stat.exists or horde_legacy_configs.matched > 0 }}

@@ -1,0 +1,59 @@
+---
+# The file may not exist: create it empty, then let pam_limits set the line
+- name: Create the limits file
+  ansible.builtin.copy:
+    content: ""
+    dest: /etc/security/limits.d/2-nproc.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    force: false
+- name: Configure limits
+  community.general.pam_limits:
+    domain: mongod
+    limit_type: soft
+    limit_item: nproc
+    value: "32000"
+    dest: /etc/security/limits.d/2-nproc.conf
+    backup: true
+  notify: Restart mongod
+# The packages of MongoDB write /var/log/mongodb/mongod.log (systemLog.path of
+# the mongod.conf of the package); the jail that ships with fail2ban reads
+# mongodb.log, which never exists, so the path is set here, before the jail is
+# enabled (the same two tasks are at the end, in security/fail2ban.yml).
+# The filter of fail2ban reads the old text log of MongoDB; the JSON log of
+# MongoDB 4.4 and later needs the filter of the role.
+- name: Create the fail2ban filter of MongoDB
+  ansible.builtin.copy:
+    src: fail2ban/mongodb-auth-json.conf
+    dest: /etc/fail2ban/filter.d/mongodb-auth-json.conf
+    owner: root
+    group: root
+    mode: u=rw,go=r
+  notify: Restart fail2ban
+- name: Set the log and the filter of the MongoDB jail
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: mongodb-auth
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - option: logpath
+      value: /var/log/mongodb/mongod.log
+    - option: filter
+      value: mongodb-auth-json
+  notify: Restart fail2ban
+# mongod is started by setup-kolab (tasks/kolab/options.yml enables it), so its
+# jail follows the log that the jail reads. MongoDB listens on the local host
+# only and logs failures from there.
+- name: Enable the fail2ban jail of MongoDB
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: mongod
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: mongodb-auth, dir: /var/log/mongodb, pattern: mongod.log }

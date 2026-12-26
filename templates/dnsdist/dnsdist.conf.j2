@@ -37,7 +37,7 @@ addDOHLocal('127.0.0.1:{{ dnsdist_doh_port }}', nil, nil, '{{ dns_over_https_pat
 -- Apache is not there yet (the first deployment, before the certificate of the
 -- server exists), so DNSDist answers DoH itself on port 443 of the server, with
 -- a self-signed certificate. A client sees the real address of its peer, so
--- there is no forwarded header to trust. tasks/dnsdist_doh_switch.yml takes
+-- there is no forwarded header to trust. tasks/dns/dnsdist_doh_switch.yml takes
 -- this listener away before Apache starts, and Apache serves the path then.
 addDOHLocal('{{ ansible_default_ipv4.address }}:443', '{{ dns_over_https_temporary_certificate }}', '{{ dns_over_https_temporary_key }}', '{{ dns_over_https_path }}')
 {% endif %}

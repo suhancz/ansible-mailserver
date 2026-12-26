@@ -1,0 +1,83 @@
+---
+# yamllint disable rule:line-length
+# Works out the email addresses and display names of every user (after
+# normalize_users.yml).
+#
+# Adds to every entry of `users`:
+#   primary_address        sender address and mailbox; default username@mailserver_domain
+#   generated_aliases      addresses generated from the optional `mail_domains`
+#   all_addresses          primary + generated + the aliases the administrator set
+#   address_display_names  display name per address
+#   display_name           the display name of the primary address (LDAP displayName)
+#
+# Display name per address: if the local part of the address contains a word of
+# the firstname or surname (compared as plain lowercase Latin; words of 3+
+# letters also match inside the local part), the address looks official and gets
+# the official full name (firstname surname, full Unicode). Otherwise it looks
+# like a nickname and gets the nickname: the optional `display_name`, else the
+# explicit `name` as written, else the official name.
+#
+# `mail_domains` (optional) is a list of domains with an address style each:
+#   - name: suhan.cz
+#     style: username            # username@suhan.cz
+#   - name: balla.global
+#     style: givenname           # givenname@balla.global
+#     surname: Balla             # family domain: only users with this surname
+#   - name: example.org
+#     style: givenname.surname   # givenname.surname@example.org (default style)
+# Without `mail_domains` only the primary address and the `aliases` are used.
+# An address that belongs to two users stops the run.
+#
+# The rules are in filter_plugins/mailserver_addresses.py (unit tests in
+# tests/test_mailserver_addresses.py); tests/normalize_users.yml runs this file.
+# yamllint enable rule:line-length
+- name: Collect the names the addresses and display names are built from
+  ansible.builtin.set_fact:
+    address_inputs: >-
+      {{ users | mailserver_address_inputs(default_surname | default(''),
+      mail_domains | default([])) }}
+  tags: always
+# One call of the script converts all the names
+- name: Convert the names to plain Latin ASCII
+  when: address_inputs | length > 0
+  check_mode: false
+  changed_when: false
+  ansible.builtin.script:
+    cmd: "files/misc/ascii_name.py {{ address_inputs | to_json | quote }}"
+    executable: "{{ ansible_python_interpreter | default('/usr/bin/python3') }}"
+  register: address_ascii_results
+  no_log: "{{ mailserver_no_log | default(true) }}"
+  tags: always
+- name: Remember the converted names
+  ansible.builtin.set_fact:
+    address_ascii_names: "{{ dict(address_inputs | zip(converted_names)) }}"
+  vars:
+    converted_names: >-
+      {{ address_ascii_results.stdout | default('[]') | from_json |
+      map('lower') | map('regex_replace', "[ ']", "") | list }}
+  no_log: "{{ mailserver_no_log | default(true) }}"
+  tags: always
+- name: Work out the addresses and display names of every user
+  ansible.builtin.set_fact:
+    users: >-
+      {{ users | mailserver_addresses(address_ascii_names, mailserver_domain,
+      default_surname | default(''), mail_domains | default([])) }}
+  no_log: "{{ mailserver_no_log | default(true) }}"
+  tags: always
+- name: Check that no address belongs to two users
+  ansible.builtin.assert:
+    that: address_conflicts | length == 0
+    fail_msg: >-
+      These addresses belong to more than one user:
+      {{ address_conflicts | join('; ') }}. Change the aliases, the
+      `mail_domains` styles or the `name` of one of the users.
+  vars:
+    address_conflicts: "{{ users | mailserver_address_conflicts }}"
+  tags: always
+- name: Use the domains of mail_domains as custom domains
+  when: mail_domains is defined
+  ansible.builtin.set_fact:
+    custom_domains: >-
+      {{ mail_domains | map(attribute='name') | reject('equalto',
+      mailserver_domain) | list }}
+  tags: always

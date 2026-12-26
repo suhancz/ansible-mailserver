@@ -1,0 +1,390 @@
+---
+# Static test of the fixes that the review of the task files found (nothing
+# here runs Apache, Postfix, DNSDist, lego or the tasks). The first play
+# renders the mail, Kolab and WebDAV vhosts with test data and checks the
+# alias lines (every custom domain gets its prefixed alias, the vpn.
+# equivalent comes last, with and without custom domains) and that the WebDAV
+# vhost logs in through the PAM provider with the SSSD service (no LDAP or
+# external directives left); it renders the
+# DNSDist config and checks the health checks of the two backends; it builds
+# the certificate of the server (tasks/security/lego_names.yml) for three
+# domains and checks its names (one certificate, no client name in it), that
+# the rendered DynDNS updaters of a client use the owner and the client name,
+# and the configuration of the renewal that is rendered from the certificate.
+# The second play reads task files and
+# checks that the HTTPS config of WebDAV is not world readable, that no task
+# name is used twice in fail2ban.yml, that the Postfix whitelist regexps are
+# not double quoted with a backslash, that the Razor steps have creates:, that
+# the SpamAssassin timer is started and not restarted on every run, that the
+# MongoDB limit uses pam_limits, that the FTP config has no SSLv2 or SSLv3,
+# that sa-update is changed on the exit code 0, that Manticore is found with
+# the package facts, that MariaDB is not restarted on every run and that the
+# scripts of the certificates are the static files that the configuration is
+# written for. Every list entry that contains a colon and a space is a folded
+# or quoted scalar: as a plain scalar YAML reads it as a mapping. Run it from
+# the root of the repository:
+#   ansible-playbook -i localhost, -c local tests/task_review.yml
+- name: Render the vhosts, the DNSDist config and the certificates
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    template_dir: "{{ role_dir }}/templates/httpd"
+    mailserver_hostname: mail
+    mailserver_domain: suhan.cz
+    ldap_admin_password: test-only
+    custom_domains:
+      - example.org
+      - example.net
+  tasks:
+    - name: Check the alias lines with two custom domains
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.alias ~ '\n') in conf
+          - conf.count('ServerAlias') == 1
+        quiet: true
+      loop:
+        - t: domain.conf.j2
+          alias: >-
+            ServerAlias suhan.cz example.org example.net
+            mail.vpn.suhan.cz
+        - t: domain-le-ssl.conf.j2
+          alias: >-
+            ServerAlias suhan.cz example.org example.net
+            mail.vpn.suhan.cz
+        - t: kolab.conf.j2
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.example.org
+            kolab.example.net autodiscover.example.org
+            autodiscover.example.net kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
+        - t: kolab-le-ssl.conf.j2
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.example.org
+            kolab.example.net autodiscover.example.org
+            autodiscover.example.net kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
+        - t: webdav.conf.j2
+          alias: >-
+            ServerAlias webdav.example.org webdav.example.net
+            webdav.vpn.suhan.cz
+        - t: webdav-le-ssl.conf.j2
+          alias: >-
+            ServerAlias webdav.example.org webdav.example.net
+            webdav.vpn.suhan.cz
+    - name: Check the alias lines without custom domains
+      vars:
+        custom_domains: []
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            (item.alias ~ '\n') in conf
+          - conf.count('ServerAlias') == 1
+          - >-
+            'ServerAlias \n' not in conf
+        quiet: true
+      loop:
+        - t: domain.conf.j2
+          alias: "ServerAlias suhan.cz mail.vpn.suhan.cz"
+        - t: domain-le-ssl.conf.j2
+          alias: "ServerAlias suhan.cz mail.vpn.suhan.cz"
+        - t: kolab.conf.j2
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
+        - t: kolab-le-ssl.conf.j2
+          alias: >-
+            ServerAlias autodiscover.suhan.cz kolab.vpn.suhan.cz
+            autodiscover.vpn.suhan.cz
+        - t: webdav.conf.j2
+          alias: "ServerAlias webdav.vpn.suhan.cz"
+        - t: webdav-le-ssl.conf.j2
+          alias: "ServerAlias webdav.vpn.suhan.cz"
+    - name: Check the PAM provider of the WebDAV vhost
+      vars:
+        conf: >-
+          {{ lookup('ansible.builtin.template', template_dir ~
+          '/webdav-le-ssl.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            conf.splitlines() | select('search', 'AuthBasicProvider PAM') |
+            list | length == 1
+          - >-
+            conf.splitlines() | select('search', 'AuthPAMService httpd-sssd')
+            | list | length == 1
+          - "'AuthLDAP' not in conf"
+          - "'AddExternalAuth' not in conf"
+          - "'test-only' not in conf"
+        quiet: true
+    - name: Check the health checks of the DNSDist backends
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        ansible_default_ipv6:
+          address: ""
+        wg_server_ipv4: 10.42.42.1
+        wg_server_ipv6: "fd00::10:42:1"
+        dnsdist_internal_networks: [127.0.0.0/8]
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dnsdist/dnsdist.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            conf.splitlines() | select('search', '^newServer') | list |
+            length == 2
+          - >-
+            conf.splitlines() | select('search', '^newServer') |
+            select('search', "checkName='suhan.cz.'") | list | length == 2
+          - >-
+            conf.splitlines() | select('search', '^newServer') |
+            select('search', "checkType='SOA'") | list | length == 2
+          - >-
+            'a.root-servers.net' not in
+            conf.splitlines() | select('search', '^newServer') | join(' ')
+        quiet: true
+    - name: Check the networks and the ACME rules of the DNSDist configuration
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        ansible_default_ipv6:
+          address: ""
+        wg_server_ipv4: 10.42.42.1
+        wg_server_ipv6: "fd00::10:42:1"
+        role_defaults: >-
+          {{ lookup('ansible.builtin.file', role_dir ~ '/defaults/main.yml')
+          | from_yaml }}
+        dnsdist_internal_networks: >-
+          {{ role_defaults.dnsdist_internal_networks }}
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dnsdist/dnsdist.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - "'internal_nets:addMask(\\'172.16.0.0/12\\')' in conf"
+          - "'internal_nets:addMask(\\'10.0.0.0/8\\')' in conf"
+          - "'internal_nets:addMask(\\'192.0.2.10/32\\')' in conf"
+          - >-
+            conf.splitlines() | select('search', 'RegexRule') | list |
+            length == 1
+          - conf.index('RegexRule') < conf.index('DNSRCode.REFUSED')
+          - conf.index('QNameRule') < conf.index('DNSRCode.REFUSED')
+          - "'DNSQType.A)' not in conf"
+          - "'DNSQType.AAAA)' not in conf"
+          - "'DNSQType.ANY)' not in conf"
+        quiet: true
+    - name: Check that DNSDist takes its internal networks from the variable
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        ansible_default_ipv6:
+          address: ""
+        dnsdist_internal_networks: [127.0.0.0/8, 192.168.0.0/16]
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dnsdist/dnsdist.conf.j2') }}
+      ansible.builtin.assert:
+        that:
+          - "'internal_nets:addMask(\\'192.168.0.0/16\\')' in conf"
+          - "'internal_nets:addMask(\\'192.0.2.10/32\\')' in conf"
+          - "'internal_nets:addMask(\\'10.0.0.0/8\\')' not in conf"
+          - "'internal_nets:addMask(\\'172.16.0.0/12\\')' not in conf"
+        quiet: true
+    - name: Build the certificate of the server
+      ansible.builtin.include_tasks: "{{ role_dir }}/tasks/security/lego_names.yml"
+    - name: Check the main certificate
+      ansible.builtin.assert:
+        that:
+          - lego_names | length == 10
+          - lego_names | unique | length == 10
+          - "'suhan.cz' in lego_names"
+          - "'*.example.org' in lego_names"
+          - "'*.vpn.suhan.cz' in lego_names"
+          - "'*.vpn.example.net' in lego_names"
+          - "'*.dyndns.suhan.cz' in lego_names"
+          - "'anna.vpn.suhan.cz' not in lego_names"
+          - "'bob-phone.vpn.suhan.cz' not in lego_names"
+          - lego_certificates | length == 1
+          - lego_certificates[0].id == 'main'
+          - lego_certificates[0].hook
+        quiet: true
+    - name: Check that the generated DynDNS updaters use the owner and the client name
+      vars:
+        dyndns_item: bob-phone
+        wg_configs:
+          bob-phone:
+            owner: bob
+        mailserver_admin_user: bob
+        users:
+          - name: bob
+            password: test-only
+        shell_client: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/dyndns/dynamic_dns_client.sh.j2') }}
+        dyndns_tasks: >-
+          {{ lookup('ansible.builtin.file', role_dir ~
+          '/tasks/dns/dyndns.yml') }}
+      ansible.builtin.assert:
+        that:
+          - >-
+            ('target_hostname=' ~ dyndns_item ~ '.bob') in
+            shell_client.splitlines()
+          - >-
+            ('${target_hostname}.dyndns.' ~ mailserver_domain) in shell_client
+          - >-
+            dyndns_tasks is search("hostname=\\(\\(dyndns_item ~ '[.]' ~
+            dyndns_owner ~ '[.]dyndns[.]' ~\\s+mailserver_domain\\)")
+          - "'dynamic_dns_client.py.j2' not in dyndns_tasks"
+          - "'/bin/hostname' not in shell_client"
+        quiet: true
+    - name: Check the configuration of the renewal
+      vars:
+        ansible_default_ipv4:
+          address: 192.0.2.10
+        acme_directory: https://acme.example.test/directory
+        conf: >-
+          {{ lookup('ansible.builtin.template', role_dir ~
+          '/templates/systemd/certificate-renewal.conf.j2') }}
+        entries: >-
+          {{ conf.splitlines() | select('match', "^  '") | list }}
+        renewals: >-
+          {{ entries | select('search', '^  .[^|]*[|][^|]*$') | list }}
+      ansible.builtin.assert:
+        that:
+          - '"renewal_resolver=''192.0.2.10''" in conf'
+          - "'issue_limit' not in conf"
+          - "'issue_certificates' not in conf"
+          - "'certificate-deliver' not in conf"
+          - entries | length == 1
+          - renewals | length == 1
+          - >-
+            renewals | select('search', 'certificate-reload') | list | length == 1
+          - >-
+            renewals | select('search', 'certificate-reload') | first
+            is search('[*][.]suhan[.]cz')
+          - >-
+            renewals | select('search', 'certificate-reload') | first
+            is not search('bob')
+        quiet: true
+
+- name: Check the text of the fixed task files
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars:
+    role_dir: "{{ playbook_dir }}/.."
+    backslash: "\\"
+    webdav_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/httpd/webdav.yml') }}
+    fail2ban_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/fail2ban.yml') }}
+    postfix_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mail/postfix.yml') }}
+    spam_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/mail/spamassassin.yml') }}
+    mongodb_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/misc/mongodb.yml') }}
+    ssl_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/security/ssl.yml') }}
+    ftp_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/misc/ftp.yml') }}
+    antivirus_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/security/antivirus.yml') }}
+    options_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/kolab/options.yml') }}
+    mariadb_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mariadb/main.yml') }}
+    renewal_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/files/systemd/certificate-renewal.sh') }}
+  tasks:
+    - name: Check the WebDAV config modes
+      ansible.builtin.assert:
+        that:
+          - "'mode: u=rw,go=' in webdav_text"
+          - "'item.mode' in webdav_text"
+        quiet: true
+    - name: Check the fail2ban task names
+      ansible.builtin.assert:
+        that:
+          - >-
+            fail2ban_text.count('- name: Enable fail2ban jails') == 1
+        quiet: true
+    - name: Check the Postfix whitelist tasks
+      ansible.builtin.assert:
+        that:
+          - >-
+            ('regexp: "' ~ backslash ~ 'b') not in postfix_text
+          - "'when: helo_access_lines is changed' in postfix_text"
+          - "'when: rbl_override_lines is changed' in postfix_text"
+          - "'regex_escape' in postfix_text"
+        quiet: true
+    - name: Check the SpamAssassin tasks
+      ansible.builtin.assert:
+        that:
+          - spam_text.count('creates:') >= 4
+          - "'razor-agent.conf' in spam_text"
+          - "'state: restarted' not in spam_text"
+          - "'state: started' in spam_text"
+        quiet: true
+    - name: Check the MongoDB limit
+      ansible.builtin.assert:
+        that:
+          - "'community.general.pam_limits' in mongodb_text"
+          - "'lineinfile' not in mongodb_text"
+        quiet: true
+    - name: Check that lego gets its names from the list
+      ansible.builtin.assert:
+        that:
+          - "'lego_names' in ssl_text"
+          - "'lego_certificates' in ssl_text"
+          - "'security/lego_names.yml' in ssl_text"
+          - "'certificate-renewal.conf.j2' in ssl_text"
+          - "'certificate-issue' not in ssl_text"
+          - "'certificate-deliver' not in ssl_text"
+          - "'changed_certificates' not in ssl_text"
+          - "'certificates_to_issue' not in ssl_text"
+          - "'x509_certificate_info' in ssl_text"
+        quiet: true
+    - name: Check the FTP config
+      ansible.builtin.assert:
+        that:
+          - >-
+            '{ key: "ssl_sslv2", value: "NO" }' in ftp_text
+          - >-
+            '{ key: "ssl_sslv3", value: "NO" }' in ftp_text
+          - >-
+            '{ key: "ssl_sslv2", value: "YES" }' not in ftp_text
+          - >-
+            '{ key: "ssl_sslv3", value: "YES" }' not in ftp_text
+        quiet: true
+    - name: Check the antivirus, Kolab option and MariaDB tasks
+      ansible.builtin.assert:
+        that:
+          - "'changed_when: sa_update.rc == 0' in antivirus_text"
+          - "'state: restarted' not in antivirus_text"
+          - "'rpm -q' not in options_text"
+          - "'package_facts' in options_text"
+          - "'kolab/php_kolabformat.yml' in options_text"
+          - "'mariadb_socket_plugin.changed' in mariadb_text"
+        quiet: true
+    - name: Check the scripts of the certificates
+      ansible.builtin.assert:
+        that:
+          - renewal_text is search('^#!/bin/bash')
+          - "'certificate-renewal.conf' in renewal_text"
+          - "'--renew-hook=' in renewal_text"
+          - "('{' ~ '{') not in renewal_text"
+          - "('{' ~ '%') not in renewal_text"
+        quiet: true

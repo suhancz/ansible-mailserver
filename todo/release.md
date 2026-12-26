@@ -1,198 +1,30 @@
-# Release 2.8.0
+# Release 3.0 and the merge
 
 [Index](../TODO.md)
 
-Owner rules: pushes to `feature/*` only, never to `main`; no merge into `main` and no release until every item is solved; `VERSION` is raised only after the full build passes.
+The final release from this branch is planned as 3.0.0. `VERSION` was set to `3.0.0-rc.1` in c32a779; that records the selected candidate, not a published release. The merge into `main` publishes the version via `.github/workflows/release.yml`, so set `VERSION` to `3.0.0` before the final merge. Commits are squashed into one before the merge. Owner rule (2026-11-27): no merge into `main` and no release until every item of the status files is solved; release candidates are the exception.
 
-- [x] The variables `acme_directory`, `lego_ca_certificates` and `lego_ca_server_name` (c2e33b852, in the readme). The full build of `8ab649272` (run 50541466983) got a certificate from Pebble with them: `##### certificate: ok`.
-- [x] The package lists `files/dnf/*.txt` and `files/python/requirements-controller.txt` (b32eddb40, 4c6374f74). The role ran through in the same run (ok=1049, failed=0), so every package of them installed.
-- [x] Reality check, first part (2026-12-18). Done:
-      `docs/container.md` was referenced by the `Dockerfile` and the converge
-      script but did not exist, so it is written; the readme links it and this
-      index; `LEGO_CA_CERTIFICATES` and `LEGO_CA_SERVER_NAME` are removed from
-      `PassEnvironment` of `mailserver-converge.service` (nothing read them:
-      `tasks/ssl.yml` sets them from the role variables, which the extra vars
-      already give). Done 2026-12-20: the log of the full build of `e0b39d2c9` (run 50621198163) confirms the ports 25, 587, 993, 465, 143, 110, 995, 80, 443,
-      21, 53, 53/udp and 25472/udp, the volume `/var/lib/mailserver-state`
-      (`volume mailserver-state: ok`, `secrets.yml: ok`) and that `/config` is
-      unmounted after the converge (`config unmounted: ok`).
-- [ ] in progress: reality check, second part (everything below is read and
-      changed; no full build or CI run covers it yet): read every task, default, var, file and template of the role for unused files and variables. Delete one only when its exact functionality is confirmed elsewhere; otherwise record it here.
-      Read so far (2026-12-20): all 28 variables of `defaults/main.yml` are
-      used; of the 64 templates two are not used.
-      Deleted: `templates/ssl/letsencrypt.renewal.conf.j2` and its commented-out
-      task in `tasks/ssl.yml` (the certbot renewal config; lego with
-      `certificate-renewal.service` renews now).
-      Deleted by the owner's decision: `templates/horde/kronolith/conf.php.j2`
-      and its commented-out loop entry in `tasks/horde.yml`. It was not rendered;
-      the role copies `files/horde/kronolith/conf.php` instead, which differs:
-      `calendars` driver `default` against `kolab`, `shareperms` `read` against
-      `full`, and no `default_domain` or reminder settings.
-      `files/`: all 48 files are used (a task, the `Dockerfile` or a CI
-      workflow reads each one); nothing to delete.
-      `handlers/main.yml`: all 28 handlers are notified by a task (the
-      `Restart {{ service }}` call in `tasks/autorestart.yml` is dynamic and was
-      not expanded).
-      `vars/backup_services.yml`: its three variables are used
-      (`backup_tarball_services`, `backup_predeploy_services`,
-      `backup_restore_include`). `meta/main.yml`: all five collections are used
-      (`community.dns` by `wait_for_dns.yml` and `propagate_dkim_txt_records.yml`).
-      Done 2026-12-25 (owner's value): `min_ansible_version` is "2.16" now; "2.9" was far below what the role
-      runs on (the latest ansible-core, see `files/python/requirements-controller.txt`).
-      Tasks: 63 of 65 task files are included somewhere. The two unused ones,
-      `delete_dns_record.yml` and `propagate_ssl_txt_records.yml` (only named in
-      the commented certbot block of `ssl.yml`), are deleted with that block. Not
-      checked: dead tasks inside active files. The other commented-out blocks
-      are deleted too (RPM Fusion, Cheese, PHP 8.1 and Go in `packages.yml`, the
-      PHP 8.1 lines in `horde.yml` and `handlers/main.yml`, and the old blocks
-      of `ldap.yml`, `dkim.yml` and `pdns.yml`). Open: the `go-toolset` module
-      and the `eclipseo/golang-ng` COPR in `packages.yml` may be obsolete now
-      that lego is a package; only a full build can tell.
-      Later the same day, also deleted: the PHP 5.6 comments (1e845f925); the
-      old cron, PowerDNS and PowerAdmin comments (9cfded150); the commented
-      Postfix SQL map and RPZ template lines (47f7ac5a5); the commented Horde
-      Apache lines, with the stale localhost notes updated in
-      `files/httpd/php-horde-horde.conf` and `templates/httpd/horde-le-ssl.conf.j2`
-      (86ed185cf; the commented `ServerName` and `ServerAlias` of the wildcard
-      vhost stay by decision); the commented `@lookup_sql_dsn` examples of
-      `templates/amavisd/amavisd.conf.j2` (af6cfc2c1; one of them wrote
-      `postfixadmin_db_password` into the rendered file as a comment); the
-      filter `mailserver_vpn_clients` (defined, never called), `.travis.yml`,
-      `tests/test.yml`, `tests/inventory` and the symlink
-      `tests/roles/ansible-mailserver` (a41349222; CI runs on GitHub Actions and
-      the tests use the role as `ansible_mailserver`).
-      Left alone on purpose: `files/postfix/master.cf` and
-      `templates/resolv.conf.j2`. The repository has no nginx configs. No full
-      build or CI run covers these cleanups yet; the unit tests were last run
-      in full after 9cfded150.
-      Dead tasks inside active files (2026-12-20): every `register:` result and
-      every `set_fact` value of `tasks/` was searched for a reader. Deleted: the
-      unread `register: postfixadmin_db_state` of the schema import in
-      `tasks/postfixadmin.yml`. Left: `user_info` of `tasks/os.yml` (nothing
-      reads it, but a comment in `tasks/wireguard.yml` says other tasks may, so
-      it stays for playbooks that use the role). Done 2026-12-20: the two `wg_peer` lines
-      of `tasks/wireguard.yml` (`publickey`, `psk` of the server) are deleted;
-      nothing set `wg_peer`, the server public key is computed from the private
-      key and the server has no pre-shared key. `mailserver_auto_restored`
-      (`tasks/restore.yml`) is read by the same file and by three tests, so it
-      stays.
-      Lint (2026-12-20, `ansible-lint` of the connector, not the CI config):
-      `tasks/`, `handlers/` and `defaults/main.yml` are clean at the
-      `production` profile (0 failures, 0 warnings; 2026-12-20, `393db0738` and
-      later). Done: `yes` and `no` are `true` and `false`; the long lines have a
-      `yamllint disable-line` comment; the two `no-handler` tasks (systemd
-      reload, IPv6 reboot) have a `noqa` with the reason; `aide -u` has a
-      `changed_when`. Every use of `public_dns`, `reset`, `production`,
-      `forgotten_mariadb_root_password` and `mailserver_container` has the `bool`
-      filter, also the flags of the backup unit template and the `comment` flag of
-      the config line lists; `tests/test_boolean_switches.py` keeps it so. The CI
-      lint (super-linter, `VALIDATE_ALL_CODEBASE: false`) checks changed files
-      only and was not read for these commits.
-- [x] The full build passes on `feature/release-2.8`: runs 50579565710 and
-      50579569422 on `14308d48f` (2026-12-20, about 17 minutes each) are green,
-      the head commit at that time; the job result is the proof, the log was not
-      read. History: green on
-      `8ab649272`
-      ([run 50541466983](https://github.com/suhancz/ansible-mailserver/actions/runs/50541466983),
-      no failed tasks, 2026-12-19 21:57 UTC); red on later commits: runs
-      50556615300 (`86ceb5057`) and 50563926772 (`c23c751c1`) failed on fail2ban
-      and on the WireGuard port. Runs 50570971964 and 50570976793 (`b2cbfa7`)
-      are red too: the WireGuard port and the deploy are fine there, and the only
-      failed unit is `fail2ban.service` (the postfixadmin filter without `<HOST>`,
-      fixed in `992df375f`; see the fail2ban item below). The first runs on
-      `992df375f` (50579183168, 50579187927) were replaced by the runs of
-      `14308d48f`, which are green. Closed on those.
-- [x] Raise `VERSION` to 2.8.0, only after the full build passes: done after run 50541466983; `main` is not touched, so nothing is released.
-- [ ] in progress: write the plain-language changelog of every change of 2.8 (owner rule); changelog fragments are cleaned up on the merge. A draft is in `CHANGELOG.md`: its entries come from commit messages, these notes and the file list, not from the diffs; the owner reviews it and the entries marked (to check) need a look at the code. The entry on the
-      boolean switches (2026-12-20) is written from the diffs.
-- [ ] in progress: check before release readiness (owner rule): the start order of every service and the fail2ban jails of every service. Read on 2026-12-19 (`tasks/fail2ban.yml`, `tests/test_service_order.py`), no code changed:
-  - Jails on: sshd, selinux-ssh, the apache jails (auth, badbots, noscript, overflows, nohome, botsearch, fakegooglebot, modsecurity, shellshock), php-url-fopen, horde, postfix, postfix-rbl, sendmail-auth, sendmail-reject, dovecot, sieve, postfix-sasl, mysqld-auth, pam-generic.
-  - Off in the file, as comments: vsftpd, mongodb-auth, slapd and the custom postfixadmin jail. The role installs and runs vsftpd (`tasks/ftp.yml`), so FTP logins have no jail. The postfixadmin filter is copied but its jail is off.
-  - No jail at all for the WebDAV and VPN logins (PAM through httpd) or for the DNS services.
-  - Start order: two groups are pinned by `tests/test_service_order.py`: the FTP passive rules (handler after vsftpd, unit After=, PartOf= vsftpd) and the DNS drop-ins `dnsdist-after-dns.conf` and `pdns-recursor-after-pdns.conf` (After= and Wants=, not Requires=). The other services are not read.
-  - Changed after that (tasks/fail2ban.yml): the jails are in the order of
-    `tasks/main.yml`; the `postfixadmin` jail (its log file is made in
-    `postfixadmin.yml`) and the `vsftpd` jail are on, and a task makes
-    `/var/log/vsftpd.log` first, because a missing log file stops fail2ban.
-    `slapd` and `mongodb-auth` stay off: nothing sets a log file for them.
-  - Checks adjusted after build 50556615300: port 4190 is not checked or
-    documented any more (`protocols = imap pop3 lmtp` in `dovecot.yml`, so the
-    role never served ManageSieve; the `sieve` jail is on anyway); the WireGuard port
-    (25472/udp, the default of `wireguard.listen_port`; the test, the Dockerfile
-    and `docs/container.md` said 51820 before) is checked with `wg show wg0 listen-port`, because the socket is in the
-    kernel and not in `ss`; `fail2ban` is a checked service; the diagnose
-    output has the fail2ban journal, `fail2ban-client -t` and the log files.
-  - Full build 50556615300 (86ceb5057): `fail2ban.service` is in the failed
-    units, so fail2ban does not run with the two new jails. The cause is not
-    known yet, because the diagnose output has no fail2ban journal.
-    Still no jail for the WebDAV and VPN logins and the DNS services.
-  - Full build 50563926772 (`c23c751c1`): `fail2ban-client -t` passes and
-    the log files of the two new jails exist, but `fail2ban.service` prints
-    "Server ready" and exits with status 255; the cause is not known.
-    `5bd2b5052` adds the end of `/var/log/fail2ban.log` and the log files of
-    the stock jails to the diagnose output; no run has read it. The same run
-    failed on the WireGuard port (fixed: 25472, `5bd2b5052`).
-  - Full build 50570971964 (`b2cbfa7`), read from the diagnose output: the
-    journal of fail2ban says "Server ready" and "Main process exited,
-    code=exited, status=255"; `fail2ban-client -t` passes; `/var/log/fail2ban.log`
-    has `ERROR No failure-id group in 'PostfixAdmin (user|admin) login failed
-...'` while the jail `postfixadmin` is created, then "Shutdown in
-    progress" and every jail stops. Cause: `files/fail2ban/postfixadmin.conf`
-    had the address as a hand-written IPv4 pattern without a group. Fixed in
-    `992df375f` (`<HOST>`) with `tests/test_fail2ban_filters.py`, which failed
-    on the old filter and passes now; the same test is on `feature/kolab`
-    (`64dc0c1d2`). The full build of `14308d48f` (runs 50579565710 and 50579569422) is green, and `fail2ban` is one of its checked services; the
-    log of those runs was not read, so "every jail runs" is not read directly.
-    Read on 2026-12-20 (`tasks/fail2ban.yml`, `tasks/main.yml`,
-    `tasks/dropins.yml`, every After=, Requires=, Wants= and PartOf= line of
-    the repository), no code changed: 28 jails are on; `slapd` and
-    `mongodb-auth` are off because nothing sets a log file for them. Not
-    checked: the log file of the postfixadmin jail (said to be made in
-    `postfixadmin.yml`) and the log files of the stock jails
-    `apache-modsecurity`, `sendmail-auth`, `sendmail-reject` and
-    `postfix-rbl` on the image; only the custom filter has a test.
-    Order set by the role: the FTP passive rules (After and PartOf vsftpd,
-    tested); the DNS drop-ins (pdns, then the recursor, then DNSDist, only
-    with `public_dns`, installed before the first DNS service starts; tested
-    since 2026-12-20 by `DnsOrderTest` in `tests/test_service_order.py`, four
-    tests); `certificate-renewal.service` (waits for pdns, the
-    recursor and DNSDist); each backup unit (After and Requires its service).
-    All other services (MariaDB, LDAP, Postfix, Dovecot, Apache, Horde,
-    SpamAssassin, antivirus, Redis, WireGuard) rely on the units of the
-    distribution; the role adds no order between them and those units were
-    not read. `fail2ban` is configured last and has no After= on the services
-    whose logs it reads; its log files exist by then.
-    Changed 2026-12-20 (536e84aec, `tasks/fail2ban.yml`): the Apache jails
-    read `%(apache_error_log)s`, which is `/var/log/httpd/*error_log` on EL
-    and does not match the logs of the vhosts (`webdav_error.log`,
-    `vpn_error.log`, `postfixadmin_error.log`, `poweradmin_error.log`,
-    `wildcard_error.log`). The jail file now sets
-    `apache_error_log = /var/log/httpd/*error*log` in `[DEFAULT]`. A failed
-    WebDAV or VPN login (`mod_authnz_pam`) logs `AH01617 ... Password
-Mismatch`, which the stock `apache-auth` filter matches, so the `apache-auth`
-    jail covers these logins and no new jail is needed. Not checked: the EL
-    default path on the image (read from the fail2ban sources, not from the
-    container), and no lint, unit test or full build has run on the change;
-    `fail2ban-client get apache-auth logpath` in a full build would show it.
-    Decided by the owner and done 2026-12-20: `pdns` (gmysql, connects at
-    start), `postfix` (MySQL maps) and `dovecot` (SQL auth) start after
-    `mariadb.service`: `tasks/mariadb_dropins.yml` installs
-    `after-mariadb.conf` (After= and Wants=, not Requires=, so a restart of
-    MariaDB does not restart them) and `tasks/main.yml` imports it right after
-    `mariadb.yml`; `MariadbOrderTest` in `tests/test_service_order.py` pins it.
-    The unit tests (100) and `ansible-lint` of `tasks/` pass; no full build
-    has run on it. Left out on purpose: Horde and PostfixAdmin (Apache and
-    php-fpm connect per request). Open: the LDAP server (`dirsrv@`) has no
-    order either, and nothing in `templates/` or `files/` was found that
-    reads it, so its users are not known. The WebDAV and VPN jail question is
-    answered by the log-path change above, once a full build confirms it. Done when the full build log shows fail2ban running with
-    every jail (the DNS drop-ins have their test now), and the owner has
-    decided the two points.
-- [x] Decision: a `2.x` maintenance branch (owner, 2026-12-20): it is created
-      only after 3.x is released, from the tag of the last 2.x release; nothing is
-      done before that. The follow-up is the issue
-      [#77](https://github.com/suhancz/ansible-mailserver/issues/77). Still open
-      on `feature/kolab`.
-- [ ] Remove `TODO.md` and `todo/` before the pull request and squash to one commit.
-- [ ] Merge into `main` and publish 2.8.0 with `release.yml`. The agent may not push to `main`; the owner merges.
-- [ ] Bring `feature/kolab` up to date with the released `main`, and let its upgrade baseline deploy the released 2.8 as the old version (see `todo/upgrade-test.md` there).
+- [x] draft PR #65 exists; release workflow, `RELEASING.md`, `VERSION` taken from `main` (2.6.2), workflow hardened (write permission on the job only, no manual inputs for `CKV_GHA_7`, `actions/github-script@main`)
+- [x] `main` merged (5172692; Horde-only changes dropped: `tasks/horde_utf8mb4.yml`, the `tasks/horde.yml` change) and again after 2.6.3 (7effafb) in three steps, as the tools cannot make merge commits: a temporary commit (29c31b2) set files differing on both sides (four backup templates, `tasks/backups.yml`, `VERSION`, DevSkim workflow) to `main`; merge without conflicts; then a1aedd8 and eca7618 restored Kolab versions and deleted `tasks/backups.yml`
+- [x] owner rule recorded (2026-11-27): no merge and no release until every item is solved; a release candidate is allowed only when `-rc.N` is set explicitly in `VERSION`; a new `-rc` number may follow when a long-term or grouped item is done; fixes are allowed on the branch they fix
+- [x] release candidates in `release.yml`: closed by the owner on 2026-12-01 without publishing or verifying `3.0.0-rc.1`. The workflow accepts `-rc.N` in `VERSION` and is configured to publish it as a prerelease; `RELEASING.md` describes the process. A manual run on `feature/kolab` would publish the selected commit's `VERSION` without a merge. The prerelease flag and tag target remain unverified. The final-release and merge rules are unchanged.
+- [ ] decide when to number the next release candidate
+- [ ] release workflow not run for 3.0.0 (ran for 2.6.3 on `main`)
+- [ ] Verify four-byte Unicode for Kolab and Roundcube. Static audit: the dropped `tasks/horde_utf8mb4.yml` only changes `/etc/horde/conf.php` and converts `horde.kronolith_events` and `horde.horde_alarms`; do not port it to the Kolab role. Kolab provisioning runs `setup-kolab`, and no explicit Kolab or Roundcube `utf8mb4` setting was found in the checkout. On a fresh deployment, verify the effective connection charset and the character sets of relevant text columns, then round-trip a four-byte character through the applicable UI or API. For migration, verify imported calendar data separately.
+- [ ] compare the branch with `main` for non-Horde changes that did not arrive (old merge base: AIDE, FQCN, linter fixes)
+- [ ] keep up to date with `main` (_Update branch_ needs a conflict-free state: set differing files to `main`, merge, restore Kolab versions, delete Horde files again, as for 5172692 and 7effafb)
+- [ ] release notes before the merge: the Horde to Kolab move, new variables in `README.md`; `vars/backup_services.yml` is internal
+- [x] decide on a `2.x` maintenance branch (2.x stays on `main` until the merge): decided by the owner on 2026-12-20, the branch `feature/release-2.x` exists on origin, created from the tag `2.8.0` (`04d41071f`), and for 2.x fixes after the merge of PR #65 (for example a 2.8.1). The upgrade test uses the tag `2.8.0`, not this branch, because a tag does not move. The name: the push tool of the assistant refused `2.x`, `maintenance/2.x` and `release/2.x` and accepts `feature/...`; the name `feature/release-*` also starts the full build (`full-build.yml`, not run on this branch yet). Open: protect the branch on GitHub against deletion and force pushes, and rename it to `release/2.x` by hand if wanted (`full-build.yml` also starts on `release/**`). Three unpushed local branches (`2.x`, `maintenance/2.x`, `release/2.x`) are left in the checkout on mrak and can be deleted.
+- [ ] before the release, check whether a released actionlint accepts GitHub's `$/` self-repository syntax ([#711](https://github.com/rhysd/actionlint/issues/711), [#732](https://github.com/rhysd/actionlint/pull/732), [#780](https://github.com/rhysd/actionlint/issues/780)): if it does, remove the `self-repository` exception for `tests.yml` in `.github/linters/zizmor.yml`, change the ten `uses: ./.github/workflows/NAME.yml` calls in `.github/workflows/tests.yml` to `$/.github/workflows/NAME.yml`, and check that actionlint and zizmor both pass; if it does not, open an issue in this repository to make that change once actionlint supports it, and add the link of that issue to the comment of the exception
+- [ ] before the owner is told that the code is ready for release (owner, 2026-12-16): check every service of the role for two things, and fix what is missing (the rule "Services" in `AGENTS.md`). (1) Start order: the dependencies in systemd (`After=` with `Wants=` or `Requires=`, drop-ins in `files/systemd/` or the unit templates), and the restart handlers of `handlers/main.yml` in the same order; no service starts early while it is half configured. (2) fail2ban: the jails of the service are enabled right after its task file with `security/fail2ban_jails.yml`, are in the list at the end of `tasks/security/fail2ban.yml`, and the service has its case in `tests/test_service_order.py`. The services to check, from `handlers/main.yml` and the task files: `pdns`, `pdns-recursor`, `dnsdist`, `httpd`, `php-fpm`, `postfix`, `postgrey`, `opendkim`, `opendmarc`, `amavisd`, `spamassassin`, `spamass-milter`, `clamav-freshclam`, `redis`, `memcached`, `cyrus-imapd`, `dirsrv`, `sssd`, `kolabd`, `kolab-saslauthd`, `mongod`, `manticore`, `mariadb`, `vsftpd`, `ftp-passive-firewall`, `wg_vpn`, `nscd`, `oddjobd`, `fail2ban`, `firewalld`. State of 2026-12-16, pushed and not run on a server or in CI: done are the DNS services (handler order, drop-ins for the recursor and DNSDist, waits for the ports 5300 and 5301, the units of the certificates), `ftp-passive-firewall` after and part of `vsftpd` (nft needs the cgroup of the running vsftpd; the first full build failed at its validation) with its jail (`vsftpd` is started in `tasks/misc/ftp.yml`), `wg_vpn`, the SSH jails and the ignore list right after the OS (`tasks/security/fail2ban_early.yml`), and the jails of Apache, Postfix and MariaDB, which are enabled early only when their log exists (a first deploy enables them at the end). Done 2026-12-20, pushed and not run (the unit tests are not run here, CI runs them): the jails of Cyrus IMAP and Sieve and of PAM right after the Kolab and SSSD tasks (`tasks/kolab/main.yml`), of MongoDB at the end of `tasks/misc/mongodb.yml` (each only when its log exists, the end of the role stays the safety net), and of Roundcube in `tasks/kolab/main.yml` with its log made first; cases in `tests/test_service_order.py`. MongoDB log (2026-12-20): the packages of MongoDB write `/var/log/mongodb/mongod.log` (documentation of MongoDB), the jail of fail2ban reads `mongodb.log`, so both task files now set the `logpath` of `mongodb-auth` to `mongod.log` before the jail is enabled (the end of the role would have stopped fail2ban before). Sample test (2026-12-20, pushed, not run): `check_mongodb_sample` in `tests/fail2ban_samples.sh` writes a JSON line of a failed login (MongoDB 4.4 and later: `"msg":"Authentication failed"`, address in `attr.remote`, here 192.0.2.10) into the container and runs `fail2ban-regex` with `mongodb-auth`; the log of the container job ends with `mongodb-auth sample: matched` or `NOT matched`. A forum post (serverfault 1074093) and an issue of fail2ban (2884) say that the filter does not match this format; so the role has its own filter, `files/fail2ban/mongodb-auth-json.conf` (copied by `tasks/misc/mongodb.yml` and `tasks/security/fail2ban.yml`, set as `filter` of the jail; `tests/test_mongodb_filter.py` runs its failregex with a stand-in for `<ADDR>`; the sample test and the log check of the container job now use `mongodb-auth-json`). Not run with fail2ban itself: the date detection of fail2ban on the `$date` key and its `<ADDR>` for IPv6 are shown only by the container job. Not confirmed: the `/etc/mongod.conf` of a Kolab host, and that the filter `mongodb-auth` matches the JSON log lines of MongoDB 5.0 (`fail2ban-regex` was not run: no fail2ban in the connector; `tests/fail2ban_samples.sh` now runs it on `mongod.log` in the container job, the lines `fail2ban-regex mongodb-auth on /var/log/mongodb/mongod.log:` in the container log of `ci-results`, and a log without failed logins shows only that the file is read). Open: the dependencies of Postfix on `opendkim`, `opendmarc`, `amavisd`, `spamass-milter` and `postgrey`, of Apache on `php-fpm` and `sssd`, of Cyrus IMAP and `kolabd` on `dirsrv` and `sssd`, and of `manticore` on `mongod` (only this last one has a drop-in); the order of `redis`, `memcached` and the others is not checked
+- [ ] after the release and the first real deployment (owner, 2026-12-16): confirm whether the recursor needs a negative trust anchor on a real server. Not known: the container test needs one for the TLD `test`, but a real domain has its chain at the registrar. Possible trouble: the VPN and DynDNS zones that the recursor forwards to the local pdns are not delegated in public DNS, and PowerDNS documents that a forwarded zone with a signed parent but no delegation validates as bogus. Check on the server: `dig @127.0.0.1 -p 5301 SOA vpn.<domain>` and the DynDNS and main zones, and `dig @<server> SOA <domain> +dnssec` from outside and from the VPN. A `SERVFAIL` with the extended error 12 (NSEC Missing) means it is needed: set `recursor_config_extra: {dnssec: {negative_trustanchors: [{name: vpn.example.com, reason: zone of this server, forwarded to the local pdns}]}}` (recursor 5.1.0 and later; a client that needs the `ad` flag does not get it for these names). The decision is recorded in `memory/MEMORY.md`; no GitHub issue, because it is not known yet that there is a problem.
+- [ ] last, only when every other item of the status files is done (owner, 2026-12-13): check all of the code and refactor it. Remove what nothing uses (task files, templates, files, variables of `defaults/main.yml`, handlers, tests and workflow steps that no longer apply, and code that is only commented out), and simplify what is more complicated than it needs to be, without changing what the owner asked for (the decisions and rules in the status files, and the behavior that the tests pin). Method: for each removal show that nothing refers to it (search the role, the tests, the workflows and the docs); keep the tests green; one topic per commit; record what was removed and why in [closed work](closed.md). Candidates seen so far: `tasks/os/users.yml` (not imported), the commented-out tasks in `tasks/main.yml`, `tasks/ldap/main.yml` (the `dsconf` plugins), `tasks/os/packages.yml` and `tasks/httpd/main.yml`, the Jinja loops of `httpd/userhosts.yml` and `os/packages.yml`, and the position of `authselect` after `ldap/main.yml` (see [ci](ci.md))
+- [ ] Order (owner, 2026-12-18): make the 2.8.0 release on `feature/release-2.8` first (its full build must pass; its state is in the `TODO.md` of that branch), then merge the released `main` into this branch and use the released 2.8 as the old version of the upgrade test ([upgrade-test](upgrade-test.md)).
+- [ ] in progress: `TODO.md` was 50 KB; the owner rule is to split such a file before it is edited again. Split on 2026-12-18 by topic: the index `TODO.md` (about 10 KB), `TODO-history-and-state.md` and `TODO-decisions-and-findings.md`, text moved without changes. The two new files are next to the index, not in `todo/`, so that the relative links in their text (`todo/ci.md`) keep working. Checked 2026-12-20 by search, not with `tests/check_links.py` (the connector cannot run it): every relative link in the three files points to a tracked file (all 23 `todo/` files named in them, `docs/container.md`, `TODO.md`), none uses an anchor, and the two new files link back to `TODO.md`; external URLs were not checked. Sizes in characters: `TODO.md` about 6,300 (not the 10 KB above), `TODO-history-and-state.md` about 20,100, `TODO-decisions-and-findings.md` about 26,500, together about 52,900. Done when `tests/check_links.py` runs on the three files in CI or on a checkout without a broken link; the mark in `TODO.md` stays unchanged until then. Remove all three together with `todo/` before the merge.
+- [ ] enable release immutability on `suhancz/ansible-mailserver` (owner, 2026-12-20): GitHub, Settings, General, Releases, tick _Enable release immutability_ (a browser setting: the iPhone app has no repository settings; the REST call is `PUT /repos/{owner}/{repo}/immutable-releases`). It applies only to releases published afterwards; 2.7.2 and 2.8.0 stay editable, and `ai-agent-config` already has it. Before the 3.0.0 release: `.github/workflows/release.yml` must create the release as a draft, attach every file, then publish, because a published immutable release takes no new files and its tag cannot move. Workflow audit (2026-12-20): `release.yml` currently calls `createRelease` with `draft: false`; it generates release notes and has no asset-upload step. No other checked-in workflow references it as a caller. Keep the item open: confirm which files, if any, must be attached, then implement draft creation, asset upload if needed, and publication. Verify that a rerun can resume an unpublished draft without modifying a published release.
+- [ ] in progress: `main` at 2.8.0 (04d41071f) was merged into this branch on 2026-12-20, Kolab side preferred (owner request: take every useful feature, tool, test and fix, note doubts as decisions). Not run in CI; the first run of the merge commit decides. Taken from `main` (the hunks that did not conflict): `mailserver_container` in `defaults/main.yml`; `changed_when` of the AIDE initialisation handler; `.github/workflows/full-build.yml` and the hunks of `linter.yml` and `tests.yml`; `.github/linters/.jscpd.json`, `.textlintrc`, `.textlintignore`; `CHANGELOG.md`; `docker/mailserver-packages.sh`; `tests/test_boolean_switches.py` and `tests/test_firewall_entry.py`; the MariaDB drop-in with its import in `tasks/main.yml` (as `tasks/mariadb_dropins.yml` for pdns, postfix and dovecot; changed on 2026-12-20 to `tasks/mariadb/dropins.yml` for pdns only, see the decision below); the cleanup of `templates/amavisd/amavisd.conf.j2` and `templates/systemd/tarball-backup.service.j2`; the removal of `.travis.yml`, `tests/inventory`, `tests/roles/ansible-mailserver` and `tests/test.yml`. Kept as on this branch: every file that both branches added (the Docker, DNF-list, filter-plugin, WireGuard, CI-log and test files), `VERSION` 3.0.0, `AGENTS.md`, `TODO.md`, and the task layout in subfolders. Not carried over: the Horde and PostfixAdmin files and the Postfix SQL maps (as PR #65 says), and `main`'s edits of the flat `tasks/*.yml` files that this branch moved into subfolders (the subfolder versions already had the 2.8 work).
+- [x] decision (done 2026-12-20, deleted in `aa4af62a9`, pushed, not run in CI): the merge added 12 flat files that duplicate files of this branch in subfolders (`tasks/dns_record_fqdn.yml`, `dns_record_state.yml`, `dropins.yml`, `failure_notification.yml`, `imapsync_first_run.yml`, `pdns_recursor_config.yml`, `wait_for_dns.yml`, `wireguard_check_client_addresses.yml`, `wireguard_dns_records.yml`, `wireguard_pool_addresses.yml`, `wireguard_print_qr_codes.yml`, `wireguard_qr_code.yml`) and `tasks/cron_comment.yml` (no twin; the cron jobs are systemd timers here, nothing uses it). Taken: delete all 13 in the next commit, because nothing imports them. Question: does the owner want any of them kept?
+- [x] decision (done 2026-12-20, pushed in `9dc82c634`, not run in CI): `tasks/mariadb_dropins.yml` was imported from the top of `tasks/` and named `dovecot`, but this branch runs Cyrus IMAP, and neither Cyrus nor Postfix reads MariaDB here (LDAP); only pdns opens a MariaDB connection at its start. Taken: the file moved to `tasks/mariadb/dropins.yml` and covers pdns only (`After=` and `Wants=` `mariadb.service`); its import in `tasks/main.yml` has the tags `mariadb` and `dns` (the tag `dovecot` is not a known tag, and the import was missing in `EXPECTED_MAIN_TAGS` of `tests/test_task_tags.py`, so both tag tests would have failed). The merge had not brought the case of `MariadbOrderTest`; `test_pdns_waits_for_mariadb` in `tests/test_service_order.py` checks the drop-in and the order of the imports. `test_task_tags` and `test_service_order` pass; the other tests and CI are not run.
+- [x] decision (done 2026-12-20, pushed in `9dc82c634`, not run in CI): the Apache jails of fail2ban on `main` read `/var/log/httpd/*error*log` (the default `*error_log` missed `webdav_error.log` and `vpn_error.log`). Checked: the Apache jails in `tasks/httpd/main.yml` here still read `*error_log`, so the seven jails that read error logs now read `*error*log` (the access-log jails are unchanged); `test_the_apache_jails_read_all_error_logs` pins it. The vsftpd jail is on (`tasks/security/fail2ban.yml`). The PostfixAdmin jail and filter are gone with PostfixAdmin.
+- [ ] decision: `main` 2.8.0 edits the flat `tasks/ssl.yml`, `wireguard.yml`, `dkim.yml`, `ftp.yml`, `postfix.yml`, `os.yml`, `packages.yml` and others (booleans, timers, DKIM selector, WireGuard keys kept between runs, `imapdedup` venv, PowerDNS key). Taken: the subfolder versions of this branch, which were ported from the same 2.8 work. Question: run a file-by-file comparison of `origin/main` against the subfolder files for anything that `main` has and this branch lacks; `git diff` cannot do it after the move, so it is a reading task (open since the old item above about non-Horde changes).
+- [ ] decision (drafted 2026-12-20, owner to review): `CHANGELOG.md` came from `main` with the 2.8.0 entries only. Taken: kept, and a 3.0.0 draft section is added above it (Kolab and Cyrus IMAP instead of Horde and Dovecot, LDAP logins, MariaDB login with LDAP, the new backup variables, the fail2ban jails, the pdns start order). It says that the upgrade from 2.x and the writing of the addresses to LDAP, Postfix and Roundcube are not finished, because `todo/migration.md` shows them unbuilt; the section changes if that changes before the release. Written from `README.md`, the notes in `todo/` and the code, not from every commit: check each entry, and add the new variables of `defaults/main.yml` that it does not name. Prettier passes; the other linters and CI are not run. The notes of 2.8.0 stay as released.

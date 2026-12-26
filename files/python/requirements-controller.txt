@@ -1,33 +1,28 @@
 # Python packages of the machine that runs Ansible, for the Python 3.12 that
-# runs the modules (the role runs with ansible_python_interpreter
-# /usr/bin/python3.12 in the container). The Docker image and the CI jobs install
-# them with pip before Ansible runs (pip install -r
-# files/python/requirements-controller.txt); the build tools they need are in
-# files/dnf/controller.txt. Add every package with a comment on where it is
-# used.
+# runs the modules. install.sh and the Dockerfile install them with pip before
+# Ansible runs, and tasks/os/python.yml installs them on the target too. The
+# build tools they need are in files/dnf/controller.txt. Add every package
+# with a comment on where it is used.
 
-# Ansible itself (the playbook that runs the role, and the modules).
+# Ansible itself (the playbook run by install.sh, and the modules).
 ansible-core
 
-# Driver of the community.mysql modules (tasks/mariadb.yml, horde.yml,
-# postfixadmin.yml and others). The system Python has python3-mysqlclient, the
-# Python 3.12 of the modules does not.
-PyMySQL
+# Converts the user names to plain Latin ASCII in files/misc/ascii_name.py,
+# which the role runs with the Python of Ansible.
+Unidecode
 
-# Driver of the LDAP modules of community.general (tasks/ldap.yml). PyPI has no
-# Linux wheel, so pip builds it: gcc, python3.12-devel, openldap-devel and
-# cyrus-sasl-devel are in files/dnf/controller.txt.
+# Driver of the LDAP modules of community.general (tasks/ldap, tasks/kolab).
+# PyPI has no Linux wheel, so pip builds it: gcc, python3.12-devel,
+# openldap-devel and cyrus-sasl-devel are in files/dnf/controller.txt. The unit
+# tests of the Apache helper (files/httpd/userhost_map.py) import it too; on a
+# server the helper uses python3-ldap of the system Python (files/dnf/userhosts.txt).
 python-ldap
 
-# DNS lookups of the role (tasks/dns.yml, ssl.yml) and the filters that handle
-# network addresses.
-dnspython
-netaddr
-
-# Driver of community.general.xml, which tasks/firewall.yml uses to open ports
-# in the zone file of firewalld in a container (the module
+# Driver of community.general.xml, which tasks/security/firewall.yml uses to
+# open ports in the zone file of firewalld in a container (the module
 # ansible.posix.firewalld cannot run there). PyPI has a Linux wheel.
 lxml
 
-# Read by the modules and the tests that parse the task files.
+# Read by the unit tests (tests/test_*_tags.py parse the task files with it).
+# ansible-core depends on it as well, but the tests name it themselves.
 PyYAML

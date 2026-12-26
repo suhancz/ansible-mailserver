@@ -1,12 +1,13 @@
 ---
 # Tests for the numbering of the VPN pools, the client addresses and the check
-# for duplicate addresses. The real task files of the role run with test data;
-# nothing is mocked. The job addresses of .github/workflows/tests.yml runs it.
+# for duplicate addresses. The real task files of tasks/wireguard run with test
+# data; nothing is mocked. The log is masked by the job wireguard-addresses of
+# .github/workflows/tests-unit.yml and published as JSON on ci-results.
 - name: Numbering of the VPN pools
   hosts: localhost
   gather_facts: false
   vars:
-    wg_tasks: "{{ playbook_dir }}/../tasks"
+    wg_tasks: "{{ playbook_dir }}/../tasks/wireguard"
     pool_cases:
       - name: plain pools
         ipv4: 10.99.0.0/24
@@ -56,7 +57,7 @@
   hosts: localhost
   gather_facts: false
   vars:
-    wg_tasks: "{{ playbook_dir }}/../tasks"
+    wg_tasks: "{{ playbook_dir }}/../tasks/wireguard"
     wireguard:
       ipv4_pool: 10.99.0.0/24
       ipv6_pool: "fd00:99::/112"
@@ -70,11 +71,11 @@
             cidr: "10.99.0.50, fd00:99::50"
   tasks:
     - name: Number the pools
-      ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_pool_addresses.yml"
-    - name: Start the client numbering like tasks/wireguard.yml
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/pool_addresses.yml"
+    - name: Start the client numbering like tasks/wireguard/main.yml
       ansible.builtin.set_fact:
         next_ip_segment: 2
-    - name: Define the clients with the variables of tasks/wireguard.yml
+    - name: Define the clients with the variables of tasks/wireguard/main.yml
       ansible.builtin.include_tasks: "{{ wg_tasks }}/define_vpn_clients.yml"
       vars:
         current_ipv4: "{{ wg_v4_prefix ~ '.' ~ next_ip_segment }}"
@@ -90,13 +91,10 @@
         that:
           - (wg_clients | map(attribute='name') | list) == ['alice', 'phone', 'laptop', 'fixed']
           - (wg_clients | map(attribute='owner') | list) == ['alice', 'bob', 'bob', 'bob']
-          - >-
-            (wg_clients | map(attribute='cidr') | list) ==
-            ['10.99.0.2, fd00:99::2', '10.99.0.3, fd00:99::3',
-            '10.99.0.4, fd00:99::4', '10.99.0.50, fd00:99::50']
+          - (wg_clients | map(attribute='cidr') | list) == ['10.99.0.2, fd00:99::2', '10.99.0.3, fd00:99::3', '10.99.0.4, fd00:99::4', '10.99.0.50, fd00:99::50']
         quiet: true
     - name: Accept the addresses of these clients
-      ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_check_client_addresses.yml"
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
     - name: A client with the address of another client is rejected
       block:
         - name: Add a client that repeats an IPv4 address
@@ -105,7 +103,7 @@
               {{ wg_clients + [{'name': 'dup', 'owner': 'bob', 'cidr':
               '10.99.0.2, fd00:99::99'}] }}
         - name: Check the addresses
-          ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_check_client_addresses.yml"
+          ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
         - name: Fail because the duplicate was accepted
           ansible.builtin.fail:
             msg: accepted
@@ -124,7 +122,7 @@
                 owner: bob
                 cidr: "10.99.0.9, fd00:99::1"
         - name: Check the addresses
-          ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_check_client_addresses.yml"
+          ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
         - name: Fail because the server address was accepted
           ansible.builtin.fail:
             msg: accepted
@@ -146,7 +144,7 @@
                 owner: bob
                 cidr: "10.99.0.3, fd00:99::3"
         - name: Check the clients
-          ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_check_client_addresses.yml"
+          ansible.builtin.include_tasks: "{{ wg_tasks }}/check_client_addresses.yml"
         - name: Fail because the repeated name was accepted
           ansible.builtin.fail:
             msg: accepted
@@ -162,10 +160,10 @@
   hosts: localhost
   gather_facts: false
   vars:
-    wg_tasks: "{{ playbook_dir }}/../tasks"
-    main_text: "{{ lookup('ansible.builtin.file', wg_tasks ~ '/wireguard.yml') }}"
+    wg_tasks: "{{ playbook_dir }}/../tasks/wireguard"
+    main_text: "{{ lookup('ansible.builtin.file', wg_tasks ~ '/main.yml') }}"
     dns_text: >-
-      {{ lookup('ansible.builtin.file', wg_tasks ~ '/wireguard_dns_records.yml') }}
+      {{ lookup('ansible.builtin.file', wg_tasks ~ '/dns_records.yml') }}
   tasks:
     - name: The old arithmetic on the pool strings is gone
       ansible.builtin.assert:
@@ -180,8 +178,8 @@
     - name: The task files use the shared facts and checks
       ansible.builtin.assert:
         that:
-          - "'wireguard_pool_addresses.yml' in main_text"
-          - "'wireguard_check_client_addresses.yml' in main_text"
+          - "'wireguard/pool_addresses.yml' in main_text"
+          - "'wireguard/check_client_addresses.yml' in main_text"
           - "'wg_server_ipv4' in main_text"
           - "'wg_server_ipv6' in main_text"
           - "'wg_server_ipv4' in dns_text"

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Prints 1 when the path holds something that is worth a backup before a
-# deploy, else 0 (tasks/backup_before_deploy.yml runs it for the detect path of
-# every service of vars/backup_services.yml).
+# deploy, else 0 (tasks/backups/backup_before_deploy.yml runs it for the detect
+# path of every service of vars/backup_services.yml).
 # A path counts when it has
 # - a file that no package owns (the data of the service, keys, mail), or
 # - a file of a package that differs from the package (a configured service).

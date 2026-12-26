@@ -1,0 +1,14 @@
+---
+# One case of the second play of tests/dns_record_names.yml
+- name: Get the absolute name
+  ansible.builtin.include_tasks: ../tasks/dns/record_fqdn.yml
+  vars:
+    record: "{{ case.record }}"
+- name: Get the state of the record
+  ansible.builtin.include_tasks: ../tasks/dns/record_state.yml
+  vars:
+    record: "{{ case.record }}"
+- name: Check the state of the record
+  ansible.builtin.assert:
+    that: record_state == case.expected
+    fail_msg: "{{ case.title }}: got {{ record_state }}"

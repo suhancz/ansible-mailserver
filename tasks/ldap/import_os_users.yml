@@ -1,0 +1,83 @@
+---
+# Moves the local accounts that may log in to LDAP. An account counts when
+# its user number is in the range of UID_MIN and UID_MAX of /etc/login.defs
+# (mailserver_uid_min and mailserver_uid_max when the file does not set them),
+# its shell is in /etc/shells and is not nologin or false, and it has a
+# password (the hash in shadow is not empty and does not start with ! or *).
+# The users of the `users` list are left out (kolab/add_kolab_user.yml makes
+# them), and so are the accounts that the directory already has: an entry that
+# exists is never changed here. The new entry takes the numbers and the
+# password hash of the account (kolab/add_kolab_user.yml); the other values
+# are the defaults of a user that has only a name. The local account stays.
+# A name that is not a username of the role (tasks/misc/normalize_users.yml)
+# is not moved.
+- name: Read /etc/login.defs
+  ansible.builtin.slurp:
+    src: /etc/login.defs
+  register: os_login_defs
+  tags: users
+- name: Read /etc/shells
+  ansible.builtin.slurp:
+    src: /etc/shells
+  register: os_shells
+  tags: users
+- name: Read the local accounts without consulting SSSD
+  ansible.builtin.getent:
+    database: passwd
+    service: files
+  register: os_local_passwd
+  no_log: true
+  tags: users
+# The command keeps the hashes out of the host facts, which the getent module
+# would fill
+- name: Read the local password lines without consulting SSSD
+  ansible.builtin.command:
+    argv:
+      - getent
+      - -s
+      - files
+      - shadow
+  register: os_local_shadow
+  changed_when: false
+  check_mode: false
+  no_log: true
+  tags: users
+- name: Read the accounts that the directory has
+  community.general.ldap_search:
+    dn: >-
+      ou=people,dc={{ mailserver_domain | split('.') |
+      join(',dc=') }}
+    scope: onelevel
+    filter: (uid=*)
+    attrs:
+      - uid
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: "cn=Directory Manager"
+    bind_pw: "{{ ldap_admin_password }}"
+  register: os_ldap_people
+  no_log: true
+  tags: users
+- name: Find the local accounts to move to LDAP
+  ansible.builtin.set_fact:
+    os_login_users: >-
+      {{ os_local_passwd.ansible_facts.getent_passwd |
+      mailserver_os_login_users(os_local_shadow.stdout_lines,
+      os_shells.content | b64decode | split('\n') |
+      select('match', '^/') | list,
+      [os_login_defs.content | b64decode |
+      regex_findall('(?m)^UID_MIN[ \t]+([0-9]+)') | first |
+      default(mailserver_uid_min) | int,
+      os_login_defs.content | b64decode |
+      regex_findall('(?m)^UID_MAX[ \t]+([0-9]+)') | first |
+      default(mailserver_uid_max) | int],
+      (users | map(attribute='name') | list) +
+      (os_ldap_people.results | map(attribute='uid') | list)) }}
+  no_log: true
+  tags: users
+- name: Add the local accounts to LDAP
+  ansible.builtin.include_tasks: kolab/add_kolab_user.yml
+  loop: "{{ os_login_users | map('community.general.dict_kv', 'name') | list }}"
+  loop_control:
+    loop_var: user
+  no_log: true
+  tags: users

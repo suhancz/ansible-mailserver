@@ -1,6 +1,6 @@
 ---
 # Regression test of the QR codes of the VPN clients: it runs the real task
-# file tasks/wireguard_qr_code.yml with a stub qrencode that counts its calls,
+# file tasks/wireguard/qr_code.yml with a stub qrencode that counts its calls,
 # so the test needs no qrencode package. The QR task used to report a change
 # on every run (changed_when: rc == 0), and the cases below pin the behavior:
 # generate once, do nothing on a second run, regenerate when the config is
@@ -15,8 +15,8 @@
     qr_dir: "{{ qr_root }}/client1"
     qr_owner: root
     qr_counter: "{{ qr_root }}/calls"
-    qr_task_file: "{{ playbook_dir }}/../tasks/wireguard_qr_code.yml"
-    main_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/wireguard.yml') }}"
+    qr_task_file: "{{ playbook_dir }}/../tasks/wireguard/qr_code.yml"
+    main_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/wireguard/main.yml') }}"
   environment:
     PATH: "{{ qr_root }}/bin:{{ lookup('ansible.builtin.env', 'PATH') }}"
   handlers:
@@ -29,7 +29,7 @@
     - name: The main task file uses the QR code task file and no longer the always changed task
       ansible.builtin.assert:
         that:
-          - "main_text is search('include_tasks: wireguard_qr_code[.]yml')"
+          - "main_text is search('include_tasks: wireguard/qr_code[.]yml')"
           - main_text is not search('generate_vpn_qr_codes')
           - main_text is not search('rc == 0')
         quiet: true

@@ -1,0 +1,38 @@
+---
+# The certificate of the server, for the run of lego (tasks/security/ssl.yml)
+# and for its renewal (templates/systemd/certificate-renewal.conf.j2).
+# lego_certificates is a list with one entry: the main certificate, with an id,
+# the names and a hook (the services are reloaded after a renewal). It has
+# every domain (the main domain and the custom domains), its wildcard, the
+# wildcard of its vpn. names, and the wildcard of the dyndns names of the main
+# domain. The clients have no certificates of their own. Only DNS names: Let's
+# Encrypt gives IP addresses only public ones, in six-day certificates,
+# validated by http-01 or tls-alpn-01, never by dns-01. The values are facts,
+# built in steps: ansible-lint renders the variables of one task as strings.
+- name: Define the domains of the certificates
+  ansible.builtin.set_fact:
+    lego_cert_domains: "{{ [mailserver_domain] + custom_domains }}"
+- name: Define the names of the main certificate
+  ansible.builtin.set_fact:
+    lego_names: >-
+      {{ (lego_cert_domains
+      + (lego_cert_domains | map('regex_replace', '^', '*.') | list)
+      + (lego_cert_domains | map('regex_replace', '^', '*.vpn.') | list)
+      + ['*.dyndns.' ~ mailserver_domain]) | unique | list }}
+- name: Start the list of the certificates with the main certificate
+  ansible.builtin.set_fact:
+    lego_certificates:
+      - id: main
+        hook: true
+        names: "{{ lego_names }}"
+- name: Check that every certificate stays within the limit of Let's Encrypt
+  ansible.builtin.assert:
+    that:
+      - item.names | length <= 100
+    fail_msg: >-
+      The certificate {{ item.id }} would have {{ item.names | length }}
+      names, Let's Encrypt allows 100.
+    quiet: true
+  loop: "{{ lego_certificates }}"
+  loop_control:
+    label: "{{ item.id }}"

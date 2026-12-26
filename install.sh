@@ -238,7 +238,21 @@ install_tooling() {
 }
 
 install_collections() {
-	ansible-galaxy collection install --upgrade -r "$1" -p "$2"
+	# Galaxy answers 503 now and then, so the download is tried three times;
+	# then the repositories of requirements-git.yml (the tags of what Galaxy
+	# installed last, written by the workflow collections-pin.yml) are tried
+	local attempt git_requirements
+	git_requirements="$(dirname "$1")/requirements-git.yml"
+	for attempt in 1 2 3; do
+		ansible-galaxy collection install --upgrade -r "$1" -p "$2" &&
+			return 0
+		[[ ${attempt} -lt 3 ]] && sleep 20
+	done
+	grep -q 'type: git' "${git_requirements}" 2>/dev/null || return 1
+	echo "Galaxy did not answer: the collections come from ${git_requirements}" >&2
+	# --no-deps: the dependencies are in that file too, and Galaxy is not asked
+	ansible-galaxy collection install --upgrade --no-deps \
+		-r "${git_requirements}" -p "$2"
 }
 
 # Remote mode: the target gets the same packages as the machine that runs
@@ -312,16 +326,16 @@ if [ "${skip_tooling}" != true ]; then
 		install_tooling "${role_src}"
 		install_collections "${role_src}/collections/requirements.yml" \
 			/usr/share/ansible/collections
-		# A machine that ran an older role has older collections in
+		# A machine that ran the 2.x role has older collections in
 		# ~/.ansible/collections, which Ansible reads first; the ones just
-		# installed must win (the upgrade test of the Kolab branch stopped at
+		# installed must win (the upgrade test stopped at
 		# community.general.dnf_config_manager)
 		export ANSIBLE_COLLECTIONS_PATH="/usr/share/ansible/collections:${ANSIBLE_COLLECTIONS_PATH:-${HOME}/.ansible/collections}"
 	fi
 fi
 
 # Image build: the repositories and the packages of the role, installed by the
-# package tasks that a server runs (tasks/packages.yml, with the lists of
+# package tasks that a server runs (tasks/os/packages.yml, with the lists of
 # files/dnf and files/python), so that the first start of the container finds
 # them in place. There is no input, and nothing is configured or started.
 if [ "${packages_only}" = true ]; then
@@ -332,29 +346,8 @@ if [ "${packages_only}" = true ]; then
 	if [ "${container}" = true ]; then
 		packages_args+=(-e '{"mailserver_container": true}')
 	fi
-	# The playbook is written here and not kept as a file of the repository: a
-	# playbook next to the role makes ansible-lint look for the role in the
-	# folder of the playbook
-	cat >"${work}/packages.yml" <<'PLAYBOOK'
----
-# The packages of the role without the configuration (install.sh
-# --packages-only): the package tasks that a server runs, so that the
-# repositories, the DNF packages of files/dnf and the Python packages of
-# files/python are installed where the role puts them. No service is
-# configured or started.
-- name: Install the repositories and the packages of the role
-  hosts: all
-  gather_facts: true
-  vars:
-    mailserver_package_state: latest
-  tasks:
-    - name: Run the package tasks of the role
-      ansible.builtin.include_role:
-        name: ansible_mailserver
-        tasks_from: packages.yml
-PLAYBOOK
 	ansible-playbook -i "localhost," -c local "${packages_args[@]}" \
-		"${work}/packages.yml"
+		"${role_src}/install/packages.yml"
 	dnf clean all
 	exit 0
 fi
@@ -443,43 +436,8 @@ else
 	run_args=(-i "localhost," -c local)
 fi
 
-# The playbook is written here and not kept as a file of the repository: a
-# playbook next to the role makes ansible-lint look for the role in the folder
-# of the playbook. The variables come from every *.yml, *.yaml and *.json file
-# in mailserver_install_config_dir (Ansible Vault files work too), after the
-# optional file of generated passwords, so a value that the administrator sets
-# wins. They are read on the machine that runs Ansible, not on the target. The
-# two pre_tasks have tags: always, so that they also run when only some tags of
-# the role run.
-cat >"${work}/playbook.yml" <<'PLAYBOOK'
----
-- name: Install the mail server with the role
-  hosts: all
-  gather_facts: true
-  pre_tasks:
-    - name: Load the file of generated passwords
-      ansible.builtin.include_vars:
-        file: "{{ mailserver_install_secrets_file }}"
-      when: mailserver_install_secrets_file is defined
-      no_log: true
-      tags: always
-    - name: Load the variable files of the administrator
-      ansible.builtin.include_vars:
-        dir: "{{ mailserver_install_config_dir }}"
-        depth: 1
-        extensions:
-          - yml
-          - yaml
-          - json
-      when: mailserver_install_has_files | bool
-      no_log: true
-      tags: always
-  roles:
-    - ansible_mailserver
-PLAYBOOK
-
 ansible-playbook "${run_args[@]}" "${args[@]}" \
-	"${work}/playbook.yml"
+	"${role_src}/install/playbook.yml"
 
 if [ "${remove_config}" = true ] && [ -d "${config_dir}" ]; then
 	echo "Removing the variable files of ${config_dir}"

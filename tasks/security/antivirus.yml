@@ -1,0 +1,73 @@
+---
+# A container has no getenforce: no stdout counts as SELinux off
+- name: Set SELinux booleans
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
+  ansible.posix.seboolean:
+    name: antivirus_can_scan_system
+    state: true
+    persistent: true
+- name: Render AMAVISD config
+  ansible.builtin.template:
+    src: amavisd/amavisd.conf.j2
+    dest: /etc/amavisd/amavisd.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  notify: Restart amavisd
+# freshclam ran on every run and restarted the freshclam service every time.
+# Now it runs only when there is no database yet; the service clamav-freshclam
+# keeps the database up to date after that.
+- name: Look for the ClamAV database
+  ansible.builtin.find:
+    paths: /var/lib/clamav
+    patterns:
+      - daily.cvd
+      - daily.cld
+  register: clamav_database
+- name: Download the ClamAV database for the first time
+  when: clamav_database.matched == 0
+  ansible.builtin.command: freshclam
+  register: start_freshclam
+  changed_when: start_freshclam.rc == 0
+  notify: Restart clamav-freshclam
+# Like sa-update below, freshclam writes the database with a strict umask in
+# the CI container (mode 0600 or 0700 for root): clamscan, which amavisd runs
+# as the user amavis, then "can't open /var/lib/clamav/bytecode.cvd". The
+# signatures are public data.
+- name: Let amavisd read the ClamAV database
+  ansible.builtin.file:
+    path: /var/lib/clamav
+    state: directory
+    recurse: true
+    mode: u=rwX,go=rX
+  notify: Restart amavisd
+# sa-update exits with 0 when it installed new rules, with 1 when there was
+# nothing new, and with a higher code on errors
+- name: Update SPAMAssassin's signatures
+  ansible.builtin.command: sa-update -D
+  register: sa_update
+  failed_when: sa_update.rc >= 4
+  changed_when: sa_update.rc == 0
+  notify: Restart spamassassin
+# sa-update makes the rule directory (/var/lib/spamassassin/<version>) with
+# the mode 0700 when root has a strict umask (the CI container does). amavisd
+# runs as the user amavis, finds no readable rules and stops with "config: no
+# rules were found". The rules are public data, so everybody may read them.
+- name: Let amavisd read the SpamAssassin rules
+  ansible.builtin.file:
+    path: /var/lib/spamassassin
+    state: directory
+    recurse: true
+    mode: u=rwX,go=rX
+  notify: Restart amavisd
+# The handlers restart the two services when their configuration changed
+- name: Enable systemd services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop:
+    - amavisd
+    - spamassassin

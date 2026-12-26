@@ -1,0 +1,101 @@
+---
+name: VPN routing test (reusable)
+
+# Builds a server, two clients, an Internet host and the LAN of a client as
+# network namespaces in a privileged AlmaLinux 8 container on the runner (the
+# operating system of the servers; the kernel and its WireGuard module are
+# those of the runner), renders the WireGuard templates of the role into them
+# and checks with wg-quick that the clients reach the server and each other,
+# use the server as DNS, reach the Internet through the server and keep their
+# own local network (tests/vpn_routing_container.sh starts
+# tests/vpn_routing.sh in the container). The log is
+# masked by tests/mask_log.sh and published on the ci-results branch as
+# test-vpn-routing by tests-report.yml. Started by tests.yml; blocking. The
+# output vpn is the outcome of the test step.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    outputs:
+      vpn:
+        description: Outcome of the test step
+        value: ${{ jobs.vpn-routing.outputs.vpn }}
+
+permissions:
+  contents: read
+
+jobs:
+  vpn-routing:
+    name: VPN routing test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      vpn: ${{ steps.vpn.outcome }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Load the kernel modules of the runner
+        shell: bash
+        timeout-minutes: 2
+        # The container uses the kernel of the runner
+        run: |
+          for module in wireguard nf_tables nft_nat nft_masq iptable_nat \
+            ip6table_nat; do
+            sudo modprobe "${module}" || true
+          done
+      - name: Unload the AppArmor profile of wg-quick on the runner
+        shell: bash
+        timeout-minutes: 2
+        # The profile of Ubuntu's wireguard-tools also confines wg-quick in the
+        # container and only allows Ubuntu's paths. The servers run AlmaLinux
+        # with SELinux and have no such profile. The runner is discarded after
+        # the job.
+        run: |
+          profile=/etc/apparmor.d/wg-quick
+          echo 'before:'
+          sudo aa-status | grep -i 'wg-quick' || echo 'no wg-quick profile loaded'
+          if [ -e "${profile}" ]; then
+            sudo apparmor_parser -R "${profile}"
+          fi
+          echo 'after:'
+          sudo aa-status | grep -i 'wg-quick' || echo 'no wg-quick profile loaded'
+      - name: Test the VPN routing
+        id: vpn
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
+            ghcr.io/almalinux/almalinux:8 bash tests/vpn_routing_container.sh 2>&1 |
+            tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: vpn-routing
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Excerpt: failures ==='
+            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
+              tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-vpn-routing-result
+          path: result/test-vpn-routing.log
+          if-no-files-found: error

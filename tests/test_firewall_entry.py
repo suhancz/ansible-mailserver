@@ -1,4 +1,4 @@
-"""Tests of the firewall entry that tasks/firewall.yml writes in a container.
+"""Tests of the firewall entry that tasks/security/firewall.yml writes in a container.
 
 A container cannot use ansible.posix.firewalld, so the task adds the port or
 the service to the zone file with community.general.xml. The variables of the
@@ -16,7 +16,7 @@ import jinja2.nativetypes
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-FILE = ROOT / "tasks" / "firewall.yml"
+FILE = ROOT / "tasks" / "security" / "firewall.yml"
 NAME = "Open the firewall of the container for"
 
 
@@ -32,7 +32,8 @@ def render(port):
     """The variables of the container task for one port or service name."""
     env = jinja2.nativetypes.NativeEnvironment(undefined=jinja2.StrictUndefined)
     env.tests["match"] = lambda value, pattern: re.match(pattern, value) is not None
-    context = {"port": port}
+    env.filters["bool"] = lambda value: str(value).lower() in ("true", "yes", "1")
+    context = {"mailserver_firewall_port": port}
     for key, expression in container_task()["vars"].items():
         context[key] = env.from_string(expression).render(**context)
     return context

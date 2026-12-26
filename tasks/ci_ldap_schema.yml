@@ -1,0 +1,7 @@
+---
+# Entry point of tests/sssd_integration.yml (include_role with tasks_from):
+# the role runs only the schema of the LDAP setup. The entry file lies in the
+# tasks directory, so that ldap/schema.yml and the files it uses are found as
+# they are from tasks/main.yml. The deployment does not use this file.
+- name: Install the schema files of the directory server
+  ansible.builtin.import_tasks: ldap/schema.yml

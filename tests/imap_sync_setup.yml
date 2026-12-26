@@ -1,0 +1,311 @@
+---
+# Checks the IMAP sync of a user: the deploy stops when imapsync is missing, the
+# units hold no password and the password files are private, the old cron
+# entries are removed, and the first sync starts only for users without a marker.
+# It writes to /etc, /var and /root, so it runs only in the disposable container
+# of the CI job (the first task checks MAILSERVER_TEST_CONTAINER=1). Run it from
+# the root of the repository, as root:
+#   export MAILSERVER_TEST_CONTAINER=1
+#   ansible-playbook -i localhost, -c local tests/imap_sync_setup.yml
+- name: Set up the IMAP sync of a user
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - task_test_vars.yml
+  environment:
+    PATH: "{{ fake_dir }}:{{ lookup('ansible.builtin.env', 'PATH') }}"
+    FAKE_DIR: "{{ fake_dir }}"
+  handlers:
+    - ansible.builtin.import_tasks: task_test_handlers.yml
+  tasks:
+    - name: Prepare the container of the test
+      ansible.builtin.include_tasks: task_test_setup.yml
+
+    - name: A missing imapsync fails the deploy, an installed one does not
+      vars:
+        imapsync_text: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mail/imapsync.yml') }}"
+      block:
+        - name: Remove the imapsync of an earlier run
+          ansible.builtin.file:
+            path: /usr/bin/imapsync
+            state: absent
+        - name: Pull the imapsync check out of the file
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_run: false
+            fx_source: tasks/mail/imapsync.yml
+            fx_out: imapsync_check.yml
+            fx_specs:
+              - Check that imapsync is installed
+        - name: Run the check without imapsync
+          block:
+            - name: Run the pulled check
+              ansible.builtin.include_tasks: "{{ work_dir }}/imapsync_check.yml"
+            - name: Note that the check did not fail
+              ansible.builtin.set_fact:
+                imapsync_check_failed: false
+          rescue:
+            - name: Note that the check failed
+              ansible.builtin.set_fact:
+                imapsync_check_failed: true
+        - name: Check that the missing imapsync was caught
+          ansible.builtin.assert:
+            that:
+              - imapsync_check_failed
+              - "'failed_when' not in imapsync_text"
+              - "'ignore_errors' not in imapsync_text"
+            quiet: true
+        - name: Install a fake imapsync
+          ansible.builtin.copy:
+            dest: /usr/bin/imapsync
+            mode: u=rwx,og=rx
+            content: |
+              #!/bin/sh
+              echo fake imapsync
+        - name: Run the check with imapsync
+          ansible.builtin.include_tasks: "{{ work_dir }}/imapsync_check.yml"
+        - name: Remove the fake imapsync
+          ansible.builtin.file:
+            path: /usr/bin/imapsync
+            state: absent
+
+    - name: The IMAP units hold no password and the password files are private
+      vars:
+        mailserver_domain: example.org
+        current_user:
+          name: alice
+          password: 'a=b$c"d\e'
+          imap_dedup: true
+          old_imap_mail:
+            user: old@example.net
+            host: imap.example.net
+            password: old-pw
+            sync: true
+        sync_service_template: "{{ role_dir }}/templates/systemd/imapsync.service.j2"
+        sync_timer_template: "{{ role_dir }}/templates/systemd/imapsync.timer.j2"
+        dedup_service_template: "{{ role_dir }}/templates/systemd/imapdedup.service.j2"
+        dedup_timer_template: "{{ role_dir }}/templates/systemd/imapdedup.timer.j2"
+      block:
+        - name: Create the directory of the units
+          ansible.builtin.file:
+            path: /etc/systemd/system
+            state: directory
+            mode: u=rwx,go=rx
+        # The password files belong to the user of the units; an environment
+        # file of an earlier run must be removed
+        - name: Create the user alice
+          ansible.builtin.user:
+            name: alice
+            create_home: false
+        - name: Create the directory of the IMAP sync
+          ansible.builtin.file:
+            path: /etc/imapsync
+            state: directory
+            mode: u=rwx,go=
+        - name: Write the old environment file of alice
+          ansible.builtin.copy:
+            dest: /etc/imapsync/alice.env
+            content: "IMAP_PASSWORD=x\n"
+            mode: u=rw,go=
+        - name: Install the files of the IMAP sync the first time
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_source: tasks/mail/imapsync.yml
+            fx_out: imapsync_units.yml
+            fx_specs:
+              - "Create the directories of the IMAP sync::keep=owner,group"
+              - "Install the password files of the IMAP sync::keep=owner,group::reg=pass_run"
+              - "Install the service of the IMAP sync::sub=systemd/imapsync.service.j2=>{{ sync_service_template }}::reg=svc_run"
+              - "Install the timer of the IMAP sync::sub=systemd/imapsync.timer.j2=>{{ sync_timer_template }}"
+              - "Install the service of the IMAP de-duplication::sub=systemd/imapdedup.service.j2=>{{ dedup_service_template }}"
+              - "Install the timer of the IMAP de-duplication::sub=systemd/imapdedup.timer.j2=>{{ dedup_timer_template }}"
+              - Remove the old environment file of the IMAP sync
+        - name: Look at the password files and their directories
+          ansible.builtin.stat:
+            path: "{{ item }}"
+          loop:
+            - /etc/imapsync/alice/old.pass
+            - /etc/imapsync/alice/new.pass
+            - /etc/imapsync/alice
+            - /etc/imapsync
+            - /etc/imapsync/alice.env
+          register: imapsync_modes
+        - name: Check the password file and the units
+          vars:
+            old_pass: "{{ lookup('ansible.builtin.file', '/etc/imapsync/alice/old.pass') }}"
+            new_pass: "{{ lookup('ansible.builtin.file', '/etc/imapsync/alice/new.pass') }}"
+            sync_service: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapsync-alice.service') }}"
+            sync_timer: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapsync-alice.timer') }}"
+            dedup_service: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapdedup-alice.service') }}"
+            dedup_timer: "{{ lookup('ansible.builtin.file', '/etc/systemd/system/imapdedup-alice.timer') }}"
+          ansible.builtin.assert:
+            fail_msg: >-
+              {% for r in imapsync_modes.results %}{{ r.item }}:
+              exists={{ r.stat.exists }} owner={{ r.stat.pw_name | default('-') }}
+              group={{ r.stat.gr_name | default('-') }}
+              mode={{ r.stat.mode | default('-') }}; {% endfor %}
+            that:
+              # The files are the user's, read only, in a directory of the user
+              - imapsync_modes.results[0].stat.mode == '0400'
+              - imapsync_modes.results[1].stat.mode == '0400'
+              - imapsync_modes.results[2].stat.mode == '0700'
+              - imapsync_modes.results[3].stat.mode == '0711'
+              - imapsync_modes.results[0].stat.pw_name == 'alice'
+              - imapsync_modes.results[1].stat.pw_name == 'alice'
+              - imapsync_modes.results[2].stat.pw_name == 'alice'
+              - not imapsync_modes.results[4].stat.exists
+              # The password is in the file as it is (with a quote, a
+              # backslash and a dollar), and a line break follows it
+              # checkov:skip=CKV_SECRET_6: placeholder password of the test
+              - old_pass == current_user.old_imap_mail.password
+              - new_pass == current_user.password
+              - imapsync_modes.results[0].stat.size == (current_user.old_imap_mail.password | length) + 1
+              - imapsync_modes.results[1].stat.size == (current_user.password | length) + 1
+              - "'OnFailure=mailserver-notify-failure@%n.service' in sync_service"
+              - "'EnvironmentFile' not in sync_service"
+              - "'--passfile1 /etc/imapsync/alice/old.pass' in sync_service"
+              - "'--passfile2 /etc/imapsync/alice/new.pass' in sync_service"
+              - "'User=alice' in sync_service"
+              - "'--user2 alice@example.org' in sync_service"
+              - "'ExecStartPost=+/usr/bin/touch /var/lib/imapsync/alice.done' in sync_service"
+              - "'a=b' not in sync_service"
+              - "'old-pw' not in sync_service"
+              - "'Persistent=true' in sync_timer"
+              - "'OnCalendar=daily' in sync_timer"
+              - "'OnFailure=mailserver-notify-failure@%n.service' in dedup_service"
+              - "'-u alice@example.org' in dedup_service"
+              - "'EnvironmentFile' not in dedup_service"
+              - "'IMAP_PASSWORD' not in dedup_service"
+              - "' -w ' not in dedup_service"
+              - "'IMAPDEDUP_PASSWORD=' in dedup_service"
+              - "'/etc/imapsync/alice/new.pass' in dedup_service"
+              - "'a=b' not in dedup_service"
+              - "'Persistent=true' in dedup_timer"
+            quiet: true
+        - name: Install the files of the IMAP sync the second time
+          ansible.builtin.include_tasks: "{{ work_dir }}/imapsync_units.yml"
+        - name: Check that the second run changed nothing
+          ansible.builtin.assert:
+            that:
+              - pass_run is not changed
+              - svc_run is not changed
+            quiet: true
+
+    - name: The old cron entries of a user are removed
+      vars:
+        mailserver_domain: example.org
+        current_user:
+          name: alice
+          old_imap_mail:
+            user: old@example.net
+            host: imap.example.net
+      block:
+        - name: Create the home directory of alice
+          ansible.builtin.file:
+            path: /home/alice
+            state: directory
+            mode: u=rwx,go=rx
+        - name: Write the old cron entries of alice
+          ansible.builtin.cron:
+            name: "{{ item.name }}"
+            job: "{{ item.job }}"
+            env: "{{ item.env | default(false) }}"
+            special_time: "{{ item.special_time | default(omit) }}"
+            user: alice
+          loop:
+            - { name: IMAPSYNC_PASSWORD1, job: oldpw, env: true }
+            - { name: IMAPSYNC_PASSWORD2, job: newpw, env: true }
+            - name: Sync old IMAP account old@example.net at imap.example.net for alice
+              job: imapsync --host1 imap.example.net
+              special_time: daily
+            - {
+                name: De-duplicate IMAP mail,
+                job: echo dedup,
+                special_time: daily,
+              }
+            - { name: Other job, job: echo keep, special_time: daily }
+        - name: Write the old password file of alice
+          ansible.builtin.copy:
+            dest: /home/alice/.cron_secrets
+            content: "IMAP_PASSWORD=x\n"
+            mode: u=rw,go=
+        - name: Run the removal tasks
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_source: tasks/mail/imapsync.yml
+            fx_out: imapsync_cleanup.yml
+            fx_specs:
+              - Remove the password variables of the IMAP sync from the crontab
+              - Remove the daily IMAP sync from the crontab
+              - Remove the IMAP de-duplication from the crontab
+              - Remove the old password file of the IMAP de-duplication
+        - name: Read the crontab of alice
+          ansible.builtin.command: crontab -l -u alice
+          register: crontab_alice
+          changed_when: false
+          failed_when: false
+        - name: Look for the old password file
+          ansible.builtin.stat:
+            path: /home/alice/.cron_secrets
+          register: secrets_after
+        - name: Check that only the other job is left
+          ansible.builtin.assert:
+            that:
+              - crontab_alice.stdout is not search('IMAPSYNC_PASSWORD')
+              - crontab_alice.stdout is not search('Sync old IMAP')
+              - crontab_alice.stdout is not search('De-duplicate')
+              - "'echo keep' in crontab_alice.stdout"
+              - not secrets_after.stat.exists
+            quiet: true
+
+    - name: The first IMAP sync starts only for users without a marker
+      vars:
+        users:
+          - name: alice
+            old_imap_mail:
+              user: a@example.net
+          - name: bob
+            old_imap_mail:
+              user: b@example.net
+          - name: carol
+        first_text: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mail/imapsync_first_run.yml') }}"
+        main_text: "{{ lookup('ansible.builtin.file', role_dir ~ '/tasks/main.yml') }}"
+      block:
+        - name: Prepare the markers
+          ansible.builtin.file:
+            path: "{{ item.path }}"
+            state: "{{ item.state }}"
+            mode: "{{ item.mode }}"
+          loop:
+            - { path: /var/lib/imapsync, state: directory, mode: "u=rwx,go=rx" }
+            - {
+                path: /var/lib/imapsync/bob.done,
+                state: touch,
+                mode: "u=rw,go=r",
+              }
+            - {
+                path: /var/lib/imapsync/alice.done,
+                state: absent,
+                mode: "u=rw,go=r",
+              }
+        - name: Select the first syncs
+          ansible.builtin.include_tasks: run_extracted_tasks.yml
+          vars:
+            fx_source: tasks/mail/imapsync_first_run.yml
+            fx_out: imapsync_first.yml
+            fx_specs:
+              - Look for the marker of the first IMAP sync
+              - Work out the first IMAP syncs
+        - name: Check the selection and the place of the start
+          ansible.builtin.assert:
+            that:
+              - imapsync_first_syncs == ['alice']
+              - "'no_block: true' in first_text"
+              - >-
+                main_text.index('mail/imapsync_first_run.yml') >
+                main_text.index('backups/restore.yml')
+            quiet: true
+
+    - name: Clean up the container of the test
+      ansible.builtin.include_tasks: task_test_teardown.yml

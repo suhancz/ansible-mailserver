@@ -1,0 +1,112 @@
+---
+# The keys are secrets: every task that handles one has no_log, otherwise a
+# failed task or -v prints the private key and the pre-shared key. To debug a
+# failing key task, remove no_log from that task for one run only.
+#
+# The keys of a device come from the first of these that has them: the
+# inventory (set by the owner), LDAP (the source of truth, ou=wireguard, see
+# ldap_setup.yml), the config of the earlier run (clients/<name>/wg0.conf: its
+# PrivateKey and the PresharedKey of its peer; the server key is read by
+# read_wireguard_config.yml and merged in main.yml). A device that none of them
+# knows gets new keys. At the end the device is saved in LDAP (ldap_save.yml),
+# so a config file that existed before LDAP is moved there at the first run.
+# yamllint disable-line rule:line-length
+- name: "Check the saved config of {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.stat:
+    path: "{{ wireguard.config_dir }}/clients/{{ wg_name }}/wg0.conf"
+  register: wg_client_conf_info
+  when: wg_name != "server"
+# yamllint disable-line rule:line-length
+- name: "Read the saved config of {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.slurp:
+    src: "{{ wireguard.config_dir }}/clients/{{ wg_name }}/wg0.conf"
+  register: wg_client_conf
+  when: wg_name != "server" and wg_client_conf_info.stat.exists
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Take the saved keys of {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  vars:
+    wg_ldap_device: "{{ (wg_ldap_devices | default({})).get(wg_name, {}) }}"
+  ansible.builtin.set_fact:
+    wg_saved_privatekey: >-
+      {{ (wg_ldap_device.privatekey | default(''))
+      or ((wg_client_conf.content | default('') | b64decode
+      | parse_wireguard_config).interface.PrivateKey | default('')) }}
+    wg_saved_psk: >-
+      {{ (wg_ldap_device.psk | default(''))
+      or (((wg_client_conf.content | default('') | b64decode
+      | parse_wireguard_config).peers | first | default({})).PresharedKey
+      | default('')) }}
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Generate private key for {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.command: wg genkey
+  when:
+    - wg_privatekey is not defined or wg_privatekey == ""
+    - wg_saved_privatekey == ""
+  register: wg_privatekey_output
+  changed_when: wg_privatekey_output.rc == 0
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Fetch private key for {{ wg_name }} from config" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.set_fact:
+    wg_privatekey_output:
+      stdout: >-
+        {{ wg_privatekey if (wg_privatekey is defined and wg_privatekey != '')
+        else wg_saved_privatekey }}
+  when: (wg_privatekey is defined and wg_privatekey != "") or wg_saved_privatekey != ""
+  no_log: true
+# wg pubkey only computes the public key from the private key and changes
+# nothing on the host, so it never reports a change
+# yamllint disable-line rule:line-length
+- name: "Generate public key for {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.command: wg pubkey
+  args:
+    stdin: "{{ wg_privatekey_output.stdout }}"
+  when: wg_publickey is not defined or wg_publickey == ""
+  register: wg_publickey_output
+  changed_when: false
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Fetch public key from config for {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.set_fact:
+    wg_publickey_output:
+      stdout: "{{ wg_publickey }}"
+  when: wg_publickey is defined and wg_publickey != ""
+# yamllint disable-line rule:line-length
+- name: "Generate pre-shared key for {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.command: wg genpsk
+  when:
+    - wg_name != "server"
+    - wg_psk is not defined or wg_psk == ""
+    - wg_saved_psk == ""
+  register: wg_psk_output
+  changed_when: wg_psk_output.rc == 0
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Fetch pre-shared key for {{ wg_name }} from config" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.set_fact:
+    wg_psk_output:
+      stdout: >-
+        {{ wg_psk if (wg_psk is defined and wg_psk != '')
+        else wg_saved_psk }}
+  when: (wg_psk is defined and wg_psk != "") or wg_saved_psk != ""
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Generate JSON config for {{ wg_name }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.set_fact:
+    wg_configs_json: >-
+      {{ {wg_name: {'privatekey': wg_privatekey_output.stdout,
+      'publickey': wg_publickey_output.stdout,
+      'owner': wg_owner, 'cidr': wg_cidr} |
+      combine({} if wg_name == 'server' else
+      {'psk': wg_psk_output.stdout})} }}
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Add {{ wg_name }} to the WireGuard config array" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.set_fact:
+    wg_configs: "{{ wg_configs | default({}) | combine(wg_configs_json) }}"
+  no_log: true
+# yamllint disable-line rule:line-length
+- name: "Save {{ wg_name }} in LDAP" # noqa name[template] we need to be informative, even if we deviate from the standards
+  ansible.builtin.include_tasks: wireguard/ldap_save.yml

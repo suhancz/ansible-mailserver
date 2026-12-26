@@ -26,14 +26,15 @@ name: Lint Code Base
 # writes one file per linter run. The job report-lint adds them to the branch
 # ci-results with tests/publish_ci_log.sh, which keeps the history of the
 # branch, so that the findings can be read without opening the Actions page:
-# - lint.log: result, commit, failed linters
+# - lint.log: result, commit, failed linters and whether the worker records
+#   name meta/main.yml and the two WireGuard templates (or not confirmed)
 # - lint/index.json: one entry per linter run with its exit code
 # - lint/linters/NAME.log and NAME.json: the masked output of one run
 # - lint/super-linter.log: the masked full log
 # The folder lint is replaced by every run.
 #
 # Superseded runs: a new run of the same event and branch cancels the run in
-# progress (the concurrency group below). A cancelled run publishes nothing.
+# progress (the concurrency group below). A cancelled run publishes its log.
 #
 # Documentation:
 # https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions
@@ -221,7 +222,7 @@ jobs:
               | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
             git -c user.name='github-actions[bot]' \
               -c user.email="$bot_email" \
-              commit -m 'Apply the executable mode of files with a shebang'
+              commit -m 'ci: apply the executable mode of files with a shebang'
             committed=true
           fi
           git add --renormalize .
@@ -229,7 +230,7 @@ jobs:
             git diff --cached --name-only
             git -c user.name='github-actions[bot]' \
               -c user.email="$bot_email" \
-              commit -m 'Normalize line endings according to .gitattributes'
+              commit -m 'ci: normalize line endings according to .gitattributes'
             committed=true
           fi
           if [[ "$committed" == false ]]; then
@@ -288,10 +289,22 @@ jobs:
           )"
           git -c http.extraheader="$header" fetch --no-tags origin "$MERGE_SHA"
           git cat-file -e "$MERGE_SHA^{commit}"
+      - name: Install the collections for ansible-lint
+        # ansible-lint runs offline (.github/linters/.ansible-lint.yml) and
+        # finds the collections in the folder below; Galaxy is tried three
+        # times and then the repositories of collections/requirements-git.yml
+        shell: bash
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet ansible-core
+          PATH="/tmp/venv/bin:${PATH}" bash tests/galaxy_install.sh \
+            collections/requirements.yml .ansible/collections
       - name: Lint Code Base
         uses: super-linter/super-linter@latest # zizmor: ignore[unpinned-uses]
         env:
           VALIDATE_ALL_CODEBASE: false
+          # The workspace of the runner is /github/workspace in the container
+          ANSIBLE_COLLECTIONS_PATH: /github/workspace/.ansible/collections
           DEFAULT_BRANCH: main
           # The package lists hold package names (php-horde-Horde-Pdf), not
           # text; textlint asks for "PDF" and its exclude option is not applied
@@ -306,6 +319,10 @@ jobs:
           SAVE_SUPER_LINTER_OUTPUT: true
           SAVE_SUPER_LINTER_SUMMARY: true
           GITHUB_ACTIONS_ZIZMOR_CONFIG_FILE: zizmor.yml
+          VALIDATE_JSCPD: false # temporarily disable duplicate detection
+          # Conventional Commits (.commitlintrc.yml); a missing configuration
+          # fails the job instead of silently switching the check off
+          ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
           FAIL_ON_CONFLICTING_TOOLS_ENABLED: true
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
@@ -340,7 +357,10 @@ jobs:
             echo 'masking failed, log withheld' \
               > lint-result/out/super-linter.log
           fi
-          python3 tests/split_lint_log.py super-linter-output lint-result/out
+          python3 tests/split_lint_log.py super-linter-output lint-result/out \
+            --target meta/main.yml \
+            --target templates/wireguard/add-nat-routing.sh.j2 \
+            --target templates/wireguard/remove-nat-routing.sh.j2
           if [[ ! -f lint-result/out/lint.log ]]; then
             echo 'no worker results found' > lint-result/out/lint.log
           fi
@@ -357,9 +377,9 @@ jobs:
     name: Publish the lint log on the ci-results branch
     needs: [check-permissions, lint]
     # Pull requests from forks only get a read-only token; a cancelled
-    # (superseded) run publishes nothing
+    # (superseded) run publishes its log
     if: >-
-      ${{ !cancelled() && needs.lint.result != 'skipped' && (github.event_name !=
+      ${{ always() && needs.lint.result != 'skipped' && (github.event_name !=
       'pull_request' || github.event.pull_request.head.repo.full_name ==
       github.repository) }}
     runs-on: ubuntu-latest

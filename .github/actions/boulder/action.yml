@@ -5,16 +5,16 @@ description: >-
   docker-compose.yml, in the container boulder-run. The images come from the
   registry of GitHub (ghcr.io) when they are there, else they are built.
 
-# Used by the jobs that deploy the role with Boulder as the ACME server (the
-# job acme of .github/workflows/full-build.yml). The caller checks out the role
+# Used by .github/workflows/tests-boulder.yml (publishes the images) and by the
+# jobs that deploy the role (tests-acme.yml, tests-container.yml,
+# tests-pdns-recursor.yml), which read them. The caller checks out the role
 # first. The directory of Boulder is ${RUNNER_TEMP}/boulder.
 #
 # The images are kept in one package, as a small image that holds one archive of
-# all the images (docker save), the same package that .github/workflows/
-# tests-boulder.yml publishes. The tag <commit of Boulder> is for every branch;
-# the tag <branch>-<commit of Boulder> says which branch made it. A run that had
-# to build the images and may publish them does so, and then deletes the older
-# versions of its own branch.
+# all the images (docker save). The tag <commit of Boulder> is for every
+# branch; the tag <branch>-<commit of Boulder> says which branch made it. A run
+# that had to build the images and may publish them does so, and then deletes
+# the older versions of its own branch.
 #
 # With doh-upstream (the host:port of the DNS service of the test container)
 # the validators of Boulder read their DNS over HTTPS (they speak DoH only)
@@ -99,9 +99,9 @@ runs:
     # The image of the resolver that the validators ask (tests/boulder-resolver):
     # one image in its own package, tagged with the hash of the files of that
     # directory. A job that has the doh-upstream needs it; a job that may
-    # publish makes sure that it is in the registry, so the other jobs pull it.
-    # The image also gets the fixed name boulder-resolver:ci, which
-    # tests/container_deploy.sh starts.
+    # publish (the Boulder job) makes sure that it is in the registry, so the
+    # other jobs pull it. The image also gets the fixed name boulder-resolver:ci,
+    # which tests/container_deploy.sh starts (the env file of the job is not used).
     - name: Get the image of the resolver
       if: ${{ inputs.doh-upstream != '' || inputs.publish == 'true' }}
       shell: bash
@@ -203,7 +203,7 @@ runs:
         docker compose run -d --name boulder-run --use-aliases \
           -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
           boulder ./start.py
-        # No DNS proxy: the validators ask the resolver of the test
+        # No DNS proxy: the validators ask the DoH of the role itself
         state() {
           docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}}' boulder-run 2>&1
         }
@@ -238,8 +238,8 @@ runs:
     # The output of the start goes to the log of the job only, and a start
     # that fails stops the job before the test script makes the log that the
     # report publishes (result/full.log). The end of that output is added to
-    # it here, every line with the tag boulder. A job that sets JOB_LOG keeps
-    # its own log.
+    # it here, every line with the tag boulder. A job that sets JOB_LOG (the
+    # Boulder job) keeps its own log.
     - name: Add the output of a failed start to the log of the report
       if: ${{ failure() }}
       shell: bash

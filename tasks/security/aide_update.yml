@@ -1,0 +1,15 @@
+---
+# Imported at the end of the play (tasks/main.yml), after the role has changed
+# the files that AIDE watches, so that the next check reports only what
+# changed afterwards. aide_db_check comes from tasks/security/aide.yml.
+# The exit code of aide -u is the one of aide --check: 0 when nothing differs,
+# 1 to 7 are bits for added, removed and changed files, above 7 is an error.
+# Only a difference is a change, so that the new database is moved into place
+# only then and a quiet run reports no change.
+- name: Update AIDE database
+  when: aide_db_check.stat.exists
+  ansible.builtin.command: /usr/sbin/aide -u
+  register: aide_update
+  changed_when: aide_update.rc != 0
+  failed_when: aide_update.rc > 7
+  notify: Move new aide database into place

@@ -11,15 +11,15 @@
     daemon_reload: true
     enabled: true
     state: restarted
-- name: "Restart dirsrv@{{ mailserver_hostname }}"
+- name: Restart cyrus-imapd
   ansible.builtin.systemd_service:
-    name: "dirsrv@{{ mailserver_hostname }}"
+    name: cyrus-imapd
     daemon_reload: true
     enabled: true
     state: restarted
-- name: Restart dovecot
+- name: Restart the directory server
   ansible.builtin.systemd_service:
-    name: dovecot
+    name: "dirsrv@{{ mailserver_hostname }}"
     daemon_reload: true
     enabled: true
     state: restarted
@@ -36,8 +36,26 @@
     enabled: true
     state: restarted
 - name: Restart httpd
+  when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
     name: httpd
+    daemon_reload: true
+    enabled: true
+    state: restarted
+- name: Restart kolab
+  ansible.builtin.systemd_service:
+    name: "{{ kolab_service }}"
+    daemon_reload: true
+    enabled: true
+    state: restarted
+  loop:
+    - kolabd
+    - kolab-saslauthd
+  loop_control:
+    loop_var: kolab_service
+- name: Restart memcached
+  ansible.builtin.systemd_service:
+    name: memcached
     daemon_reload: true
     enabled: true
     state: restarted
@@ -50,6 +68,18 @@
 - name: Restart NetworkManager
   ansible.builtin.systemd_service:
     name: NetworkManager
+    daemon_reload: true
+    enabled: true
+    state: restarted
+- name: Restart nscd
+  ansible.builtin.systemd_service:
+    name: nscd
+    daemon_reload: true
+    enabled: true
+    state: restarted
+- name: Restart oddjobd
+  ansible.builtin.systemd_service:
+    name: oddjobd
     daemon_reload: true
     enabled: true
     state: restarted
@@ -67,7 +97,10 @@
     state: restarted
 # The three DNS handlers stay in this order: handlers run in the order of this
 # file, not of the notifications. The authoritative server first, then the
-# recursor that forwards the zones to it, then DNSDist in front of both.
+# recursor that forwards the zones to it, then DNSDist in front of both. In
+# CI run 49672182849 DNSDist and the recursor restarted before the
+# authoritative server and the recursor answered SERVFAIL; that order is
+# probably not the whole cause, but it is the wrong one.
 - name: Restart pdns
   ansible.builtin.systemd_service:
     name: pdns
@@ -161,12 +194,14 @@
     - Restart pdns-recursor
     - Restart dnsdist
 - name: Restart php-fpm
+  when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
     name: "{{ php_fpm_service }}"
     daemon_reload: true
     enabled: true
     state: restarted
   loop:
+    - php-fpm
     - php74-php-fpm
   loop_control:
     loop_var: php_fpm_service
@@ -194,6 +229,12 @@
     daemon_reload: true
     enabled: true
     state: restarted
+- name: Restart sssd
+  ansible.builtin.systemd_service:
+    name: sssd
+    daemon_reload: true
+    enabled: true
+    state: restarted
 - name: Default to localhost in resolv.conf
   ansible.builtin.copy:
     dest: /etc/resolv.conf
@@ -206,6 +247,8 @@
     owner: root
     group: root
     mode: u=rw,og=r
+    # See the template task of /etc/resolv.conf in tasks/dns/local_dns_cache.yml
+    unsafe_writes: true
 - name: Restart systemd-resolved
   ansible.builtin.systemd_service:
     name: systemd-resolved
@@ -231,7 +274,7 @@
 # list of clients is built here from wg_configs and the home directories
 - name: Print the QR codes of the VPN clients
   when: wireguard_print_qr_codes | bool
-  ansible.builtin.include_tasks: wireguard_print_qr_codes.yml
+  ansible.builtin.include_tasks: wireguard/print_qr_codes.yml
   vars:
     wg_qr_print_clients: >-
       {% set clients = [] %}
@@ -253,16 +296,24 @@
 - name: Warn on passwords
   ansible.builtin.debug:
     msg: >-
-      !!!WARNING!!! All web UI admin passwords are set to the same as your
-      admin user's password. For your own safety, change them before going
-      live
-# aide -i makes the database, mv moves it: both change the host every time
-# they run
+      !!!WARNING!!! All web UI admin passwords are set to the same as your admin
+      user's password. For your own safety, change them before going live
 - name: Initialize aide database
   ansible.builtin.command: /usr/sbin/aide -i
   changed_when: true
   when: not aide_db_check.stat.exists
+# The database is copied and the new file is removed by the second handler,
+# which listens to the name of the first one (a move is not a module)
 - name: Move new aide database into place
-  ansible.builtin.command:
-    cmd: mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
-  changed_when: true
+  ansible.builtin.copy:
+    src: /var/lib/aide/aide.db.new.gz
+    dest: /var/lib/aide/aide.db.gz
+    remote_src: true
+    owner: root
+    group: root
+    mode: u=rw,go=
+- name: Remove the new aide database after the move
+  ansible.builtin.file:
+    path: /var/lib/aide/aide.db.new.gz
+    state: absent
+  listen: Move new aide database into place

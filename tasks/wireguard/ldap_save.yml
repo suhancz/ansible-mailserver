@@ -1,0 +1,39 @@
+---
+# One device (wg_name) to LDAP, after its keys are settled in wg_configs:
+# the entry is added when it is missing, and its attributes are made equal to
+# the values of this run, so a key that the owner sets in the inventory or a
+# new address reaches LDAP too. The config files are rendered from wg_configs
+# afterwards, so file and directory agree. The owner of the server is the
+# admin; the owner of a client is its user (ou=people). The pre-shared key
+# exists for clients only. The keys are secrets, so the block has no_log.
+- name: "Save {{ wg_name }} in LDAP" # noqa name[template] we need to be informative, even if we deviate from the standards
+  no_log: true
+  vars:
+    wg_ldap_device_dn: "cn={{ wg_name }},{{ wg_ldap_base }}"
+    wg_ldap_device_attributes: >-
+      {{ {'wgOwner': (wg_ldap_admin_dn if wg_name == 'server' else
+      'uid=' ~ wg_owner ~ ',ou=people,' ~ wg_ldap_suffix),
+      'wgPrivateKey': wg_configs[wg_name].privatekey,
+      'wgPublicKey': wg_configs[wg_name].publickey,
+      'wgAddress': wg_configs[wg_name].cidr} |
+      combine({} if wg_name == 'server' else
+      {'wgPresharedKey': wg_configs[wg_name].psk}) }}
+  module_defaults:
+    community.general.ldap_entry: &ldap_connection
+      server_uri: "ldaps://{{ mailserver_domain }}/"
+      bind_dn: cn=Directory Manager
+      bind_pw: "{{ ldap_admin_password }}"
+    community.general.ldap_attrs: *ldap_connection
+  block:
+    - name: Add the WireGuard device to LDAP when it is missing
+      community.general.ldap_entry:
+        dn: "{{ wg_ldap_device_dn }}"
+        objectClass:
+          - top
+          - wgDevice
+        attributes: "{{ wg_ldap_device_attributes | combine({'cn': wg_name}) }}"
+    - name: Make the attributes of the WireGuard device in LDAP equal
+      community.general.ldap_attrs:
+        dn: "{{ wg_ldap_device_dn }}"
+        attributes: "{{ wg_ldap_device_attributes }}"
+        state: exact

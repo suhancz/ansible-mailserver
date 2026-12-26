@@ -1,0 +1,224 @@
+---
+name: Deployment in a container (reusable)
+
+# Deploys the role in a container built from the Dockerfile, with Boulder as the
+# ACME server (tests/container_deploy.sh). Started by tests.yml; blocking.
+# The output deploy is the outcome of the deploy step.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    outputs:
+      deploy:
+        description: Outcome of the deploy step
+        value: ${{ jobs.container.outputs.deploy }}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  container:
+    name: Deployment in a container on AlmaLinux 8
+    # The long job. It starts at once, in parallel with the other jobs, and no
+    # other job waits for it: the report job needs only the tests, and the log
+    # of this job is published by report-container.
+    runs-on: ubuntu-latest
+    # A run that fails at lego takes about 18 minutes; a run that gets further
+    # may take longer. Every step has a limit that fits a healthy run, so that
+    # a hung step fails alone and the log is still published. The limit of the
+    # job is the sum of the limits and a margin.
+    timeout-minutes: 135
+    outputs:
+      deploy: ${{ steps.deploy.outcome }}
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Set up Buildx for the layer cache
+        uses: docker/setup-buildx-action@v3
+      - name: Expose the cache service of GitHub Actions to the build
+        uses: crazy-max/ghaction-github-runtime@v3
+      - name: Build the image
+        shell: bash
+        timeout-minutes: 20
+        # Every line of the output gets the UTC time, and the end of it goes
+        # into the log (a later step), so a slow build shows where it waits
+        run: |
+          set -o pipefail
+          mkdir -p result
+          docker buildx build --progress=plain --load \
+            --cache-from type=gha,scope=image \
+            --cache-to type=gha,scope=image,mode=max \
+            -t ansible-mailserver:ci . 2>&1 |
+            while IFS= read -r line; do
+              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+            done | tee result/build.log
+      - name: Note the disk space after the build
+        shell: bash
+        # The sizes decide whether a second container started from a committed
+        # image fits on the 14 GB disk of a standard runner; the report puts
+        # this text at the top of the log
+        run: |
+          mkdir -p result
+          {
+            echo '--- after the build of the image ---'
+            df -h /
+            docker system df
+          } > result/disk.log 2>&1
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        # The validators of Boulder read the DNS of the test container
+        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
+        uses: ./.github/actions/boulder
+        with:
+          doh-upstream: 172.30.0.10:53
+      - name: Deploy, recreate the container on its volumes and check the data
+        id: deploy
+        shell: bash
+        timeout-minutes: 75
+        # The script deploys tests/extra_vars.yml in a privileged systemd
+        # container, then removes the container and starts a new one on the
+        # same volumes
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh 2>&1 | tee result/full.log
+      - name: Check that no old service is assumed on the clean host
+        id: fresh
+        if: ${{ always() && steps.deploy.outcome == 'success' }}
+        shell: bash
+        timeout-minutes: 5
+        # Owner rule of 2026-11-30: links and redirects to old services exist
+        # only where the service existed before, so a clean host has none.
+        # The lines start with "##### fresh-check: ".
+        run: |
+          mkdir -p result
+          set -o pipefail
+          bash tests/upgrade/check_fresh.sh 2>&1 | tee -a result/full.log
+      - name: Generate failed logins and sample the logs for fail2ban
+        if: ${{ always() }}
+        shell: bash
+        timeout-minutes: 10
+        continue-on-error: true
+        # Failed logins against the services that face the Internet, and the
+        # log lines and fail2ban-regex results they give; the jails of
+        # tasks/security/fail2ban.yml are written from them. The lines start
+        # with "##### fail2ban-sample: ".
+        run: |
+          mkdir -p result
+          bash tests/fail2ban_samples.sh 2>&1 | tee -a result/full.log
+      - name: Note the disk space after the deployment
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          {
+            echo '--- after the deployment ---'
+            df -h /
+            docker system df
+            docker image ls
+            docker exec testhost df -h / || true
+            docker exec testhost du -xsh /usr /var /opt /home || true
+          } >> result/disk.log 2>&1
+      - name: Add the end of the image build to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/build.log result/full.log
+          {
+            echo
+            echo '=== image build (last 40 lines, UTC times) ==='
+            tail -n 40 result/build.log
+          } >> result/full.log 2>&1
+      # What the DNS hops and Boulder say about the challenge names, for a
+      # failed issue of the certificates (tests/acme_diagnostics.sh)
+      - name: Add the DNS and Boulder diagnostics to the log
+        if: ${{ failure() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          bash tests/acme_diagnostics.sh testhost >> result/full.log 2>&1 || true
+      - name: Add the journal of the container to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/full.log
+          {
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+            echo
+            # Every failure of the whole run, recovered ones included (the
+            # last 300 lines above do not reach back to them)
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -o cat |
+              bash tests/print_failures.sh \
+                'failures of the converge run, recovered ones included' || true
+            echo
+            echo '=== journal of the container (last 100 lines) ==='
+            docker exec testhost journalctl --no-pager -n 100 || true
+            # Why httpd does not start: the journal of the unit is not in
+            # the last lines above (amavisd floods them)
+            echo
+            echo '=== httpd: systemctl status ==='
+            docker exec testhost systemctl status httpd -l --no-pager || true
+            echo
+            echo '=== httpd: journal of the unit (last 100 lines) ==='
+            docker exec testhost journalctl -u httpd --no-pager -n 100 || true
+            echo
+            echo '=== httpd: configuration test ==='
+            docker exec testhost httpd -t || true
+            echo
+            echo '=== httpd: error log (last 100 lines) ==='
+            docker exec testhost sh -c \
+              'tail -n 100 /var/log/httpd/error_log' || true
+          } >> result/full.log 2>&1
+          # The whole log of certificate-reload (the output of a failed task
+          # is cut in the journal), published as its own JSON file
+          docker exec testhost cat /var/log/certificate-reload.log \
+            > result/certificate-reload.raw 2>&1 || true
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        shell: bash
+        env:
+          TEST_NAME: container
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          touch result/full.log
+          if ! bash tests/mask_log.sh < result/full.log \
+            > result/masked.log; then
+            echo 'masking failed, log withheld' > result/masked.log
+          fi
+          {
+            echo '=== Disk space and image sizes ==='
+            cat result/disk.log || true
+            echo
+            echo '=== Excerpt: failures and recap ==='
+            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
+              -e 'Error:' -e 'mailserver-converge' -e 'survived' \
+              result/masked.log | tail -n 120 || true
+            echo
+            echo '=== Full log (masked) ==='
+            cat result/masked.log
+          } > "result/test-${TEST_NAME}.log"
+          touch result/certificate-reload.raw
+          if ! bash tests/mask_log.sh < result/certificate-reload.raw \
+            > "result/test-${TEST_NAME}-certificate-reload.log"; then
+            echo 'masking failed, log withheld' \
+              > "result/test-${TEST_NAME}-certificate-reload.log"
+          fi
+      - name: Upload the masked log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: test-container-result
+          path: |
+            result/test-container.log
+            result/test-container-certificate-reload.log
+          if-no-files-found: error

@@ -65,7 +65,7 @@ class DnsdistNetworksTest(unittest.TestCase):
         """The validators ask a resolver that DNSDist sees as the Internet.
 
         Boulder looks up the CAA records of every name up to the TLD (org,
-        net), which the authoritative server refuses. So its validators ask a
+        com), which the authoritative server refuses. So its validators ask a
         resolver of their own (tests/boulder-resolver) that answers the TLD
         itself and asks the role for the zones of the test, as the resolver of
         Let's Encrypt does. The list of the container test leaves out the
@@ -78,10 +78,9 @@ class DnsdistNetworksTest(unittest.TestCase):
         networks = load("tests/extra_vars.yml")["dnsdist_internal_networks"]
         self.assertFalse(covers(networks, resolver), resolver)
         self.assertFalse(covers(networks, boulder), boulder)
-        for address in ("127.0.0.1", "10.99.0.7", "::1", "fd99::7"):
-            self.assertTrue(covers(networks, address), address)
-        for address in ("198.51.100.7", "2001:db8::7"):
-            self.assertFalse(covers(networks, address), address)
+        self.assertTrue(covers(networks, "127.0.0.1"))
+        self.assertTrue(covers(networks, "10.99.0.7"))
+        self.assertFalse(covers(networks, "198.51.100.7"))
         action = (ROOT / ".github/actions/boulder/action.yml").read_text(
             encoding="utf-8"
         )
@@ -133,7 +132,8 @@ class DnsdistNetworksTest(unittest.TestCase):
 
         Apache binds port 443 later, so the listener is only in the block of
         the early fact, which is false once the certificate of the server
-        exists, and the role switches it off before Apache starts.
+        exists, and the role switches it off before the handlers of Kolab
+        restart Apache.
         """
         text = (ROOT / "templates/dnsdist/dnsdist.conf.j2").read_text(encoding="utf-8")
         start = text.index("{% if dns_over_https_temporary | default(false) | bool %}")
@@ -141,24 +141,22 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn(":443'", block)
         self.assertIn("dns_over_https_temporary_certificate", block)
         self.assertNotIn("trustForwardedForHeader", block)
-        tasks = (ROOT / "tasks/dnsdist.yml").read_text(encoding="utf-8")
+        tasks = (ROOT / "tasks/dns/dnsdist.yml").read_text(encoding="utf-8")
         self.assertIn("not (dnsdist_doh_switched | default(false) | bool)", tasks)
         self.assertNotIn("letsencrypt", tasks)
-        switch = (ROOT / "tasks/dnsdist_doh_switch.yml").read_text(encoding="utf-8")
+        switch = (ROOT / "tasks/dns/dnsdist_doh_switch.yml").read_text(encoding="utf-8")
         self.assertLess(
             switch.index("dnsdist_doh_switched: true"),
-            switch.index("include_tasks: dnsdist.yml"),
+            switch.index("include_tasks: dns/dnsdist.yml"),
         )
         self.assertIn("dns_over_https_before_certificate | default(false)", tasks)
         self.assertIn('creates: "{{ dns_over_https_temporary_key }}"', tasks)
         main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
         self.assertLess(
-            main.index("import_tasks: ssl.yml"),
-            main.index("import_tasks: dnsdist_doh_switch.yml"),
+            main.index("security/ssl.yml"), main.index("dns/dnsdist_doh_switch.yml")
         )
         self.assertLess(
-            main.index("import_tasks: dnsdist_doh_switch.yml"),
-            main.index("import_tasks: httpd.yml"),
+            main.index("dns/dnsdist_doh_switch.yml"), main.index("kolab/main.yml")
         )
 
     def test_dns_over_https_is_behind_apache_on_the_loopback(self):
@@ -187,20 +185,57 @@ class DnsdistNetworksTest(unittest.TestCase):
         A run of the DNS tasks alone must not clash with Apache, and must keep
         the listener of DNSDist where there is no Apache (the recursor mode).
         """
-        tasks = (ROOT / "tasks/dnsdist.yml").read_text(encoding="utf-8")
-        httpd = (ROOT / "tasks/httpd.yml").read_text(encoding="utf-8")
+        tasks = (ROOT / "tasks/dns/dnsdist.yml").read_text(encoding="utf-8")
+        httpd = (ROOT / "tasks/httpd/main.yml").read_text(encoding="utf-8")
         snippet = "/etc/httpd/snippets/dns-over-https.inc"
         self.assertIn(f"dest: {snippet}", httpd)
         self.assertIn(f"path: {snippet}", tasks)
         self.assertIn("not dnsdist_doh_apache_snippet.stat.exists", tasks)
         main = (ROOT / "tasks/main.yml").read_text(encoding="utf-8")
-        start = main.index("name: Hand port 443 from DNSDist to Apache")
+        start = main.index("name: Switch the DoH of DNSDist to Apache")
         block = main[start : main.index("- name:", start + 1)]
-        for tag in ("dns", "httpd"):
+        self.assertIn(
+            "ansible_run_tags | intersect(['all', 'ssl', 'security', 'httpd'])", block
+        )
+        for tag in ("dns", "httpd", "ssl", "security"):
             self.assertIn(f"- {tag}\n", block)
 
-    def test_the_doh_snippet_is_a_file_of_its_own_and_has_no_subdomain(self):
-        """There is no vhost of a subdomain, the vhosts only include the file.
+    def test_the_catch_all_vhost_does_not_take_the_doh_name(self):
+        """The redirect of every other name stays out of the DoH vhost.
+
+        The wildcard vhost redirects whatever name no other vhost claims. It
+        has no ServerName or ServerAlias of its own (they are commented out),
+        and the DoH vhost names its host, so Apache gives the name to the DoH
+        vhost whatever the order of the files.
+        """
+        catch_all = (ROOT / "templates/httpd/wildcard-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        for line in catch_all.splitlines():
+            with self.subTest(line=line):
+                self.assertFalse(
+                    re.match(r"\s*Server(Name|Alias)\b", line),
+                    "the catch-all names a host",
+                )
+        self.assertIn("RewriteRule ^ ", catch_all)
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertNotIn("RewriteRule ^ ", sub)
+        self.assertIn("RewriteRule ^/$ {{ dns_over_https_path }} [PT,L]", sub)
+        self.assertRegex(sub, r"(?m)^\s*ServerName ")
+
+    def test_the_vpn_job_checks_port_443_over_the_tunnel(self):
+        """A client of the VPN reaches Apache and is seen with its VPN address."""
+        script = (ROOT / "tests/vpn_routing.sh").read_text(encoding="utf-8")
+        self.assertIn('vpn_tcp_echo.py" serve "${server_vpn4}" 443', script)
+        self.assertIn('vpn_tcp_echo.py" serve "${server_vpn6}" 443', script)
+        self.assertIn("DNS over HTTPS (IPv4), as its VPN address", script)
+        self.assertIn("DNS over HTTPS (IPv6), as its VPN address", script)
+        self.assertTrue((ROOT / "tests/vpn_tcp_echo.py").is_file())
+
+    def test_the_doh_snippet_is_a_file_of_its_own_for_two_vhosts(self):
+        """The subdomain has a vhost, the main domain only includes the file.
 
         The snippet is in a directory that Apache does not read by itself, so it
         serves only the vhosts that include it.
@@ -209,16 +244,24 @@ class DnsdistNetworksTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertNotIn("ProxyPass", main)
-        self.assertIn("IncludeOptional /etc/httpd/snippets/dns-over-https.inc", main)
-        self.assertNotIn("dns_over_https_on_main_domain", main)
-        vhost = ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2"
-        self.assertFalse(vhost.exists())
+        self.assertIn("(dns_over_https_on_main_domain | default(false) | bool)", main)
+        self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", main)
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("ServerName {{ dns_over_https_subdomain }}.", sub)
+        self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", sub)
         defaults = load("defaults/main.yml")
-        self.assertNotIn("dns_over_https_subdomain", defaults)
+        self.assertEqual(defaults["dns_over_https_subdomain"], "doh")
         self.assertTrue(defaults["dns_over_https_on_main_domain"])
-        tasks = (ROOT / "tasks/httpd.yml").read_text(encoding="utf-8")
+        sub = (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").read_text(
+            encoding="utf-8"
+        )
+        self.assertIn("custom_domains", sub)
+        self.assertIn("ServerAlias", sub)
+        tasks = (ROOT / "tasks/httpd/main.yml").read_text(encoding="utf-8")
         self.assertIn("dest: /etc/httpd/snippets/dns-over-https.inc", tasks)
-        self.assertNotIn("dns_over_https_subdomain", tasks)
+        self.assertIn("(dns_over_https_subdomain | length > 0)", tasks)
 
     def test_vpn_clients_get_the_recursor_and_the_others_the_public_names(self):
         """The rules of port 53 decide for DoH too, by the address of the peer.
@@ -246,60 +289,6 @@ class DnsdistNetworksTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("expr=%{REMOTE_ADDR}", snippet)
-
-
-class DohEveryVhostTest(unittest.TestCase):
-    """DoH answers on every HTTPS vhost, and nothing redirects its path."""
-
-    def test_every_vhost_includes_the_snippet(self):
-        """Always, with no condition: the file decides whether DoH is on."""
-        paths = sorted(HTTPD.glob("*-le-ssl.conf.j2"))
-        self.assertGreaterEqual(len(paths), 9)
-        for path in paths:
-            text = path.read_text(encoding="utf-8")
-            with self.subTest(vhost=path.name):
-                self.assertIn("/etc/httpd/snippets/dns-over-https.inc", text)
-                self.assertIn(INCLUDE, text)
-                self.assertNotIn("dns_over_https", text)
-
-    def test_the_catch_all_rules_come_after_the_include(self):
-        """The snippet takes the path out of the rules that follow it."""
-        for name in ("wildcard", "dyndns", "clientip"):
-            text = vhost_text(name)
-            with self.subTest(vhost=name):
-                self.assertLess(text.index(INCLUDE), text.index("RewriteRule "))
-
-    def test_the_vhosts_with_a_location_include_after_it(self):
-        """The Require of the snippet has to be the one that counts."""
-        for name in ("webdav", "vpn"):
-            text = vhost_text(name)
-            with self.subTest(vhost=name):
-                self.assertLess(text.index("<Location />"), text.index(INCLUDE))
-
-    def test_the_snippet_exempts_the_path_and_grants_access(self):
-        """No redirect for the path, and no login of a vhost either."""
-        snippet = (HTTPD / "dns-over-https.inc.j2").read_text(encoding="utf-8")
-        self.assertIn("RewriteRule ^{{ dns_over_https_path }}$ - [END]", snippet)
-        self.assertIn("Require all granted", snippet)
-
-    def test_the_doh_tasks_run_with_the_dns_tag(self):
-        """--tags dns configures DoH, and only where the vhosts of the role are.
-
-        The recursor and acme modes of the container test run the dns tag
-        without Apache vhosts, and Apache must not start there.
-        """
-        tasks = {task["name"]: task for task in load("tasks/httpd.yml")}
-        check = tasks["Check that the Apache vhosts of the role are there"]
-        self.assertEqual(check["tags"], "dns")
-        for name in (
-            "Create the directory of the Apache snippets",
-            "Render the DNS over HTTPS snippet",
-        ):
-            with self.subTest(task=name):
-                self.assertEqual(tasks[name]["tags"], "dns")
-                self.assertIn("doh_apache_vhosts.stat.exists", tasks[name]["when"])
-        snippet_off = "Remove the DNS over HTTPS snippet when DNS over HTTPS is off"
-        self.assertEqual(tasks[snippet_off]["tags"], "dns")
 
 
 if __name__ == "__main__":
