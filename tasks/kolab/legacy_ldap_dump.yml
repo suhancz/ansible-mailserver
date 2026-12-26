@@ -3,10 +3,17 @@
 # The 2.x role has made a 389 directory server instance named after the host.
 # setup-kolab wants to make that instance itself and stops with "389 Directory
 # Server has an existing instance configured" (the upgrade test of the role),
-# so no Kolab tables are made in /etc/postfix/ldap. This file dumps the old
+# so no Kolab tables are made in /etc/postfix/ldap. This file exports the old
 # tree, keeps a copy of the configuration of the instance, and removes the
 # instance; setup-kolab runs next, and kolab/legacy_ldap_restore.yml loads the
 # dump into the new server.
+# The export is offline (dsctl db2ldif with the instance stopped). It needs
+# neither a password nor TLS nor a socket: the 2.x role makes the Directory
+# Manager password at random (a lookup of its own, not the password of the
+# admin user that the new role uses: "Invalid credentials" in the upgrade test),
+# and its instance has no TLS before a certificate is imported (nothing
+# listened on 636). backups/backup_before_deploy.yml has stopped the instance
+# already; stopping it again does no harm.
 # The instance is removed only when it exists, /etc/postfix/ldap (made by
 # setup-kolab) does not, and the dump has at least one entry. A server that
 # Kolab has set up has the directory and is left alone.
@@ -29,7 +36,9 @@
   when: legacy_ldap_replace | bool
   vars:
     legacy_ldap_dir: /var/backups/mailserver-ldap
-    legacy_ldap_base: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    legacy_ldap_instance_dir: "/etc/dirsrv/slapd-{{ mailserver_hostname }}"
+    legacy_ldap_exports: >-
+      /var/lib/dirsrv/slapd-{{ mailserver_hostname }}/ldif
     legacy_ldap_config: >-
       /var/backups/mailserver-ldap/slapd-{{ mailserver_hostname }}-2x-config
   block:
@@ -40,45 +49,40 @@
         mode: u=rwx,go=
         owner: root
         group: root
-    - name: Write the password of the Directory Manager for the dump
-      ansible.builtin.copy:
-        content: "{{ ldap_admin_password }}"
-        dest: "{{ legacy_ldap_dir }}/.dm-password"
-        mode: u=rw,go=
-        owner: root
-        group: root
-      no_log: true
-    # backups/backup_before_deploy.yml has stopped the directory server of the
-    # 2.x machine at the start of the run, so it is started again for the dump.
-    # The 2.x role made the instance with self_sign_cert = False and a Let's
-    # Encrypt certificate that is imported only when it exists (the upgrade
-    # test: nothing listened on 636), so the old server cannot be assumed to
-    # speak TLS. Its own socket does not need it: the 2.x template sets ldapi =
-    # /run/slapd-NAME.socket, and the dump reads the tree over that socket as
-    # the Directory Manager. The instance is stopped and removed below.
-    - name: Start the old directory server instance for the dump
-      ansible.builtin.systemd_service:
-        name: "dirsrv@{{ mailserver_hostname }}"
-        state: started
-    - name: Wait until the socket of the old directory server is there
-      ansible.builtin.wait_for:
-        path: "/run/slapd-{{ mailserver_hostname }}.socket"
-        state: present
-        timeout: 120
-    # The server may need a moment after the socket exists, so the search is
-    # repeated until it answers.
-    - name: Dump the tree of the old directory server
+    - name: Stop the old directory server instance for the export
+      ansible.builtin.command:
+        cmd: "dsctl {{ mailserver_hostname }} stop"
+      changed_when: true
+      failed_when: false
+    # The databases are the entries cn=NAME,cn=ldbm database,cn=plugins,
+    # cn=config of dse.ldif, without the entries config and monitor of the
+    # plug-in and the default indexes.
+    - name: Find the databases of the old directory server
+      ansible.builtin.shell:
+        executable: /bin/bash
+        cmd: |
+          set -o pipefail
+          suffix=',cn=ldbm database,cn=plugins,cn=config'
+          grep -x "dn: cn=[^,]*${suffix}" \
+            {{ legacy_ldap_instance_dir }}/dse.ldif |
+            sed -e 's/^dn: cn=//' -e "s/${suffix}\$//" |
+            grep -v -i -e '^config$' -e '^monitor$' -e '^default indexes$'
+      register: legacy_ldap_databases
+      changed_when: false
+    - name: Export the old directory server
+      ansible.builtin.command:
+        argv: >-
+          {{ ['dsctl', mailserver_hostname, 'db2ldif']
+          + legacy_ldap_databases.stdout_lines }}
+      changed_when: true
+    # The exports of the last minutes are the ones just made; dsctl writes
+    # them to the folder ldif of the instance.
+    - name: Put the exports into the dump
       ansible.builtin.shell:
         cmd: >-
-          umask 077 && ldapsearch -x -LLL
-          -H ldapi://%2Frun%2Fslapd-{{ mailserver_hostname }}.socket
-          -D "cn=Directory Manager" -y {{ legacy_ldap_dir }}/.dm-password
-          -b "{{ legacy_ldap_base }}" -s sub "(objectClass=*)" "*"
+          umask 077 && find {{ legacy_ldap_exports }} -name '*.ldif'
+          -mmin -10 -exec cat {} +
           > {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif
-      register: legacy_ldap_search
-      until: legacy_ldap_search.rc == 0
-      retries: 12
-      delay: 5
       changed_when: true
     # grep -c exits with 1 when it counts nothing, which stops the run before
     # the instance is removed
@@ -92,20 +96,9 @@
     - name: Keep the configuration of the old instance
       ansible.builtin.command:
         cmd: >-
-          cp -a /etc/dirsrv/slapd-{{ mailserver_hostname }}
-          {{ legacy_ldap_config }}
+          cp -a {{ legacy_ldap_instance_dir }} {{ legacy_ldap_config }}
         creates: "{{ legacy_ldap_config }}"
-    - name: Stop the old directory server instance
-      ansible.builtin.command:
-        cmd: "dsctl {{ mailserver_hostname }} stop"
-      changed_when: true
-      failed_when: false
     - name: Remove the old directory server instance
       ansible.builtin.command:
         cmd: "dsctl {{ mailserver_hostname }} remove --do-it"
       changed_when: true
-  always:
-    - name: Remove the password file of the dump
-      ansible.builtin.file:
-        path: "{{ legacy_ldap_dir }}/.dm-password"
-        state: absent
