@@ -49,30 +49,36 @@
         group: root
       no_log: true
     # backups/backup_before_deploy.yml has stopped the directory server of the
-    # 2.x machine at the start of the run (the upgrade test: ldapsearch could
-    # not contact the server), so it is started again for the dump and the wait
-    # ends when LDAPS answers. The instance is stopped and removed below.
+    # 2.x machine at the start of the run, so it is started again for the dump.
+    # The 2.x role made the instance with self_sign_cert = False and a Let's
+    # Encrypt certificate that is imported only when it exists (the upgrade
+    # test: nothing listened on 636), so the old server cannot be assumed to
+    # speak TLS. Its own socket does not need it: the 2.x template sets ldapi =
+    # /run/slapd-NAME.socket, and the dump reads the tree over that socket as
+    # the Directory Manager. The instance is stopped and removed below.
     - name: Start the old directory server instance for the dump
       ansible.builtin.systemd_service:
         name: "dirsrv@{{ mailserver_hostname }}"
         state: started
-    - name: Wait until the old directory server answers on LDAPS
+    - name: Wait until the socket of the old directory server is there
       ansible.builtin.wait_for:
-        host: 127.0.0.1
-        port: 636
+        path: "/run/slapd-{{ mailserver_hostname }}.socket"
+        state: present
         timeout: 120
-    # Over LDAPS on the host itself; the certificate is checked by the
-    # clients of the role later, here a name that does not match must not stop
-    # the dump.
+    # The server may need a moment after the socket exists, so the search is
+    # repeated until it answers.
     - name: Dump the tree of the old directory server
       ansible.builtin.shell:
         cmd: >-
-          umask 077 && ldapsearch -x -LLL -H ldaps://localhost
+          umask 077 && ldapsearch -x -LLL
+          -H ldapi://%2Frun%2Fslapd-{{ mailserver_hostname }}.socket
           -D "cn=Directory Manager" -y {{ legacy_ldap_dir }}/.dm-password
           -b "{{ legacy_ldap_base }}" -s sub "(objectClass=*)" "*"
           > {{ legacy_ldap_dir }}/{{ mailserver_hostname }}-2x.ldif
-      environment:
-        LDAPTLS_REQCERT: never
+      register: legacy_ldap_search
+      until: legacy_ldap_search.rc == 0
+      retries: 12
+      delay: 5
       changed_when: true
     # grep -c exits with 1 when it counts nothing, which stops the run before
     # the instance is removed
