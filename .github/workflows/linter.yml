@@ -33,7 +33,8 @@ name: Lint Code Base
 # The folder lint is replaced by every run.
 #
 # Superseded runs: a new run of the same event and branch cancels the run in
-# progress (the concurrency group below). A cancelled run publishes nothing.
+# progress (the concurrency group below). A cancelled run publishes the log it
+# has; its result line says cancelled.
 #
 # Documentation:
 # https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions
@@ -221,7 +222,7 @@ jobs:
               | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
             git -c user.name='github-actions[bot]' \
               -c user.email="$bot_email" \
-              commit -m 'Apply the executable mode of files with a shebang'
+              commit -m 'ci: apply the executable mode of files with a shebang'
             committed=true
           fi
           git add --renormalize .
@@ -229,7 +230,7 @@ jobs:
             git diff --cached --name-only
             git -c user.name='github-actions[bot]' \
               -c user.email="$bot_email" \
-              commit -m 'Normalize line endings according to .gitattributes'
+              commit -m 'ci: normalize line endings according to .gitattributes'
             committed=true
           fi
           if [[ "$committed" == false ]]; then
@@ -288,10 +289,22 @@ jobs:
           )"
           git -c http.extraheader="$header" fetch --no-tags origin "$MERGE_SHA"
           git cat-file -e "$MERGE_SHA^{commit}"
+      - name: Install the collections for ansible-lint
+        # ansible-lint runs offline (.github/linters/.ansible-lint.yml) and
+        # finds the collections in the folder below; Galaxy is tried three
+        # times and then the repositories of collections/requirements-git.yml
+        shell: bash
+        run: |
+          python3 -m venv /tmp/venv
+          /tmp/venv/bin/pip install --quiet ansible-core
+          PATH="/tmp/venv/bin:${PATH}" bash collections/install.sh \
+            collections/requirements.yml .ansible/collections
       - name: Lint Code Base
         uses: super-linter/super-linter@latest # zizmor: ignore[unpinned-uses]
         env:
           VALIDATE_ALL_CODEBASE: false
+          # The workspace of the runner is /github/workspace in the container
+          ANSIBLE_COLLECTIONS_PATH: /github/workspace/.ansible/collections
           DEFAULT_BRANCH: main
           # The package lists hold package names (php-horde-Horde-Pdf), not
           # text; textlint asks for "PDF" and its exclude option is not applied
@@ -307,6 +320,9 @@ jobs:
           SAVE_SUPER_LINTER_SUMMARY: true
           GITHUB_ACTIONS_ZIZMOR_CONFIG_FILE: zizmor.yml
           FAIL_ON_CONFLICTING_TOOLS_ENABLED: true
+          # Conventional Commits (.commitlintrc.yml); a missing configuration
+          # fails the job instead of switching the check off
+          ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
           VALIDATE_PYTHON_FLAKE8: false
@@ -357,9 +373,9 @@ jobs:
     name: Publish the lint log on the ci-results branch
     needs: [check-permissions, lint]
     # Pull requests from forks only get a read-only token; a cancelled
-    # (superseded) run publishes nothing
+    # (superseded) run publishes its log
     if: >-
-      ${{ !cancelled() && needs.lint.result != 'skipped' && (github.event_name !=
+      ${{ always() && needs.lint.result != 'skipped' && (github.event_name !=
       'pull_request' || github.event.pull_request.head.repo.full_name ==
       github.repository) }}
     runs-on: ubuntu-latest

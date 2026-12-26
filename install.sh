@@ -238,7 +238,11 @@ install_tooling() {
 }
 
 install_collections() {
-	ansible-galaxy collection install --upgrade -r "$1" -p "$2"
+	# The script next to the requirements file does it for every caller of the
+	# role: Galaxy three times, then requirements-git.yml (the tags of what
+	# Galaxy installed last, written by the workflow collections-pin.yml), then
+	# failure. --upgrade: a server may have older collections of an older role.
+	bash "$(dirname "$1")/install.sh" --upgrade "$1" "$2"
 }
 
 # Remote mode: the target gets the same packages as the machine that runs
