@@ -78,11 +78,11 @@
   ansible.builtin.rpm_key:
     state: present
     # yamllint disable-line rule:line-length
-    key: "https://rpms.remirepo.net/enterprise/{{ ansible_distribution_major_version }}/RPM-GPG-KEY-remi"
+    key: "https://rpms.remirepo.net/enterprise/{{ ansible_facts.distribution_major_version }}/RPM-GPG-KEY-remi"
 - name: Set up Remi repository
   ansible.builtin.package:
     # yamllint disable-line rule:line-length
-    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
+    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_facts.distribution_major_version }}.rpm"
     state: present
 - name: Accept Kolab GPG key
   tags:
@@ -97,7 +97,7 @@
     - users
   ansible.builtin.package:
     # yamllint disable-line rule:line-length
-    name: "https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el{{ ansible_distribution_major_version }}.rpm"
+    name: "https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el{{ ansible_facts.distribution_major_version }}.rpm"
     state: present
 # yamllint disable rule:line-length
 # - name: Set up Symas OpenLDAP for Linux RPM repository
@@ -110,7 +110,7 @@
 #     block: |
 #       [sofl]
 #       name=Symas OpenLDAP for Linux RPM repository
-#       baseurl=https://repo.symas.com/repo/rpm/SOFL/rhel{{ ansible_distribution_major_version }}
+#       baseurl=https://repo.symas.com/repo/rpm/SOFL/rhel{{ ansible_facts.distribution_major_version }}
 #       gpgkey=https://repo.symas.com/repo/gpg/RPM-GPG-KEY-symas-com-signing-key
 #       gpgcheck=1
 #       enabled=1

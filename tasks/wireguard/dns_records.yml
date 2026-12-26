@@ -28,20 +28,20 @@
       name: "@"
       ttl: "3600"
       type: A
-      content: "{{ ansible_default_ipv4.address }}"
+      content: "{{ ansible_facts.default_ipv4.address }}"
 - name: Add VPN root AAAA record
   tags:
     - wireguard
     - poweradmin
   ansible.builtin.include_tasks: dns/add_dns_record.yml
-  when: ansible_default_ipv6.address is defined
+  when: ansible_facts.default_ipv6.address is defined
   vars:
     record:
       zone: "vpn.{{ mailserver_domain }}"
       name: "@"
       ttl: "3600"
       type: AAAA
-      content: "{{ ansible_default_ipv6.address }}"
+      content: "{{ ansible_facts.default_ipv6.address }}"
 # The cidr of a client is "<IPv4>, <IPv6>" when the role generates it, but a
 # client may set its own cidr with one address only. The first address then
 # is also the last one, so the family of the address decides which record is

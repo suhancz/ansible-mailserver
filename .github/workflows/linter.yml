@@ -297,7 +297,7 @@ jobs:
         run: |
           python3 -m venv /tmp/venv
           /tmp/venv/bin/pip install --quiet ansible-core
-          PATH="/tmp/venv/bin:${PATH}" bash tests/galaxy_install.sh \
+          PATH="/tmp/venv/bin:${PATH}" bash collections/install.sh \
             collections/requirements.yml .ansible/collections
       - name: Lint Code Base
         uses: super-linter/super-linter@latest # zizmor: ignore[unpinned-uses]
@@ -324,6 +324,9 @@ jobs:
           # fails the job instead of silently switching the check off
           ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
           FAIL_ON_CONFLICTING_TOOLS_ENABLED: true
+          # Conventional Commits (.commitlintrc.yml); a missing configuration
+          # fails the job instead of switching the check off
+          ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
           VALIDATE_PYTHON_FLAKE8: false

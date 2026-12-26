@@ -218,12 +218,12 @@
       name: "@"
       ttl: "3600"
       type: A
-      content: "{{ ansible_default_ipv4.address }}"
+      content: "{{ ansible_facts.default_ipv4.address }}"
 - name: Add DynDNS root AAAA record
   tags:
     - dyndns
     - poweradmin
-  when: ansible_default_ipv6.address is defined
+  when: ansible_facts.default_ipv6.address is defined
   ansible.builtin.import_tasks: dns/add_dns_record.yml
   vars:
     record:
@@ -231,7 +231,7 @@
       name: "@"
       ttl: "3600"
       type: AAAA
-      content: "{{ ansible_default_ipv6.address }}"
+      content: "{{ ansible_facts.default_ipv6.address }}"
 # The tags of a dynamic include (include_tasks) reach only the include itself,
 # so the tasks of the included file get them through apply (the same tags as
 # on the include; tests/test_dynamic_include_tags.py checks this)

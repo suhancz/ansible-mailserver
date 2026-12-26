@@ -12,6 +12,9 @@
 FROM ghcr.io/almalinux/8-init:latest
 
 ENV container=docker
+# The folder of the collections of the role: the image build installs them here,
+# and the scripts of docker/ set the same folder for the playbooks they run
+ENV ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
 
 # The tooling comes from the install script of the role, the same as on a
 # server: the packages of the lists files/dnf/controller.txt and
@@ -26,6 +29,7 @@ COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
 COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml
 COPY collections/requirements-git.yml /tmp/install/collections/requirements-git.yml
+COPY collections/install.sh /tmp/install/collections/install.sh
 RUN bash /tmp/install/install.sh --tooling-only \
     && rm -rf /tmp/install
 

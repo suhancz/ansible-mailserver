@@ -199,7 +199,7 @@ must dnf -y -q install 389-ds-base openldap-clients sssd sssd-ldap sssd-tools \
 	python3.12 python3.12-pip
 must python3.12 -m pip install --quiet --upgrade pip ansible-core pexpect
 # Galaxy answers 503 now and then: three attempts, then the git fallback
-must bash "${repo}/tests/galaxy_install.sh" "${repo}/collections/requirements.yml"
+must bash "${repo}/collections/install.sh" "${repo}/collections/requirements.yml"
 
 step 'Create the directory server instance'
 echo "127.0.0.1 ${domain}" >>/etc/hosts

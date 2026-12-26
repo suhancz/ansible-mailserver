@@ -1,7 +1,7 @@
 ---
 # The default DNS records of the role (defaults/main.yml): a host without
-# IPv6 has no ansible_default_ipv6.address and gets neither AAAA records nor PTR
-# records of an IPv6 address, a host with IPv6 gets them. The job "Quick tests"
+# IPv6 has no ansible_facts.default_ipv6.address and gets neither AAAA records
+# nor PTR records of an IPv6 address, a host with IPv6 gets them. The job "Quick tests"
 # runs it (.github/workflows/tests-unit.yml).
 - name: Default DNS records of a host without IPv6
   hosts: localhost
@@ -11,9 +11,10 @@
   vars:
     mailserver_hostname: testhost
     mailserver_domain: example.test
-    ansible_default_ipv4:
-      address: 192.0.2.10
-    ansible_default_ipv6: {}
+    ansible_facts:
+      default_ipv4:
+        address: 192.0.2.10
+      default_ipv6: {}
     records: "{{ default_dns_records_to_add }}"
   tasks:
     - name: Check the records
@@ -33,10 +34,11 @@
   vars:
     mailserver_hostname: testhost
     mailserver_domain: example.test
-    ansible_default_ipv4:
-      address: 192.0.2.10
-    ansible_default_ipv6:
-      address: fd00::10
+    ansible_facts:
+      default_ipv4:
+        address: 192.0.2.10
+      default_ipv6:
+        address: fd00::10
     records: "{{ default_dns_records_to_add }}"
   tasks:
     - name: Check the records

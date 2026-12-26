@@ -30,11 +30,12 @@
       content: >-
         {% if dyndns_item | length > 0 %}{{
         wg_configs[dyndns_item]['cidr'].split(', ') | first }}{% else %}{{
-        ansible_default_ipv4.address }}{% endif %}
+        ansible_facts.default_ipv4.address }}{% endif %}
 # The record of the zone root uses the IPv6 address of the host, so it is
 # added only when the host has one
 - name: Add DynDNS AAAA records
-  when: dyndns_item | length > 0 or ansible_default_ipv6.address is defined
+  when: >-
+    dyndns_item | length > 0 or ansible_facts.default_ipv6.address is defined
   tags:
     - dyndns
     - poweradmin
@@ -51,4 +52,4 @@
       content: >-
         {% if dyndns_item | length > 0 %}{{
         wg_configs[dyndns_item]['cidr'].split(', ') | last }}{% else %}{{
-        ansible_default_ipv6.address }}{% endif %}
+        ansible_facts.default_ipv6.address }}{% endif %}

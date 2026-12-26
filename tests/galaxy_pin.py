@@ -3,7 +3,7 @@
 
 The file names, for every installed collection, the repository from its
 MANIFEST.json and the release tag of the installed version. It is the fallback
-of tests/galaxy_install.sh for the times when Galaxy does not answer.
+of collections/install.sh for the times when Galaxy does not answer.
 
 Usage: galaxy_pin.py COLLECTIONS_PATH OUTPUT_FILE
 """
@@ -16,7 +16,7 @@ from pathlib import Path
 HEADER = """---
 # Written by tests/galaxy_pin.py (workflow collections-pin.yml) after every
 # successful download from Galaxy: the repository and the release tag of each
-# collection that Galaxy installed. tests/galaxy_install.sh installs from here
+# collection that Galaxy installed. collections/install.sh installs from here
 # when Galaxy does not answer. Do not edit by hand.
 """
 

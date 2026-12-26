@@ -13,10 +13,11 @@
   vars:
     mailserver_domain: example.test
     wg_template_dir: "{{ playbook_dir | dirname }}/templates/wireguard"
-    ansible_default_ipv4:
-      address: 203.0.113.1
-      alias: eth0
-    ansible_default_ipv6: {}
+    ansible_facts:
+      default_ipv4:
+        address: 203.0.113.1
+        alias: eth0
+      default_ipv6: {}
   tasks:
     - name: Create the directories
       ansible.builtin.file:
