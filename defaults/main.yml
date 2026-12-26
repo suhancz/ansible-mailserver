@@ -317,26 +317,30 @@ spamassassin_rules:
   - { type: "meta", key: "NO_DOMAIN_IN_TO", value: "!__DOMAIN_IN_TO" }
   - { type: "score", key: "NO_DOMAIN_IN_TO", value: "3.0" }
 default_dns_records:
-  - { type: "A", content: "{{ ansible_default_ipv4.address }}" }
+  - { type: "A", content: "{{ ansible_facts.default_ipv4.address }}" }
   - {
       type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
     }
   - {
       name: "{{ mailserver_hostname }}",
       type: "A",
-      content: "{{ ansible_default_ipv4.address }}",
+      content: "{{ ansible_facts.default_ipv4.address }}",
     }
   - {
       name: "{{ mailserver_hostname }}",
       type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
     }
-  - { name: "ns", type: "A", content: "{{ ansible_default_ipv4.address }}" }
+  - {
+      name: "ns",
+      type: "A",
+      content: "{{ ansible_facts.default_ipv4.address }}",
+    }
   - {
       name: "ns",
       type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
     }
   - {
       type: "MX",
@@ -358,76 +362,92 @@ default_dns_records:
       type: "MX",
       content: "10 {{ mailserver_hostname }}.{{ mailserver_domain }}",
     }
-  - { name: "mail", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "mail2", type: "A", content: "{{ ansible_default_ipv4.address }}" }
-  - { name: "smtp", type: "A", content: "{{ ansible_default_ipv4.address }}" }
+  - {
+      name: "mail",
+      type: "A",
+      content: "{{ ansible_facts.default_ipv4.address }}",
+    }
+  - {
+      name: "mail2",
+      type: "A",
+      content: "{{ ansible_facts.default_ipv4.address }}",
+    }
+  - {
+      name: "smtp",
+      type: "A",
+      content: "{{ ansible_facts.default_ipv4.address }}",
+    }
   - {
       name: "mail",
       type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
     }
   - {
       name: "mail2",
       type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
     }
   - {
       name: "smtp",
       type: "AAAA",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
-    }
-  - { type: "PTR", content: "{{ ansible_default_ipv4.address }}", append: true }
-  - {
-      name: "mail",
-      type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
-      append: true,
-    }
-  - {
-      name: "mail2",
-      type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
-      append: true,
-    }
-  - {
-      name: "smtp",
-      type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
-      append: true,
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
     }
   - {
       type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv4.address }}",
       append: true,
     }
   - {
       name: "mail",
       type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv4.address }}",
       append: true,
     }
   - {
       name: "mail2",
       type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv4.address }}",
       append: true,
     }
   - {
       name: "smtp",
       type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv4.address }}",
+      append: true,
+    }
+  - {
+      type: "PTR",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
+      append: true,
+    }
+  - {
+      name: "mail",
+      type: "PTR",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
+      append: true,
+    }
+  - {
+      name: "mail2",
+      type: "PTR",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
+      append: true,
+    }
+  - {
+      name: "smtp",
+      type: "PTR",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
       append: true,
     }
   - {
       name: "{{ mailserver_hostname }}",
       type: "PTR",
-      content: "{{ ansible_default_ipv4.address }}",
+      content: "{{ ansible_facts.default_ipv4.address }}",
       append: true,
     }
   - {
       name: "{{ mailserver_hostname }}",
       type: "PTR",
-      content: "{{ ansible_default_ipv6.address | default('') }}",
+      content: "{{ ansible_facts.default_ipv6.address | default('') }}",
       append: true,
     }
 httpd_pam_deny_users:
@@ -459,9 +479,9 @@ wireguard_private_ranges:
   - fe80::/10
   - ff00::/8
 wireguard_endpoint_ips: >-
-  {{ [ansible_default_ipv4.address ~ '/32'] +
-  ([ansible_default_ipv6.address ~ '/128']
-  if ansible_default_ipv6.address is defined else []) }}
+  {{ [ansible_facts.default_ipv4.address ~ '/32'] +
+  ([ansible_facts.default_ipv6.address ~ '/128']
+  if ansible_facts.default_ipv6.address is defined else []) }}
 wireguard_internet_ipv4: >-
   {{ ['0.0.0.0/0'] | exclude_networks(wireguard_private_ranges +
   wireguard_endpoint_ips) }}
@@ -472,7 +492,7 @@ wireguard_client_routes: >-
   {{ [wireguard.ipv4_pool, wireguard.ipv6_pool] + wireguard_extra_routes +
   (wireguard_internet_ipv4 if wireguard_internet | bool else []) +
   (wireguard_internet_ipv6 if (wireguard_internet | bool and
-  ansible_default_ipv6.address is defined) else []) }}
+  ansible_facts.default_ipv6.address is defined) else []) }}
 # Print the QR code of every VPN client as text at the end of the play (the
 # handler Print the QR codes of the VPN clients). A QR code holds the client
 # config with its private key, so it lands in the output of the play and in
@@ -486,7 +506,7 @@ wireguard:
   nameservers:
     - 10.42.42.1
     - fd00::10:42:1
-  #   # - "{{ ansible_default_ipv4.address }}"
-  #   # - "{{ ansible_default_ipv6.address }}"
+  #   # - "{{ ansible_facts.default_ipv4.address }}"
+  #   # - "{{ ansible_facts.default_ipv6.address }}"
   listen_port: 25472
   keepalive: 42

@@ -53,7 +53,7 @@
 - name: Set up Remi repository
   tags: horde
   ansible.builtin.dnf:
-    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_distribution_major_version }}.rpm"
+    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_facts.distribution_major_version }}.rpm"
     disable_gpg_check: true
 # The packages of the master repositories are signed with 0xFD380FBB, not with
 # the older 0xCBC8B383 that the repository files listed (the full build failed
@@ -183,7 +183,7 @@
   tags:
     - always
   ansible.builtin.dnf:
-    name: "https://pkgs.sysadmins.ws/el{{ ansible_distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_distribution_major_version }}.noarch.rpm"
+    name: "https://pkgs.sysadmins.ws/el{{ ansible_facts.distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_facts.distribution_major_version }}.noarch.rpm"
     disable_gpg_check: true
 # The packages are in files/dnf/base.txt, which the Docker image and the CI
 # jobs read as well (grep -v '^#' files/dnf/base.txt)

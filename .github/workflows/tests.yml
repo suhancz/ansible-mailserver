@@ -40,6 +40,8 @@ jobs:
             microdnf -y install $(grep -v -e '^#' -e '^$' files/dnf/controller.txt)
             python3.12 -m pip install --upgrade pip
             python3.12 -m pip install -r files/python/requirements-controller.txt
+            export ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
+            bash collections/install.sh collections/requirements.yml
             ansible-playbook -v -i case_backups, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
               tests/backup_templates.yml
@@ -198,6 +200,8 @@ jobs:
             ${{ matrix.prepare }}
             python3.12 -m pip install --upgrade pip
             python3.12 -m pip install -r files/python/requirements-controller.txt
+            export ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
+            bash collections/install.sh collections/requirements.yml
             ansible-playbook -v -i case_container, -c local \
               -e ansible_python_interpreter=/usr/bin/python3.12 \
               ${{ matrix.playbook }}
@@ -480,7 +484,8 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TEST_RESULT: >-
-            ${{ (needs.templates.result == 'success' &&
+            ${{ contains(needs.*.result, 'cancelled') && 'cancelled' ||
+            (needs.templates.result == 'success' &&
             needs.unit.result == 'success' &&
             needs.systemd.result == 'success' &&
             needs.vpn-routing.result == 'success' &&

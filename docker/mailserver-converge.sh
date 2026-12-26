@@ -109,6 +109,13 @@ cat >"${playbook}" <<'EOF'
 EOF
 export ANSIBLE_ROLES_PATH=/opt/ansible/roles
 export ANSIBLE_FORCE_COLOR=0
+# The collections of the role are in this folder (the Dockerfile installs them
+# there). The script of the role checks that they are all there and downloads
+# the missing ones (Galaxy, then git) before the playbook runs.
+export ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
+role_dir="${ANSIBLE_ROLES_PATH}/ansible_mailserver"
+bash "${role_dir}/collections/install.sh" \
+	"${role_dir}/collections/requirements.yml" "${ANSIBLE_COLLECTIONS_PATH}"
 # The time of every task and a list of the slowest ones at the end of the run
 # (callback profile_tasks of ansible.posix), for the log of the CI
 export ANSIBLE_CALLBACKS_ENABLED=ansible.posix.profile_tasks

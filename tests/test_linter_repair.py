@@ -18,7 +18,7 @@ class LinterRepairTest(unittest.TestCase):
         job = self.job
         self.assertEqual(job.count("if branch_moved; then"), 3)
         repair = job.index('REPAIR_SCRIPT_MODES=1 python3 -c "$SCRIPT_MODE_CODE"')
-        commit = job.index("commit -m 'Apply the executable mode")
+        commit = job.index("commit -m 'ci: apply the executable mode")
         push = job.index('git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"')
         looks = [i for i in range(len(job)) if job.startswith("if branch_moved", i)]
         self.assertTrue(looks[0] < repair < looks[1] < commit < push)
