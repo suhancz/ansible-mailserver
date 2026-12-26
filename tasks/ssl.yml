@@ -111,8 +111,18 @@
     state: present
     recursive: true
   loop:
-    - { path: "/etc/letsencrypt/live", entity: "apache", etype: "user", permissions: "rx"}
-    - { path: "/etc/letsencrypt/archive", entity: "apache", etype: "user", permissions: "rx"}
+    - {
+        path: "/etc/letsencrypt/live",
+        entity: "apache",
+        etype: "user",
+        permissions: "rx",
+      }
+    - {
+        path: "/etc/letsencrypt/archive",
+        entity: "apache",
+        etype: "user",
+        permissions: "rx",
+      }
 - name: Generate OpenSSL DHParam
   community.crypto.openssl_dhparam:
     path: /etc/letsencrypt/dh.pem

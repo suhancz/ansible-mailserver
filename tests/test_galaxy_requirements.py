@@ -9,16 +9,20 @@ COLLECTIONS = ROOT / "collections"
 
 
 def galaxy_names():
+    """The collection names of requirements.yml."""
     text = (COLLECTIONS / "requirements.yml").read_text()
     return set(re.findall(r"^\s*- name: (\S+)\s*$", text, re.M))
 
 
 def git_entries():
+    """The (collection, repository URL) pairs of requirements-git.yml."""
     text = (COLLECTIONS / "requirements-git.yml").read_text()
     return re.findall(r"^\s*# (\S+)\n\s*- name: (\S+)\n", text, re.M)
 
 
 class GalaxyRequirementsTest(unittest.TestCase):
+    """The Galaxy and the git requirements agree."""
+
     def test_every_collection_has_a_git_entry(self):
         """A collection missing from the fallback is missing from the build."""
         names = {name for name, _ in git_entries()}
