@@ -187,6 +187,30 @@
       entity: "apache"
       etype: "user"
       permissions: "rx"
+# Cyrus IMAP reads the certificate and the key as the user cyrus in every imaps
+# process, unlike Apache and Postfix, which read them as root when they start.
+# A renewal writes new files, so the reload hook must repeat this for them.
+# Skipped when the user does not exist (no Cyrus IMAP on the machine).
+- name: Look for the user of Cyrus IMAP
+  ansible.builtin.getent:
+    database: passwd
+    key: cyrus
+    fail_key: false
+- name: Allow Cyrus IMAP to read the main certificate and key
+  when: getent_passwd.cyrus is not none
+  ansible.posix.acl:
+    path: "{{ item.path }}"
+    entity: cyrus
+    etype: user
+    permissions: "{{ item.permissions }}"
+    state: present
+  loop:
+    - path: /etc/letsencrypt/certificates
+      permissions: x
+    - path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+      permissions: r
+    - path: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+      permissions: r
 - name: Generate OpenSSL DHParam
   community.crypto.openssl_dhparam:
     path: /etc/letsencrypt/dh.pem
