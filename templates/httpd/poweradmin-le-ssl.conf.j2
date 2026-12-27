@@ -19,7 +19,7 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AuthLDAPSubGroupClass group
     AuthLDAPGroupAttributeIsDN On
     AuthLDAPURL ldaps://{{ mailserver_domain }}/ou=People,dc={{ mailserver_domain | split('.') | join(',dc=') }}
-    AuthLDAPBindDN cn=Directory Manager
+    AuthLDAPBindDN "cn=Directory Manager"
     AuthLDAPBindPassword {{ ldap_admin_password }}
     Require ldap-group cn=Directory Administrators,dc={{ mailserver_domain | split('.') | join(',dc=') }}
     <RequireAny>
@@ -41,7 +41,7 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AuthLDAPSubGroupClass group
     AuthLDAPGroupAttributeIsDN On
     AuthLDAPURL ldaps://{{ mailserver_domain }}/ou=People,dc={{ mailserver_domain | split('.') | join(',dc=') }}
-    AuthLDAPBindDN cn=Directory Manager
+    AuthLDAPBindDN "cn=Directory Manager"
     AuthLDAPBindPassword {{ ldap_admin_password }}
     Require ldap-group cn=Directory Administrators,dc={{ mailserver_domain | split('.') | join(',dc=') }}
     <RequireAny>
