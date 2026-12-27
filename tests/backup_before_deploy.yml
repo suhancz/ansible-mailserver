@@ -105,6 +105,13 @@
         path: "{{ item }}"
         state: absent
       loop: "{{ orphan_data }}"
+    - name: Make the user of the directory server
+      # The step makes the log directory of the instance for dirsrv
+      ansible.builtin.user:
+        name: dirsrv
+        system: true
+        create_home: false
+        shell: /sbin/nologin
     - name: Install a dummy service for every unit
       ansible.builtin.copy:
         dest: "/etc/systemd/system/{{ item }}.service"
