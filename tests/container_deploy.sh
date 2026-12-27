@@ -211,6 +211,12 @@ diagnose_acme() (
 		echo 'testhost: Kolab PHP packages and extensions'
 		docker exec "${name}" bash -c \
 			'rpm -q libkolabxml php-kolabformat libkolab php-kolab 2>&1; dnf versionlock list 2>&1 | grep -i kolab; php -v 2>&1 | head -n 1; php -m 2>&1 | grep -i kolab; ls /var/cache/mailserver-build 2>&1; ls /var/cache/mailserver-build/rpmbuild-*/RPMS/* 2>&1; dnf module list --enabled 2>&1 | grep -i -e php -e swig'
+		echo 'testhost: Kolab source RPMs that the repositories name (repoquery)'
+		docker exec "${name}" bash -c \
+			'dnf -q repoquery --disablerepo="*-source" --qf "%{name}-%{version}-%{release}.%{arch} %{sourcerpm} %{repoid}" libkolabxml libkolab php-kolabformat php-kolab 2>&1 | sort -u | head -n 20; dnf -q repolist --all 2>&1 | grep -i kolab; for r in $(dnf -q repolist --all 2>&1 | awk "/kolab.*source/ {print \$1}"); do dnf -q repoquery --disablerepo="*" --enablerepo="${r}" --available libkolabxml libkolab 2>&1 | head -n 4; done; true'
+		echo 'testhost: Kolab mirror, links of the CentOS_8 directory'
+		docker exec "${name}" bash -c \
+			'u=$(grep -h -m1 "^baseurl" /etc/yum.repos.d/*kolab*.repo 2>/dev/null | head -n 1 | cut -d= -f2 | tr -d " "); u=${u//\$basearch/x86_64}; echo "${u}"; curl -sL -m 20 "${u}" 2>&1 | grep -o "href=\"[^\"]*\"" | grep -i -e src -e kolab | head -n 40; curl -sL -m 20 -o /dev/null -w "src dir: %{http_code}\n" "${u%/}/src/"; true'
 		echo 'testhost: error logs of Apache, Roundcube, iRony and Syncroton (last 25 lines each)'
 		docker exec "${name}" bash -c \
 			'for f in $(find /var/log/httpd /var/log/roundcubemail /var/log/iRony /var/log/syncroton /var/log/kolab-webadmin -maxdepth 1 -type f -name "*error*" -size +0 2>/dev/null); do echo "== ${f}"; tail -n 25 "${f}"; done; true'
