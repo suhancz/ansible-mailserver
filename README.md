@@ -84,7 +84,6 @@ Mailserver suite on RPM-based distros
     dns_over_https: true # serve DNS over HTTPS: DNSDist listens on `127.0.0.1` (port `dnsdist_doh_port`, default 8053, no TLS) and Apache proxies to it with the certificate of the server; the source of a query is the address of the client, so a VPN client gets the VPN names and an outside client the public zone only, as on port 53
     dns_over_https_path: /dns-query # the path of the DoH address
     dns_over_https_on_main_domain: true # serve the path on the host name and on the names of its virtual host (the mail domain, the custom domains, `<hostname>.vpn.<mail domain>`), for example `https://<hostname>.<mail domain>/dns-query`
-    dns_over_https_subdomain: doh # also a virtual host `doh.<domain>` for the mail domain and every custom domain; a request for `/` there is rewritten to the path; empty for no such host
     dns_over_https_before_certificate: false # DNSDist answers DoH itself on port 443 with a temporary self-signed certificate (`dns_over_https_temporary_certificate` and `dns_over_https_temporary_key`) until Apache has the real one; for a client that has to ask DoH before the certificate exists (the ACME validators of the CI tests)
     ftp_passive_min_port: 40000 # first passive port of the FTP server
     ftp_passive_max_port: 50000 # last passive port of the FTP server

@@ -565,16 +565,12 @@ prepare_views() {
 # curl --interface. The certificate is not checked (curl -k); the names pick
 # the vhosts (--resolve).
 check_doh_views() {
-	local domain_name target path
+	local domain_name
 	prepare_views
 	for domain_name in "${domain}" ${custom_domains}; do
-		for target in "${domain_name}|/dns-query" \
-			"doh.${domain_name}|/"; do
-			doh_name="${target%%|*}"
-			path="${target#*|}"
-			doh_url="https://${doh_name}${path}"
-			check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"
-		done
+		doh_name="${domain_name}"
+		doh_url="https://${doh_name}/dns-query"
+		check_views_over doh 10.99.0.7 198.51.100.7 "${host_ip}"
 	done
 	doh_name="${host}"
 	doh_url="https://${host}/dns-query"

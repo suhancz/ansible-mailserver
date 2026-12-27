@@ -236,8 +236,8 @@ class BoulderWiringTest(unittest.TestCase):
             with self.subTest(call=call):
                 self.assertIn(call, script)
         self.assertIn("check_doh_views\necho 'DNS over HTTPS answers", script)
-        self.assertIn('"doh.${domain_name}|/"', script)
-        self.assertIn('"${domain_name}|/dns-query"', script)
+        self.assertNotIn('"doh.${domain_name}|/"', script)
+        self.assertIn('doh_url="https://${doh_name}/dns-query"', script)
         self.assertIn('doh_url="https://${host}/dns-query"', script)
         self.assertIn("docker cp tests/doh_query.py", script)
         self.assertTrue((ROOT / "tests/doh_query.py").is_file())
