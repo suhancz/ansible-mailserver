@@ -196,6 +196,14 @@ jobs:
             echo '=== TCP listeners of the container ==='
             docker exec testhost ss -ltnp || true
             echo
+            echo '=== processes of web servers and Cyrus (with parent) ==='
+            docker exec testhost sh -c \
+              'ps -eo pid,ppid,etime,unit,args | grep -E "httpd|apache|nginx|cyrus|master" | grep -v grep' || true
+            echo
+            echo '=== running units of the container ==='
+            docker exec testhost systemctl list-units --type=service \
+              --state=running --no-pager || true
+            echo
             echo '=== cyrus-imapd: systemctl status ==='
             docker exec testhost systemctl status cyrus-imapd -l \
               --no-pager || true
