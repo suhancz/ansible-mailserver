@@ -187,6 +187,18 @@ jobs:
             echo '=== httpd: error log (last 100 lines) ==='
             docker exec testhost sh -c \
               'tail -n 100 /var/log/httpd/error_log' || true
+            # "Address already in use" on port 80: who holds it, and every
+            # listener of the container
+            echo
+            echo '=== port 80: the process that listens ==='
+            docker exec testhost ss -ltnp 'sport = :80' || true
+            echo
+            echo '=== TCP listeners of the container ==='
+            docker exec testhost ss -ltnp || true
+            echo
+            echo '=== cyrus-imapd: systemctl status ==='
+            docker exec testhost systemctl status cyrus-imapd -l \
+              --no-pager || true
           } >> result/full.log 2>&1
           # The whole log of certificate-reload (the output of a failed task
           # is cut in the journal), published as its own JSON file
