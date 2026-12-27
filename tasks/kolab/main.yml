@@ -58,6 +58,60 @@
 - name: Dump the directory of a 2.x machine and remove its instance
   ansible.builtin.import_tasks: kolab/legacy_ldap_dump.yml
   tags: users
+# The upgrade test of a 2.x machine fails in setup-kolab when Augeas saves
+# the Postfix files: Augeas could not parse /etc/postfix/main.cf (line 783)
+# and master.cf (line 83) with its lenses ("Iterated lens matched less than it
+# should"). This reads both files before the setup, with the python3 of
+# setup-kolab and only their own lenses, and prints the lines around the
+# first error as Python shows them (tabs, carriage returns, odd bytes), and
+# the result of postfix check. It only reads, and never fails the run.
+- name: Read the Postfix files the way Augeas does before the Kolab setup
+  tags: users
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import augeas, subprocess
+        files = (('/etc/postfix/main.cf', 'Postfix_Main.lns'),
+                 ('/etc/postfix/master.cf', 'Postfix_Master.lns'))
+        aug = augeas.Augeas(flags=augeas.Augeas.NO_MODL_AUTOLOAD)
+        for path, lens in files:
+            aug.transform(lens, path)
+        aug.load()
+        for path, lens in files:
+            err = '/augeas/files' + path + '/error'
+            state = aug.get(err)
+            print(path, 'parse:', state or 'ok')
+            if not state:
+                continue
+            line = int(aug.get(err + '/line') or 0)
+            print('  message:', aug.get(err + '/message'), '| line', line,
+                  '| char', aug.get(err + '/char'))
+            with open(path, 'rb') as handle:
+                rows = handle.read().split(b'\n')
+            print('  lines in the file:', len(rows))
+            for num in range(max(1, line - 5), min(len(rows), line + 3) + 1):
+                print('  %d: %r' % (num, rows[num - 1]))
+        try:
+            check = subprocess.run(['postfix', 'check'],
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT,
+                                   universal_newlines=True)
+            print('postfix check rc', check.returncode,
+                  check.stdout.strip())
+        except OSError as exc:
+            print('postfix check not run:', exc)
+  register: kolab_postfix_before
+  changed_when: false
+  failed_when: false
+- name: Report the Postfix files before the Kolab setup
+  tags: users
+  ansible.builtin.debug:
+    msg: >-
+      Postfix before the Kolab setup (rc {{ kolab_postfix_before.rc }}):
+      {{ kolab_postfix_before.stdout_lines | default([]) | join(' | ') }}
+      {{ kolab_postfix_before.stderr_lines | default([]) | join(' | ') }}
 - name: Setup kolab
   tags: users
   # noqa yaml[line-length]
