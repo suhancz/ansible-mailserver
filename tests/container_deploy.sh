@@ -445,7 +445,7 @@ dig_view() {
 		# status of the pipeline is dropped, so that the error is in the output
 		# that the checks show; they fail on the missing answer
 		docker exec "${name}" bash -c \
-			"python3.12 /usr/local/bin/doh-query build '$3' '$4' | curl -skS --http2 --max-time 10 --interface '$1' ${resolve} -H 'content-type: application/dns-message' --data-binary @- '${doh_url}' | python3.12 /usr/local/bin/doh-query show; true" 2>&1
+			"rm -f /tmp/doh-body; python3.12 /usr/local/bin/doh-query build '$3' '$4' | curl -skS --http2 --max-time 10 --interface '$1' ${resolve} -H 'content-type: application/dns-message' --data-binary @- -o /tmp/doh-body -w 'doh-reply: http %{http_code}, %{content_type}, %{size_download} bytes\\n' '${doh_url}'; python3.12 /usr/local/bin/doh-query show < /tmp/doh-body || { echo 'doh-reply: not a DNS message, first bytes:'; head -c 300 /tmp/doh-body | tr -c '[:print:]\\n' '.'; echo; }; true" 2>&1
 		;;
 	tcp)
 		docker exec "${name}" dig +tcp -b "$1" "@$2" +time=5 +tries=2 +noall \
