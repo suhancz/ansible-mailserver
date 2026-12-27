@@ -122,6 +122,46 @@
       | replace(kolab_setup_secrets[0], '***')
       | replace(kolab_setup_secrets[1], '***') }}
 
+# setup-kolab saves the Postfix files through Augeas, and a failed save only
+# says "Unable to save to file!" (the upgrade test of a 2.x machine). Augeas
+# keeps the reason in its tree, under /augeas//error: this prints it, for the
+# files that do not parse with the lenses (the Postfix files of the 2.x role
+# are the suspects). It uses the python3 of setup-kolab, which has the module,
+# only reads, and never fails the run.
+- name: Read the Augeas errors after a failed Kolab setup
+  tags: users
+  when: kolab_setup.rc != 0
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import augeas
+        aug = augeas.Augeas()
+        found = 0
+        for path in aug.match('/augeas//error'):
+            found += 1
+            print(path, '=', aug.get(path))
+            for child in aug.match(path + '/*'):
+                print('   ', child, '=', aug.get(child))
+        for name in ('main.cf', 'master.cf'):
+            base = '/files/etc/postfix/' + name
+            print(name, 'nodes:', len(aug.match(base + '/*')))
+        if not found:
+            print('no Augeas error after the load')
+  register: kolab_setup_augeas
+  changed_when: false
+  failed_when: false
+- name: Report the Augeas errors after a failed Kolab setup
+  tags: users
+  when: kolab_setup.rc != 0
+  ansible.builtin.debug:
+    msg: >-
+      Augeas (rc {{ kolab_setup_augeas.rc | default('none') }}):
+      {{ kolab_setup_augeas.stdout_lines | default([]) | join(' | ') }}
+      {{ kolab_setup_augeas.stderr_lines | default([])
+      | join(' | ') }}
+
 # Disable version info. The regexp matches the directive at the start of a
 # line, with or without the comment mark, not any line that has the word in it.
 - name: Add config httpd.conf
