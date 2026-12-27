@@ -62,6 +62,48 @@
       until: poweradmin_login_page.status | default(0) == 200
       retries: 5
       delay: 3
+      # The next tasks show why the page did not answer; the last one stops
+      failed_when: false
+    - name: Look up the name of the login page like the request does
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.getent:
+        database: hosts
+        key: "poweradmin.{{ mailserver_domain }}"
+        fail_key: false
+      register: poweradmin_name_lookup
+    - name: Ask the resolver of the machine for the name of the login page
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.command:
+        argv:
+          - dig
+          - +time=2
+          - +tries=1
+          - +noall
+          - +answer
+          - +comments
+          - "poweradmin.{{ mailserver_domain }}"
+      register: poweradmin_name_dig
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Read the resolver configuration of the machine
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.slurp:
+        src: /etc/resolv.conf
+      register: poweradmin_resolv_conf
+    - name: Show the answers for the name of the login page
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.debug:
+        msg:
+          - "getent hosts: {{ poweradmin_name_lookup.ansible_facts.getent_hosts | default('no answer') }}"
+          - "dig: {{ poweradmin_name_dig.stdout_lines | default([]) + poweradmin_name_dig.stderr_lines | default([]) }}"
+          - "resolv.conf: {{ (poweradmin_resolv_conf.content | b64decode).splitlines() }}"
+    - name: Stop when the login page did not answer
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.fail:
+        msg: >-
+          The login page of PowerAdmin did not answer with 200 after 5 attempts:
+          {{ poweradmin_login_page.msg | default('no message') }}
     - name: Check that the page is the one of PowerAdmin
       ansible.builtin.assert:
         that:
