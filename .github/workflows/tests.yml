@@ -257,4 +257,9 @@ jobs:
       contents: write
     uses: ./.github/workflows/tests-report-container.yml
     with:
-      deploy_result: ${{ needs.container.outputs.deploy }}
+      # A cancelled (superseded) run: the deploy step never ran and its outcome
+      # says skipped, so the log gets the result of the job, as the log of the
+      # other tests does
+      deploy_result: >-
+        ${{ needs.container.result == 'cancelled' && 'cancelled' ||
+        needs.container.outputs.deploy }}
