@@ -48,6 +48,24 @@
           Check semanage fcontext -l | grep php83 and run restorecon -RF
           /var/opt/remi/php83.
         quiet: true
+    # The container runtime owns /etc/resolv.conf and points it at its own
+    # resolver, which does not know the zones of this server (see
+    # tasks/dns/local_dns_cache.yml). DNSDist answers on 127.0.0.1; the
+    # runtime resolver stays second for names outside the zones.
+    - name: Let the resolver of the container ask DNSDist first
+      when: mailserver_container | default(false) | bool
+      ansible.builtin.copy:
+        content: |
+          # Written by the role: DNSDist first, then the container runtime
+          nameserver 127.0.0.1
+          nameserver 127.0.0.11
+          options edns0 trust-ad ndots:0
+        dest: /etc/resolv.conf
+        owner: root
+        group: root
+        mode: u=rw,og=r
+        # The file is a bind mount, which a rename cannot replace
+        unsafe_writes: true
     - name: Open the login page of PowerAdmin through Apache
       # checkov:skip=CKV_ANSIBLE_1: test hosts have self-signed certificates
       # Production validates certificates (validate_certs follows production).
