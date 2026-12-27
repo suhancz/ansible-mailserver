@@ -77,23 +77,35 @@
             path: /run/mailserver-backup-force-full
             state: touch
             mode: u=rw,go=
-        - name: Make the log directory of the directory server
+        - name: Make the tmpfiles entry of the directory server
           # A recreated machine keeps /etc/dirsrv and /var/lib/dirsrv but
-          # can lose /var/log/dirsrv; without the directory ns-slapd exits
-          # at once (error -5950) and ldap-backup.service, which requires the
-          # instance, fails with a dependency error.
-          ansible.builtin.file:
-            path: "{{ item }}"
-            state: directory
-            owner: dirsrv
-            group: dirsrv
-            mode: u=rwx,g=rwx,o=
-          loop:
-            - /var/log/dirsrv
-            - "/var/log/dirsrv/slapd-{{ mailserver_hostname }}"
+          # can lose /var/log/dirsrv, /run/dirsrv and the lock directory (/run
+          # is empty at every start); without them ns-slapd exits at once
+          # (error -5950 for the error log, then nsslapd-rundir) and
+          # ldap-backup.service, which requires the instance, fails with a
+          # dependency error. The entry makes them at every boot too.
+          vars:
+            inst: "slapd-{{ mailserver_hostname }}"
+          ansible.builtin.copy:
+            dest: /etc/tmpfiles.d/mailserver-dirsrv.conf
+            content: |
+              d /run/dirsrv 0770 dirsrv dirsrv -
+              d /var/lock/dirsrv 0770 dirsrv dirsrv -
+              d /var/lock/dirsrv/{{ inst }} 0770 dirsrv dirsrv -
+              d /var/log/dirsrv 0770 dirsrv dirsrv -
+              d /var/log/dirsrv/{{ inst }} 0770 dirsrv dirsrv -
+            owner: root
+            group: root
+            mode: u=rw,og=r
+          register: dirsrv_tmpfiles
           when: >-
             'ldap' in (mailserver_existing_services
             | map(attribute='name') | list)
+        - name: Make the directories of the directory server now
+          ansible.builtin.command: >-
+            systemd-tmpfiles --create /etc/tmpfiles.d/mailserver-dirsrv.conf
+          changed_when: false
+          when: dirsrv_tmpfiles is not skipped
         - name: Run the backup service of every existing service
           ansible.builtin.systemd_service:
             name: "{{ item.name }}-backup.service"
