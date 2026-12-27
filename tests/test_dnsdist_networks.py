@@ -209,8 +209,8 @@ class DnsdistNetworksTest(unittest.TestCase):
         self.assertIn("DNS over HTTPS (IPv6), as its VPN address", script)
         self.assertTrue((ROOT / "tests/vpn_tcp_echo.py").is_file())
 
-    def test_the_doh_snippet_is_a_file_of_its_own_without_a_subdomain(self):
-        """The vhosts only include the file; there is no vhost for a subdomain.
+    def test_the_doh_snippet_is_a_file_of_its_own_and_has_no_subdomain(self):
+        """There is no vhost of a subdomain, the vhosts only include the file.
 
         The snippet is in a directory that Apache does not read by itself, so it
         serves only the vhosts that include it.
@@ -219,14 +219,13 @@ class DnsdistNetworksTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertNotIn("ProxyPass", main)
-        self.assertIn("(dns_over_https_on_main_domain | default(false) | bool)", main)
-        self.assertIn("Include /etc/httpd/snippets/dns-over-https.inc", main)
+        self.assertIn("IncludeOptional /etc/httpd/snippets/dns-over-https.inc", main)
+        self.assertNotIn("dns_over_https_on_main_domain", main)
+        vhost = ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2"
+        self.assertFalse(vhost.exists())
         defaults = load("defaults/main.yml")
         self.assertNotIn("dns_over_https_subdomain", defaults)
         self.assertTrue(defaults["dns_over_https_on_main_domain"])
-        self.assertFalse(
-            (ROOT / "templates/httpd/dns-over-https-le-ssl.conf.j2").exists()
-        )
         tasks = (ROOT / "tasks/httpd/main.yml").read_text(encoding="utf-8")
         self.assertIn("dest: /etc/httpd/snippets/dns-over-https.inc", tasks)
         self.assertNotIn("dns_over_https_subdomain", tasks)
@@ -257,6 +256,60 @@ class DnsdistNetworksTest(unittest.TestCase):
             encoding="utf-8"
         )
         self.assertIn("expr=%{REMOTE_ADDR}", snippet)
+
+
+class DohEveryVhostTest(unittest.TestCase):
+    """DoH answers on every HTTPS vhost, and nothing redirects its path."""
+
+    def test_every_vhost_includes_the_snippet(self):
+        """Always, with no condition: the file decides whether DoH is on."""
+        paths = sorted(HTTPD.glob("*-le-ssl.conf.j2"))
+        self.assertGreaterEqual(len(paths), 9)
+        for path in paths:
+            text = path.read_text(encoding="utf-8")
+            with self.subTest(vhost=path.name):
+                self.assertIn("/etc/httpd/snippets/dns-over-https.inc", text)
+                self.assertIn(INCLUDE, text)
+                self.assertNotIn("dns_over_https", text)
+
+    def test_the_catch_all_rules_come_after_the_include(self):
+        """The snippet takes the path out of the rules that follow it."""
+        for name in ("wildcard", "dyndns", "clientip"):
+            text = vhost_text(name)
+            with self.subTest(vhost=name):
+                self.assertLess(text.index(INCLUDE), text.index("RewriteRule "))
+
+    def test_the_vhosts_with_a_location_include_after_it(self):
+        """The Require of the snippet has to be the one that counts."""
+        for name in ("webdav", "vpn"):
+            text = vhost_text(name)
+            with self.subTest(vhost=name):
+                self.assertLess(text.index("<Location />"), text.index(INCLUDE))
+
+    def test_the_snippet_exempts_the_path_and_grants_access(self):
+        """No redirect for the path, and no login of a vhost either."""
+        snippet = (HTTPD / "dns-over-https.inc.j2").read_text(encoding="utf-8")
+        self.assertIn("RewriteRule ^{{ dns_over_https_path }}$ - [END]", snippet)
+        self.assertIn("Require all granted", snippet)
+
+    def test_the_doh_tasks_run_with_the_dns_tag(self):
+        """--tags dns configures DoH, and only where the vhosts of the role are.
+
+        The recursor and acme modes of the container test run the dns tag
+        without Apache vhosts, and Apache must not start there.
+        """
+        tasks = {task["name"]: task for task in load("tasks/httpd/main.yml")}
+        check = tasks["Check that the Apache vhosts of the role are there"]
+        self.assertEqual(check["tags"], "dns")
+        for name in (
+            "Create the directory of the Apache snippets",
+            "Render the DNS over HTTPS snippet",
+        ):
+            with self.subTest(task=name):
+                self.assertEqual(tasks[name]["tags"], "dns")
+                self.assertIn("doh_apache_vhosts.stat.exists", tasks[name]["when"])
+        snippet_off = "Remove the DNS over HTTPS snippet when DNS over HTTPS is off"
+        self.assertEqual(tasks[snippet_off]["tags"], "dns")
 
 
 if __name__ == "__main__":

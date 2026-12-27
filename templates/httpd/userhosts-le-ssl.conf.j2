@@ -13,6 +13,9 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   CustomLog /var/log/httpd/userhosts_access.log combined
 
   RewriteEngine on
+  # DNS over HTTPS (the snippet is a file of its own); before the rules below,
+  # which catch every other request
+  IncludeOptional /etc/httpd/snippets/dns-over-https.inc
   RewriteMap userhost "prg:/usr/local/libexec/userhost_map.py"
   # One label in front of one of the domains of the role; the helper says
   # whether a user owns the label and gives the public_html directory
