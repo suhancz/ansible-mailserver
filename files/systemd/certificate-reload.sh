@@ -202,6 +202,27 @@ if [ -n "${instance}" ] && [ -d "${instance_dir}" ]; then
 else
 	echo "No directory server instance '${instance}', its certificate stays"
 fi
+# Cyrus IMAP reads the certificate and the key as the user cyrus in every imaps
+# process, so the new files need the grant that tasks/security/ssl.yml gives to
+# the files of the deploy run. Without that user there is nothing to do.
+grant_cyrus() {
+	local file
+	if ! getent passwd cyrus >/dev/null 2>&1; then
+		return 0
+	fi
+	if ! command -v setfacl >/dev/null 2>&1; then
+		echo "setfacl is missing, Cyrus IMAP cannot read the new certificate" >&2
+		return 1
+	fi
+	setfacl -m u:cyrus:x "$(dirname "${cert}")" || return 1
+	for file in "${cert}" "${cert%.crt}.pem" "${key}"; do
+		if [ -e "${file}" ]; then
+			setfacl -m u:cyrus:r "${file}" || return 1
+		fi
+	done
+}
+
+grant_cyrus || failed=1
 for unit in httpd postfix cyrus-imapd kolabd; do
 	reload_unit "${unit}"
 done
