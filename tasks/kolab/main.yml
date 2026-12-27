@@ -169,12 +169,16 @@
     msg: >-
       setup-kolab exited with code {{ kolab_setup.rc }}; the directory
       /etc/postfix/ldap has {{ kolab_setup_ldap_tables.matched }} tables.
-      stderr: {{ kolab_setup.stderr_lines[-20:] | join(' | ')
+      The whole stderr and stdout, not the last 20 lines. The passwords that
+      setup-kolab prints as defaults, in square brackets, are hidden too.
+      stderr: {{ kolab_setup.stderr_lines | join(' | ')
       | replace(kolab_setup_secrets[0], '***')
-      | replace(kolab_setup_secrets[1], '***') }}
-      stdout: {{ kolab_setup.stdout_lines[-20:] | join(' | ')
+      | replace(kolab_setup_secrets[1], '***')
+      | regex_replace('(assword) \\[[^\\]]*\\]', '\\1 [***]') }}
+      stdout: {{ kolab_setup.stdout_lines | join(' | ')
       | replace(kolab_setup_secrets[0], '***')
-      | replace(kolab_setup_secrets[1], '***') }}
+      | replace(kolab_setup_secrets[1], '***')
+      | regex_replace('(assword) \\[[^\\]]*\\]', '\\1 [***]') }}
 
 # setup-kolab saves the Postfix files through Augeas, and a failed save only
 # says "Unable to save to file!" (the upgrade test of a 2.x machine). Augeas
