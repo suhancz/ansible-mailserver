@@ -487,12 +487,29 @@ jobs:
             echo '=== Full log (masked) ==='
             cat result/masked.log
           } > result/probe-upgrade_upgrade.log
+          # The whole log is about 2 MB, more than the connector shows. This
+          # small file (probes/upgrade_failure.log) has the first failures
+          # with the lines before and after them, and the end of the log.
+          {
+            echo '=== First failures with their surroundings (masked) ==='
+            grep -n -B 6 -A 20 -m 2 -e 'fatal:' -e 'FAILED!' \
+              result/masked.log | cut -c 1-200 | head -n 90 || true
+            echo
+            echo '=== Recap and the stages of the upgrade ==='
+            grep -n -e 'PLAY RECAP' -e '##### upgrade' result/masked.log |
+              cut -c 1-200 | tail -n 40 || true
+            echo
+            echo '=== End of the log ==='
+            tail -n 30 result/masked.log | cut -c 1-200
+          } > result/probe-upgrade_failure.log
       - name: Upload the masked log
         if: ${{ always() }}
         uses: actions/upload-artifact@main
         with:
           name: probe-upgrade-upgrade
-          path: result/probe-upgrade_upgrade.log
+          path: |
+            result/probe-upgrade_upgrade.log
+            result/probe-upgrade_failure.log
           if-no-files-found: error
 
   report:
