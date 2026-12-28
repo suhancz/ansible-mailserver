@@ -1,5 +1,5 @@
-command: commitlint --verbose --from 1162be14f8d2ea9ecbd586f5d70e1cf2129d0abc --to 48477015b05db1f1e2f657203710a8bfd5d2fdf9 --cwd /github/workspace
-exit: 0
+command: commitlint --verbose --from 3c24018dde486ba3e299df3b93ae1919db16f422 --to 48477015b05db1f1e2f657203710a8bfd5d2fdf9 --cwd /github/workspace
+exit: 1
 
 === stdout ===
 ⧗   --- input ---
@@ -9,6 +9,96 @@ pylint of the lint job reported missing class and method docstrings in
 tests/test_release_workflow.py, a file that the last commits changed. The tests
 are the same.
 ✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci(release): let the sync job use the automation environment and a GitHub App
+
+The sync job of the release workflow runs in the environment automation (limited
+to main). When the variable APP_ID is set it makes the token of a GitHub App with
+actions/create-github-app-token (secret APP_PRIVATE_KEY) and merges main into the
+maintenance branch with it, so the App can be on the bypass list of a ruleset that
+blocks other pushes. Without the variable the step is skipped and the job uses the
+token of the workflow, as before. The job release has no environment.
+
+The documentation, the changelog and the tests name the environment and the
+variables.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+fix(release): publish only from main and document the 2.x maintenance branch
+
+A push of VERSION 2.9.3 to feature/release-2.x published release 2.9.3, because
+the branch was in the push trigger of release.yml. Only main publishes on a push
+now; a test keeps it. A release from the maintenance branch is started by hand.
+
+docs/maintenance-branch.md describes the sync from main, the GitHub ruleset that
+protects the branch (and the App that the sync job needs for Restrict updates),
+and what to change after 3.0 to keep maintaining 2.x.
+
+tasks/wireguard.yml is formatted for Prettier, which failed the lint job of the
+last push. VERSION is 2.9.4.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+2.9.3: one include for who may reach the admin pages
+
+The vhosts of PostfixAdmin and PowerAdmin repeated the VPN pools and the
+forward-dns include of dyndns-sync in two RequireAny blocks each. The role now
+renders two includes from templates/httpd/access.inc.j2 (httpd_access_admin_file
+and httpd_access_all_file: the pools plus the file of dyndns-sync for the admin
+or for every zone), and the vhosts include one of them. dyndns-sync is unchanged:
+it still writes the forward-dns files that the includes read with IncludeOptional.
+
+The includes are written before the vhosts and Apache restarts; the vhosts use
+Include, so a missing file stops the Apache test.
+✖   subject may not be empty [subject-empty]
+✖   type may not be empty [type-empty]
+
+✖   found 2 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
+⧗   --- input ---
+Merge main (release 2.9.2) into feature/release-2.x
+
+
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+Merge main (release 2.9.1) into feature/release-2.x
+
+
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+Merge main (release 2.8.2) into feature/release-2.x
+
+
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+Merge main (release 2.8.1) into feature/release-2.x
+
+
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+Bump the version to 2.8.1
+
+VERSION is 2.8.1. CHANGELOG.md has an entry for the dhparam_size variable. The release is not published by this commit: the workflow Publish release runs only on main or by hand.
+✖   body's lines must not be longer than 100 characters [body-max-line-length]
+✖   subject may not be empty [subject-empty]
+✖   type may not be empty [type-empty]
+
+✖   found 3 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
+⧗   --- input ---
+Make the DH parameter size a variable and use 2048 in the tests
+
+The ACME job of the full build ended at its time limit while the task Generate OpenSSL DHParam was still running: 4096 bits took more than 19 minutes of one CPU on the runner. The size is now dhparam_size, with the default 4096, so a server is unchanged. tests/extra_vars.yml sets 2048. This branch has no VERSION change: the change is not released.
+
+Functionality: none on a server (default unchanged). Test: tests/test_dhparam_size.py (3 tests, pass).
+✖   body's lines must not be longer than 100 characters [body-max-line-length]
+✖   footer's lines must not be longer than 100 characters [footer-max-line-length]
+✖   subject may not be empty [subject-empty]
+✖   type may not be empty [type-empty]
+
+✖   found 4 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
 
 === stderr ===
 
