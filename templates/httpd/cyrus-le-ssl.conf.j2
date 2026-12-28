@@ -1,0 +1,43 @@
+<IfModule mod_ssl.c>
+SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
+<VirtualHost *:443>
+  ServerName cyrus.{{ mailserver_domain }}
+
+  ErrorLog /var/log/httpd/cyrus_error.log
+  CustomLog /var/log/httpd/cyrus_access.log combined
+
+  # The HTTP service of Cyrus IMAP (CalDAV, CardDAV, JMAP and the metrics of
+  # the server) listens on the loopback address only (tasks/kolab/main.yml,
+  # /etc/cyrus.conf). Kolab does not use it: its users reach CalDAV and
+  # CardDAV through iRony. It is an administrative page, so it has the
+  # restrictions of the other ones: only the VPN, and only the admin user, who
+  # logs in through PAM and SSSD (tasks/httpd/webdav.yml). Both conditions must
+  # hold, so they are in a RequireAll. Cyrus then asks for a login of its own,
+  # because Apache passes the Authorization header on.
+  <Location />
+    AuthType Basic
+    AuthName "cyrus.{{ mailserver_domain }}"
+    AuthBasicProvider PAM
+    AuthPAMService httpd-sssd
+    <RequireAll>
+      Require user {{ mailserver_admin_user }}
+{% if wireguard is defined %}
+      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
+{% else %}
+      Require local
+{% endif %}
+    </RequireAll>
+  </Location>
+
+  ProxyPreserveHost On
+  RequestHeader set X-Forwarded-Proto "https"
+  ProxyPass / http://127.0.0.1:8008/
+  ProxyPassReverse / http://127.0.0.1:8008/
+
+SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
+SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
+Include /etc/letsencrypt/options-ssl-apache.conf
+Header always set Strict-Transport-Security "max-age=31536000"
+SSLUseStapling on
+</VirtualHost>
+</IfModule>

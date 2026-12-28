@@ -211,6 +211,12 @@ jobs:
             echo '=== cyrus.conf: the services that listen ==='
             docker exec testhost sh -c \
               'grep -n -E "listen=" /etc/cyrus.conf' || true
+            # A fresh install must parse for Augeas too (setup-kolab saves
+            # the Postfix files through it)
+            echo
+            echo '=== Postfix files: can Augeas parse them ==='
+            docker exec -i testhost /usr/bin/python3 - \
+              < tests/postfix_augeas_check.py || true
           } >> result/full.log 2>&1
           # The whole log of certificate-reload (the output of a failed task
           # is cut in the journal), published as its own JSON file

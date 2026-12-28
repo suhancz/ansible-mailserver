@@ -127,6 +127,12 @@ jobs:
             echo '=== cyrus.conf: the services that listen ==='
             docker exec testhost sh -c \
               'grep -n -E "listen=" /etc/cyrus.conf' || true
+            # A fresh install must parse for Augeas too (setup-kolab saves
+            # the Postfix files through it)
+            echo
+            echo '=== Postfix files: can Augeas parse them ==='
+            docker exec -i testhost /usr/bin/python3 - \
+              < tests/postfix_augeas_check.py || true
             # amavisd stops with "no rules were found": where the rules are,
             # who may read them, and what SpamAssassin and sa-update say
             echo

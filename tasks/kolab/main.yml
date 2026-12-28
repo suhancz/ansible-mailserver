@@ -432,6 +432,24 @@
     - name: https
       port: 8443
   notify: Restart cyrus-imapd
+# The HTTP service of Cyrus on the new loopback ports is reached through the
+# vhost cyrus.<domain>, with the admin restrictions of the other admin pages
+# (templates/httpd/cyrus-le-ssl.conf.j2). The port 80 file is rendered again
+# by tasks/httpd/render_http_vhosts.yml, with or without the redirect.
+- name: Make the vhosts of the HTTP service of Cyrus
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  loop:
+    - src: httpd/cyrus.conf.j2
+      dest: "/etc/httpd/conf.d/002-cyrus.{{ mailserver_domain }}.conf"
+    - src: httpd/cyrus-le-ssl.conf.j2
+      dest: "/etc/httpd/conf.d/002-cyrus.{{ mailserver_domain }}-le-ssl.conf"
+  notify: Restart httpd
 - name: Configure unique UID across domains
   community.general.ini_file:
     path: /etc/kolab/kolab.conf
