@@ -1,18 +1,15 @@
 {
  "source": "container/certificate-reload.log",
  "meta": {
-  "result of all tests": "failure",
-  "tested commit": "f8e7c2e2cf6074df0a34bae4c46798bb63047e76",
-  "branch": "feature/kolab",
-  "event": "pull_request",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52345424551"
+  "tested commit": "6aa9128aede5069928cceb85614d8a4ac663fc56",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52342065320"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
   "failures": [],
   "events": {},
-  "lines": 7,
+  "lines": 22,
   "dropped_sections": [],
   "rescued_failures": 0
  },
@@ -22,7 +19,25 @@
    "title": "",
    "lines": [
     "",
-    "Error response from daemon: No such container: testhost"
+    "--- certificate-reload: 2026-12-28 17:33:09 UTC, certificate /etc/letsencrypt/certificates/mailserver-ci.org.crt, instance 'testhost'",
+    "--- step: dsctl testhost tls remove-cert Server-Cert",
+    "--- step: exit 0",
+    "--- step: dsctl testhost tls remove-cert Lets-Encrypt-issuer",
+    "--- step: exit 0",
+    "--- certificate: /tmp/tmp.LEnlJMqv7Y",
+    "subject=CN = mailserver-ci.org",
+    "issuer=C = US, O = good guys, CN = int rsa b",
+    "notBefore=Dec 28 16:16:01 2026 GMT",
+    "notAfter=Mar 28 16:16:00 2027 GMT",
+    "--- certificate: /tmp/tmp.mvBLA39rN2/issuer-1.pem",
+    "subject=C = US, O = good guys, CN = int rsa b",
+    "issuer=C = US, O = good guys, CN = root rsa",
+    "notBefore=Jul  1 00:00:00 2025 GMT",
+    "notAfter=Jun 30 23:59:59 2028 GMT",
+    "--- step: dsctl testhost tls import-ca /tmp/tmp.mvBLA39rN2/issuer-1.pem Lets-Encrypt-issuer",
+    "--- step: exit 0",
+    "--- step: dsctl testhost tls import-server-key-cert /tmp/tmp.LEnlJMqv7Y /etc/letsencrypt/certificates/mailserver-ci.org.key",
+    "--- step: exit 0"
    ]
   }
  ]
