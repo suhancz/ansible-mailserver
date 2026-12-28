@@ -159,12 +159,16 @@ class BoulderWiringTest(unittest.TestCase):
         )
 
     def test_only_the_boulder_job_publishes_the_images(self):
-        """The deploy jobs read the cache and have no right to write it."""
+        """Only the Boulder job publishes the images of Boulder.
+
+        The deploy jobs may hold packages: write, which the registry cache of
+        the image build (build-image) needs for the push runs, but they do not
+        publish the images of Boulder.
+        """
         for name in DEPLOY_WORKFLOWS:
             with self.subTest(workflow=name):
                 text = read(f".github/workflows/{name}")
                 self.assertNotIn('publish: "true"', text)
-                self.assertNotIn("packages: write", text)
         self.assertIn('publish: "true"', read(".github/workflows/tests-boulder.yml"))
 
     def test_the_directory_of_boulder_is_not_passed_through_the_env_file(self):
