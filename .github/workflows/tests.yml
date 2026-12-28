@@ -124,35 +124,17 @@ jobs:
             ghcr.io/almalinux/almalinux:8 \
             bash tests/lan_source_443_container.sh 2>&1 |
             tee result/full.log
-      - name: Mask and collect the log for the report
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: lan-source-443
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures ==='
-            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/collect-log
         with:
-          name: test-lan-source-443-result
-          path: result/test-lan-source-443.log
-          if-no-files-found: error
+          name: lan-source-443
+          base: "false"
+          title: "Excerpt: failures"
+          patterns: |
+            #####
+            FAILED
+            Error
 
   nft-ftp-passive:
     name: Syntax of the FTP passive-port rules
@@ -178,35 +160,17 @@ jobs:
             ghcr.io/almalinux/almalinux:8 \
             bash tests/nft_ftp_passive_container.sh 2>&1 |
             tee result/full.log
-      - name: Mask and collect the log for the report
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: nft-ftp-passive
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures ==='
-            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/collect-log
         with:
-          name: test-nft-ftp-passive-result
-          path: result/test-nft-ftp-passive.log
-          if-no-files-found: error
+          name: nft-ftp-passive
+          base: "false"
+          title: "Excerpt: failures"
+          patterns: |
+            #####
+            FAILED
+            Error
 
   report:
     name: Publish the logs on the ci-results branch

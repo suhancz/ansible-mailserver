@@ -70,32 +70,14 @@ jobs:
           docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
             ghcr.io/almalinux/almalinux:8 bash tests/vpn_routing_container.sh 2>&1 |
             tee result/full.log
-      - name: Mask and collect the log for the report
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: vpn-routing
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures ==='
-            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: $/.github/actions/collect-log
         with:
-          name: test-vpn-routing-result
-          path: result/test-vpn-routing.log
-          if-no-files-found: error
+          name: vpn-routing
+          base: "false"
+          title: "Excerpt: failures"
+          patterns: |
+            #####
+            FAILED
+            Error

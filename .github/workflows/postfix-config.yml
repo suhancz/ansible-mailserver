@@ -336,35 +336,25 @@ jobs:
           expect 'untrusted client, whitelisted HELO' "$helo_code" '^250$'
           expect 'untrusted client, unknown sender domain' "$mail_code" '^[45]'
           } 2>&1 | tee -a result/full.log
-      - name: Mask and collect the log for the report
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        shell: bash
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'expected' -e 'got \[' -e 'stored as' -e '=== Test' \
-              -e 'Postfix log' -e 'HELO ' -e 'postfix/' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > result/test-postfix-config.log
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main # zizmor: ignore[unpinned-uses]
+        uses: $/.github/actions/collect-log
         with:
-          name: test-postfix-config-result
-          path: result/test-postfix-config.log
-          if-no-files-found: error
+          name: postfix-config
+          base: "false"
+          patterns: |
+            fatal:
+            FAILED
+            failed=
+            PLAY RECAP
+            ERROR
+            expected
+            got \[
+            stored as
+            === Test
+            Postfix log
+            HELO
+            postfix/
 
   report:
     name: Publish the log on the ci-results branch

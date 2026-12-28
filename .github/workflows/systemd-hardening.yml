@@ -56,34 +56,23 @@ jobs:
             echo '=== Test: systemd sandboxing ==='
             docker exec sd bash /repo/tests/systemd-hardening.sh
           } 2>&1 | tee result/full.log
-      - name: Mask and collect the log for the report
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        shell: bash
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: results and failures ==='
-            grep -n -e 'systemd state' -e 'NoNewPrivs' -e 'Protect' \
-              -e 'answers' -e 'banner' -e 'FAIL' -e 'work' \
-              -e '=== Test' result/masked.log | tail -n 60 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > result/test-systemd-hardening.log
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main # zizmor: ignore[unpinned-uses]
+        uses: $/.github/actions/collect-log
         with:
-          name: test-systemd-hardening-result
-          path: result/test-systemd-hardening.log
-          if-no-files-found: error
+          name: systemd-hardening
+          base: "false"
+          title: "Excerpt: results and failures"
+          lines: "60"
+          patterns: |
+            systemd state
+            NoNewPrivs
+            Protect
+            answers
+            banner
+            FAIL
+            work
+            === Test
 
   report:
     name: Publish the log on the ci-results branch

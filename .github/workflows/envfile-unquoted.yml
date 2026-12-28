@@ -55,33 +55,19 @@ jobs:
             echo '=== Test: environment file without quotes ==='
             docker exec sd bash /repo/tests/envfile_unquoted.sh
           } 2>&1 | tee result/full.log
-      - name: Mask and collect the log for the report
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        shell: bash
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: results and failures ==='
-            grep -n -e 'systemd state' -e 'systemd:' -e '#####' \
-              -e '=== Test' result/masked.log | tail -n 60 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > result/test-envfile-unquoted.log
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main # zizmor: ignore[unpinned-uses]
+        uses: $/.github/actions/collect-log
         with:
-          name: test-envfile-unquoted-result
-          path: result/test-envfile-unquoted.log
-          if-no-files-found: error
+          name: envfile-unquoted
+          base: "false"
+          title: "Excerpt: results and failures"
+          lines: "60"
+          patterns: |
+            systemd state
+            systemd:
+            #####
+            === Test
 
   report:
     name: Publish the log on the ci-results branch
