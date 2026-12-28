@@ -2,9 +2,9 @@
   "name": "GIT_COMMITLINT-1",
   "group": "GIT_COMMITLINT",
   "tool": "commitlint",
-  "command": "commitlint --verbose --from f4265b1387bad1463778ec75950a9333446f4381 --to a5bb189724332c6806692b0ef18c682bc24470f7 --cwd /github/workspace",
-  "exit": "1",
-  "passed": false,
-  "stdout": "\u29d7   --- input ---\n2.9.3: one include for who may reach the admin pages\n\nThe vhosts of PostfixAdmin and PowerAdmin repeated the VPN pools and the\nforward-dns include of dyndns-sync in two RequireAny blocks each. The role now\nrenders two includes from templates/httpd/access.inc.j2 (httpd_access_admin_file\nand httpd_access_all_file: the pools plus the file of dyndns-sync for the admin\nor for every zone), and the vhosts include one of them. dyndns-sync is unchanged:\nit still writes the forward-dns files that the includes read with IncludeOptional.\n\nThe includes are written before the vhosts and Apache restarts; the vhosts use\nInclude, so a missing file stops the Apache test.\n\u2716   subject may not be empty [subject-empty]\n\u2716   type may not be empty [type-empty]\n\n\u2716   found 2 problems, 0 warnings\n\u24d8   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint\n\n",
+  "command": "commitlint --verbose --from a5bb189724332c6806692b0ef18c682bc24470f7 --to bf5105323a010cba025e8428c6c12a7841391994 --cwd /github/workspace",
+  "exit": "0",
+  "passed": true,
+  "stdout": "\u29d7   --- input ---\nfix(release): publish only from main and document the 2.x maintenance branch\n\nA push of VERSION 2.9.3 to feature/release-2.x published release 2.9.3, because\nthe branch was in the push trigger of release.yml. Only main publishes on a push\nnow; a test keeps it. A release from the maintenance branch is started by hand.\n\ndocs/maintenance-branch.md describes the sync from main, the GitHub ruleset that\nprotects the branch (and the App that the sync job needs for Restrict updates),\nand what to change after 3.0 to keep maintaining 2.x.\n\ntasks/wireguard.yml is formatted for Prettier, which failed the lint job of the\nlast push. VERSION is 2.9.4.\n\u2714   found 0 problems, 0 warnings\n",
   "stderr": ""
 }

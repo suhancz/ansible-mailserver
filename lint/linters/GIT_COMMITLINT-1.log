@@ -1,25 +1,21 @@
-command: commitlint --verbose --from f4265b1387bad1463778ec75950a9333446f4381 --to a5bb189724332c6806692b0ef18c682bc24470f7 --cwd /github/workspace
-exit: 1
+command: commitlint --verbose --from a5bb189724332c6806692b0ef18c682bc24470f7 --to bf5105323a010cba025e8428c6c12a7841391994 --cwd /github/workspace
+exit: 0
 
 === stdout ===
 ⧗   --- input ---
-2.9.3: one include for who may reach the admin pages
+fix(release): publish only from main and document the 2.x maintenance branch
 
-The vhosts of PostfixAdmin and PowerAdmin repeated the VPN pools and the
-forward-dns include of dyndns-sync in two RequireAny blocks each. The role now
-renders two includes from templates/httpd/access.inc.j2 (httpd_access_admin_file
-and httpd_access_all_file: the pools plus the file of dyndns-sync for the admin
-or for every zone), and the vhosts include one of them. dyndns-sync is unchanged:
-it still writes the forward-dns files that the includes read with IncludeOptional.
+A push of VERSION 2.9.3 to feature/release-2.x published release 2.9.3, because
+the branch was in the push trigger of release.yml. Only main publishes on a push
+now; a test keeps it. A release from the maintenance branch is started by hand.
 
-The includes are written before the vhosts and Apache restarts; the vhosts use
-Include, so a missing file stops the Apache test.
-✖   subject may not be empty [subject-empty]
-✖   type may not be empty [type-empty]
+docs/maintenance-branch.md describes the sync from main, the GitHub ruleset that
+protects the branch (and the App that the sync job needs for Restrict updates),
+and what to change after 3.0 to keep maintaining 2.x.
 
-✖   found 2 problems, 0 warnings
-ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
-
+tasks/wireguard.yml is formatted for Prettier, which failed the lint job of the
+last push. VERSION is 2.9.4.
+✔   found 0 problems, 0 warnings
 
 === stderr ===
 
