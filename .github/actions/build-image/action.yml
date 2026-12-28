@@ -3,8 +3,10 @@ name: Build the image of the role
 description: >-
   Builds the image ansible-mailserver:ci from the Dockerfile with Buildx, the
   layer cache of GitHub Actions (scope image) and the registry cache on ghcr
-  (buildcache:image; push runs write it, all runs read it), and writes the
-  output of the build, every line with its UTC time, to result/build.log.
+  (buildcache:image-<branch>, or image-old-<branch> for the 2.x role of the
+  upgrade test; push runs write the tag of their branch, all runs read it and
+  the tag of main), and writes the output of the build, every line with its
+  UTC time, to result/build.log.
 
 # Used by the jobs that deploy the role in a container (tests-container.yml,
 # tests-acme.yml, tests-pdns-recursor.yml). The caller checks out the role
