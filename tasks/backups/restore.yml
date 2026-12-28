@@ -56,11 +56,24 @@
       ansible.builtin.systemd_service:
         name: mariadb
         state: stopped
+    # The directory itself stays: it can be a mount point (a volume of a
+    # container), which cannot be removed (Device or resource busy).
+    - name: Find the contents of the data directory
+      when: mariadb_backup_path is defined
+      ansible.builtin.find:
+        paths: /var/lib/mysql
+        patterns: "*"
+        file_type: any
+        hidden: true
+      register: mariadb_data_contents
     - name: Erase data directory
       when: mariadb_backup_path is defined
       ansible.builtin.file:
-        path: /var/lib/mysql
+        path: "{{ item.path }}"
         state: absent
+      loop: "{{ mariadb_data_contents.files }}"
+      loop_control:
+        label: "{{ item.path }}"
     - name: Create data directory
       when: mariadb_backup_path is defined
       ansible.builtin.file:
