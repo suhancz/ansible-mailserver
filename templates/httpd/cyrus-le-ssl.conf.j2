@@ -24,14 +24,8 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
       Require user {{ mailserver_admin_user }}
       <RequireAny>
         Require local
-{% if wireguard is defined %}
-        Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-{% endif %}
-        # The machines of the admin user (dyndns.<domain> and
-        # <admin>.dyndns.<domain>), kept current by dyndns-sync, as for the
-        # Kolab web admin. Without the file only the VPN and the local host
-        # may come in
-        IncludeOptional {{ dyndns_forward_dns_file }}
+        # The VPN and the machines of the admin user (templates/httpd/access.inc.j2)
+        Include {{ httpd_access_admin_file }}
       </RequireAny>
     </RequireAll>
   </Location>

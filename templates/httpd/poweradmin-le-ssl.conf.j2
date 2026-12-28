@@ -23,11 +23,9 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AuthLDAPBindPassword {{ ldap_admin_password }}
     Require ldap-group cn=Directory Administrators,dc={{ mailserver_domain | split('.') | join(',dc=') }}
     <RequireAny>
-      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-      # The machines of every dyndns zone, because the users of the zones
-      # manage their own zone here; kept current by dyndns-sync. Without the
-      # file only the VPN may come in
-      IncludeOptional {{ dyndns_forward_dns_all_file }}
+      # The VPN and the machines of every dyndns zone, because the users of the
+      # zones manage their own zone here (templates/httpd/access.inc.j2)
+      Include {{ httpd_access_all_file }}
     </RequireAny>
   </Directory>
 
@@ -45,8 +43,7 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AuthLDAPBindPassword {{ ldap_admin_password }}
     Require ldap-group cn=Directory Administrators,dc={{ mailserver_domain | split('.') | join(',dc=') }}
     <RequireAny>
-      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-      IncludeOptional {{ dyndns_forward_dns_all_file }}
+      Include {{ httpd_access_all_file }}
     </RequireAny>
     # PowerAdmin 4 runs on PHP 8.3 (php83-php-fpm), beside the system PHP
     <FilesMatch \.php$>

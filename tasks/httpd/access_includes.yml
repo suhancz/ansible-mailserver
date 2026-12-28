@@ -1,0 +1,38 @@
+---
+# The includes of the admin pages: the VPN pools and the dyndns machines, once
+# for every vhost that restricts its access (the Kolab web admin, Cyrus and
+# PowerAdmin; templates/httpd/access.inc.j2). The vhosts use Include, so the
+# files must exist before Apache first reads a vhost that names them. This file
+# is imported by tasks/kolab/main.yml, before the vhost of Cyrus, which comes
+# before the first restart of Apache.
+- name: Create the directory of the Apache snippets of the admin pages
+  tags:
+    - wireguard
+    - kolab
+    - dyndns
+    - poweradmin
+  ansible.builtin.file:
+    path: "{{ httpd_access_admin_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,og=rx
+- name: Render the access includes of the admin pages
+  tags:
+    - wireguard
+    - kolab
+    - dyndns
+    - poweradmin
+  ansible.builtin.template:
+    src: httpd/access.inc.j2
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  loop:
+    - dest: "{{ httpd_access_admin_file }}"
+      dyndns_file: "{{ dyndns_forward_dns_file }}"
+    - dest: "{{ httpd_access_all_file }}"
+      dyndns_file: "{{ dyndns_forward_dns_all_file }}"
+  notify: Restart httpd

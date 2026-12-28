@@ -74,9 +74,9 @@
   ansible.builtin.replace:
     path: /etc/postfix/main.cf
     after: '# BEGIN ANSIBLE MANAGED BLOCK SMTP recipient restrictions\n'
-    before: '# END ANSIBLE MANAGED BLOCK SMTP recipient restrictions'
+    before: "# END ANSIBLE MANAGED BLOCK SMTP recipient restrictions"
     regexp: '^#[^\n]*\n'
-    replace: ''
+    replace: ""
     backup: true
 # The upgrade test of a 2.x machine fails in setup-kolab when Augeas saves
 # the Postfix files: Augeas could not parse /etc/postfix/main.cf (line 783)
@@ -432,6 +432,10 @@
     - name: https
       port: 8443
   notify: Restart cyrus-imapd
+# The vhost of Cyrus includes the access include of the admin pages with
+# Include, so the files are written first (and before any restart of Apache)
+- name: Write the access includes of the admin pages
+  ansible.builtin.import_tasks: httpd/access_includes.yml
 # The HTTP service of Cyrus on the new loopback ports is reached through the
 # vhost cyrus.<domain>, with the admin restrictions of the other admin pages
 # (templates/httpd/cyrus-le-ssl.conf.j2). The port 80 file is rendered again

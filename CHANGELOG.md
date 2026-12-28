@@ -29,6 +29,25 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 
 - Not supported in place yet; see "Not finished".
 
+## 2.9.4
+
+### Fixed
+
+- A push to the maintenance branch `feature/release-2.x` no longer publishes a release. The workflow `release.yml` published 2.9.3 from a push to that branch, which `main` did not have. Only `main` publishes on a push now; a release from another branch is started by hand (Actions, Publish release, Run workflow). A test in `tests/test_release_workflow.py` keeps the trigger.
+- The sync job of the release workflow uses the environment `automation` and, when the variable `APP_ID` is set, the token of a GitHub App (`actions/create-github-app-token`, secret `APP_PRIVATE_KEY`) to merge `main` into the maintenance branch. The App can be on the bypass list of a ruleset that blocks other pushes to the branch; the token of the workflow cannot. Without the variable the job merges with the token of the workflow, as before.
+- `tasks/wireguard.yml` is formatted the way Prettier wants it (the lint job checks the files of a change). The tasks do the same as before.
+
+### Documentation
+
+- [docs/maintenance-branch.md](docs/maintenance-branch.md) explains the maintenance branch: how it is synced from `main`, the GitHub ruleset that protects it (including the App that the sync job needs for "Restrict updates"), and what to change after 3.0 is released to keep maintaining 2.x.
+
+## 2.9.3
+
+### Changed
+
+- Who may reach the admin pages is written in one place. The role renders two Apache includes from `templates/httpd/access.inc.j2`: `httpd_access_admin_file` (`/etc/httpd/snippets/access-admin.inc`) has the VPN pools and the machines of the admin user (the file of `dyndns-sync`), `httpd_access_all_file` (`/etc/httpd/snippets/access-all.inc`) has the pools and the machines of every dyndns zone. The vhosts of PostfixAdmin and PowerAdmin include one of them inside their `RequireAny` instead of repeating the pools and the dyndns file in each block, so a new admin page or another source is a change of one template. Who gets in is the same as before: PostfixAdmin takes the VPN and the admin's machines, PowerAdmin the VPN and the machines of every zone. `dyndns-sync` is unchanged: it still writes the `Require forward-dns` files and reloads Apache after `httpd -t`, and the includes read those files with `IncludeOptional`, so a new machine needs no new include.
+- The role writes the includes before Apache is restarted, in the tasks that render the vhosts (tags `wireguard`, `postfixadmin`, `dyndns` and `poweradmin`), and a vhost uses `Include`, not `IncludeOptional`, so a missing include stops the Apache test instead of opening a page.
+
 ## 2.9.2
 
 Release of the 2.x line (`main`), listed here for the history; the changes are in this branch too.

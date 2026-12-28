@@ -36,6 +36,10 @@ Use this if you need to retry publication, for example after a failed run.
 
 The workflow always publishes the version written in the VERSION file of the code you chose. You cannot type a version into the Run workflow form, because the security checks of this project do not allow inputs there. To publish another version, change VERSION first.
 
+## The 2.x maintenance branch
+
+The branch `feature/release-2.x` follows `main` while `main` is on 2.x. A push to it does not publish a release. How it is protected, and what to change after 3.0, is in [docs/maintenance-branch.md](docs/maintenance-branch.md).
+
 ## Test releases
 
 For an unfinished version, put a label such as 3.1.0-rc.1 into VERSION. The workflow marks it as a prerelease so people can see that it is not a normal finished release.
