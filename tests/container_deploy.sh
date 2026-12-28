@@ -384,6 +384,35 @@ report_progress() {
 	echo "##### progress: $((SECONDS - converge_started)) s, task: ${task:-none yet}"
 	echo "##### progress: last line: ${last:-none}"
 	echo "##### progress: busiest: ${busy:-unknown}"
+	report_runner
+	case "${task}" in
+	*recursor* | *DNSDist* | *dnsdist* | *pdns*) report_dns_units ;;
+	esac
+}
+
+# The runner at the time of a poll, with the UTC time: a job that ends in the
+# middle of a task (all of them at the same second, say) shows in the last line
+# of this kind what the machine looked like, and when. It only prints.
+report_runner() {
+	local load memory disk
+	load="$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)" || true
+	memory="$(free -m 2>/dev/null | awk '/^Mem:/ { print "free=" $4 " available=" $7 " of " $2 " MB" }')" || true
+	disk="$(df -h / 2>/dev/null | awk 'NR == 2 { print $4 " free, " $5 " used" }')" || true
+	echo "##### progress: runner: $(date -u +%H:%M:%S) UTC, load ${load:-?}, memory ${memory:-?}, disk ${disk:-?}"
+}
+
+# The DNS services of the test container while a task waits for them: their
+# state, the sockets of the recursor (5301) and DNSDist (53), and the last
+# lines of their journals. A recursor that needs minutes to answer after a
+# restart shows here what it is doing. It only prints.
+report_dns_units() {
+	local unit
+	echo "##### progress: dns units: $(docker exec "${name}" systemctl is-active pdns pdns-recursor dnsdist 2>&1 | tr '\n' ' ')"
+	echo "##### progress: dns sockets: $(docker exec "${name}" bash -c "ss -lunp 2>/dev/null | grep -E ':(53|5301) ' | awk '{print \$5, \$7}'" 2>&1 | tr '\n' ';' | cut -c1-300)"
+	for unit in pdns pdns-recursor dnsdist; do
+		docker exec "${name}" journalctl -u "${unit}" --no-pager -n 3 -o cat 2>&1 |
+			cut -c1-200 | sed "s/^/##### progress: ${unit}: /" || true
+	done
 }
 
 wait_converged() {
