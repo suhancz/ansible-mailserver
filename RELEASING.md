@@ -69,7 +69,7 @@ jobs:
       contents: write
     uses: ./.github/workflows/release.yml
     with:
-      version: '2.6.3'
+      version: "2.6.3"
 ```
 
 Leave out version to read VERSION from the caller's commit. The job returns release_url, the link to the release page.
