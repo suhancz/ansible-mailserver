@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.3
+
+### Changed
+
+- Who may reach the admin pages is written in one place. The role renders two Apache includes from `templates/httpd/access.inc.j2`: `httpd_access_admin_file` (`/etc/httpd/snippets/access-admin.inc`) has the VPN pools and the machines of the admin user (the file of `dyndns-sync`), `httpd_access_all_file` (`/etc/httpd/snippets/access-all.inc`) has the pools and the machines of every dyndns zone. The vhosts of PostfixAdmin and PowerAdmin include one of them inside their `RequireAny` instead of repeating the pools and the dyndns file in each block, so a new admin page or another source is a change of one template. Who gets in is the same as before: PostfixAdmin takes the VPN and the admin's machines, PowerAdmin the VPN and the machines of every zone. `dyndns-sync` is unchanged: it still writes the `Require forward-dns` files and reloads Apache after `httpd -t`, and the includes read those files with `IncludeOptional`, so a new machine needs no new include.
+- The role writes the includes before Apache is restarted, in the tasks that render the vhosts (tags `wireguard`, `postfixadmin`, `dyndns` and `poweradmin`), and a vhost uses `Include`, not `IncludeOptional`, so a missing include stops the Apache test instead of opening a page.
+
 ## 2.9.2
 
 ### Fixed

@@ -243,8 +243,8 @@ class DyndnsSyncVhostsTest(unittest.TestCase):
     """The vhosts take the forward-dns names from the includes."""
 
     VHOSTS = {
-        "postfixadmin": "dyndns_forward_dns_file",
-        "poweradmin": "dyndns_forward_dns_all_file",
+        "postfixadmin": "httpd_access_admin_file",
+        "poweradmin": "httpd_access_all_file",
     }
 
     def test_both_require_blocks_include_the_file_of_the_vhost(self):
@@ -252,10 +252,9 @@ class DyndnsSyncVhostsTest(unittest.TestCase):
         for vhost, variable in self.VHOSTS.items():
             text = read(f"templates/httpd/{vhost}-le-ssl.conf.j2")
             with self.subTest(vhost=vhost):
-                self.assertEqual(
-                    text.count("IncludeOptional {{ " + variable + " }}"), 2
-                )
-                self.assertEqual(text.count("IncludeOptional {{ dyndns"), 2)
+                self.assertEqual(text.count("Include {{ " + variable + " }}"), 2)
+                self.assertNotIn("dyndns_forward_dns", text)
+                self.assertNotIn("Require ip", text)
                 self.assertEqual(text.count("<RequireAny>"), 2)
                 self.assertNotIn("wg_configs", text)
 
@@ -267,8 +266,55 @@ class DyndnsSyncVhostsTest(unittest.TestCase):
                 start = text.index("<RequireAny>")
                 end = text.index("</RequireAny>")
                 block = text[start:end]
-                self.assertIn("Require ip", block)
-                self.assertIn("IncludeOptional", block)
+                self.assertIn("Include {{ httpd_access_", block)
+
+    def test_the_access_includes_have_the_pools_and_the_dyndns_lines(self):
+        """One template makes both includes: the VPN pools and the sync file."""
+        text = read("templates/httpd/access.inc.j2")
+        self.assertIn(
+            "Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}", text
+        )
+        self.assertIn("IncludeOptional {{ item.dyndns_file }}", text)
+        self.assertNotIn("Require forward-dns", text)
+
+    def test_the_tasks_render_both_includes_before_the_vhosts(self):
+        """The includes exist when Apache reads the vhosts, and name the files."""
+        defaults = yaml.safe_load(read("defaults/main.yml"))
+        self.assertEqual(
+            defaults["httpd_access_admin_file"],
+            "/etc/httpd/snippets/access-admin.inc",
+        )
+        self.assertEqual(
+            defaults["httpd_access_all_file"], "/etc/httpd/snippets/access-all.inc"
+        )
+        tasks = yaml.safe_load(read("tasks/wireguard.yml"))
+        names = [task["name"] for task in tasks]
+        render = tasks[names.index("Render the access includes of the admin pages")]
+        self.assertEqual(
+            render["loop"],
+            [
+                {
+                    "dest": "{{ httpd_access_admin_file }}",
+                    "dyndns_file": "{{ dyndns_forward_dns_file }}",
+                },
+                {
+                    "dest": "{{ httpd_access_all_file }}",
+                    "dyndns_file": "{{ dyndns_forward_dns_all_file }}",
+                },
+            ],
+        )
+        self.assertEqual(render["notify"], "Restart httpd")
+        for vhosts in (
+            "Render PostfixAdmin web config templates",
+            "Render PowerAdmin web config templates",
+        ):
+            with self.subTest(vhosts=vhosts):
+                self.assertLess(
+                    names.index("Render the access includes of the admin pages"),
+                    names.index(vhosts),
+                )
+                tags = tasks[names.index(vhosts)]["tags"]
+                self.assertTrue(set(tags) <= set(render["tags"]))
 
     def test_no_template_has_a_fixed_forward_dns_line(self):
         """The lines come from dyndns-sync only."""
