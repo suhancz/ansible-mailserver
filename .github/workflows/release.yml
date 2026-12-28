@@ -40,6 +40,8 @@ jobs:
       contents: write
     outputs:
       release_url: ${{ steps.publish.outputs.release_url }}
+      tag: ${{ steps.publish.outputs.tag }}
+      version: ${{ steps.publish.outputs.version }}
     steps:
       - name: Validate version and publish release
         id: publish
@@ -67,6 +69,8 @@ jobs:
             );
             const match = tag.match(pattern);
             if (!match) throw new Error(`Invalid release version: ${tag}`);
+            core.setOutput('tag', tag);
+            core.setOutput('version', tag.replace(/^v/, ''));
             try {
               const {data} = await github.rest.repos.getReleaseByTag({
                 ...repo,
@@ -115,6 +119,102 @@ jobs:
             });
             core.setOutput('release_url', data.html_url);
             core.info(`Published ${data.html_url} at ${context.sha}`);
+
+  # The image of the release: built from the tagged commit and pushed to the
+  # registry of GitHub as ghcr.io/<repository>:<version>, and with the floating
+  # tags latest, <major> and <major>.<minor> when it is the highest release of
+  # that line (latest is the baseline of the upgrade test). The job
+  # runs on every run and skips the build when the tag is there already, so a
+  # run after a failed push publishes the image of a release that exists. The
+  # package is linked to this repository, so it is the one that the page of the
+  # repository lists, and the other images of the workflows are other packages
+  publish-image:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write
+    env:
+      RELEASE_VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@main
+        with:
+          ref: refs/tags/${{ needs.release.outputs.tag }}
+          fetch-tags: true
+          persist-credentials: false
+      - name: Find the commit of the release
+        id: commit
+        shell: bash
+        run: echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+      - name: Log in to the registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Look for the image of this version
+        id: image
+        shell: bash
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          echo "name=${image}" >> "${GITHUB_OUTPUT}"
+          hit=false
+          if docker manifest inspect "${image}:${RELEASE_VERSION}" > /dev/null 2>&1; then
+            hit=true
+          fi
+          echo "hit=${hit}" >> "${GITHUB_OUTPUT}"
+          echo "Image ${image}:${RELEASE_VERSION} exists: ${hit}"
+      - name: Set up Buildx
+        if: ${{ steps.image.outputs.hit != 'true' }}
+        uses: docker/setup-buildx-action@v3
+      - name: Build and push the image
+        if: ${{ steps.image.outputs.hit != 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.image.outputs.name }}:${{ needs.release.outputs.version }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.version=${{ needs.release.outputs.version }}
+            org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
+      # The floating tags: latest (the highest release), <major> (the highest
+      # release of that major version, e.g. 2) and <major>.<minor> (e.g. 2.9),
+      # so that the upgrade tests can start from the latest release of every
+      # major version. Each tag moves only to the highest release of its own
+      # line, so a patch of an older line leaves the tags of the newer lines
+      # alone, and a pre-release moves none. The step runs also when the
+      # version tag exists already, so a run after a failure sets them. A
+      # floating tag is a second name of the same manifest.
+      - name: Tag the image with the floating tags
+        shell: bash
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+        run: |
+          if [[ "${RELEASE_VERSION}" == *-* ]]; then
+            echo 'Pre-release: no floating tags'
+            exit 0
+          fi
+          releases="$(git tag --list |
+            grep -E '^v?(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)([.](0|[1-9][0-9]*))?$' |
+            sed 's/^v//')"
+          IFS=. read -r major minor _ <<<"${RELEASE_VERSION}"
+          retag() {
+            local newest
+            newest="$(grep -E "$2" <<<"${releases}" | sort -V | tail -n 1)"
+            if [ "${newest}" = "${RELEASE_VERSION}" ]; then
+              echo "Tag $1: ${RELEASE_VERSION}"
+              docker buildx imagetools create \
+                -t "${IMAGE}:$1" "${IMAGE}:${RELEASE_VERSION}"
+            else
+              echo "Tag $1 stays at ${newest}"
+            fi
+          }
+          retag latest .
+          retag "${major}" "^${major}[.]"
+          retag "${major}.${minor}" "^${major}[.]${minor}([.]|\$)"
 
   sync-maintenance-branch:
     needs: release
