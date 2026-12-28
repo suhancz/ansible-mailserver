@@ -1,12 +1,55 @@
-command: commitlint --verbose --from 40d52b08d7dbc704de3ccef83e8303356e11db9c --to bcff4673ad477a290366a7321d635e058c419c88 --cwd /github/workspace
-exit: 0
+command: commitlint --verbose --from bcff4673ad477a290366a7321d635e058c419c88 --to 545697e699368f359d6ce156f0d97a1b66101d32 --cwd /github/workspace
+exit: 1
 
 === stdout ===
 ⧗   --- input ---
-chore(merge): record the history of feature/release-2.x in main
+release: tag the image with the latest release of every major and minor version
 
-No file changes.
-✔   found 0 problems, 0 warnings
+Besides latest the job publish-image sets <major> (2) and <major>.<minor>
+(2.9) on the image. Each floating tag moves only to the highest release of
+its own line, so a patch release of an older line leaves the tags of the
+newer lines alone; a pre-release moves none. The upgrade tests can start from
+the latest release of any major version later.
+✖   type must be one of [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test] [type-enum]
+
+✖   found 1 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
+⧗   --- input ---
+release: tag the image of the latest release latest
+
+The job publish-image adds the tag latest to the image when its version is
+the highest release without a pre-release suffix (a pre-release or a patch
+of an older line leaves latest where it is). The tag is a second name of
+the manifest of the version, set with docker buildx imagetools create, also
+when the version tag exists already, so a run after a failure repairs it.
+
+The image gets the label org.opencontainers.image.revision (the commit of
+the tag), so that the upgrade test can check out the role that the image
+holds.
+✖   type must be one of [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test] [type-enum]
+
+✖   found 1 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
+⧗   --- input ---
+release: 2.9.5, publish the image of each release to ghcr
+
+release.yml gets the job publish-image. It checks out the tag of the
+release, and builds the Dockerfile and pushes it to
+ghcr.io/<repository>:<version>, the only tag of that package. The job
+runs on every run and skips the build when the tag exists, so a run after a
+failed push publishes the image of a release that exists. Only this job has
+
+packages: write. The release job outputs the tag and the version for it.
+
+VERSION is 2.9.5: the merge to main publishes the release and the image.
+✖   type must be one of [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test] [type-enum]
+⚠   footer must have leading blank line [footer-leading-blank]
+
+✖   found 1 problems, 1 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
 
 === stderr ===
 
