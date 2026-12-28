@@ -13,10 +13,8 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     Options FollowSymLinks
     AllowOverride All
     <RequireAny>
-      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-      # The machines of the admin user, kept current by dyndns-sync; without
-      # the file only the VPN may come in
-      IncludeOptional {{ dyndns_forward_dns_file }}
+      # The VPN and the machines of the admin user (templates/httpd/access.inc.j2)
+      Include {{ httpd_access_admin_file }}
     </RequireAny>
   </Directory>
 
@@ -24,8 +22,7 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     Options FollowSymLinks MultiViews
     AllowOverride All
     <RequireAny>
-      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-      IncludeOptional {{ dyndns_forward_dns_file }}
+      Include {{ httpd_access_admin_file }}
     </RequireAny>
   </Directory>
 

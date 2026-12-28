@@ -10,8 +10,14 @@
     group: root
     backup: true
   loop:
-    - { src: "httpd/vpn.conf.j2", dest: "/etc/httpd/conf.d/418-vpn.{{ mailserver_domain }}.conf" }
-    - { src: "httpd/vpn-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/418-vpn.{{ mailserver_domain }}-le-ssl.conf" }
+    - {
+        src: "httpd/vpn.conf.j2",
+        dest: "/etc/httpd/conf.d/418-vpn.{{ mailserver_domain }}.conf",
+      }
+    - {
+        src: "httpd/vpn-le-ssl.conf.j2",
+        dest: "/etc/httpd/conf.d/418-vpn.{{ mailserver_domain }}-le-ssl.conf",
+      }
   notify: Restart httpd
 - name: Open firewall
   ansible.builtin.import_tasks: firewall.yml
@@ -166,6 +172,39 @@
     wg_owner: "{{ item.owner }}"
     wg_cidr: "{{ item.cidr }}"
   loop: "{{ wg_clients }}"
+# The include of the admin pages: the pools and the dyndns machines, once for
+# every vhost that restricts its access (PostfixAdmin and PowerAdmin)
+- name: Create the directory of the Apache snippets of the admin pages
+  tags:
+    - wireguard
+    - postfixadmin
+    - dyndns
+    - poweradmin
+  ansible.builtin.file:
+    path: "{{ httpd_access_admin_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,og=rx
+- name: Render the access includes of the admin pages
+  tags:
+    - wireguard
+    - postfixadmin
+    - dyndns
+    - poweradmin
+  ansible.builtin.template:
+    src: httpd/access.inc.j2
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  loop:
+    - dest: "{{ httpd_access_admin_file }}"
+      dyndns_file: "{{ dyndns_forward_dns_file }}"
+    - dest: "{{ httpd_access_all_file }}"
+      dyndns_file: "{{ dyndns_forward_dns_all_file }}"
+  notify: Restart httpd
 - name: Render PostfixAdmin web config templates
   tags:
     - postfixadmin
@@ -177,8 +216,14 @@
     group: root
     backup: true
   loop:
-    - { src: "httpd/postfixadmin.conf.j2", dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}.conf" }
-    - { src: "httpd/postfixadmin-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}-le-ssl.conf" }
+    - {
+        src: "httpd/postfixadmin.conf.j2",
+        dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}.conf",
+      }
+    - {
+        src: "httpd/postfixadmin-le-ssl.conf.j2",
+        dest: "/etc/httpd/conf.d/001-postfixadmin.{{ mailserver_domain }}-le-ssl.conf",
+      }
   notify: Restart httpd
 - name: Render PowerAdmin web config templates
   tags:
@@ -192,8 +237,14 @@
     group: root
     backup: true
   loop:
-    - { src: "httpd/poweradmin.conf.j2", dest: "/etc/httpd/conf.d/003-poweradmin.{{ mailserver_domain }}.conf" }
-    - { src: "httpd/poweradmin-le-ssl.conf.j2", dest: "/etc/httpd/conf.d/003-poweradmin.{{ mailserver_domain }}-le-ssl.conf" }
+    - {
+        src: "httpd/poweradmin.conf.j2",
+        dest: "/etc/httpd/conf.d/003-poweradmin.{{ mailserver_domain }}.conf",
+      }
+    - {
+        src: "httpd/poweradmin-le-ssl.conf.j2",
+        dest: "/etc/httpd/conf.d/003-poweradmin.{{ mailserver_domain }}-le-ssl.conf",
+      }
   notify: Restart httpd
 - name: Deploy .htaccess for the WireGuard configs
   ansible.builtin.template:

@@ -129,14 +129,27 @@ dns_over_https_unlimited_extra: []
 # dyndns_addresses_file, the addresses of all their A and AAAA records (DNSDist
 # reads it for the DoH limit); dyndns_forward_dns_file, the `Require
 # forward-dns` lines of the records of dyndns.<domain> and
-# <admin user>.dyndns.<domain>, which the vhosts of PostfixAdmin and PowerAdmin
-# include; and dyndns_forward_dns_all_file, the same lines for every dyndns
-# zone, which only the vhost of PowerAdmin includes too (the users of the
-# dyndns zones manage their own zone there; PostfixAdmin stays with the
-# machines of the admin user). Apache is reloaded when a file changes.
+# <admin user>.dyndns.<domain>, which the access include of PostfixAdmin
+# (httpd_access_admin_file) includes; and dyndns_forward_dns_all_file, the same
+# lines for every dyndns zone, which only the access include of PowerAdmin
+# (httpd_access_all_file) includes (the users of the dyndns zones manage their
+# own zone there; PostfixAdmin stays with the machines of the admin user).
+# Apache is reloaded when a file changes.
 dyndns_addresses_file: /etc/dnsdist/dyndns-addresses.list
 dyndns_forward_dns_file: /etc/httpd/snippets/dyndns-forward-dns.inc
 dyndns_forward_dns_all_file: /etc/httpd/snippets/dyndns-forward-dns-all.inc
+# Who may reach the admin pages (PostfixAdmin and PowerAdmin) is written once,
+# in two includes that the role renders from templates/httpd/access.inc.j2:
+# the VPN pools and the forward-dns lines of dyndns-sync. The vhosts only
+# include one of them inside their RequireAny, so a change (another source, a
+# new page) is made in one place. httpd_access_admin_file has the pools and
+# the machines of the admin user (dyndns_forward_dns_file),
+# httpd_access_all_file the pools and the machines of every dyndns zone
+# (dyndns_forward_dns_all_file). The role writes them before Apache is
+# restarted, and they need no change when dyndns-sync writes new lines: it
+# reloads Apache when its own files change.
+httpd_access_admin_file: /etc/httpd/snippets/access-admin.inc
+httpd_access_all_file: /etc/httpd/snippets/access-all.inc
 # Whether dyndns-sync writes dyndns_addresses_file: only when DoH is on and
 # limited. A variable of its own, so that the script template has no
 # parentheses on its Jinja lines (shfmt reads the template as shell).
