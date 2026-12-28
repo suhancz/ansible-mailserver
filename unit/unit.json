@@ -4,21 +4,21 @@
   "result of all tests": "failure",
   "tested commit": "80e823745a00b1ea1f518f8ea6e4aed8e16c7119",
   "branch": "feature/kolab",
-  "event": "push",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52377498390"
+  "event": "pull_request",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52377504566"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
   "failures": [
    {
-    "line": 1293,
+    "line": 1294,
     "section": "Full log (masked)",
     "kind": "error",
     "text": "AssertionError: 'packages: write' unexpectedly found in \"---\\nname: ACME test (reusable)\\n\\n# Issues the certificates of the role with lego from Boulder, the ACME test\\n# server of Let's Encrypt, in a"
    },
    {
-    "line": 1311,
+    "line": 1312,
     "section": "Full log (masked)",
     "kind": "error",
     "text": "AssertionError: 'packages: write' unexpectedly found in \"---\\nname: PowerDNS recursor test (reusable)\\n\\n# Runs the part of the role that sets up the DNS service (the tags os,\\n# mariadb and dns, test"
@@ -36,27 +36,27 @@
  },
  "events": [
   {
-   "line": 1284,
+   "line": 1285,
    "section": "Full log (masked)",
    "kind": "stage",
    "name": "\\' -e \\'mailserver-converge\\' \\\\\\n              -e \\'pdns-recursor\\' -e \\'dnsdist\\' \\\\\\n              result/masked.log | tail -n 120 || true\\n            echo\\n            echo \\'=== Full log (masked) ===\\'\\n            cat result/masked.log\\n          } > \"result/test-${TEST_NAME}.log\"\\n      - name: Upload the masked log\\n        if: ${{ always() }}\\n        uses: actions/upload-artifact@main\\n        with:\\n          name: test-pdns-recursor-result\\n          path: result/test-pdns-recursor.log\\n          if-no-files-found: error\\n\\n  report:\\n    name: Publish the log on the ci-results branch\\n    needs: [container, acme, pdns-recursor]\\n    # Also after a cancellation: a new push to the branch cancels the run that\\n    # is still going (the concurrency group above), and with !cancelled() the\\n    # log of that run, which may have failed already, was never published.\\n    # The log says \"cancelled\" in its result line then.\\n    # Pull requests from forks only get a read-only token\\n    if: >-\\n      ${{ always() && (github.event_name != \\'pull_request\\' ||\\n      github.event.pull_request.head.repo.full_name == github.repository) }}\\n    runs-on: ubuntu-latest\\n    timeout-minutes: 5\\n    permissions:\\n      contents: write\\n    steps:\\n      - name: Check out the tested commit for the publishing helper\\n        uses: actions/checkout@main\\n        with:\\n          ref: ${{ github.event.pull_request.head.sha || github.sha }}\\n          persist-credentials: \"***\"      - name: Download the log\\n        uses: actions/download-artifact@main\\n        with:\\n          pattern: test-*-result\\n          merge-multiple: true\\n          path: result\\n      - name: Add the log to the ci-results branch history\\n        shell: bash\\n        env:\\n          GITHUB_TOKEN: \"***\" secrets.GITHUB_TOKEN }}\\n          CONTAINER_RESULT: ${{ needs.container.result }}\\n          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}\\n          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}\\n          RUN_URL: >-\\n            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{\\n            github.run_id }}\\n        run: |\\n          set -eu\\n          mkdir -p publish-files\\n          for file in result/*.log; do\\n            [ -f \"$file\" ] || continue\\n            {\\n              echo \"result of the job: ${CONTAINER_RESULT}\"\\n              echo \"tested commit: ${COMMIT_SHA}\"\\n              echo \"branch: ${BRANCH_NAME}\"\\n              echo \"run: ${RUN_URL}\"\\n              echo\\n              cat \"$file\"\\n            } > \"publish-files/$(basename \"$file\")\"\\n          done\\n          bash tests/ci_log_layout.sh publish-files\\n          bash tests/publish_ci_log.sh publish-files \\\\\\n            \"Full build results of ${COMMIT_SHA}\"\\n'",
    "text": "AssertionError: 'packages: write' unexpectedly found in '---\\nname: Full build\\n\\n# Builds the image from the Dockerfile, deploys the whole role in a container\\n# with Boulder as the ACME server (tests/container_deploy.sh) and checks the\\n# services. The masked log goes to the branch ci-results as\\n# container/container.json (tests/publish_ci_log.sh). This is the test that has\\n# to pass before the release is made (VERSION).\\n\\non: # yamllint disable-line rule:truthy\\n  push:\\n    branches: [\"fe"
   },
   {
-   "line": 1293,
+   "line": 1294,
    "section": "Full log (masked)",
    "kind": "error",
    "text": "AssertionError: 'packages: write' unexpectedly found in \"---\\nname: ACME test (reusable)\\n\\n# Issues the certificates of the role with lego from Boulder, the ACME test\\n# server of Let's Encrypt, in a container built from the Dockerfile, without\\n# the rest of the role (tests/container_deploy.sh acme: the tags os, mariadb,\\n# dns and ssl). Much shorter than the deployment in tests-container.yml, so a\\n# failure of the ACME part shows early and alone. Started by tests.yml;\\n# blocking. The output"
   },
   {
-   "line": 1302,
+   "line": 1303,
    "section": "Full log (masked)",
    "kind": "stage",
    "name": "fresh-check: \".\\n        run: |\\n          mkdir -p result\\n          set -o pipefail\\n          bash tests/upgrade/check_fresh.sh 2>&1 | tee -a result/full.log\\n      - name: Generate failed logins and sample the logs for fail2ban\\n        if: ${{ always() }}\\n        shell: bash\\n        timeout-minutes: 10\\n        continue-on-error: true\\n        # Failed logins against the services that face the Internet, and the\\n        # log lines and fail2ban-regex results they give; the jails of\\n        # tasks/security/fail2ban.yml are written from them. The lines start\\n        # with \"##### fail2ban-sample: \".\\n        run: |\\n          mkdir -p result\\n          bash tests/fail2ban_samples.sh 2>&1 | tee -a result/full.log\\n      - name: Note the disk space after the deployment\\n        if: ${{ always() }}\\n        shell: bash\\n        run: |\\n          mkdir -p result\\n          {\\n            echo \\'--- after the deployment ---\\'\\n            df -h /\\n            docker system df\\n            docker image ls\\n            docker exec testhost df -h / || true\\n            docker exec testhost du -xsh /usr /var /opt /home || true\\n          } >> result/disk.log 2>&1\\n      - name: Add the end of the image build to the log\\n        if: ${{ always() }}\\n        shell: bash\\n        run: |\\n          mkdir -p result\\n          touch result/build.log result/full.log\\n          {\\n            echo\\n            echo \\'=== image build (last 40 lines, UTC times) ===\\'\\n            tail -n 40 result/build.log\\n          } >> result/full.log 2>&1\\n      # What the DNS hops and Boulder say about the challenge names, for a\\n      # failed issue of the certificates (tests/acme_diagnostics.sh)\\n      - name: Add the DNS and Boulder diagnostics to the log\\n        if: ${{ failure() }}\\n        shell: bash\\n        run: |\\n          mkdir -p result\\n          bash tests/acme_diagnostics.sh testhost >> result/full.log 2>&1 || true\\n      - name: Add the journal of the container to the log\\n        if: ${{ always() }}\\n        shell: bash\\n        run: |\\n          mkdir -p result\\n          touch result/full.log\\n          {\\n            echo\\n            echo \\'=== mailserver-converge.service (last 300 lines) ===\\'\\n            docker exec testhost journalctl -u mailserver-converge \\\\\\n              --no-pager -n 300 || true\\n            echo\\n            # Every failure of the whole run, recovered ones included (the\\n            # last 300 lines above do not reach back to them)\\n            docker exec testhost journalctl -u mailserver-converge \\\\\\n              --no-pager -o cat |\\n              bash tests/print_failures.sh \\\\\\n                \\'failures of the converge run, recovered ones included\\' || true\\n            echo\\n            echo \\'=== journal of the container (last 100 lines) ===\\'\\n            docker exec testhost journalctl --no-pager -n 100 || true\\n            # Why httpd does not start: the journal of the unit is not in\\n            # the last lines above (amavisd floods them)\\n            echo\\n            echo \\'=== httpd: systemctl status ===\\'\\n            docker exec testhost systemctl status httpd -l --no-pager || true\\n            echo\\n            echo \\'=== httpd: journal of the unit (last 100 lines) ===\\'\\n            docker exec testhost journalctl -u httpd --no-pager -n 100 || true\\n            echo\\n            echo \\'=== httpd: configuration test ===\\'\\n            docker exec testhost httpd -t || true\\n            echo\\n            echo \\'=== httpd: error log (last 100 lines) ===\\'\\n            docker exec testhost sh -c \\\\\\n              \\'tail -n 100 /var/log/httpd/error_log\\' || true\\n            # \"Address already in use\" on port 80: who holds it, and every\\n            # listener of the container\\n            echo\\n            echo \\'=== port 80: the process that listens ===\\'\\n            docker exec testhost ss -ltnp \\'sport = :80\\' || true\\n            echo\\n            echo \\'=== TCP listeners of the container ===\\'\\n            docker exec testhost ss -ltnp || true\\n            echo\\n            echo \\'=== processes of web servers and Cyrus (with parent) ===\\'\\n            docker exec testhost sh -c \\\\\\n              \\'ps -eo pid,ppid,etime,unit,args | grep -E \"httpd|apache|nginx|cyrus|master\" | grep -v grep\\' || true\\n            echo\\n            echo \\'=== running units of the container ===\\'\\n            docker exec testhost systemctl list-units --type=service \\\\\\n              --state=running --no-pager || true\\n            echo\\n            echo \\'=== cyrus-imapd: systemctl status ===\\'\\n            docker exec testhost systemctl status cyrus-imapd -l \\\\\\n              --no-pager || true\\n            echo\\n            echo \\'=== cyrus.conf: the services that listen ===\\'\\n            docker exec testhost sh -c \\\\\\n              \\'grep -n -E \"listen=\" /etc/cyrus.conf\\' || true\\n            # A fresh install must parse for Augeas too (setup-kolab saves\\n            # the Postfix files through it)\\n            echo\\n            echo \\'=== Postfix files: can Augeas parse them ===\\'\\n            docker exec -i testhost /usr/bin/python3 - \\\\\\n              < tests/postfix_augeas_check.py || true\\n          } >> result/full.log 2>&1\\n          # The whole log of certificate-reload (the output of a failed task\\n          # is cut in the journal), published as its own JSON file\\n          docker exec testhost cat /var/log/certificate-reload.log \\\\\\n            > result/certificate-reload.raw 2>&1 || true\\n      - name: Mask the log of certificate-reload\\n        if: ${{ always() }}\\n        shell: bash\\n        # Only the masked log is uploaded; if masking fails, nothing of the\\n        # raw log is published\\n        run: |\\n          mkdir -p result\\n          touch result/certificate-reload.raw\\n          if ! bash tests/mask_log.sh < result/certificate-reload.raw \\\\\\n            > result/test-container-certificate-reload.log; then\\n            echo \\'masking failed, log withheld\\' \\\\\\n              > result/test-container-certificate-reload.log\\n          fi\\n      - name: Mask, collect and upload the log for the report\\n        if: ${{ always() }}\\n        uses: ./.github/actions/collect-log\\n        with:\\n          name: container\\n          patterns: survived\\n          head-file: result/disk.log\\n          head-title: Disk space and image sizes\\n          extra-paths: result/test-container-certificate-reload.log\\n'",
    "text": "AssertionError: 'packages: write' unexpectedly found in '---\\nname: Deployment in a container (reusable)\\n\\n# Deploys the role in a container built from the Dockerfile, with Boulder as the\\n# ACME server (tests/container_deploy.sh). Started by tests.yml; blocking.\\n# The output deploy is the outcome of the deploy step.\\n\\non: # yamllint disable-line rule:truthy\\n  workflow_call:\\n    outputs:\\n      deploy:\\n        description: Outcome of the deploy step\\n        value: ${{ jobs.container.outpu"
   },
   {
-   "line": 1311,
+   "line": 1312,
    "section": "Full log (masked)",
    "kind": "error",
    "text": "AssertionError: 'packages: write' unexpectedly found in \"---\\nname: PowerDNS recursor test (reusable)\\n\\n# Runs the part of the role that sets up the DNS service (the tags os,\\n# mariadb and dns, tests/container_deploy.sh recursor) in a container built\\n# from the Dockerfile, and checks that pdns, pdns-recursor and dnsdist run,\\n# that port 53 is served and the DNS views: a source in the LAN, on the\\n# loopback or the server itself gets the VPN names and recursion, a source\\n# outside gets the p"
@@ -77,8 +77,8 @@
     "+ microdnf -y install python3.12 python3.12-pip python3.12-devel git tar bzip2 findutils gcc openldap-devel cyrus-sasl-devel",
     "+ for attempt in 1 2 3",
     "++ date -u +%T",
-    "microdnf attempt 1 at 20:23:02",
-    "+ echo 'microdnf attempt 1 at 20:23:02'",
+    "+ echo 'microdnf attempt 1 at 20:29:27'",
+    "microdnf attempt 1 at 20:29:27",
     "+ timeout 120 /usr/bin/microdnf -y install python3.12 python3.12-pip python3.12-devel git tar bzip2 findutils gcc openldap-devel cyrus-sasl-devel",
     "Downloading metadata...",
     "Downloading metadata...",
@@ -344,7 +344,7 @@
     "  Downloading Unidecode-1.4.0-py3-none-any.whl.metadata (13 kB)",
     "Collecting python-ldap (from -r files/python/requirements-controller.txt (line 19))",
     "  Downloading python_ldap-3.4.8.tar.gz (387 kB)",
-    "     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 387.7/387.7 kB 44.3 MB/s eta 0:00:00",
+    "     ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 387.7/387.7 kB 8.3 MB/s eta 0:00:00",
     "  Installing build dependencies: started",
     "  Installing build dependencies: finished with status 'done'",
     "  Getting requirements to build wheel: started",
@@ -385,35 +385,35 @@
     "  Obtaining dependency information for pycparser from https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl.metadata",
     "  Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)",
     "Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 246.6 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 59.8 MB/s eta 0:00:00",
     "Downloading ansible_core-2.21.7-py3-none-any.whl (2.4 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 191.8 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 71.1 MB/s eta 0:00:00",
     "Downloading Unidecode-1.4.0-py3-none-any.whl (235 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.8/235.8 kB 175.8 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.8/235.8 kB 100.7 MB/s eta 0:00:00",
     "Downloading lxml-6.2.1-cp312-cp312-manylinux_2_26_x86_64.manylinux_2_28_x86_64.whl (5.3 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.3/5.3 MB 293.7 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 5.3/5.3 MB 121.0 MB/s eta 0:00:00",
     "Downloading pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (848 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 193.4 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 194.3 MB/s eta 0:00:00",
     "Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 122.9 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 72.5 MB/s eta 0:00:00",
     "Downloading pyasn1-0.6.5-py3-none-any.whl (84 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 84.8/84.8 kB 82.5 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 84.8/84.8 kB 48.0 MB/s eta 0:00:00",
     "Downloading pyasn1_modules-0.4.2-py3-none-any.whl (181 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 181.3/181.3 kB 150.3 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 181.3/181.3 kB 88.9 MB/s eta 0:00:00",
     "Downloading resolvelib-1.2.1-py3-none-any.whl (18 kB)",
     "Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl (4.9 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 278.6 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 69.3 MB/s eta 0:00:00",
     "Downloading packaging-26.4-py3-none-any.whl (140 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 123.2 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 68.6 MB/s eta 0:00:00",
     "Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 161.7 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 104.6 MB/s eta 0:00:00",
     "Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)",
     "Downloading pycparser-3.12-py3-none-any.whl (62 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 59.2 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 18.0 MB/s eta 0:00:00",
     "Building wheels for collected packages: python-ldap",
     "  Building wheel for python-ldap (pyproject.toml): started",
     "  Building wheel for python-ldap (pyproject.toml): finished with status 'done'",
-    "  Created wheel for python-ldap: filename=python_ldap-3.4.8-cp312-cp312-linux_x86_64.whl size=263378 sha256=dcc16f808499bfe3c914842be95262d8a1f57761e6d83c33dcc4eaef3d7861d6",
+    "  Created wheel for python-ldap: filename=python_ldap-3.4.8-cp312-cp312-linux_x86_64.whl size=263331 sha256=84ca45de63eafb0dafd372ab02799856e020b26be9650883f633bb1572391d89",
     "  Stored in directory: /root/.cache/pip/wheels/e8/cb/1d/b54ec26a5242ae1c6f863465fae03b5dbb7a3da77e97dc0bcd",
     "Successfully built python-ldap",
     "Installing collected packages: Unidecode, resolvelib, PyYAML, pycparser, pyasn1, pip, packaging, MarkupSafe, lxml, pyasn1_modules, jinja2, cffi, python-ldap, cryptography, ansible-core",
@@ -1326,6 +1326,7 @@
     "FAIL: test_only_the_boulder_job_publishes_the_images (test_acme_test_setup.BoulderWiringTest.test_only_the_boulder_job_publishes_the_images) (workflow='full-build.yml')",
     "The deploy jobs read the cache and have no right to write it.",
     "----------------------------------------------------------------------",
+    "Not written: every collection needs a repository and a tag.",
     "Traceback (most recent call last):",
     "  File \"/roles/ansible_mailserver/tests/test_acme_test_setup.py\", line 167, in test_only_the_boulder_job_publishes_the_images",
     "    self.assertNotIn(\"packages: write\", text)",
@@ -1359,10 +1360,9 @@
     "AssertionError: 'packages: write' unexpectedly found in \"---\\nname: PowerDNS recursor test (reusable)\\n\\n# Runs the part of the role that sets up the DNS service (the tags os,\\n# mariadb and dns, tests/container_deploy.sh recursor) in a container built\\n# from the Dockerfile, and checks that pdns, pdns-recursor and dnsdist run,\\n# that port 53 is served and the DNS views: a source in the LAN, on the\\n# loopback or the server itself gets the VPN names and recursion, a source\\n# outside gets the public names only. Split off from tests-acme.yml, where\\n# the recursor failed to start and its journal was far down in a long log.\\n# The log is masked by tests/mask_log.sh and published on the ci-results\\n# branch as test-pdns-recursor by tests-report.yml. Started by tests.yml; blocking.\\n# The output recursor is the outcome of the test step.\\n\\non: # yamllint disable-line rule:truthy\\n  workflow_call:\\n    outputs:\\n      recursor:\\n        description: Outcome of the test step\\n        value: ${{ jobs.pdns-recursor.outputs.recursor }}\\n\\npermissions:\\n  contents: read\\n  packages: write\\n\\njobs:\\n  pdns-recursor:\\n    name: PowerDNS recursor test on AlmaLinux 8\\n    runs-on: ubuntu-latest\\n    # The start of Boulder takes up to 45 minutes when its images are not in\\n    # the registry yet\\n    timeout-minutes: 85\\n    outputs:\\n      recursor: ${{ steps.recursor.outcome }}\\n    steps:\\n      - name: Check out the repository\\n        uses: actions/checkout@main\\n        with:\\n          persist-credentials: \"***\"      - name: Start Boulder, the ACME test server\\n        timeout-minutes: 45\\n        uses: ./.github/actions/boulder\\n      - name: Build the image\\n        timeout-minutes: 20\\n        uses: ./.github/actions/build-image\\n      - name: Start the DNS service, check the recursor and the DNS views\\n        id: recursor\\n        shell: bash\\n        timeout-minutes: 25\\n        run: |\\n          set -o pipefail\\n          mkdir -p result\\n          bash tests/container_deploy.sh recursor 2>&1 | tee result/full.log\\n      - name: Add the journals of the container to the log\\n        if: ${{ always() }}\\n        shell: bash\\n        run: |\\n          mkdir -p result\\n          touch result/full.log\\n          {\\n            echo\\n            echo '=== pdns-recursor.service (last 100 lines) ==='\\n            docker exec testhost journalctl -u pdns-recursor \\\\\\n              --no-pager -n 100 || true\\n            echo\\n            echo '=== dnsdist.service (last 100 lines) ==='\\n            docker exec testhost journalctl -u dnsdist \\\\\\n              --no-pager -n 100 || true\\n            echo\\n            echo '=== pdns.service (last 50 lines) ==='\\n            docker exec testhost journalctl -u pdns \\\\\\n              --no-pager -n 50 || true\\n            echo\\n            echo '=== mailserver-converge.service (last 300 lines) ==='\\n            docker exec testhost journalctl -u mailserver-converge \\\\\\n              --no-pager -n 300 || true\\n            echo\\n            # Every failure of the whole run, recovered ones included (the\\n            # last 300 lines above do not reach back to them)\\n            docker exec testhost journalctl -u mailserver-converge \\\\\\n              --no-pager -o cat |\\n              bash tests/print_failures.sh \\\\\\n                'failures of the converge run, recovered ones included' || true\\n          } >> result/full.log 2>&1\\n      - name: Mask, collect and upload the log for the report\\n        if: ${{ always() }}\\n        uses: ./.github/actions/collect-log\\n        with:\\n          name: pdns-recursor\\n          patterns: |\\n            #####\\n            pdns-recursor\\n            dnsdist\\n            The DNS views\\n            The PowerDNS recursor\\n\"",
     "",
     "----------------------------------------------------------------------",
-    "Ran 448 tests in 9.746s",
+    "Ran 448 tests in 12.872s",
     "",
-    "FAILED (failures=4, skipped=2)",
-    "Not written: every collection needs a repository and a tag."
+    "FAILED (failures=4, skipped=2)"
    ]
   }
  ]
