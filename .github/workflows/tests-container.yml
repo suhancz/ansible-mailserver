@@ -207,6 +207,10 @@ jobs:
             echo '=== cyrus-imapd: systemctl status ==='
             docker exec testhost systemctl status cyrus-imapd -l \
               --no-pager || true
+            echo
+            echo '=== cyrus.conf: the services that listen ==='
+            docker exec testhost sh -c \
+              'grep -n -E "listen=" /etc/cyrus.conf' || true
           } >> result/full.log 2>&1
           # The whole log of certificate-reload (the output of a failed task
           # is cut in the journal), published as its own JSON file

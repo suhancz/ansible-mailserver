@@ -123,6 +123,10 @@ jobs:
             echo '=== cyrus-imapd: systemctl status ==='
             docker exec testhost systemctl status cyrus-imapd -l \
               --no-pager || true
+            echo
+            echo '=== cyrus.conf: the services that listen ==='
+            docker exec testhost sh -c \
+              'grep -n -E "listen=" /etc/cyrus.conf' || true
             # amavisd stops with "no rules were found": where the rules are,
             # who may read them, and what SpamAssassin and sa-update say
             echo
