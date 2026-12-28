@@ -1,83 +1,36 @@
-command: commitlint --verbose --from a5bb189724332c6806692b0ef18c682bc24470f7 --to 40d52b08d7dbc704de3ccef83e8303356e11db9c --cwd /github/workspace
-exit: 1
+command: commitlint --verbose --from 40d52b08d7dbc704de3ccef83e8303356e11db9c --to 40d52b08d7dbc704de3ccef83e8303356e11db9c --cwd /github/workspace
+exit: 9
 
 === stdout ===
-⧗   --- input ---
-Merge main (release 2.9.4) into feature/release-2.x
+@commitlint/cli@21.2.3 - Lint your commit messages
 
+[input] reads from stdin if --edit, --env, --from and --to are omitted
 
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-fix(release): one access include for the admin pages, publish only from main, document the 2.x branch (#84)
-
-* Make the DH parameter size a variable and use 2048 in the tests
-
-The ACME job of the full build ended at its time limit while the task Generate OpenSSL DHParam was still running: 4096 bits took more than 19 minutes of one CPU on the runner. The size is now dhparam_size, with the default 4096, so a server is unchanged. tests/extra_vars.yml sets 2048. This branch has no VERSION change: the change is not released.
-
-Functionality: none on a server (default unchanged). Test: tests/test_dhparam_size.py (3 tests, pass).
-
-* Bump the version to 2.8.1
-
-VERSION is 2.8.1. CHANGELOG.md has an entry for the dhparam_size variable. The release is not published by this commit: the workflow Publish release runs only on main or by hand.
-
-* 2.9.3: one include for who may reach the admin pages
-
-The vhosts of PostfixAdmin and PowerAdmin repeated the VPN pools and the
-forward-dns include of dyndns-sync in two RequireAny blocks each. The role now
-renders two includes from templates/httpd/access.inc.j2 (httpd_access_admin_file
-and httpd_access_all_file: the pools plus the file of dyndns-sync for the admin
-or for every zone), and the vhosts include one of them. dyndns-sync is unchanged:
-it still writes the forward-dns files that the includes read with IncludeOptional.
-
-The includes are written before the vhosts and Apache restarts; the vhosts use
-Include, so a missing file stops the Apache test.
-
-* fix(release): publish only from main and document the 2.x maintenance branch
-
-A push of VERSION 2.9.3 to feature/release-2.x published release 2.9.3, because
-the branch was in the push trigger of release.yml. Only main publishes on a push
-now; a test keeps it. A release from the maintenance branch is started by hand.
-
-docs/maintenance-branch.md describes the sync from main, the GitHub ruleset that
-protects the branch (and the App that the sync job needs for Restrict updates),
-and what to change after 3.0 to keep maintaining 2.x.
-
-tasks/wireguard.yml is formatted for Prettier, which failed the lint job of the
-last push. VERSION is 2.9.4.
-
-* ci(release): let the sync job use the automation environment and a GitHub App
-
-The sync job of the release workflow runs in the environment automation (limited
-to main). When the variable APP_ID is set it makes the token of a GitHub App with
-actions/create-github-app-token (secret APP_PRIVATE_KEY) and merges main into the
-maintenance branch with it, so the App can be on the bypass list of a ruleset that
-blocks other pushes. Without the variable the step is skipped and the job uses the
-token of the workflow, as before. The job release has no environment.
-
-The documentation, the changelog and the tests name the environment and the
-variables.
-
-* test(release): add docstrings to the release workflow tests
-
-pylint of the lint job reported missing class and method docstrings in
-tests/test_release_workflow.py, a file that the last commits changed. The tests
-are the same.
-
-* style(docs): format RELEASING.md for Prettier
-
-The lint job of the pull request failed on RELEASING.md.
-
----------
-
-Co-authored-by: mrak-mcp <***@***>
-Co-authored-by: github-actions[bot] <41898282+github-actions[bot]@users.noreply.github.com>
-✖   body's lines must not be longer than 100 characters [body-max-line-length]
-✖   footer's lines must not be longer than 100 characters [footer-max-line-length]
-✖   header must not be longer than 100 characters, current length is 107 [header-max-length]
-
-✖   found 3 problems, 0 warnings
-ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
-
+Options:
+  -c, --color           toggle colored output  [boolean] [default: true]
+  -g, --config          path to the config file; result code 9 if config is missing  [string]
+      --default-config  use built-in default config (@commitlint/config-conventional) when no rules are found  [boolean]
+      --print-config    print resolved config  [string] [choices: "", "text", "json"]
+  -d, --cwd             directory to execute in  [string] [default: (Working Directory)]
+  -e, --edit            read last commit message from the specified file or fallbacks to ./.git/COMMIT_EDITMSG  [string]
+  -E, --env             check message in the file at path given by environment variable value  [string]
+  -x, --extends         array of shareable configurations to extend  [array]
+  -H, --help-url        help url in error message  [string]
+  -f, --from            lower end of the commit range to lint; applies if edit=false  [string]
+      --from-last-tag   uses the last tag as the lower end of the commit range to lint; applies if edit=false and from is not set  [boolean]
+      --git-log-args    additional git log arguments as space separated string, example '--first-parent --cherry-pick'  [string]
+  -l, --last            just analyze the last commit; applies if edit=false  [boolean]
+  -o, --format          output format of the results  [string]
+  -p, --parser-preset   configuration preset to use for conventional-commits-parser  [string]
+  -q, --quiet           toggle console output  [boolean] [default: false]
+  -t, --to              upper end of the commit range to lint; applies if edit=false  [string]
+  -V, --verbose         enable verbose output for reports without problems  [boolean]
+      --legacy-output   use the legacy input output format (single-line 'input: ...')  [boolean]
+  -s, --strict          enable strict mode; result code 2 for warnings, 3 for errors  [boolean]
+      --options         path to a JSON file or Common.js module containing CLI options
+  -v, --version         display version information  [boolean]
+  -h, --help            Show help  [boolean]
 
 === stderr ===
+Invalid input flags: --from and --to point to the same commit. To lint that single commit, use --last (if HEAD) or --from 40d52b08d7dbc704de3ccef83e8303356e11db9c^ --to 40d52b08d7dbc704de3ccef83e8303356e11db9c.
 
