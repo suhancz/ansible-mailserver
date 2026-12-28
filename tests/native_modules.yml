@@ -86,6 +86,12 @@
     httpd_webdav_text: >-
       {{ lookup('ansible.builtin.file',
       role_dir ~ '/tasks/httpd/webdav.yml') }}
+    httpd_pam_login_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/httpd/pam_login.yml') }}
+    kolab_main_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/kolab/main.yml') }}
     pam_service_text: >-
       {{ lookup('ansible.builtin.file',
       role_dir ~ '/files/pam/httpd-sssd') }}
@@ -134,9 +140,15 @@
           - "'pam_sss.so' in pam_service_text"
           - "'pam_unix' not in pam_service_text"
           - "'system-auth' not in pam_service_text"
-          - "'src: pam/httpd-sssd' in httpd_webdav_text"
-          - "'dest: /etc/pam.d/httpd-sssd' in httpd_webdav_text"
-          - "'src: httpd/55-authnz_pam.conf' in httpd_webdav_text"
+          - "'src: pam/httpd-sssd' in httpd_pam_login_text"
+          - "'dest: /etc/pam.d/httpd-sssd' in httpd_pam_login_text"
+          - "'src: httpd/55-authnz_pam.conf' in httpd_pam_login_text"
+          - "'src: pam/httpd-sssd' not in httpd_webdav_text"
+          - "'httpd/pam_login.yml' in httpd_webdav_text"
+          - "'ansible.builtin.dnf' not in httpd_pam_login_text"
+          - >-
+            kolab_main_text.index('httpd/pam_login.yml')
+            < kolab_main_text.index('src: httpd/cyrus-le-ssl.conf.j2')
           - "'ansible.builtin.dnf' not in httpd_webdav_text"
           - >-
             'mod_authnz_pam' in

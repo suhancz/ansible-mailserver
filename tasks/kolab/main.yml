@@ -440,6 +440,10 @@
 # vhost cyrus.<domain>, with the admin restrictions of the other admin pages
 # (templates/httpd/cyrus-le-ssl.conf.j2). The port 80 file is rendered again
 # by tasks/httpd/render_http_vhosts.yml, with or without the redirect.
+# The vhost logs in through PAM, so the module is loaded first: certificate-reload
+# reloads Apache before tasks/httpd/webdav.yml runs.
+- name: Install the PAM service and the module of the Apache logins
+  ansible.builtin.import_tasks: httpd/pam_login.yml
 - name: Make the vhosts of the HTTP service of Cyrus
   ansible.builtin.template:
     src: "{{ item.src }}"

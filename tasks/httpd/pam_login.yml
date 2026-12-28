@@ -1,0 +1,32 @@
+---
+# The PAM service and the Apache module of the web logins (AuthBasicProvider
+# PAM with the service httpd-sssd). A vhost that uses the provider (WebDAV, the
+# VPN site, the Cyrus HTTP service) makes Apache stop its configuration test
+# with "Unknown Authn provider: PAM" when the module is not loaded, so these
+# tasks run before the first of those vhosts is written (tasks/kolab/main.yml
+# for Cyrus, tasks/httpd/webdav.yml for the others). SSSD asks LDAP and answers
+# from its credential cache (cache_credentials in tasks/ldap/main.yml) when
+# LDAP is down. The PAM service has only pam_sss, so Apache needs no access to
+# /etc/shadow. The SELinux boolean httpd_mod_auth_pam is set in
+# tasks/httpd/main.yml. The package mod_authnz_pam is in files/dnf/webdav.txt
+# (tasks/os/packages.yml).
+- name: Install the PAM service of the Apache logins
+  tags: webdav
+  ansible.builtin.copy:
+    src: pam/httpd-sssd
+    dest: /etc/pam.d/httpd-sssd
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  notify: Restart httpd
+- name: Enable HTTPD PAM auth
+  tags: webdav
+  ansible.builtin.copy:
+    src: httpd/55-authnz_pam.conf
+    dest: /etc/httpd/conf.modules.d/55-authnz_pam.conf
+    mode: u=rw,og=r
+    backup: true
+    owner: root
+    group: root
+  notify: Restart httpd

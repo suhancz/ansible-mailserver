@@ -66,31 +66,10 @@
     group: root
     mode: "0000"
 # WebDAV and the VPN site log in through PAM and SSSD (AuthBasicProvider PAM
-# with the service httpd-sssd). SSSD asks LDAP and answers from its credential
-# cache (cache_credentials in tasks/ldap/main.yml) when LDAP is down. The PAM
-# service has only pam_sss, so Apache needs no access to /etc/shadow. The
-# SELinux boolean httpd_mod_auth_pam is set in tasks/httpd/main.yml. The module
-# mod_authnz_pam is in files/dnf/webdav.txt (tasks/os/packages.yml).
-- name: Install the PAM service of the Apache logins
-  tags: webdav
-  ansible.builtin.copy:
-    src: pam/httpd-sssd
-    dest: /etc/pam.d/httpd-sssd
-    owner: root
-    group: root
-    mode: u=rw,go=r
-    backup: true
-  notify: Restart httpd
-- name: Enable HTTPD PAM auth
-  tags: webdav
-  ansible.builtin.copy:
-    src: httpd/55-authnz_pam.conf
-    dest: /etc/httpd/conf.modules.d/55-authnz_pam.conf
-    mode: u=rw,og=r
-    backup: true
-    owner: root
-    group: root
-  notify: Restart httpd
+# with the service httpd-sssd); the service and the module are in
+# httpd/pam_login.yml
+- name: Install the PAM service and the module of the Apache logins
+  ansible.builtin.import_tasks: httpd/pam_login.yml
 # The old service included system-auth (pam_unix, which needs /etc/shadow)
 - name: Remove the old PAM service of the Apache authentication
   tags: webdav
