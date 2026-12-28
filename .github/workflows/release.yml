@@ -120,17 +120,33 @@ jobs:
     needs: release
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # The environment holds the GitHub App that may push to the protected
+    # maintenance branch (variable APP_ID, secret APP_PRIVATE_KEY); it
+    # is limited to the branch main, so no other branch can use the key
+    # (docs/maintenance-branch.md)
+    environment: automation
     # Merging into the maintenance branch needs write access; the workflow
     # default is read-only
     permissions:
       contents: write
     steps:
+      # Until the App is set up the step is skipped and the merge uses the
+      # token of the workflow, as before
+      - name: Make the token of the GitHub App
+        id: app-token
+        if: vars.APP_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          app-id: ${{ vars.APP_ID }}
+          private-key: ${{ secrets.APP_PRIVATE_KEY }}
+          permission-contents: write
       - name: Keep the 2.x branch up to date with main while main is on 2.x
         uses: actions/github-script@v7
         env:
           MAINTENANCE_BRANCH: feature/release-2.x
           MAINTENANCE_MAJOR: "2"
         with:
+          github-token: ${{ steps.app-token.outputs.token || github.token }}
           script: |
             const repo = {owner: context.repo.owner, repo: context.repo.repo};
             const branch = process.env.MAINTENANCE_BRANCH;

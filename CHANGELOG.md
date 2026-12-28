@@ -5,6 +5,7 @@
 ### Fixed
 
 - A push to the maintenance branch `feature/release-2.x` no longer publishes a release. The workflow `release.yml` published 2.9.3 from a push to that branch, which `main` did not have. Only `main` publishes on a push now; a release from another branch is started by hand (Actions, Publish release, Run workflow). A test in `tests/test_release_workflow.py` keeps the trigger.
+- The sync job of the release workflow uses the environment `automation` and, when the variable `APP_ID` is set, the token of a GitHub App (`actions/create-github-app-token`, secret `APP_PRIVATE_KEY`) to merge `main` into the maintenance branch. The App can be on the bypass list of a ruleset that blocks other pushes to the branch; the token of the workflow cannot. Without the variable the job merges with the token of the workflow, as before.
 - `tasks/wireguard.yml` is formatted the way Prettier wants it (the lint job checks the files of a change). The tasks do the same as before.
 
 ### Documentation
