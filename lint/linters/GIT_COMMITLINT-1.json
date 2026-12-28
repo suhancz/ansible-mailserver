@@ -2,9 +2,9 @@
   "name": "GIT_COMMITLINT-1",
   "group": "GIT_COMMITLINT",
   "tool": "commitlint",
-  "command": "commitlint --verbose --from a5bb189724332c6806692b0ef18c682bc24470f7 --to bf5105323a010cba025e8428c6c12a7841391994 --cwd /github/workspace",
+  "command": "commitlint --verbose --from bf5105323a010cba025e8428c6c12a7841391994 --to 1162be14f8d2ea9ecbd586f5d70e1cf2129d0abc --cwd /github/workspace",
   "exit": "0",
   "passed": true,
-  "stdout": "\u29d7   --- input ---\nfix(release): publish only from main and document the 2.x maintenance branch\n\nA push of VERSION 2.9.3 to feature/release-2.x published release 2.9.3, because\nthe branch was in the push trigger of release.yml. Only main publishes on a push\nnow; a test keeps it. A release from the maintenance branch is started by hand.\n\ndocs/maintenance-branch.md describes the sync from main, the GitHub ruleset that\nprotects the branch (and the App that the sync job needs for Restrict updates),\nand what to change after 3.0 to keep maintaining 2.x.\n\ntasks/wireguard.yml is formatted for Prettier, which failed the lint job of the\nlast push. VERSION is 2.9.4.\n\u2714   found 0 problems, 0 warnings\n",
+  "stdout": "\u29d7   --- input ---\nci(release): let the sync job use the automation environment and a GitHub App\n\nThe sync job of the release workflow runs in the environment automation (limited\nto main). When the variable APP_ID is set it makes the token of a GitHub App with\nactions/create-github-app-token (secret APP_PRIVATE_KEY) and merges main into the\nmaintenance branch with it, so the App can be on the bypass list of a ruleset that\nblocks other pushes. Without the variable the step is skipped and the job uses the\ntoken of the workflow, as before. The job release has no environment.\n\nThe documentation, the changelog and the tests name the environment and the\nvariables.\n\u2714   found 0 problems, 0 warnings\n",
   "stderr": ""
 }
