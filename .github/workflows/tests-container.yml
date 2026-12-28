@@ -46,25 +46,11 @@ jobs:
         run: |
           sudo aa-teardown || true
           sudo systemctl disable --now apparmor.service
-      - name: Set up Buildx for the layer cache
-        uses: docker/setup-buildx-action@v3
-      - name: Expose the cache service of GitHub Actions to the build
-        uses: crazy-max/ghaction-github-runtime@v3
       - name: Build the image
-        shell: bash
         timeout-minutes: 20
         # Every line of the output gets the UTC time, and the end of it goes
         # into the log (a later step), so a slow build shows where it waits
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker buildx build --progress=plain --load \
-            --cache-from type=gha,scope=image \
-            --cache-to type=gha,scope=image,mode=max \
-            -t ansible-mailserver:ci . 2>&1 |
-            while IFS= read -r line; do
-              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
-            done | tee result/build.log
+        uses: ./.github/actions/build-image
       - name: Note the disk space after the build
         shell: bash
         # The sizes decide whether a second container started from a committed
@@ -222,44 +208,25 @@ jobs:
           # is cut in the journal), published as its own JSON file
           docker exec testhost cat /var/log/certificate-reload.log \
             > result/certificate-reload.raw 2>&1 || true
-      - name: Mask and collect the log for the report
+      - name: Mask the log of certificate-reload
         if: ${{ always() }}
         shell: bash
-        env:
-          TEST_NAME: container
         # Only the masked log is uploaded; if masking fails, nothing of the
         # raw log is published
         run: |
           mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Disk space and image sizes ==='
-            cat result/disk.log || true
-            echo
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' -e 'survived' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
           touch result/certificate-reload.raw
           if ! bash tests/mask_log.sh < result/certificate-reload.raw \
-            > "result/test-${TEST_NAME}-certificate-reload.log"; then
+            > result/test-container-certificate-reload.log; then
             echo 'masking failed, log withheld' \
-              > "result/test-${TEST_NAME}-certificate-reload.log"
+              > result/test-container-certificate-reload.log
           fi
-      - name: Upload the masked log
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/collect-log
         with:
-          name: test-container-result
-          path: |
-            result/test-container.log
-            result/test-container-certificate-reload.log
-          if-no-files-found: error
+          name: container
+          patterns: survived
+          head-file: result/disk.log
+          head-title: Disk space and image sizes
+          extra-paths: result/test-container-certificate-reload.log

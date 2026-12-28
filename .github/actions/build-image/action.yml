@@ -1,0 +1,44 @@
+---
+name: Build the image of the role
+description: >-
+  Builds the image ansible-mailserver:ci from the Dockerfile with Buildx and the
+  layer cache of GitHub Actions (scope image), and writes the output of the
+  build, every line with its UTC time, to result/build.log.
+
+# Used by the jobs that deploy the role in a container (tests-container.yml,
+# tests-acme.yml, tests-pdns-recursor.yml). The caller checks out the role
+# first. The limit of the step (timeout-minutes) is set by the caller: a step
+# of a composite action has none of its own. A run that does not change
+# files/dnf/controller.txt, files/python/requirements-controller.txt or
+# collections/requirements.yml reuses the tooling layer of the Dockerfile.
+
+inputs:
+  tag:
+    description: Tag of the image
+    default: ansible-mailserver:ci
+  context:
+    description: Directory with the Dockerfile
+    default: .
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Buildx for the layer cache
+      uses: docker/setup-buildx-action@v3
+    - name: Expose the cache service of GitHub Actions to the build
+      uses: crazy-max/ghaction-github-runtime@v3
+    - name: Build the image
+      shell: bash
+      env:
+        IMAGE_TAG: ${{ inputs.tag }}
+        BUILD_CONTEXT: ${{ inputs.context }}
+      run: |
+        set -o pipefail
+        mkdir -p result
+        docker buildx build --progress=plain --load \
+          --cache-from type=gha,scope=image \
+          --cache-to type=gha,scope=image,mode=max \
+          -t "${IMAGE_TAG}" "${BUILD_CONTEXT}" 2>&1 |
+          while IFS= read -r line; do
+            printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
+          done | tee result/build.log
