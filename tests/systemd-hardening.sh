@@ -52,9 +52,12 @@ systemctl start plain httpd vsftpd dirsrv@fake ||
 	fail "a service did not start with its drop-ins"
 sleep 2
 
+# The mode of /proc/sys: its own mount when there is one (the sandbox makes it
+# read-only), else the mode of /proc, which a plain process sees as it is
 proc_sys_mode() {
-	awk '$5 == "/proc/sys" { split($6, o, ","); print o[1] }' \
-		"/proc/$1/mountinfo" | tail -n 1
+	awk '$5 == "/proc/sys" { split($6, o, ","); sys = o[1] }
+		$5 == "/proc" { split($6, o, ","); proc = o[1] }
+		END { print (sys != "" ? sys : proc) }' "/proc/$1/mountinfo"
 }
 
 # check UNIT EXPECTED_NO_NEW_PRIVS EXPECTED_PROC_SYS_MODE
