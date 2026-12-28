@@ -37,6 +37,10 @@ Use this if you need to retry publication or release a particular version yourse
 
 Entering a version by hand does not change VERSION. The release contains the code selected for that run.
 
+## The 2.x maintenance branch
+
+The branch `feature/release-2.x` follows `main` while `main` is on 2.x. A push to it does not publish a release. How it is protected, and what to change after 3.0, is in [docs/maintenance-branch.md](docs/maintenance-branch.md).
+
 ## Test releases
 
 For an unfinished version, use a label such as 2.7.0-rc.1. The workflow marks it as a prerelease so people can see that it is not a normal finished release.

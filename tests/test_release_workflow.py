@@ -25,6 +25,14 @@ class ReleaseWorkflowPermissionsTest(unittest.TestCase):
         job = self.workflow["jobs"]["sync-maintenance-branch"]
         self.assertEqual(job["permissions"]["contents"], "write")
 
+    def test_only_main_publishes_on_push(self):
+        # A push to the 2.x maintenance branch (feature/release-2.x) that
+        # changes VERSION once published 2.9.3 by accident. The branch is
+        # synced from main; PyYAML reads the key `on` as True.
+        triggers = self.workflow[True]
+        self.assertEqual(triggers["push"]["branches"], ["main"])
+        self.assertIn("workflow_dispatch", triggers)
+
 
 if __name__ == "__main__":
     unittest.main()

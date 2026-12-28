@@ -2,8 +2,11 @@
 name: Publish release
 
 on: # yamllint disable-line rule:truthy
+  # Only main publishes by itself. The 2.x maintenance branch
+  # (feature/release-2.x) is kept up to date from main by the sync job below;
+  # a push there must not publish a release (docs/maintenance-branch.md)
   push:
-    branches: [main, feature/release-2.x]
+    branches: [main]
     paths:
       - VERSION
       - .github/workflows/release.yml
