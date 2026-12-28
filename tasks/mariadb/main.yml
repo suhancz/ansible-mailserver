@@ -186,10 +186,6 @@
     login_user: root
     login_password: "{{ mysql_root_password }}"
   no_log: true
-# TODO: check this task. plugin_auth_string is the authentication string of a
-# plugin, the plugin itself is set with plugin, and "plugin: unix_socket" would
-# replace the password of root@localhost, which the task above sets again on
-# every run. It is left as it was until it is tested on a server.
 - name: Secure the MySQL root user for UNIX socket connections
   ansible.mysql.mysql_user:
     name: root
