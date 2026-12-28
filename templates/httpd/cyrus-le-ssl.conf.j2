@@ -10,9 +10,10 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   # the server) listens on the loopback address only (tasks/kolab/main.yml,
   # /etc/cyrus.conf). Kolab does not use it: its users reach CalDAV and
   # CardDAV through iRony. It is an administrative page, so it has the
-  # restrictions of the other ones: only the VPN, and only the admin user, who
-  # logs in through PAM and SSSD (tasks/httpd/webdav.yml). Both conditions must
-  # hold, so they are in a RequireAll. Cyrus then asks for a login of its own,
+  # restrictions of the other ones: only the VPN and the machines of the admin
+  # user, and only the admin user, who logs in through PAM and SSSD
+  # (tasks/httpd/webdav.yml). Both conditions must hold, so they are in a
+  # RequireAll. Cyrus then asks for a login of its own,
   # because Apache passes the Authorization header on.
   <Location />
     AuthType Basic
@@ -21,11 +22,17 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     AuthPAMService httpd-sssd
     <RequireAll>
       Require user {{ mailserver_admin_user }}
+      <RequireAny>
+        Require local
 {% if wireguard is defined %}
-      Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
-{% else %}
-      Require local
+        Require ip {{ wireguard.ipv4_pool }} {{ wireguard.ipv6_pool }}
 {% endif %}
+        # The machines of the admin user (dyndns.<domain> and
+        # <admin>.dyndns.<domain>), kept current by dyndns-sync, as for the
+        # Kolab web admin. Without the file only the VPN and the local host
+        # may come in
+        IncludeOptional {{ dyndns_forward_dns_file }}
+      </RequireAny>
     </RequireAll>
   </Location>
 
