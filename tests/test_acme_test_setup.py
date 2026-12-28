@@ -93,7 +93,9 @@ class UpgradeTestNamesTest(unittest.TestCase):
         host_ip = re.search(r"^host_ip=(\S+)", script, re.MULTILINE).group(1)
         text = read(".github/workflows/upgrade-test.yml")
         self.assertEqual(text.count("uses: ./.github/actions/boulder"), 2)
-        self.assertEqual(text.count(f"doh-upstream: {host_ip}:53"), 2)
+        self.assertNotIn("doh-upstream", text)
+        action = read(".github/actions/boulder/action.yml")
+        self.assertIn(f'default: "{host_ip}:53"', action)
         self.assertNotIn("pebble", text.lower())
         self.assertIn("https://boulder:4431/directory", text)
         self.assertIn("/etc/boulder.minica.pem", text)
@@ -133,14 +135,19 @@ class BoulderWiringTest(unittest.TestCase):
     """The jobs start Boulder and point its validators at the test container."""
 
     def test_every_deploy_job_starts_boulder_with_the_dns_of_the_container(self):
-        """doh-upstream is the host of the test container (the DNS service of the role)."""
+        """The default of doh-upstream is the host of the test container.
+
+        The jobs pass no input, so the one address is in the action.
+        """
         script = read("tests/container_deploy.sh")
         host_ip = re.search(r"^host_ip=(\S+)", script, re.MULTILINE).group(1)
+        action = load(".github/actions/boulder/action.yml")
+        self.assertEqual(action["inputs"]["doh-upstream"]["default"], f"{host_ip}:53")
         for name in DEPLOY_WORKFLOWS:
             with self.subTest(workflow=name):
                 text = read(f".github/workflows/{name}")
                 self.assertIn("uses: ./.github/actions/boulder", text)
-                self.assertIn(f"doh-upstream: {host_ip}:53", text)
+                self.assertNotIn("doh-upstream", text)
 
     def test_the_deploy_jobs_do_not_start_pebble(self):
         """Pebble is gone from the jobs that run the deployment script."""
@@ -278,6 +285,44 @@ class BoulderWiringTest(unittest.TestCase):
         ):
             with self.subTest(variable=variable):
                 self.assertIn(f'{source}" "${{name}}:{variables[variable]}"', script)
+
+
+BOULDER_STEP = """\
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
+"""
+
+
+class BoulderStartTest(unittest.TestCase):
+    """Every job starts Boulder with the same step, right after the checkout."""
+
+    workflows = DEPLOY_WORKFLOWS + ("upgrade-test.yml",)
+
+    def test_every_start_is_the_same_step(self):
+        """A start with other inputs, limits or comments is a deviation."""
+        for name in self.workflows:
+            text = read(f".github/workflows/{name}")
+            with self.subTest(workflow=name):
+                starts = text.count("uses: ./.github/actions/boulder")
+                self.assertGreaterEqual(starts, 1)
+                self.assertEqual(text.count(BOULDER_STEP), starts)
+
+    def test_the_deploy_jobs_start_boulder_before_anything_is_built(self):
+        """The step comes right after the checkout, before a build or a setup."""
+        checkout = (
+            "      - name: Check out the repository\n"
+            "        uses: actions/checkout@main\n"
+            "        with:\n"
+            "          persist-credentials: false\n"
+        )
+        for name in DEPLOY_WORKFLOWS:
+            text = read(f".github/workflows/{name}")
+            with self.subTest(workflow=name):
+                self.assertEqual(
+                    text.count(checkout + BOULDER_STEP),
+                    text.count(BOULDER_STEP),
+                )
 
 
 if __name__ == "__main__":

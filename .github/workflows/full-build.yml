@@ -37,6 +37,9 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
       - name: Set up Buildx for the layer cache
         uses: docker/setup-buildx-action@v3
       - name: Expose the cache service of GitHub Actions to the build
@@ -58,13 +61,6 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Start Boulder, the ACME test server
-        timeout-minutes: 45
-        # The validators of Boulder read the DNS of the test container
-        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
-        uses: ./.github/actions/boulder
-        with:
-          doh-upstream: 172.30.0.10:53
       - name: Deploy the role and check the services
         shell: bash
         timeout-minutes: 70
@@ -203,6 +199,9 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
       - name: Set up Buildx for the layer cache
         uses: docker/setup-buildx-action@v3
       - name: Expose the cache service of GitHub Actions to the build
@@ -220,13 +219,6 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Start Boulder, the ACME test server
-        timeout-minutes: 45
-        # The validators of Boulder read the DNS of the test container
-        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
-        uses: ./.github/actions/boulder
-        with:
-          doh-upstream: 172.30.0.10:53
       - name: Issue the certificate from Boulder
         id: acme
         shell: bash
@@ -302,6 +294,9 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
       - name: Set up Buildx for the layer cache
         uses: docker/setup-buildx-action@v3
       - name: Expose the cache service of GitHub Actions to the build
@@ -319,13 +314,6 @@ jobs:
             while IFS= read -r line; do
               printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
             done | tee result/build.log
-      - name: Start Boulder, the ACME test server
-        timeout-minutes: 45
-        # The script joins Boulder to its network in every mode, so Boulder
-        # runs in this job too, though only the views are checked here
-        uses: ./.github/actions/boulder
-        with:
-          doh-upstream: 172.30.0.10:53
       - name: Start the DNS service, check the recursor and the DNS views
         id: recursor
         shell: bash

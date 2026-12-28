@@ -36,8 +36,12 @@ inputs:
     description: Publish the images when they had to be built (true or false)
     default: "false"
   doh-upstream:
-    description: Plain DNS server (host:port) for the validators, or empty
-    default: ""
+    description: >-
+      Plain DNS server (host:port) for the validators, or empty for none. The
+      default is the DNSDist of the test container (172.30.0.10:53, the
+      address in tests/container_deploy.sh), so every job that deploys the
+      role starts Boulder without inputs.
+    default: "172.30.0.10:53"
 
 runs:
   using: composite

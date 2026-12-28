@@ -33,16 +33,12 @@ jobs:
         uses: actions/checkout@main
         with:
           persist-credentials: false
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
       - name: Build the image
         timeout-minutes: 20
         uses: ./.github/actions/build-image
-      - name: Start Boulder, the ACME test server
-        timeout-minutes: 45
-        # The validators of Boulder read the DNS of the test container
-        # (DNSDist, 172.30.0.10:53, the address in tests/container_deploy.sh)
-        uses: ./.github/actions/boulder
-        with:
-          doh-upstream: 172.30.0.10:53
       - name: Issue the certificate from Boulder
         id: acme
         shell: bash

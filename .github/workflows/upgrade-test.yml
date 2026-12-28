@@ -92,14 +92,7 @@ jobs:
           echo "Saved container ${image}: ${hit}"
       - name: Start Boulder, the ACME test server
         timeout-minutes: 45
-        # The validators of Boulder read the DNS of the test container
-        # (DNSDist, 172.30.0.10:53, the address of tests/container_deploy.sh).
-        # The full deploy of the 2.x role (its own tests/container_deploy.sh)
-        # and the restore of the saved container
-        # (tests/upgrade/baseline_image.sh) both start from this container.
         uses: ./.github/actions/boulder
-        with:
-          doh-upstream: 172.30.0.10:53
       # 2.x is unchanged: restore the deployed container
       # A failed restore (broken image) is not an error of the test: the
       # steps below clean up and build and deploy in full, and the save step
@@ -281,12 +274,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Start Boulder, the ACME test server
         timeout-minutes: 45
-        # The validators of Boulder read the DNS of the test container
-        # (DNSDist, 172.30.0.10:53); the restore below joins boulder-run to
-        # the network of the test (tests/upgrade/baseline_image.sh)
         uses: ./.github/actions/boulder
-        with:
-          doh-upstream: 172.30.0.10:53
       - name: Start the saved container of the 2.x role
         shell: bash
         timeout-minutes: 30
