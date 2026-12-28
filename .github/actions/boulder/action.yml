@@ -316,6 +316,61 @@ runs:
         # What a service that does not start shows: its state, its open-file
         # limit, the busiest processes (a gosu or mysqld at full CPU) and the
         # end of its log. A service that was not started has no container.
+        # What the busiest process of a container does: the process list of
+        # the host sorted by CPU (the PIDs of docker top are host PIDs), then
+        # for the busiest one its state, kernel stack, system call (five
+        # samples), open files, limits and, when strace exists, a count of its
+        # system calls over five seconds. The script of the entrypoint is a
+        # shell: its command line and the files it holds open say what it
+        # loops over.
+        diagnose_busy_process() {
+          local cid="$1" pid i
+          echo '--- busiest processes of the host (pid ppid cpu state wchan time command)'
+          ps -eo pid,ppid,pcpu,stat,wchan:24,etime,args --sort=-pcpu 2>&1 |
+            head -n 8 | cut -c 1-300 || true
+          pid="$(docker top "${cid}" -eo pid,pcpu 2>/dev/null |
+            awk 'NR > 1 { print $2, $1 }' | sort -rn | head -n 1 | cut -d' ' -f2)"
+          if [ -z "${pid}" ] || [ ! -d "/proc/${pid}" ]; then
+            echo '--- no busy process found in the container'
+            return 0
+          fi
+          echo "--- busiest process of the container: pid ${pid}"
+          sudo tr '\0' ' ' < "/proc/${pid}/cmdline" 2>&1 | cut -c 1-300 || true
+          echo
+          grep -E '^(Name|State|Threads|Uid|NoNewPrivs|VmRSS|voluntary|nonvoluntary)' \
+            "/proc/${pid}/status" 2>&1 | cut -c 1-200 || true
+          echo "--- pid ${pid}: wchan and kernel stack"
+          sudo cat "/proc/${pid}/wchan" 2>&1 | cut -c 1-200 || true
+          echo
+          sudo cat "/proc/${pid}/stack" 2>&1 | head -n 12 | cut -c 1-200 || true
+          echo "--- pid ${pid}: system call, five samples"
+          for i in 1 2 3 4 5; do
+            sudo cat "/proc/${pid}/syscall" 2>&1 | cut -c 1-200 || true
+            sleep 1
+          done
+          echo "--- pid ${pid}: open files $(sudo ls "/proc/${pid}/fd" 2>/dev/null | wc -l)"
+          sudo ls -l "/proc/${pid}/fd" 2>&1 | head -n 12 | cut -c 1-200 || true
+          grep -E 'open files|processes' "/proc/${pid}/limits" 2>&1 || true
+          if command -v strace >/dev/null 2>&1; then
+            echo "--- pid ${pid}: system calls over five seconds (strace -c)"
+            sudo timeout -s INT 5 strace -f -c -p "${pid}" 2>&1 |
+              head -n 20 | cut -c 1-200 || true
+          else
+            echo '--- strace is not installed on the runner'
+          fi
+          echo '--- the entrypoint of the image and the container settings'
+          docker inspect -f 'entrypoint={{json .Config.Entrypoint}} cmd={{json .Config.Cmd}} user={{.Config.User}} ulimits={{json .HostConfig.Ulimits}} privileged={{.HostConfig.Privileged}}' \
+            "${cid}" 2>&1 | cut -c 1-400 || true
+          echo '--- the runner: kernel, Docker and its open-file limits'
+          uname -r || true
+          docker version -f 'client={{.Client.Version}} server={{.Server.Version}}' 2>&1 || true
+          docker info -f 'storage={{.Driver}} cgroup={{.CgroupVersion}} runtime={{.DefaultRuntime}} cpus={{.NCPU}} mem={{.MemTotal}}' 2>&1 || true
+          for daemon in dockerd containerd; do
+            if [ -n "$(pgrep -x "${daemon}" | head -n 1)" ]; then
+              echo "${daemon}: $(grep 'open files' "/proc/$(pgrep -x "${daemon}" | head -n 1)/limits" 2>&1)"
+            fi
+          done
+        }
         diagnose_service() {
           local service="$1" cid
           cid="$(docker compose ps -aq "${service}" 2>/dev/null)"
@@ -329,6 +384,9 @@ runs:
           docker exec "${cid}" sh -c 'echo soft=$(ulimit -Sn) hard=$(ulimit -Hn)' 2>&1 | cut -c 1-300 || true
           echo "--- ${service}: processes by CPU"
           docker top "${cid}" -eo pid,pcpu,etime,args 2>&1 | head -n 12 | cut -c 1-300 || true
+          if [ "${service}" = bmariadb ]; then
+            diagnose_busy_process "${cid}"
+          fi
           echo "--- ${service}: log"
           docker compose logs --no-color --tail 40 "${service}" 2>&1 |
             grep -v 'ERROR 2002' | tail -n 30 | cut -c 1-300 || true
