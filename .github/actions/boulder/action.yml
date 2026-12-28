@@ -230,9 +230,34 @@ runs:
           echo '--- bvitess was not healthy after 450 seconds'
           return 1
         }
+        # bmariadb has no health check in the compose file (the boulder
+        # service only needs it started), and the entrypoint of Boulder waits
+        # for its port 3306 for a short time only. On the first start MariaDB
+        # loads the schema from sa/db before it listens on the network. So it
+        # is started alone as well, and waited for until it answers on TCP.
+        wait_for_mariadb() {
+          docker compose up -d bmariadb || return 1
+          local cid i
+          cid="$(docker compose ps -q bmariadb)"
+          for i in $(seq 1 60); do
+            if docker exec "${cid}" mariadb-admin ping -h 127.0.0.1 \
+              --protocol=tcp --silent >/dev/null 2>&1; then
+              echo "--- bmariadb answers on port 3306 after $((i * 5)) seconds"
+              return 0
+            fi
+            if [ $((i % 6)) -eq 0 ]; then
+              echo "--- waiting for bmariadb, $((i * 5)) seconds"
+            fi
+            sleep 5
+          done
+          echo '--- bmariadb did not answer in 300 seconds'
+          docker compose logs --no-color --tail 30 bmariadb 2>&1 |
+            cut -c 1-300 || true
+          return 1
+        }
         started=false
         for attempt in 1 2 3 4; do
-          if wait_for_vitess &&
+          if wait_for_mariadb && wait_for_vitess &&
             docker compose run -d --name boulder-run --use-aliases \
               -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
               boulder ./start.py; then
@@ -240,9 +265,10 @@ runs:
             break
           fi
           echo "--- try ${attempt} of 4 to start Boulder failed"
-          # The log of bvitess is mostly the failed connections of its own
-          # check; the other lines say why MySQL did not start. The health
-          # check, the processes and the files of the data directory too.
+          # The log of bvitess is mostly the connection errors of its own
+          # start (vtcombo waits for its MySQL, which has no socket yet); the
+          # other lines say why MySQL did not start. The health check, the
+          # processes and the files of the data directory say it too.
           vitess="$(docker compose ps -aq bvitess)"
           docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "${vitess}" 2>&1 || true
           docker inspect -f '{{json .State.Health}}' "${vitess}" 2>&1 |
