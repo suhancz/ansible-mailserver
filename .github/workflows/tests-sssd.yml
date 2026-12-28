@@ -62,14 +62,17 @@ jobs:
         # The same two lists that install.sh installs on a server (the entries
         # are the lines that start with a letter or a digit)
         run: |
+          set -o pipefail
+          mkdir -p result
           docker exec testhost bash -c '
             set -euo pipefail
             cd /roles/ansible_mailserver
+            dnf -y repolist || true
             grep -E "^[A-Za-z0-9]" files/dnf/controller.txt |
               xargs dnf -y install
             python3.12 -m pip install --no-cache-dir --upgrade \
               -r files/python/requirements-controller.txt
-          '
+          ' 2>&1 | tee result/full.log
       - name: Run the test
         id: sssd
         shell: bash
@@ -79,7 +82,7 @@ jobs:
           mkdir -p result
           docker exec testhost bash \
             /roles/ansible_mailserver/tests/sssd_integration.sh 2>&1 |
-            tee result/full.log
+            tee -a result/full.log
       - name: Run the test cases of the LDAP attributes
         id: attributes
         # Runs after a failed first test too, if the container is there
