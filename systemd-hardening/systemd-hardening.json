@@ -1,11 +1,11 @@
 {
  "source": "systemd-hardening/systemd-hardening.log",
  "meta": {
-  "result of the test": "failure",
-  "tested commit": "9c7b4a8d6201d4b4c76a23fca6a167e906c0f3e2",
+  "result of the test": "success",
+  "tested commit": "6a766151c8407f3eb227c7bf417f360a680ab523",
   "branch": "feature/kolab",
   "event": "push",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52299699643"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52307133215"
  },
  "summary": {
   "failed": false,
@@ -14,7 +14,7 @@
   "events": {
    "systemd_state": 1
   },
-  "lines": 33,
+  "lines": 56,
   "dropped_sections": [
    "Excerpt: results and failures"
   ],
@@ -22,7 +22,7 @@
  },
  "events": [
   {
-   "line": 22,
+   "line": 36,
    "section": "Full log (masked)",
    "kind": "systemd_state",
    "state": "running",
@@ -40,23 +40,32 @@
     "5e0bd5095ea2: Pull complete",
     "Digest: sha256:15b41e7b938c647abf35cf2b6557e2a56206a6c1585658876271bfe28b18373e",
     "Status: Downloaded newer image for ghcr.io/almalinux/8-init:latest",
-    "8b0dcd6db9acb5d871e690ba9372432278454e67e37a7c46c14fdacbb3afd29b",
+    "732a19aba2997c7c4114f895d92f4083a64ada3e503b892986270f207d752329",
     "systemd state: running"
    ]
   },
   {
    "title": "Test: systemd sandboxing",
    "lines": [
-    "plain: NoNewPrivs=0, /proc/sys ",
-    "FAIL: plain: /proc/sys is , not rw",
-    "-- Logs begin at Mon 2026-12-28 12:57:56 UTC, end at Mon 2026-12-28 12:58:27 UTC. --",
-    "Dec 28 12:58:27 8b0dcd6db9ac systemd[1]: Starting The Apache HTTP Server...",
-    "Dec 28 12:58:27 8b0dcd6db9ac systemd[1]: Starting Vsftpd ftp daemon...",
-    "Dec 28 12:58:27 8b0dcd6db9ac systemd[1]: Started Fake directory server fake.",
-    "Dec 28 12:58:27 8b0dcd6db9ac systemd[1]: Started Vsftpd ftp daemon.",
-    "Dec 28 12:58:27 8b0dcd6db9ac httpd[156]: AH00558: httpd: Could not reliably determine the server's fully qualified domain name, using 172.17.0.2. Set the 'ServerName' directive globally to suppress this message",
-    "Dec 28 12:58:27 8b0dcd6db9ac systemd[1]: Started The Apache HTTP Server.",
-    "Dec 28 12:58:27 8b0dcd6db9ac httpd[156]: Server configured, listening on: port 80"
+    "plain: NoNewPrivs=0, /proc/sys rw",
+    "httpd: NoNewPrivs=0, /proc/sys ro",
+    "vsftpd: NoNewPrivs=1, /proc/sys ro",
+    "dirsrv@fake: NoNewPrivs=1, /proc/sys ro",
+    "httpd: ProtectKernelTunables=yes",
+    "httpd: ProtectKernelModules=yes",
+    "httpd: ProtectControlGroups=yes",
+    "vsftpd: ProtectKernelTunables=yes",
+    "vsftpd: ProtectKernelModules=yes",
+    "vsftpd: ProtectControlGroups=yes",
+    "dirsrv@fake: ProtectKernelTunables=yes",
+    "dirsrv@fake: ProtectKernelModules=yes",
+    "dirsrv@fake: ProtectControlGroups=yes",
+    "vsftpd: NoNewPrivileges=yes",
+    "dirsrv@fake: NoNewPrivileges=yes",
+    "httpd: NoNewPrivileges=no",
+    "httpd answers with HTTP 403",
+    "vsftpd banner: 220 (vsFTPd 3.0.3)",
+    "The sandboxing drop-ins work"
    ]
   }
  ]
