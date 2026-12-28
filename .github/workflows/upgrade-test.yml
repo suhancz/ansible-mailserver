@@ -25,10 +25,12 @@ on: # yamllint disable-line rule:truthy
 permissions:
   contents: read
 
-# Owner decision (2026-12-25): the old version of the upgrade test is the
-# latest 2.x release (the highest tag 2.N or 2.N.N, found by the step "Find the
-# latest 2.x release" of each job), not the head of the 2.x branch, which can
-# hold changes that no release has. It replaces the decision of 2026-12-20.
+# Owner decision (2026-12-28): the old version of the upgrade test is the image
+# with the tag latest in the registry (release.yml of main puts it on the image
+# of the highest release), and the role of the commit that the image was built
+# from (its label org.opencontainers.image.revision). It replaces the decision
+# of 2026-12-25 (the highest tag 2.N or 2.N.N) and needs a release whose image
+# is published.
 
 concurrency:
   group: upgrade-test-${{ github.event_name }}-${{ github.ref_name }}
@@ -47,26 +49,11 @@ jobs:
     # last step that writes it)
     outputs:
       image: ${{ steps.saved.outputs.image }}
+      revision: ${{ steps.latest.outputs.revision }}
     steps:
       - name: Check out feature/kolab (the tests)
         uses: actions/checkout@main
         with:
-          fetch-tags: true
-          persist-credentials: false
-      - name: Find the latest 2.x release (the old version of the test)
-        id: old
-        shell: bash
-        run: |
-          tag="$(git tag --list '2.*' | grep -E '^2[.][0-9]+([.][0-9]+)?$' |
-            sort -V | tail -n 1)"
-          test -n "${tag}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-          echo "Latest 2.x release: ${tag}"
-      - name: Check out the 2.x role (the latest 2.x release)
-        uses: actions/checkout@main
-        with:
-          ref: ${{ steps.old.outputs.tag }}
-          path: old
           persist-credentials: false
       - name: Log in to the registry
         uses: docker/login-action@v3
@@ -74,7 +61,38 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Look for the saved container of this 2.x commit
+      # The old version of the test is the image with the tag latest, which
+      # release.yml of main sets on the image of the highest release. The
+      # image says which commit it was built from (the label
+      # org.opencontainers.image.revision); that commit is the role of the
+      # old version (its tests and its extra vars)
+      - name: Pull the image of the latest release
+        id: latest
+        shell: bash
+        run: |
+          set -o pipefail
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:latest"
+          docker pull "${image}"
+          label() {
+            docker image inspect "${image}" \
+              --format "{{ index .Config.Labels \"org.opencontainers.image.$1\" }}"
+          }
+          revision="$(label revision)"
+          version="$(label version)"
+          test -n "${revision}"
+          {
+            echo "revision=${revision}"
+            echo "version=${version}"
+          } >> "${GITHUB_OUTPUT}"
+          echo "Latest release: ${version} at ${revision}"
+          docker tag "${image}" ansible-mailserver:ci
+      - name: Check out the role of the latest release
+        uses: actions/checkout@main
+        with:
+          ref: ${{ steps.latest.outputs.revision }}
+          path: old
+          persist-credentials: false
+      - name: Look for the saved container of this release commit
         id: saved
         shell: bash
         run: |
@@ -120,18 +138,9 @@ jobs:
           docker network disconnect -f ci-acme boulder-run || true
           docker network rm ci-acme || true
           docker volume rm ci-state || true
-      # 2.x changed (or rebuild): the steps of the job container in
-      # full-build.yml of the 2.x role; the role is in old/
-      # The registry cache of this image has its own tag (buildcache:image-old),
-      # because the Dockerfile of the 2.x role has other layers
-      - name: Build the image of the 2.x role
-        if: >-
-          ${{ steps.saved.outputs.hit != 'true' ||
-          steps.restore.outcome == 'failure' }}
-        timeout-minutes: 20
-        uses: ./.github/actions/build-image
-        with:
-          context: old
+      # The release changed (or rebuild): deploy the role of the release in
+      # its image (the tag latest, tagged ansible-mailserver:ci above), like
+      # the job container of its own full-build.yml; the role is in old/
       - name: Deploy the 2.x role and check the services
         if: >-
           ${{ steps.saved.outputs.hit != 'true' ||
@@ -233,21 +242,11 @@ jobs:
       - name: Check out feature/kolab (the tests and the new role)
         uses: actions/checkout@main
         with:
-          fetch-tags: true
           persist-credentials: false
-      - name: Find the latest 2.x release (the old version of the test)
-        id: old
-        shell: bash
-        run: |
-          tag="$(git tag --list '2.*' | grep -E '^2[.][0-9]+([.][0-9]+)?$' |
-            sort -V | tail -n 1)"
-          test -n "${tag}"
-          echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
-          echo "Latest 2.x release: ${tag}"
-      - name: Check out the 2.x role (the latest 2.x release)
+      - name: Check out the role of the latest release
         uses: actions/checkout@main
         with:
-          ref: ${{ steps.old.outputs.tag }}
+          ref: ${{ needs.baseline.outputs.revision }}
           path: old
           persist-credentials: false
       - name: Log in to the registry
