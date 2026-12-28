@@ -279,6 +279,67 @@ runs:
             cut -c 1-300 || true
           return 1
         }
+        # The default open-file limit of a container can be 1073741816 (the
+        # value of infinity on some Docker setups). Then the start of a MySQL
+        # server can stall: gosu of the MariaDB image keeps a CPU busy right
+        # after "Switching to dedicated user 'mysql'", and bvitess has no MySQL
+        # socket. A compose override (read automatically next to
+        # docker-compose.yml) gives the services a fixed limit. The default of
+        # the runner is logged first, so the log says whether it was high.
+        probe="$(docker compose config --images 2>/dev/null | grep -m1 mariadb || true)"
+        if [ -n "${probe}" ]; then
+          echo "--- open-file limit of a new container: $(docker run --rm --entrypoint sh "${probe}" -c 'echo soft=$(ulimit -Sn) hard=$(ulimit -Hn)' 2>&1 | tail -n 1)"
+        fi
+        cat > docker-compose.override.yml <<'EOF'
+        services:
+          bmariadb:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+          bproxysql:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+          bvitess:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+          boulder:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+        EOF
+        # What a service that does not start shows: its state, its open-file
+        # limit, the busiest processes (a gosu or mysqld at full CPU) and the
+        # end of its log. A service that was not started has no container.
+        diagnose_service() {
+          local service="$1" cid
+          cid="$(docker compose ps -aq "${service}" 2>/dev/null)"
+          if [ -z "${cid}" ]; then
+            echo "--- ${service}: no container in this try"
+            return 0
+          fi
+          echo "--- ${service}: state"
+          docker inspect -f 'status={{.State.Status}} pid={{.State.Pid}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${cid}" 2>&1 || true
+          echo "--- ${service}: open-file limit"
+          docker exec "${cid}" sh -c 'echo soft=$(ulimit -Sn) hard=$(ulimit -Hn)' 2>&1 | cut -c 1-300 || true
+          echo "--- ${service}: processes by CPU"
+          docker top "${cid}" -eo pid,pcpu,etime,args 2>&1 | head -n 12 | cut -c 1-300 || true
+          echo "--- ${service}: log"
+          docker compose logs --no-color --tail 40 "${service}" 2>&1 |
+            grep -v 'ERROR 2002' | tail -n 30 | cut -c 1-300 || true
+          if [ "${service}" = bvitess ]; then
+            docker inspect -f '{{json .State.Health}}' "${cid}" 2>&1 |
+              cut -c 1-1500 || true
+            docker exec "${cid}" sh -c \
+              'ls -la /vt/vtdataroot /vt/vtdataroot/vt_0000000001 | head -n 30' 2>&1 |
+              cut -c 1-300 || true
+          fi
+        }
         started=false
         for attempt in 1 2 3 4; do
           if wait_for_mariadb && wait_for_proxysql && wait_for_vitess &&
@@ -293,15 +354,9 @@ runs:
           # start (vtcombo waits for its MySQL, which has no socket yet); the
           # other lines say why MySQL did not start. The health check, the
           # processes and the files of the data directory say it too.
-          vitess="$(docker compose ps -aq bvitess)"
-          docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "${vitess}" 2>&1 || true
-          docker inspect -f '{{json .State.Health}}' "${vitess}" 2>&1 |
-            cut -c 1-1500 || true
-          docker compose logs --no-color bvitess 2>&1 |
-            grep -v 'ERROR 2002' | tail -n 40 | cut -c 1-300 || true
-          docker exec "${vitess}" sh -c \
-            'ps aux | head -n 25; ls -la /vt/vtdataroot /vt/vtdataroot/vt_0000000001 | head -n 30' 2>&1 |
-            cut -c 1-300 || true
+          for service in bmariadb bproxysql bvitess; do
+            diagnose_service "${service}"
+          done
           [ "${attempt}" -lt 4 ] || break
           echo '--- removing the containers of Boulder for a new try'
           docker rm -f boulder-run >/dev/null 2>&1 || true
