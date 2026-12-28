@@ -121,8 +121,9 @@ jobs:
             core.info(`Published ${data.html_url} at ${context.sha}`);
 
   # The image of the release: built from the tagged commit and pushed to the
-  # registry of GitHub as ghcr.io/<repository>:<version>, and as :latest when
-  # it is the highest release (the baseline of the upgrade test). The job
+  # registry of GitHub as ghcr.io/<repository>:<version>, and with the floating
+  # tags latest, <major> and <major>.<minor> when it is the highest release of
+  # that line (latest is the baseline of the upgrade test). The job
   # runs on every run and skips the build when the tag is there already, so a
   # run after a failed push publishes the image of a release that exists. The
   # package is linked to this repository, so it is the one that the page of the
@@ -179,25 +180,41 @@ jobs:
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.release.outputs.version }}
             org.opencontainers.image.revision=${{ steps.commit.outputs.sha }}
-      # latest follows the highest release without a pre-release suffix: a
-      # patch release of an older line or a pre-release does not move it. It
-      # runs also when the version tag exists already, so a run after a
-      # failure sets it. The tag is a second name of the same manifest.
-      - name: Tag the image latest when this is the latest release
+      # The floating tags: latest (the highest release), <major> (the highest
+      # release of that major version, e.g. 2) and <major>.<minor> (e.g. 2.9),
+      # so that the upgrade tests can start from the latest release of every
+      # major version. Each tag moves only to the highest release of its own
+      # line, so a patch of an older line leaves the tags of the newer lines
+      # alone, and a pre-release moves none. The step runs also when the
+      # version tag exists already, so a run after a failure sets them. A
+      # floating tag is a second name of the same manifest.
+      - name: Tag the image with the floating tags
         shell: bash
         env:
           IMAGE: ${{ steps.image.outputs.name }}
         run: |
-          newest="$(git tag --list |
-            grep -E '^v?(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)([.](0|[1-9][0-9]*))?$' |
-            sed 's/^v//' | sort -V | tail -n 1)"
-          echo "Highest release: ${newest}; this release: ${RELEASE_VERSION}"
-          if [ "${newest}" != "${RELEASE_VERSION}" ]; then
-            echo 'Not the latest release: latest stays where it is'
+          if [[ "${RELEASE_VERSION}" == *-* ]]; then
+            echo 'Pre-release: no floating tags'
             exit 0
           fi
-          docker buildx imagetools create \
-            -t "${IMAGE}:latest" "${IMAGE}:${RELEASE_VERSION}"
+          releases="$(git tag --list |
+            grep -E '^v?(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)([.](0|[1-9][0-9]*))?$' |
+            sed 's/^v//')"
+          IFS=. read -r major minor _ <<<"${RELEASE_VERSION}"
+          retag() {
+            local newest
+            newest="$(grep -E "$2" <<<"${releases}" | sort -V | tail -n 1)"
+            if [ "${newest}" = "${RELEASE_VERSION}" ]; then
+              echo "Tag $1: ${RELEASE_VERSION}"
+              docker buildx imagetools create \
+                -t "${IMAGE}:$1" "${IMAGE}:${RELEASE_VERSION}"
+            else
+              echo "Tag $1 stays at ${newest}"
+            fi
+          }
+          retag latest .
+          retag "${major}" "^${major}[.]"
+          retag "${major}.${minor}" "^${major}[.]${minor}([.]|\$)"
 
   sync-maintenance-branch:
     needs: release
