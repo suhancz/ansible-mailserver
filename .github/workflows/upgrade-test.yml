@@ -320,6 +320,24 @@ jobs:
               tar -x -C /opt/new-role'
           docker exec testhost mkdir -p /root/upgrade-config
           docker cp tests/upgrade/extra_vars.yml testhost:/root/upgrade-config/vars.yml
+      # The depsolve error of the upgrade says that php-common 8.1 or newer
+      # is filtered out by modular filtering. This shows the DNF modules and
+      # the PHP packages of the 2.x machine, before and after the role runs.
+      - name: Record the PHP modules and packages of the 2.x machine
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -o pipefail
+          {
+            echo 'enabled DNF modules'
+            docker exec testhost dnf -q module list --enabled 2>&1 || true
+            echo 'installed PHP packages'
+            docker exec testhost bash -c \
+              "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE} %{VENDOR}\\n' \
+              | grep -iE '^(php|roundcube|kolab)' | sort" 2>&1 || true
+            echo 'repositories'
+            docker exec testhost dnf -q repolist 2>&1 || true
+          } 2>&1 | sed 's/^/##### php-before: /' | tee -a result/full.log
       - name: Apply the role of feature/kolab to the 2.x machine
         id: apply
         shell: bash
@@ -349,6 +367,23 @@ jobs:
             --config /root/upgrade-config \
             --secrets-file /var/lib/mailserver-state/secrets.yml 2>&1 |
             tee -a result/full.log
+      - name: Record the PHP modules and packages after a failed upgrade
+        if: ${{ failure() }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          mkdir -p result
+          {
+            echo 'enabled DNF modules'
+            docker exec testhost dnf -q module list --enabled 2>&1 || true
+            echo 'installed PHP packages'
+            docker exec testhost bash -c \
+              "rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE} %{VENDOR}\\n' \
+              | grep -iE '^(php|roundcube|kolab)' | sort" 2>&1 || true
+            echo 'roundcubemail and php-common offered'
+            docker exec testhost dnf -q list --showduplicates \
+              roundcubemail php-common 2>&1 | tail -n 40 || true
+          } 2>&1 | sed 's/^/##### php-after: /' | tee -a result/full.log
       - name: Check the services of the upgraded machine
         shell: bash
         timeout-minutes: 10
