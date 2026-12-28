@@ -51,6 +51,20 @@ jobs:
           set -o pipefail
           mkdir -p result
           bash tests/container_deploy.sh recursor 2>&1 | tee result/full.log
+      - name: Add the end of the image build to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/build.log result/full.log
+          {
+            echo
+            echo '=== image build (last 40 lines, UTC times) ==='
+            tail -n 40 result/build.log
+            echo
+            echo '=== containers ==='
+            docker ps -a || true
+          } >> result/full.log 2>&1
       - name: Add the journals of the container to the log
         if: ${{ always() }}
         shell: bash
