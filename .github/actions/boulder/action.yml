@@ -255,9 +255,33 @@ runs:
             cut -c 1-300 || true
           return 1
         }
+        # bproxysql has no health check either, and the entrypoint of Boulder
+        # waits for its port 6033 for a short time only. It starts after
+        # bmariadb, which it needs. The port is tried from the runner, over the
+        # address of the container (the image may have no bash or mysql).
+        wait_for_proxysql() {
+          docker compose up -d bproxysql || return 1
+          local cid ip i
+          cid="$(docker compose ps -q bproxysql)"
+          for i in $(seq 1 36); do
+            ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "${cid}" 2>/dev/null | awk '{print $1}')"
+            if [ -n "${ip}" ] && timeout 2 bash -c "exec 3<>/dev/tcp/${ip}/6033" 2>/dev/null; then
+              echo "--- bproxysql accepts connections on port 6033 after $((i * 5)) seconds"
+              return 0
+            fi
+            if [ $((i % 6)) -eq 0 ]; then
+              echo "--- waiting for bproxysql, $((i * 5)) seconds"
+            fi
+            sleep 5
+          done
+          echo '--- bproxysql did not accept connections in 180 seconds'
+          docker compose logs --no-color --tail 30 bproxysql 2>&1 |
+            cut -c 1-300 || true
+          return 1
+        }
         started=false
         for attempt in 1 2 3 4; do
-          if wait_for_mariadb && wait_for_vitess &&
+          if wait_for_mariadb && wait_for_proxysql && wait_for_vitess &&
             docker compose run -d --name boulder-run --use-aliases \
               -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
               boulder ./start.py; then
