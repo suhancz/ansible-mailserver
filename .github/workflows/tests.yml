@@ -41,9 +41,11 @@ on: # yamllint disable-line rule:truthy
   pull_request:
   workflow_dispatch:
 
+# packages: write is for the registry cache of the image (the action
+# build-image): push runs write it, the jobs of pull requests only read it
 permissions:
   contents: read
-  packages: read
+  packages: write
 
 concurrency:
   group: >-

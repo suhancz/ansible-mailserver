@@ -1,9 +1,10 @@
 ---
 name: Build the image of the role
 description: >-
-  Builds the image ansible-mailserver:ci from the Dockerfile with Buildx and the
-  layer cache of GitHub Actions (scope image), and writes the output of the
-  build, every line with its UTC time, to result/build.log.
+  Builds the image ansible-mailserver:ci from the Dockerfile with Buildx, the
+  layer cache of GitHub Actions (scope image) and the registry cache on ghcr
+  (buildcache:image; push runs write it, all runs read it), and writes the
+  output of the build, every line with its UTC time, to result/build.log.
 
 # Used by the jobs that deploy the role in a container (tests-container.yml,
 # tests-acme.yml, tests-pdns-recursor.yml). The caller checks out the role
@@ -27,17 +28,43 @@ runs:
       uses: docker/setup-buildx-action@v3
     - name: Expose the cache service of GitHub Actions to the build
       uses: crazy-max/ghaction-github-runtime@v3
+    # The cache of GitHub Actions is isolated per ref: a run of a pull request
+    # (refs/pull/N/merge) cannot read what the push run of the branch wrote, so
+    # it builds every layer again. The registry cache on ghcr has no such
+    # limit: push runs write it, and every run reads it. A failed login only
+    # means no registry cache (a read of a public package works without it).
+    - name: Log in to ghcr for the registry cache
+      id: ghcr
+      continue-on-error: true
+      uses: docker/login-action@v3
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ github.token }}
     - name: Build the image
       shell: bash
       env:
         IMAGE_TAG: ${{ inputs.tag }}
         BUILD_CONTEXT: ${{ inputs.context }}
+        # Only a push run on this repository writes the registry cache, and
+        # only after a successful login (a failed export fails the build)
+        WRITE_REGISTRY_CACHE: ${{ github.event_name == 'push' && steps.ghcr.outcome == 'success' }}
       run: |
         set -o pipefail
         mkdir -p result
+        registry_cache="ghcr.io/${GITHUB_REPOSITORY,,}/buildcache:image"
+        cache_args=(
+          --cache-from type=gha,scope=image
+          --cache-from "type=registry,ref=${registry_cache}"
+          --cache-to type=gha,scope=image,mode=max
+        )
+        if [ "${WRITE_REGISTRY_CACHE}" = true ]; then
+          cache_args+=(--cache-to
+            "type=registry,ref=${registry_cache},mode=max,image-manifest=true,oci-mediatypes=true")
+        fi
+        echo "##### build-cache: reads gha scope image and ${registry_cache}; registry write: ${WRITE_REGISTRY_CACHE}"
         docker buildx build --progress=plain --load \
-          --cache-from type=gha,scope=image \
-          --cache-to type=gha,scope=image,mode=max \
+          "${cache_args[@]}" \
           -t "${IMAGE_TAG}" "${BUILD_CONTEXT}" 2>&1 |
           while IFS= read -r line; do
             printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
