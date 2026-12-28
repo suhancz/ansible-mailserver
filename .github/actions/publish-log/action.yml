@@ -1,0 +1,77 @@
+---
+name: Publish the logs of the tests
+description: >-
+  Puts the report files of result/ on the ci-results branch. Every file that
+  matches file-glob gets the lines of the run (result, tested commit, branch,
+  event, run) in front, tests/ci_log_layout.sh sorts the files into the
+  folders of their categories and tests/publish_ci_log.sh adds them to the
+  history of the branch.
+
+# The counterpart of the action collect-log: that one writes and uploads the
+# report file of a test, this one publishes the files that the report job has
+# downloaded into result/. The caller checks out the role first (for the
+# helper scripts), downloads the artifacts into result/ and has the
+# permission contents: write. A secret is not visible in an action, so the
+# caller passes the token.
+
+inputs:
+  github-token:
+    description: Token that may push to the ci-results branch
+    required: true
+  result:
+    description: Result of the job or of the tests that the logs belong to
+    required: true
+  title:
+    description: Start of the commit message; the tested commit is appended
+    required: true
+  result-label:
+    description: Text before the result in the first line of every file
+    default: "result of the job"
+  file-glob:
+    description: Name pattern of the files in result/ to publish
+    default: "test-*.log"
+  event-line:
+    description: true puts the event of the run in the header lines
+    default: "true"
+  clean:
+    description: Paths on the log branch to remove first (CI_LOG_CLEAN)
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Add the header lines and publish the files
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        RESULT: ${{ inputs.result }}
+        RESULT_LABEL: ${{ inputs.result-label }}
+        TITLE: ${{ inputs.title }}
+        FILE_GLOB: ${{ inputs.file-glob }}
+        EVENT_LINE: ${{ inputs.event-line }}
+        CI_LOG_CLEAN: ${{ inputs.clean }}
+        COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+        EVENT_NAME: ${{ github.event_name }}
+        RUN_URL: >-
+          ${{ github.server_url }}/${{ github.repository
+          }}/actions/runs/${{ github.run_id }}
+      run: |
+        set -eu
+        mkdir -p result publish-files
+        find result -maxdepth 1 -type f -name "${FILE_GLOB}" | sort |
+          while IFS= read -r file; do
+            {
+              echo "${RESULT_LABEL}: ${RESULT}"
+              echo "tested commit: ${COMMIT_SHA}"
+              echo "branch: ${BRANCH_NAME}"
+              if [ "${EVENT_LINE}" = true ]; then
+                echo "event: ${EVENT_NAME}"
+              fi
+              echo "run: ${RUN_URL}"
+              echo
+              cat "${file}"
+            } > "publish-files/$(basename "${file}")"
+          done
+        bash tests/ci_log_layout.sh publish-files
+        bash tests/publish_ci_log.sh publish-files "${TITLE} ${COMMIT_SHA}"

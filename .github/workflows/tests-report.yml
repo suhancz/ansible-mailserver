@@ -35,35 +35,11 @@ jobs:
           merge-multiple: true
           path: result
       - name: Add the logs to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TEST_RESULT: ${{ inputs.test_result }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository
-            }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -eu
-          mkdir publish-files
-          for file in result/test-*.log; do
-            [ -f "$file" ] || continue
-            name="$(basename "$file")"
-            {
-              echo "result of all tests: ${TEST_RESULT}"
-              echo "tested commit: ${COMMIT_SHA}"
-              echo "branch: ${BRANCH_NAME}"
-              echo "event: ${EVENT_NAME}"
-              echo "run: ${RUN_URL}"
-              echo
-              cat "$file"
-            } > "publish-files/$name"
-          done
-          bash tests/ci_log_layout.sh publish-files
-          # One-shot: remove the old flat logs of the branch root and the
+        uses: ./.github/actions/publish-log
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          result: ${{ inputs.test_result }}
+          result-label: result of all tests
+          title: CI results of
           # One-shot: remove the old flat logs of the branch root
-          CI_LOG_CLEAN='test-*.json test-*.log' \
-            bash tests/publish_ci_log.sh publish-files \
-            "CI results of ${COMMIT_SHA}"
+          clean: "test-*.json test-*.log"

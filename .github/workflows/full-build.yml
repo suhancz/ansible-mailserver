@@ -140,34 +140,9 @@ jobs:
           } >> result/full.log 2>&1
       - name: Mask and collect the log for the report
         if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: container
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/collect-log
         with:
-          name: test-container-result
-          path: result/test-container.log
-          if-no-files-found: error
+          name: container
 
   # The ACME test and the PowerDNS recursor test are the reusable workflows
   # that tests.yml starts too. Blocking, like the full build above: all of
@@ -210,29 +185,10 @@ jobs:
           merge-multiple: true
           path: result
       - name: Add the log to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CONTAINER_RESULT: ${{ needs.container.result }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
-            github.run_id }}
-        run: |
-          set -eu
-          mkdir -p publish-files
-          for file in result/*.log; do
-            [ -f "$file" ] || continue
-            {
-              echo "result of the job: ${CONTAINER_RESULT}"
-              echo "tested commit: ${COMMIT_SHA}"
-              echo "branch: ${BRANCH_NAME}"
-              echo "run: ${RUN_URL}"
-              echo
-              cat "$file"
-            } > "publish-files/$(basename "$file")"
-          done
-          bash tests/ci_log_layout.sh publish-files
-          bash tests/publish_ci_log.sh publish-files \
-            "Full build results of ${COMMIT_SHA}"
+        uses: ./.github/actions/publish-log
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          result: ${{ needs.container.result }}
+          title: Full build results of
+          file-glob: "*.log"
+          event-line: "false"
