@@ -174,38 +174,24 @@ jobs:
               bash tests/print_failures.sh \
                 'failures of the whole journal of the target' || true
           } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
+      - name: Mask, collect and upload the log for the report
         if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: ${{ matrix.name }}
-          # The outcome of the step that runs the test goes into the log
-          TEST_OUTCOME: ${{ steps.run.outcome }}
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo "outcome of the test over ssh: ${TEST_OUTCOME:-not run}"
-            echo
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'systemd state' -e 'logged in' -e dirsrv \
-              -e slapd -e interpreter result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/collect-log
         with:
-          name: test-${{ matrix.name }}-result
-          path: result/test-${{ matrix.name }}.log
-          if-no-files-found: error
+          name: ${{ matrix.name }}
+          base: "false"
+          # The outcome of the step that runs the test goes into the log
+          head-text: >-
+            outcome of the test over ssh: ${{ steps.run.outcome || 'not run' }}
+          patterns: |
+            fatal:
+            FAILED
+            failed=
+            PLAY RECAP
+            ERROR
+            Error:
+            systemd state
+            logged in
+            dirsrv
+            slapd
+            interpreter
