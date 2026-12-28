@@ -207,18 +207,52 @@ runs:
         # on fresh containers starts. The files that bsetup made stay. The
         # containers of the last try are kept for the diagnosis of the step
         # after this one.
+        # bvitess is started first, alone, and waited for until its health
+        # check passes (up to 450 seconds). The check of the compose file
+        # gives up after ten failures, and compose then stops the start of
+        # Boulder at once; the container goes on, and its status turns healthy
+        # when MySQL is up, so this loop waits for that instead.
+        wait_for_vitess() {
+          docker compose up -d bvitess || return 1
+          local cid health i
+          cid="$(docker compose ps -q bvitess)"
+          for i in $(seq 1 90); do
+            health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${cid}" 2>/dev/null || echo missing)"
+            if [ "${health}" = healthy ]; then
+              echo "--- bvitess is healthy after $((i * 5)) seconds"
+              return 0
+            fi
+            if [ $((i % 6)) -eq 0 ]; then
+              echo "--- waiting for bvitess, $((i * 5)) seconds: ${health}"
+            fi
+            sleep 5
+          done
+          echo '--- bvitess was not healthy after 450 seconds'
+          return 1
+        }
         started=false
-        for attempt in 1 2 3; do
-          if docker compose run -d --name boulder-run --use-aliases \
-            -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
-            boulder ./start.py; then
+        for attempt in 1 2 3 4; do
+          if wait_for_vitess &&
+            docker compose run -d --name boulder-run --use-aliases \
+              -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
+              boulder ./start.py; then
             started=true
             break
           fi
-          echo "--- try ${attempt} of 3 to start Boulder failed"
-          docker compose logs --no-color --tail 20 bvitess 2>&1 |
+          echo "--- try ${attempt} of 4 to start Boulder failed"
+          # The log of bvitess is mostly the failed connections of its own
+          # check; the other lines say why MySQL did not start. The health
+          # check, the processes and the files of the data directory too.
+          vitess="$(docker compose ps -aq bvitess)"
+          docker inspect -f 'status={{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' "${vitess}" 2>&1 || true
+          docker inspect -f '{{json .State.Health}}' "${vitess}" 2>&1 |
+            cut -c 1-1500 || true
+          docker compose logs --no-color bvitess 2>&1 |
+            grep -v 'ERROR 2002' | tail -n 40 | cut -c 1-300 || true
+          docker exec "${vitess}" sh -c \
+            'ps aux | head -n 25; ls -la /vt/vtdataroot /vt/vtdataroot/vt_0000000001 | head -n 30' 2>&1 |
             cut -c 1-300 || true
-          [ "${attempt}" -lt 3 ] || break
+          [ "${attempt}" -lt 4 ] || break
           echo '--- removing the containers of Boulder for a new try'
           docker rm -f boulder-run >/dev/null 2>&1 || true
           docker compose down --remove-orphans || true
@@ -281,9 +315,13 @@ runs:
           cut -c 1-1500 || true
         for service in bvitess bmariadb bproxysql; do
           echo "--- the log of ${service}"
-          docker compose logs --no-color --tail 40 "${service}" 2>&1 |
-            cut -c 1-300 || true
+          docker compose logs --no-color "${service}" 2>&1 |
+            grep -v 'ERROR 2002' | tail -n 40 | cut -c 1-300 || true
         done
+        echo '--- the processes and the data directory of bvitess'
+        docker exec boulder-bvitess-1 sh -c \
+          'ps aux | head -n 25; ls -la /vt/vtdataroot /vt/vtdataroot/vt_0000000001 | head -n 30' 2>&1 |
+          cut -c 1-300 || true
         echo '--- memory and disk'
         free -m || true
         df -h / /var/lib/docker 2>&1 || true
