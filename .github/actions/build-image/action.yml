@@ -42,30 +42,70 @@ runs:
         username: ${{ github.actor }}
         password: ${{ github.token }}
     - name: Build the image
+      id: build
       shell: bash
       env:
         IMAGE_TAG: ${{ inputs.tag }}
         BUILD_CONTEXT: ${{ inputs.context }}
+        BRANCH: ${{ github.head_ref || github.ref_name }}
         # Only a push run on this repository writes the registry cache, and
         # only after a successful login (a failed export fails the build)
         WRITE_REGISTRY_CACHE: ${{ github.event_name == 'push' && steps.ghcr.outcome == 'success' }}
       run: |
         set -o pipefail
         mkdir -p result
-        registry_cache="ghcr.io/${GITHUB_REPOSITORY,,}/buildcache:image"
+        # One cache per Dockerfile and per branch. The 2.x image of the upgrade
+        # test (context old) has other layers than the image of this role, and
+        # the branches would overwrite each other's cache in turn. A run reads
+        # the cache of its own branch (a pull request has the name of its
+        # source branch, so it reads what the push run wrote) and then the
+        # cache of main. The branch name becomes lower case letters, digits
+        # and hyphens, like the tags of the Boulder images.
+        base=image
+        if [ "${BUILD_CONTEXT}" != . ]; then
+          base="image-${BUILD_CONTEXT//\//-}"
+        fi
+        slug="$(printf '%s' "${BRANCH}" | tr '[:upper:]' '[:lower:]' |
+          tr -c 'a-z0-9\n' '-' | cut -c 1-60)"
+        registry="ghcr.io/${GITHUB_REPOSITORY,,}/buildcache"
+        own="${registry}:${base}-${slug}"
         cache_args=(
           --cache-from type=gha,scope=image
-          --cache-from "type=registry,ref=${registry_cache}"
+          --cache-from "type=registry,ref=${own}"
+          --cache-from "type=registry,ref=${registry}:${base}-main"
           --cache-to type=gha,scope=image,mode=max
         )
         if [ "${WRITE_REGISTRY_CACHE}" = true ]; then
           cache_args+=(--cache-to
-            "type=registry,ref=${registry_cache},mode=max,image-manifest=true,oci-mediatypes=true")
+            "type=registry,ref=${own},mode=max,image-manifest=true,oci-mediatypes=true")
         fi
-        echo "##### build-cache: reads gha scope image and ${registry_cache}; registry write: ${WRITE_REGISTRY_CACHE}"
+        echo "##### build-cache: reads gha scope image, ${own} and ${registry}:${base}-main; registry write: ${WRITE_REGISTRY_CACHE}"
         docker buildx build --progress=plain --load \
           "${cache_args[@]}" \
           -t "${IMAGE_TAG}" "${BUILD_CONTEXT}" 2>&1 |
           while IFS= read -r line; do
             printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
           done | tee result/build.log
+    # A push run that wrote a tag again leaves the manifest that the tag had
+    # before as an untagged version of the package. Delete these (not the ones
+    # of the last hour, in case a build still reads one); the tags of other
+    # branches stay. A failure here does not fail the job.
+    - name: Delete the superseded versions of the registry cache
+      if: ${{ steps.build.outcome == 'success' && github.event_name == 'push' && steps.ghcr.outcome == 'success' }}
+      continue-on-error: true
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        package="${GITHUB_REPOSITORY#*/}/buildcache"
+        package="${package,,}"
+        encoded="${package//\//%2F}"
+        api="/users/${GITHUB_REPOSITORY_OWNER}/packages/container/${encoded}/versions"
+        gh api --paginate "${api}" |
+          jq -r '.[]
+            | select((.metadata.container.tags | length) == 0)
+            | select(.updated_at < (now - 3600 | todate))
+            | .id' |
+          while read -r version; do
+            gh api -X DELETE "${api}/${version}" || true
+          done

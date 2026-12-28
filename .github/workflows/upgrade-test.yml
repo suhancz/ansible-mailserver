@@ -122,32 +122,16 @@ jobs:
           docker volume rm ci-state || true
       # 2.x changed (or rebuild): the steps of the job container in
       # full-build.yml of the 2.x role; the role is in old/
-      - name: Set up Buildx for the layer cache
-        if: >-
-          ${{ steps.saved.outputs.hit != 'true' ||
-          steps.restore.outcome == 'failure' }}
-        uses: docker/setup-buildx-action@v3
-      - name: Expose the cache service of GitHub Actions to the build
-        if: >-
-          ${{ steps.saved.outputs.hit != 'true' ||
-          steps.restore.outcome == 'failure' }}
-        uses: crazy-max/ghaction-github-runtime@v3
+      # The registry cache of this image has its own tag (buildcache:image-old),
+      # because the Dockerfile of the 2.x role has other layers
       - name: Build the image of the 2.x role
         if: >-
           ${{ steps.saved.outputs.hit != 'true' ||
           steps.restore.outcome == 'failure' }}
-        shell: bash
         timeout-minutes: 20
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker buildx build --progress=plain --load \
-            --cache-from type=gha,scope=image \
-            --cache-to type=gha,scope=image,mode=max \
-            -t ansible-mailserver:ci old 2>&1 |
-            while IFS= read -r line; do
-              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
-            done | tee result/build.log
+        uses: ./.github/actions/build-image
+        with:
+          context: old
       - name: Deploy the 2.x role and check the services
         if: >-
           ${{ steps.saved.outputs.hit != 'true' ||
