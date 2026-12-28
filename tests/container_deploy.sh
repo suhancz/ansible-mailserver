@@ -211,6 +211,8 @@ diagnose_acme() (
 		echo 'testhost: Kolab PHP packages and extensions'
 		docker exec "${name}" bash -c \
 			'rpm -q libkolabxml php-kolabformat libkolab php-kolab 2>&1; dnf versionlock list 2>&1 | grep -i kolab; php -v 2>&1 | head -n 1; php -m 2>&1 | grep -i kolab; ls /var/cache/mailserver-build 2>&1; ls /var/cache/mailserver-build/rpmbuild-*/RPMS/* 2>&1; dnf module list --enabled 2>&1 | grep -i -e php -e swig'
+		echo 'testhost: PHP state (modules, versions, the php binary)'
+		report_php_state
 		echo 'testhost: Kolab source RPMs that the repositories name (repoquery)'
 		docker exec "${name}" bash -c \
 			'dnf -q repoquery --disablerepo="*-source" --qf "%{name}-%{version}-%{release}.%{arch} %{sourcerpm} %{repoid}" libkolabxml libkolab php-kolabformat php-kolab 2>&1 | sort -u | head -n 20; dnf -q repolist --all 2>&1 | grep -i kolab; for r in $(dnf -q repolist --all 2>&1 | awk "/kolab.*source/ {print \$1}"); do dnf -q repoquery --disablerepo="*" --enablerepo="${r}" --available libkolabxml libkolab 2>&1 | head -n 4; done; true'
@@ -356,6 +358,24 @@ start_container() {
 		docker exec "${name}" useradd -m alice
 		docker exec "${name}" useradd -m agnes
 	fi
+}
+
+# The PHP of the test container: the DNF modules (enabled ones and the streams
+# of php), the versions of php-common, Roundcube and Kolab, and which package
+# owns the php binary. A fresh machine and the 2.x machine of the upgrade test
+# (tests/upgrade) can be compared with it. It only prints (no prefix; the
+# callers add one) and never fails.
+report_php_state() {
+	echo 'enabled DNF modules of php'
+	docker exec "${name}" bash -c 'dnf -q module list --enabled 2>&1 | grep -i -e php -e "^Name"' 2>&1 || true
+	echo 'streams of the php module'
+	docker exec "${name}" bash -c 'dnf -q module list php 2>&1 | head -n 20' 2>&1 || true
+	echo 'versions of php-common, Roundcube and Kolab'
+	docker exec "${name}" rpm -q php-common roundcubemail kolab kolab-webclient 2>&1 || true
+	echo 'the php binary'
+	docker exec "${name}" bash -c 'command -v php; php -v 2>&1 | head -n 1; rpm -qf "$(command -v php)" 2>&1' 2>&1 || true
+	echo 'installed PHP common and CLI packages'
+	docker exec "${name}" bash -c 'rpm -qa "php*-common" "php*-cli" 2>&1 | sort' 2>&1 || true
 }
 
 # The IPv6 addresses and routes of the test container, for the log. It only
@@ -808,6 +828,7 @@ check_doh_views
 echo 'DNS over HTTPS answers as intended on every name'
 check_dyndns_sync
 echo 'dyndns-sync wrote its files and picked up a new record'
+report_php_state 2>&1 | sed 's/^/##### php-state: /' || true
 report_kolab_web
 docker exec "${name}" touch "${markers[@]}"
 secrets_before="$(docker exec "${name}" \
