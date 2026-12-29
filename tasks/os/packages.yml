@@ -256,26 +256,28 @@
     - "eclipseo/golang-ng custom-1-x86_64"
   register: enable_copr_repo
   changed_when: enable_copr_repo.rc == 0
-# Kolab's Roundcube needs PHP 7.4 or newer, and mrak runs 7.4 (Piwigo and the
-# file host work on it), so the system PHP comes from php:remi-7.4. The
-# side-by-side php74 packages are installed further down.
-- name: Enable the php:remi-7.4 DNF module
+# Roundcube 1.7 of the Kolab repository needs PHP 8.1 or newer (its package
+# requires php-common >= 8.1; with php:remi-7.4 the build of the image failed
+# with "filtered out by modular filtering"), so the system PHP comes from
+# php:remi-8.2. Piwigo and the file host stay on PHP 7.4, which runs side by
+# side as the php74 packages further down.
+- name: Enable the php:remi-8.2 DNF module
   tags:
     - always
   block:
-    - name: Enable the php:remi-7.4 DNF module
-      ansible.builtin.command: dnf module enable php:remi-7.4 -y
-      register: enable_php74_module
-      changed_when: "'Enabling module streams' in enable_php74_module.stdout"
+    - name: Enable the php:remi-8.2 DNF module
+      ansible.builtin.command: dnf module enable php:remi-8.2 -y
+      register: enable_php_module
+      changed_when: "'Enabling module streams' in enable_php_module.stdout"
   rescue:
     - name: Reset the php DNF module
       ansible.builtin.command: dnf module reset php -y
       register: reset_php_module
       changed_when: "'Resetting modules' in reset_php_module.stdout"
-    - name: Enable the php:remi-7.4 DNF module
-      ansible.builtin.command: dnf module enable php:remi-7.4 -y
-      register: enable_php74_module
-      changed_when: "'Enabling module streams' in enable_php74_module.stdout"
+    - name: Enable the php:remi-8.2 DNF module
+      ansible.builtin.command: dnf module enable php:remi-8.2 -y
+      register: enable_php_module
+      changed_when: "'Enabling module streams' in enable_php_module.stdout"
 - name: Install the DNF packages that every run needs
   tags: always
   ansible.builtin.package:
