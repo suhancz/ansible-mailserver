@@ -6,8 +6,8 @@ PrivateKey = {{ wg_configs.server.privatekey }}
 ListenPort = {{ wireguard.listen_port }}
 {# wg-quick(8): Address may carry a CIDR mask; the server gets the prefix length of the pool #}
 Address = {{ wg_server_ipv4 }}/{{ wireguard.ipv4_pool.split('/')|last }}, {{ wg_server_ipv6 }}/{{ wireguard.ipv6_pool.split('/')|last }}
-PostUp = /etc/wireguard/helper/add-nat-routing.sh
-PostDown = /etc/wireguard/helper/remove-nat-routing.sh
+PostUp = /etc/wireguard/helper/nat-routing.sh add
+PostDown = /etc/wireguard/helper/nat-routing.sh remove
 
 {% for client in wg_configs.keys() | list %}
 {% if client != "server" %}

@@ -1,0 +1,8 @@
+{% for custom_domain in redirect_names %}
+  RewriteCond %{SERVER_NAME} ={{ custom_domain }}
+{%- if loop.index != loop.length %}
+   [OR]
+{% endif %}
+{% endfor %}
+
+  RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]

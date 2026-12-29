@@ -1,0 +1,53 @@
+---
+name: Run a test script in a container
+description: >-
+  Runs a script of tests/ in an AlmaLinux 8 container with the repository
+  mounted read-only as /repo, writes its output to result/full.log and collects
+  the masked log for the report (the action collect-log).
+
+# Used by the jobs of .github/workflows/tests.yml that run one script in a
+# container and show the failures of that script. The caller has checked out
+# the role. The log is collected also when the script fails.
+
+inputs:
+  name:
+    description: Name of the test; the artifact is test-NAME-result
+    required: true
+  script:
+    description: Path of the script in the repository
+    required: true
+  docker-args:
+    description: More options of docker run, separated by spaces
+    default: ""
+  patterns:
+    description: One more grep pattern per line for the excerpt
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Run the script in the container
+      shell: bash
+      env:
+        SCRIPT: ${{ inputs.script }}
+        DOCKER_ARGS: ${{ inputs.docker-args }}
+      run: |
+        set -o pipefail
+        mkdir -p result
+        # The options are meant to be split into words
+        # shellcheck disable=SC2086
+        docker run --rm ${DOCKER_ARGS} -v "${PWD}:/repo:ro" -w /repo \
+          ghcr.io/almalinux/almalinux:8 bash "${SCRIPT}" 2>&1 |
+          tee result/full.log
+    - name: Mask and collect the log for the report
+      if: ${{ always() }}
+      uses: ./.github/actions/collect-log
+      with:
+        name: ${{ inputs.name }}
+        base: "false"
+        title: "Excerpt: failures"
+        patterns: |
+          #####
+          FAILED
+          Error
+          ${{ inputs.patterns }}

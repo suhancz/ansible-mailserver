@@ -1,0 +1,50 @@
+#!/bin/bash
+# Routing of the WireGuard server, called by wg-quick (PostUp and PostDown):
+#   nat-routing.sh add     puts the rules at the top of the chains
+#   nat-routing.sh remove  deletes the same rules again
+IPT="/sbin/iptables"
+IPT6="/sbin/ip6tables"
+
+IN_FACE="{{ ansible_facts.default_ipv4.alias }}" # NIC connected to the internet
+WG_FACE="{{ wireguard.interface }}"              # WG NIC
+SUB_NET="{{ wireguard.ipv4_pool }}"              # WG IPv4 sub/net aka CIDR
+WG_PORT="{{ wireguard.listen_port }}"            # WG udp port
+SUB_NET_6="{{ wireguard.ipv6_pool }}"            # WG IPv6 sub/net
+
+action="${1:-}"
+case "$action" in
+add | remove) ;;
+*)
+	echo "usage: $0 add|remove" >&2
+	exit 2
+	;;
+esac
+
+# fw TOOL TABLE CHAIN RULE...: one rule, put at the top of the chain or deleted
+fw() {
+	local tool="$1" table="$2" chain="$3"
+	shift 3
+	if [ "$action" = add ]; then
+		"$tool" -t "$table" -I "$chain" 1 "$@"
+	else
+		"$tool" -t "$table" -D "$chain" "$@"
+	fi
+}
+
+# rules TOOL SUBNET: the rules of one IP version
+rules() {
+	local tool="$1" subnet="$2"
+	fw "$tool" nat POSTROUTING -s "$subnet" -o "$IN_FACE" -j MASQUERADE
+	fw "$tool" filter INPUT -i "$WG_FACE" -j ACCEPT
+	fw "$tool" filter FORWARD -i "$IN_FACE" -o "$WG_FACE" -j ACCEPT
+	fw "$tool" filter FORWARD -i "$WG_FACE" -o "$IN_FACE" -j ACCEPT
+	# the clients reach each other through the server
+	fw "$tool" filter FORWARD -i "$WG_FACE" -o "$WG_FACE" -j ACCEPT
+}
+
+## IPv4 ##
+rules "$IPT" "$SUB_NET"
+fw "$IPT" filter INPUT -i "$IN_FACE" -p udp --dport "$WG_PORT" -j ACCEPT
+
+## IPv6 ##
+rules "$IPT6" "$SUB_NET_6"

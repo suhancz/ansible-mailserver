@@ -7,6 +7,9 @@ name: Full build
 # certificate). The masked log goes to the branch ci-results as
 # container/container.json (tests/publish_ci_log.sh). This is the test that has
 # to pass before the release is made (VERSION).
+#
+# Three runs of the same steps, one entry of the matrix each: the full build,
+# the ACME test and the PowerDNS recursor test. All three are blocking.
 
 on: # yamllint disable-line rule:truthy
   push:
@@ -25,178 +28,131 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  container:
-    name: Full build in a container on AlmaLinux 8
+  test:
+    name: ${{ matrix.title }}
     runs-on: ubuntu-latest
     # A step has its own limit that fits a healthy run, so that a hung step
     # fails alone and the log is still published
-    timeout-minutes: 140
+    timeout-minutes: ${{ matrix.timeout }}
+    # The action build-image writes the layer cache to the registry
     permissions:
       contents: read
-      packages: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The whole role, with Boulder as the ACME server
+          - name: container
+            title: Full build in a container on AlmaLinux 8
+            timeout: 140
+            run-timeout: 70
+            boulder: true
+            mode: ""
+            patterns: ""
+            append: |
+              touch result/build.log
+              echo
+              echo '=== image build (last 40 lines, UTC times) ==='
+              tail -n 40 result/build.log
+              echo
+              echo '=== journal of the container (last 100 lines) ==='
+              docker exec testhost journalctl --no-pager -n 100 || true
+              # Why httpd does not start: the journal of the unit is not in
+              # the last lines above (amavisd floods them)
+              echo
+              echo '=== httpd: systemctl status ==='
+              docker exec testhost systemctl status httpd -l --no-pager || true
+              echo
+              echo '=== httpd: journal of the unit (last 100 lines) ==='
+              docker exec testhost journalctl -u httpd --no-pager -n 100 || true
+              echo
+              echo '=== httpd: configuration test ==='
+              docker exec testhost httpd -t || true
+              echo
+              echo '=== httpd: error log (last 100 lines) ==='
+              docker exec testhost sh -c \
+                'tail -n 100 /var/log/httpd/error_log' || true
+              # amavisd stops with "no rules were found": where the rules are,
+              # who may read them, and what SpamAssassin and sa-update say
+              echo
+              echo '=== amavisd: journal of the unit (last 60 lines) ==='
+              docker exec testhost journalctl -u amavisd --no-pager -n 60 \
+                || true
+              echo
+              echo '=== SpamAssassin: rule directories and their modes ==='
+              docker exec testhost sh -c \
+                'ls -ld /var/lib/spamassassin /var/lib/spamassassin/* \
+                /usr/share/spamassassin; ls /usr/share/spamassassin | head -n 5; \
+                id amavis' || true
+              echo
+              echo '=== SpamAssassin: lint as the user of amavisd ==='
+              docker exec testhost sh -c \
+                'runuser -u amavis -- spamassassin --lint -D 2>&1 | tail -n 40' \
+                || true
+              echo
+              echo '=== SpamAssassin: sa-update again (exit code at the end) ==='
+              docker exec testhost sh -c \
+                'sa-update -D 2>&1 | tail -n 40; echo "exit=${PIPESTATUS[0]}"' \
+                || true
+          # Issues the certificates with lego from Boulder, without the rest of
+          # the role (tests/container_deploy.sh acme: the tags os, mariadb, dns
+          # and ssl). Much shorter than the full build, so a failure of the
+          # ACME part shows early and alone. The start of Boulder takes up to
+          # 45 minutes when its images are not in the registry yet.
+          - name: acme
+            title: ACME test on AlmaLinux 8
+            timeout: 100
+            run-timeout: 40
+            boulder: true
+            mode: acme
+            patterns: |
+              Boulder issued
+              #####
+            append: ""
+          # The part of the role that sets up the DNS service (the tags os,
+          # mariadb and dns, tests/container_deploy.sh recursor): pdns,
+          # pdns-recursor and DNSDist run, the ports 5301, 53 and 443 (DoH of
+          # DNSDist, there is no Apache here) are served, and the DNS views
+          # over UDP, TCP and DoH: a source in the LAN gets the VPN names and
+          # recursion, a source outside gets the public names only. No ACME
+          # server is needed.
+          - name: pdns-recursor
+            title: PowerDNS recursor test on AlmaLinux 8
+            timeout: 45
+            run-timeout: 25
+            boulder: false
+            mode: recursor
+            patterns: |
+              #####
+              pdns-recursor
+              dnsdist
+            append: |
+              echo
+              echo '=== pdns-recursor.service (last 100 lines) ==='
+              docker exec testhost journalctl -u pdns-recursor \
+                --no-pager -n 100 || true
+              echo
+              echo '=== dnsdist.service (last 100 lines) ==='
+              docker exec testhost journalctl -u dnsdist \
+                --no-pager -n 100 || true
+              echo
+              echo '=== pdns.service (last 50 lines) ==='
+              docker exec testhost journalctl -u pdns \
+                --no-pager -n 50 || true
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
         with:
           persist-credentials: false
-      - name: Set up Buildx for the layer cache
-        uses: docker/setup-buildx-action@v3
-      - name: Expose the cache service of GitHub Actions to the build
-        uses: crazy-max/ghaction-github-runtime@v3
       - name: Build the image
-        shell: bash
         timeout-minutes: 20
-        # The layers are read from and written to the GitHub Actions cache
-        # (scope image), so a run that does not change files/dnf/controller.txt,
-        # files/python/requirements-controller.txt or
-        # collections/requirements.yml reuses the tooling layer
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker buildx build --progress=plain --load \
-            --cache-from type=gha,scope=image \
-            --cache-to type=gha,scope=image,mode=max \
-            -t ansible-mailserver:ci . 2>&1 |
-            while IFS= read -r line; do
-              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
-            done | tee result/build.log
+        # The layers are read from the caches and written to them (the action
+        # build-image), so a run that does not change the files of a layer
+        # reuses it
+        uses: ./.github/actions/build-image
       - name: Start Boulder, the ACME test server
-        # Up to 45 minutes when its images are not in the registry yet
-        timeout-minutes: 45
-        uses: ./.github/actions/boulder
-        with:
-          doh-upstream: 172.30.0.10:53
-      - name: Deploy the role and check the services
-        shell: bash
-        timeout-minutes: 70
-        run: |
-          set -o pipefail
-          mkdir -p result
-          bash tests/container_deploy.sh 2>&1 | tee result/full.log
-      - name: Add the end of the image build and the journal to the log
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/build.log result/full.log
-          {
-            echo
-            echo '=== image build (last 40 lines, UTC times) ==='
-            tail -n 40 result/build.log
-            echo
-            echo '=== mailserver-converge.service (last 300 lines) ==='
-            docker exec testhost journalctl -u mailserver-converge \
-              --no-pager -n 300 || true
-            echo
-            echo '=== journal of the container (last 100 lines) ==='
-            docker exec testhost journalctl --no-pager -n 100 || true
-            # Why httpd does not start: the journal of the unit is not in
-            # the last lines above (amavisd floods them)
-            echo
-            echo '=== httpd: systemctl status ==='
-            docker exec testhost systemctl status httpd -l --no-pager || true
-            echo
-            echo '=== httpd: journal of the unit (last 100 lines) ==='
-            docker exec testhost journalctl -u httpd --no-pager -n 100 || true
-            echo
-            echo '=== httpd: configuration test ==='
-            docker exec testhost httpd -t || true
-            echo
-            echo '=== httpd: error log (last 100 lines) ==='
-            docker exec testhost sh -c \
-              'tail -n 100 /var/log/httpd/error_log' || true
-            # amavisd stops with "no rules were found": where the rules are,
-            # who may read them, and what SpamAssassin and sa-update say
-            echo
-            echo '=== amavisd: journal of the unit (last 60 lines) ==='
-            docker exec testhost journalctl -u amavisd --no-pager -n 60 \
-              || true
-            echo
-            echo '=== SpamAssassin: rule directories and their modes ==='
-            docker exec testhost sh -c \
-              'ls -ld /var/lib/spamassassin /var/lib/spamassassin/* \
-              /usr/share/spamassassin; ls /usr/share/spamassassin | head -n 5; \
-              id amavis' || true
-            echo
-            echo '=== SpamAssassin: lint as the user of amavisd ==='
-            docker exec testhost sh -c \
-              'runuser -u amavis -- spamassassin --lint -D 2>&1 | tail -n 40' \
-              || true
-            echo
-            echo '=== SpamAssassin: sa-update again (exit code at the end) ==='
-            docker exec testhost sh -c \
-              'sa-update -D 2>&1 | tail -n 40; echo "exit=${PIPESTATUS[0]}"' \
-              || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: container
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-container-result
-          path: result/test-container.log
-          if-no-files-found: error
-
-  acme:
-    name: ACME test on AlmaLinux 8
-    # Issues the certificates with lego from Boulder, the CA software of Let's
-    # Encrypt, without the rest of the role (tests/container_deploy.sh acme: the
-    # tags os, mariadb, dns and ssl). Much shorter than the full build, so a
-    # failure of the ACME part shows early and alone, and the two runs can be
-    # compared. The full build still uses Pebble.
-    runs-on: ubuntu-latest
-    # The start of Boulder takes up to 45 minutes when its images are not in
-    # the registry yet
-    timeout-minutes: 100
-    permissions:
-      contents: read
-      packages: read
-    # Blocking, like the full build above: both have to pass for the release
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Set up Buildx for the layer cache
-        uses: docker/setup-buildx-action@v3
-      - name: Expose the cache service of GitHub Actions to the build
-        uses: crazy-max/ghaction-github-runtime@v3
-      - name: Build the image
-        shell: bash
-        timeout-minutes: 20
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker buildx build --progress=plain --load \
-            --cache-from type=gha,scope=image \
-            --cache-to type=gha,scope=image,mode=max \
-            -t ansible-mailserver:ci . 2>&1 |
-            while IFS= read -r line; do
-              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
-            done | tee result/build.log
-      - name: Start Boulder, the ACME test server
+        if: ${{ matrix.boulder }}
         # Up to 45 minutes when its images are not in the registry yet. The
         # validators ask the resolver of tests/boulder-resolver, which asks
         # the DNS service of the test container (172.30.0.10)
@@ -204,154 +160,32 @@ jobs:
         uses: ./.github/actions/boulder
         with:
           doh-upstream: 172.30.0.10:53
-      - name: Issue the certificate from Boulder
-        id: acme
+      - name: Deploy the role and run the checks of the mode
         shell: bash
-        timeout-minutes: 40
+        timeout-minutes: ${{ matrix.run-timeout }}
+        env:
+          MODE: ${{ matrix.mode }}
         run: |
           set -o pipefail
           mkdir -p result
-          bash tests/container_deploy.sh acme 2>&1 | tee result/full.log
-      - name: Add the journal of the container to the log
+          bash tests/container_deploy.sh ${MODE:+"${MODE}"} 2>&1 |
+            tee result/full.log
+      - name: Add the journals of the container, mask and collect the log
         if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/full.log
-          {
+        uses: ./.github/actions/collect-log
+        with:
+          name: ${{ matrix.name }}
+          patterns: ${{ matrix.patterns }}
+          append: |
             echo
             echo '=== mailserver-converge.service (last 300 lines) ==='
             docker exec testhost journalctl -u mailserver-converge \
               --no-pager -n 300 || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: acme
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'mailserver-converge' -e 'Boulder issued' \
-              -e '##### ' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-acme-result
-          path: result/test-acme.log
-          if-no-files-found: error
-
-  pdns-recursor:
-    name: PowerDNS recursor test on AlmaLinux 8
-    # Runs the part of the role that sets up the DNS service (the tags os,
-    # mariadb and dns, tests/container_deploy.sh recursor) and checks that
-    # pdns, pdns-recursor and DNSDist run, that the ports 5301, 53 and 443
-    # (DoH of DNSDist, there is no Apache here) are served, and the DNS views
-    # over UDP, TCP and DoH: a source in the LAN gets the VPN names and
-    # recursion, a source outside gets the public names only. No ACME server is
-    # needed. Blocking, like the jobs above.
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    steps:
-      - name: Check out the repository
-        uses: actions/checkout@main
-        with:
-          persist-credentials: false
-      - name: Set up Buildx for the layer cache
-        uses: docker/setup-buildx-action@v3
-      - name: Expose the cache service of GitHub Actions to the build
-        uses: crazy-max/ghaction-github-runtime@v3
-      - name: Build the image
-        shell: bash
-        timeout-minutes: 20
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker buildx build --progress=plain --load \
-            --cache-from type=gha,scope=image \
-            --cache-to type=gha,scope=image,mode=max \
-            -t ansible-mailserver:ci . 2>&1 |
-            while IFS= read -r line; do
-              printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"
-            done | tee result/build.log
-      - name: Start the DNS service, check the recursor and the DNS views
-        id: recursor
-        shell: bash
-        timeout-minutes: 25
-        run: |
-          set -o pipefail
-          mkdir -p result
-          bash tests/container_deploy.sh recursor 2>&1 | tee result/full.log
-      - name: Add the journals of the container to the log
-        if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/full.log
-          {
-            echo
-            echo '=== pdns-recursor.service (last 100 lines) ==='
-            docker exec testhost journalctl -u pdns-recursor \
-              --no-pager -n 100 || true
-            echo
-            echo '=== dnsdist.service (last 100 lines) ==='
-            docker exec testhost journalctl -u dnsdist \
-              --no-pager -n 100 || true
-            echo
-            echo '=== pdns.service (last 50 lines) ==='
-            docker exec testhost journalctl -u pdns \
-              --no-pager -n 50 || true
-            echo
-            echo '=== mailserver-converge.service (last 300 lines) ==='
-            docker exec testhost journalctl -u mailserver-converge \
-              --no-pager -n 300 || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: pdns-recursor
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e '##### ' -e 'mailserver-converge' \
-              -e 'pdns-recursor' -e 'dnsdist' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-pdns-recursor-result
-          path: result/test-pdns-recursor.log
-          if-no-files-found: error
+            ${{ matrix.append }}
 
   report:
     name: Publish the log on the ci-results branch
-    needs: [container, acme, pdns-recursor]
+    needs: [test]
     # Also after a cancellation: a new push to the branch cancels the run that
     # is still going (the concurrency group above), and with !cancelled() the
     # log of that run, which may have failed already, was never published.
@@ -377,29 +211,10 @@ jobs:
           merge-multiple: true
           path: result
       - name: Add the log to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CONTAINER_RESULT: ${{ needs.container.result }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
-            github.run_id }}
-        run: |
-          set -eu
-          mkdir -p publish-files
-          for file in result/*.log; do
-            [ -f "$file" ] || continue
-            {
-              echo "result of the job: ${CONTAINER_RESULT}"
-              echo "tested commit: ${COMMIT_SHA}"
-              echo "branch: ${BRANCH_NAME}"
-              echo "run: ${RUN_URL}"
-              echo
-              cat "$file"
-            } > "publish-files/$(basename "$file")"
-          done
-          bash tests/ci_log_layout.sh publish-files
-          bash tests/publish_ci_log.sh publish-files \
-            "Full build results of ${COMMIT_SHA}"
+        uses: ./.github/actions/publish-log
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          result: ${{ needs.test.result }}
+          title: Full build results of
+          file-glob: "*.log"
+          event-line: "false"

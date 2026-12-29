@@ -1,0 +1,50 @@
+---
+# Renders the SpamAssassin rules with the task of the role
+# (tasks/spamassassin_rules.yml) into the local.cf of the SpamAssassin package,
+# checks the rules that are built from the users and the domains, and lets
+# spamassassin --lint read the result: it compiles every regular expression and
+# refuses a rule that it cannot parse. Run it in a container that has the
+# package spamassassin, from the root of the repository:
+#   ansible-playbook -i case_container, -c local tests/spamassassin_rules.yml
+- name: Render the SpamAssassin rules and lint them
+  hosts: case_container
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../defaults/main.yml
+  vars:
+    mailserver_domain: example.org
+    custom_domains:
+      - example.net
+    users:
+      - name: bob
+  tasks:
+    - name: Write the rules with the task of the role
+      ansible.builtin.import_tasks: ../tasks/spamassassin_rules.yml
+    - name: Read the configuration
+      ansible.builtin.slurp:
+        src: /etc/mail/spamassassin/local.cf
+      register: local_cf
+    - name: Check the rules that name the users and the domains
+      vars:
+        config: "{{ local_cf.content | b64decode }}"
+      ansible.builtin.assert:
+        that:
+          - >-
+            'body BE_POLITE    /(hi|hello|dear)
+            (root|postmaster|abuse|hostmaster|webmaster|dmarc-reports|bob)@(example.org|example.net)/i'
+            in config
+          - >-
+            'header SUBJECT_SPAM    Subject =~
+            /(root|postmaster|abuse|hostmaster|webmaster|dmarc-reports|bob)@(example.org|example.net)/i'
+            in config
+          - "'header __DOMAIN_IN_TO    To =~ /(example.org|example.net)/' in config"
+    - name: Lint the configuration
+      ansible.builtin.command: spamassassin --lint
+      register: lint
+      changed_when: false
+      failed_when: lint.rc != 0 or 'failed to parse' in lint.stderr
+  handlers:
+    - name: Restart spamassassin
+      ansible.builtin.debug:
+        msg: The role restarts SpamAssassin here, the test does not
