@@ -22,6 +22,9 @@ mkdir -p /etc/letsencrypt/certificates /etc/httpd/snippets /var/run/apache2 \
 	/var/www/poweradmin /var/www/postfixadmin/public /var/www/html/webdav \
 	/var/www/html/.vpn
 cp files/httpd/options-ssl-apache.conf /etc/letsencrypt/options-ssl-apache.conf
+# The RewriteMap program of the user web sites: httpd -t needs the file, as
+# tasks/httpd/userhosts.yml installs it
+install -D -m 0755 files/httpd/userhost_map.py /usr/local/libexec/userhost_map.py
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=example.test \
 	-keyout /etc/letsencrypt/certificates/example.test.key \
 	-out /etc/letsencrypt/certificates/example.test.pem 2>/dev/null
