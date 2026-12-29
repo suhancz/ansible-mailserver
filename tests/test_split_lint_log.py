@@ -114,6 +114,32 @@ class SplitLintLogTest(unittest.TestCase):
         self.assertIn("meta/main.yml: yamllint exit 0", summary)
         self.assertIn("other.j2: not confirmed", summary)
 
+    def test_the_summary_has_the_findings_of_a_failed_linter(self):
+        """lint.log names the lines of a failure, so no run file has to be read."""
+        stdout = (
+            "In tests/a.sh line 49:\n"
+            "ini() {\n"
+            "^-- SC2329 (info): This function is never invoked.\n"
+            "For more information:\n"
+        )
+        data = json.dumps(
+            [record("shellcheck a.sh", 1, stdout), record("yamllint b.yml", 0, "ok")]
+        )
+        name = "super-linter-worker-results-BASH.json"
+        summary = self.run_split({name: data})["lint.log"]
+        self.assertIn("=== findings of the failed linters ===", summary)
+        self.assertIn("BASH-1 (shellcheck):", summary)
+        self.assertIn("  ^-- SC2329 (info): This function is never invoked.", summary)
+        self.assertNotIn("ini() {", summary)
+        self.assertNotIn("BASH-2", summary)
+
+    def test_a_failure_without_a_known_pattern_gives_its_first_lines(self):
+        """The excerpt is never empty for a failed run that printed something."""
+        data = json.dumps([record("tool x", 3, "something odd\nsecond line")])
+        name = "super-linter-worker-results-T.json"
+        summary = self.run_split({name: data})["lint.log"]
+        self.assertIn("  something odd", summary)
+
     def test_masking_failure_withholds_text(self):
         """If masking fails, the text is not published."""
         self.module.MASK = pathlib.Path("/nonexistent/mask.sh")

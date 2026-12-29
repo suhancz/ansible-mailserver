@@ -35,6 +35,10 @@ TOTAL = re.compile(
 CLONE_FIRST = re.compile(r"^ - (\S+) \[([^\]]+)\] \((\d+) lines, \d+ tokens\)")
 CLONE_SECOND = re.compile(r"^   (\S+) \[([^\]]+)\]")
 TOO_MANY = "ERROR: jscpd found too many duplicates"
+FINDING = re.compile(
+    r"(:\d+(:\d+)?[: ]|\bSC\d{4}\b|\b[EWCRF]\d{4}\b|error|warn|fail|\u2716|\[subject)",
+    re.IGNORECASE,
+)
 
 
 def records(text):
@@ -109,6 +113,20 @@ def collect(root, mask=mask_text):
                 }
             )
     return entries
+
+
+def findings(entry, limit=20):
+    """Return the lines of a linter run that name a problem, at most limit.
+
+    The lines that look like a finding (a file with a line number, a rule id,
+    error, warning, failed) come first; a run without such a line gives its
+    first lines, so that lint.log says what went wrong without the file of the
+    run.
+    """
+    text = entry["stdout"] + "\n" + entry["stderr"]
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    picked = [line for line in lines if FINDING.search(line)] or lines
+    return [line[:200] for line in picked[:limit]]
 
 
 def parse_jscpd(text):
@@ -267,6 +285,12 @@ def write(entries, out, targets, folders=None):
         + item["log"]
         for item in failed
     ] or ["none"]
+    if failed:
+        by_name = {entry["name"]: entry for entry in entries}
+        lines += ["", "=== findings of the failed linters ==="]
+        for item in failed:
+            lines += [item["name"] + " (" + item["tool"] + "):"]
+            lines += ["  " + text for text in findings(by_name[item["name"]])]
     if folders is not None:
         (out / "jscpd-folders.json").write_text(
             json.dumps(folders, indent=2) + "\n", encoding="utf-8"
