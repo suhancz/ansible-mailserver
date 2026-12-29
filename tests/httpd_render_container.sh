@@ -8,8 +8,8 @@
 set -euo pipefail
 
 dnf -y install epel-release >/dev/null
-dnf -y install httpd mod_ssl mod_authnz_pam openssl python3.12 python3.12-pip \
-	>/dev/null
+dnf -y install httpd mod_ssl mod_ldap mod_authnz_pam openssl python3.12 \
+	python3.12-pip >/dev/null
 python3.12 -m pip install --quiet jinja2 pyyaml
 
 # The default vhost of mod_ssl names a certificate that exists only after the
