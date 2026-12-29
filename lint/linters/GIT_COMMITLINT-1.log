@@ -1,24 +1,16 @@
-command: commitlint --verbose --from df320281756a2345e9fb716b5bfed572fbb09a14 --to d141438a38eec3595787ca888439856ad4e918d7 --cwd /github/workspace
+command: commitlint --verbose --from d141438a38eec3595787ca888439856ad4e918d7 --to 9c75d126b0261eecef30fded4759258c1b4ecb27 --cwd /github/workspace
 exit: 0
 
 === stdout ===
 ⧗   --- input ---
-refactor: remove the repeated steps of the workflows
+fix: pass actionlint and zizmor, remove the clones of defaults/main.yml
 
-The lint of df32028175 passed all 56 linters but failed the limit of 5 percent for .github (6.4)
-and .github/workflows (6.5). The clones were:
-- tests-boulder.yml and the action boulder: the same steps that check out, load, start and publish
-  Boulder; the workflow now uses the action with publish true
-- full-build.yml: the jobs acme and pdns-recursor (and container) repeated the head, the log steps
-  and the tail; they are the three entries of one matrix job, with the same check names
-- tests.yml: four jobs ran a script in a container and collected the log; the new action
-  container-test does that
-- the journal steps: the action collect-log has the input append, which adds output to the log
-  before it is masked
-
-Tests: the 218 unit tests pass (test_lan_source_443 and test_httpd_includes now look for the
-script in the with: of the action); Prettier and Black pass. The runs of the workflows are the
-check of the new actions and of the matrix.
+- actionlint SC2086 in full-build.yml: the mode is passed as ${MODE:+"${MODE}"}
+- zizmor self-repository: the new local action calls of tests-boulder.yml and container-test are in
+  the existing exception (actionlint does not accept the $/ syntax yet)
+- defaults/main.yml was over 5 percent: the lists of mail users and domains that three SpamAssassin
+  rules built with the same Jinja lines are the variables spamassassin_mail_users_regex and
+  spamassassin_domains_regex
 ✔   found 0 problems, 0 warnings
 
 === stderr ===
