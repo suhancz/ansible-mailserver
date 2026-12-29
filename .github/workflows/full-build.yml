@@ -17,7 +17,6 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: >-
@@ -29,6 +28,10 @@ jobs:
   container:
     name: Full build in a container on AlmaLinux 8
     runs-on: ubuntu-latest
+    # The action build-image writes the layer cache to the registry
+    permissions:
+      contents: read
+      packages: write
     # A step has its own limit that fits a healthy run, so that a hung step
     # fails alone and the log is still published
     timeout-minutes: 140
@@ -129,6 +132,9 @@ jobs:
     # the registry yet
     timeout-minutes: 100
     # Blocking, like the full build above: both have to pass for the release
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -185,6 +191,9 @@ jobs:
     # needed. Blocking, like the jobs above.
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
     steps:
       - name: Check out the repository
         uses: actions/checkout@main

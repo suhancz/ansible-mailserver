@@ -14,6 +14,8 @@ python3.12 -m pip install --quiet jinja2 pyyaml
 # first start; the rendered vhosts bring their own.
 rm -f /etc/httpd/conf.d/ssl.conf /etc/httpd/conf.d/welcome.conf
 echo "Listen 443" >/etc/httpd/conf.d/listen-443.conf
+# The module of the PAM login of the webdav and vpn vhosts, as tasks/webdav.yml
+cp files/httpd/55-authnz_pam.conf /etc/httpd/conf.modules.d/55-authnz_pam.conf
 mkdir -p /etc/letsencrypt/certificates /etc/httpd/snippets /var/run/apache2 \
 	/var/www/poweradmin /var/www/postfixadmin/public /var/www/html/webdav \
 	/var/www/html/.vpn
