@@ -2,18 +2,19 @@
  "source": "container/container.log",
  "meta": {
   "result of the job": "cancelled",
-  "tested commit": "c402ce159f82154ca8f1a5346287fce6f869326c",
+  "tested commit": "e9378ccb3d5d1c3b5fcac8293fbefc920548d9b9",
   "branch": "fix/enable-jscpd",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52420548158"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52421131703"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
   "failures": [],
   "events": {
-   "task": 4
+   "task": 5,
+   "recap": 1
   },
-  "lines": 81,
+  "lines": 87,
   "dropped_sections": [
    "Excerpt: failures and recap"
   ],
@@ -21,32 +22,53 @@
  },
  "events": [
   {
-   "line": 40,
+   "line": 20,
    "section": "image build (last 40 lines, UTC times)",
    "kind": "task",
-   "name": "Gathering Facts",
-   "text": "00:57:39 #22 0.434 TASK [Gathering Facts] *********************************************************"
+   "name": "ansible_mailserver : Create the directories of the mailserver tools",
+   "text": "01:06:24 #22 292.6 TASK [ansible_mailserver : Create the directories of the mailserver tools] *****"
   },
   {
-   "line": 43,
+   "line": 24,
    "section": "image build (last 40 lines, UTC times)",
    "kind": "task",
-   "name": "Run the package tasks of the role",
-   "text": "00:57:39 #22 1.148 TASK [Run the package tasks of the role] ***************************************"
+   "name": "ansible_mailserver : Install the requirements file of the IMAP de-duplication",
+   "text": "01:06:24 #22 293.1 TASK [ansible_mailserver : Install the requirements file of the IMAP de-duplication] ***"
   },
   {
-   "line": 46,
+   "line": 27,
    "section": "image build (last 40 lines, UTC times)",
    "kind": "task",
-   "name": "ansible_mailserver : Set the DNF timeouts, retries and parallel downloads",
-   "text": "00:57:40 #22 1.210 TASK [ansible_mailserver : Set the DNF timeouts, retries and parallel downloads] ***"
+   "name": "ansible_mailserver : Install the Python packages of the IMAP de-duplication",
+   "text": "01:06:25 #22 293.7 TASK [ansible_mailserver : Install the Python packages of the IMAP de-duplication] ***"
   },
   {
-   "line": 51,
+   "line": 30,
    "section": "image build (last 40 lines, UTC times)",
    "kind": "task",
-   "name": "ansible_mailserver : Install EL repositories",
-   "text": "00:57:40 #22 1.925 TASK [ansible_mailserver : Install EL repositories] ****************************"
+   "name": "ansible_mailserver : Link the imapdedup command into /usr/local/bin",
+   "text": "01:06:28 #22 297.4 TASK [ansible_mailserver : Link the imapdedup command into /usr/local/bin] *****"
+  },
+  {
+   "line": 34,
+   "section": "image build (last 40 lines, UTC times)",
+   "kind": "task",
+   "name": "ansible_mailserver : Reset the PHP DNF module",
+   "text": "01:06:29 #22 297.8 TASK [ansible_mailserver : Reset the PHP DNF module] ***************************"
+  },
+  {
+   "line": 38,
+   "section": "image build (last 40 lines, UTC times)",
+   "kind": "recap",
+   "host": "localhost",
+   "ok": 24,
+   "changed": 22,
+   "unreachable": 0,
+   "failed": 0,
+   "skipped": 2,
+   "rescued": 0,
+   "ignored": 0,
+   "text": "01:06:31 #22 300.3 localhost                  : ok=24   changed=22   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   "
   }
  ],
  "sections": [
@@ -59,46 +81,46 @@
   {
    "title": "image build (last 40 lines, UTC times)",
    "lines": [
-    "00:57:38 #16 98.42 community.crypto:2.15.1 was installed successfully",
-    "00:57:38 #16 98.42 Installing 'community.dns:4.3.2' to '/usr/share/ansible/collections/ansible_collections/community/dns'",
-    "00:57:38 #16 98.42 Created collection for community.dns:4.3.2 at /usr/share/ansible/collections/ansible_collections/community/dns",
-    "00:57:38 #16 98.42 community.dns:4.3.2 was installed successfully",
-    "00:57:38 #16 98.49 WARNING: the collections come from git (/tmp/install/collections/requirements-git.yml), not from Galaxy",
-    "00:57:38 #16 DONE 98.8s",
-    "00:57:38 ",
-    "00:57:38 #17 [ 8/17] COPY meta/main.yml /tmp/roles/ansible_mailserver/meta/main.yml",
-    "00:57:38 #17 DONE 0.2s",
-    "00:57:38 ",
-    "00:57:38 #18 [ 9/17] COPY tasks/packages.yml /tmp/roles/ansible_mailserver/tasks/packages.yml",
-    "00:57:38 #18 DONE 0.0s",
-    "00:57:38 ",
-    "00:57:38 #19 [10/17] COPY files/dnf /tmp/roles/ansible_mailserver/files/dnf",
-    "00:57:38 #19 DONE 0.0s",
-    "00:57:38 ",
-    "00:57:38 #20 [11/17] COPY files/python /tmp/roles/ansible_mailserver/files/python",
-    "00:57:38 #20 DONE 0.0s",
-    "00:57:38 ",
-    "00:57:38 #21 [12/17] COPY docker/mailserver-packages.sh /tmp/mailserver-packages.sh",
-    "00:57:38 #21 DONE 0.0s",
-    "00:57:38 ",
-    "00:57:38 #22 [13/17] RUN bash /tmp/mailserver-packages.sh /tmp/roles     && rm -rf /tmp/roles /tmp/mailserver-packages.sh",
-    "00:57:39 #22 0.291 /usr/local/lib/python3.12/site-packages/ansible/_internal/_ssh/_ssh_agent.py:18: CryptographyDeprecationWarning: DSA is deprecated and support will be removed in a future release. Use a more modern signature algorithm.",
-    "00:57:39 #22 0.291   from cryptography.hazmat.primitives.asymmetric.dsa import (",
-    "00:57:39 #22 0.434 ",
-    "00:57:39 #22 0.434 PLAY [Install the repositories and the packages of the role] *******************",
-    "00:57:39 #22 0.434 ",
-    "00:57:39 #22 0.434 TASK [Gathering Facts] *********************************************************",
-    "00:57:39 #22 1.148 ok: [localhost]",
-    "00:57:39 #22 1.148 ",
-    "00:57:39 #22 1.148 TASK [Run the package tasks of the role] ***************************************",
-    "00:57:40 #22 1.210 included: ansible_mailserver for localhost",
-    "00:57:40 #22 1.210 ",
-    "00:57:40 #22 1.210 TASK [ansible_mailserver : Set the DNF timeouts, retries and parallel downloads] ***",
-    "00:57:40 #22 1.925 changed: [localhost] => (item={'option': 'timeout', 'value': 15})",
-    "00:57:40 #22 1.925 changed: [localhost] => (item={'option': 'retries', 'value': 2})",
-    "00:57:40 #22 1.925 changed: [localhost] => (item={'option': 'max_parallel_downloads', 'value': 10})",
-    "00:57:40 #22 1.925 ",
-    "00:57:40 #22 1.925 TASK [ansible_mailserver : Install EL repositories] ****************************",
+    "01:06:24 #22 292.6 changed: [localhost]",
+    "01:06:24 #22 292.6 ",
+    "01:06:24 #22 292.6 TASK [ansible_mailserver : Create the directories of the mailserver tools] *****",
+    "01:06:24 #22 293.1 changed: [localhost] => (item=/opt/mailserver)",
+    "01:06:24 #22 293.1 changed: [localhost] => (item=/opt/mailserver/requirements)",
+    "01:06:24 #22 293.1 ",
+    "01:06:24 #22 293.1 TASK [ansible_mailserver : Install the requirements file of the IMAP de-duplication] ***",
+    "01:06:25 #22 293.7 changed: [localhost]",
+    "01:06:25 #22 293.7 ",
+    "01:06:25 #22 293.7 TASK [ansible_mailserver : Install the Python packages of the IMAP de-duplication] ***",
+    "01:06:28 #22 297.4 changed: [localhost]",
+    "01:06:28 #22 297.4 ",
+    "01:06:28 #22 297.4 TASK [ansible_mailserver : Link the imapdedup command into /usr/local/bin] *****",
+    "01:06:29 #22 297.8 changed: [localhost] => (item=imapdedup)",
+    "01:06:29 #22 297.8 changed: [localhost] => (item=imapdedup.py)",
+    "01:06:29 #22 297.8 ",
+    "01:06:29 #22 297.8 TASK [ansible_mailserver : Reset the PHP DNF module] ***************************",
+    "01:06:31 #22 300.3 changed: [localhost]",
+    "01:06:31 #22 300.3 ",
+    "01:06:31 #22 300.3 PLAY RECAP *********************************************************************",
+    "01:06:31 #22 300.3 localhost                  : ok=24   changed=22   unreachable=0    failed=0    skipped=2    rescued=0    ignored=0   ",
+    "01:06:31 #22 300.3 ",
+    "01:06:32 #22 300.7 123 files removed",
+    "01:06:32 #22 DONE 301.1s",
+    "01:06:32 ",
+    "01:06:32 #23 [14/17] COPY . /opt/ansible/roles/ansible_mailserver",
+    "01:06:33 #23 DONE 0.7s",
+    "01:06:33 ",
+    "01:06:33 #24 [15/17] COPY docker/mailserver-converge.sh /usr/local/sbin/mailserver-converge",
+    "01:06:33 #24 DONE 0.1s",
+    "01:06:33 ",
+    "01:06:33 #25 [16/17] COPY docker/mailserver-converge.service /etc/systemd/system/mailserver-converge.service",
+    "01:06:33 #25 DONE 0.0s",
+    "01:06:33 ",
+    "01:06:33 #26 [17/17] RUN chmod 0755 /usr/local/sbin/mailserver-converge     && systemctl enable mailserver-converge.service",
+    "01:06:33 #26 0.060 Created symlink /etc/systemd/system/multi-user.target.wants/mailserver-converge.service → /etc/systemd/system/mailserver-converge.service.",
+    "01:06:33 #26 DONE 0.1s",
+    "01:06:33 ",
+    "01:06:33 #27 exporting to oci image format",
+    "01:06:33 #27 exporting layers",
     ""
    ]
   },
