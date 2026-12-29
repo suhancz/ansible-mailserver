@@ -38,6 +38,12 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 - New CI jobs `template-syntax` (the rendered PHP, shell, Python and INI templates are read by their checkers), `httpd-render` (`httpd -t` over the rendered vhosts) and `spamassassin-rules` (`spamassassin --lint` over the rules of the role).
 - The workflows repeat less: the action `.github/actions/boulder`, the matrix job of `full-build.yml`, the action `container-test`, and the input `append` of the action `collect-log`.
 
+### From 2.9.7 (merged from `main`)
+
+- The jobs of `.github/workflows/linter.yml` live in included workflow files that `linter.yml` calls as `./.github/workflows/NAME.yml`: `file-modes.yml` (the check and the repair of the executable permissions), `duplicates.yml` and `lint-report.yml` (the former `report-lint` job). The Super-Linter job stays in `linter.yml`. The called jobs have a prefix in their names, for example `File modes / Check executable permissions`; a required status check with an old name has to be renamed in the branch protection.
+- The duplicates of every folder (limit 5 percent) run in their own job with their own log: `duplicates.log` and `jscpd-folders.json`, the artifact `duplicates-log`, published on `ci-results` by `lint-report.yml`.
+- The release workflow merges main into `feature/release-2.x` with the message `chore: merge main (release <version>) into <branch>`.
+
 ## 2.9.4
 
 ### Fixed

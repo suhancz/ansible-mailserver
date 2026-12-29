@@ -1,4 +1,4 @@
-"""Tests of the repair job of .github/workflows/linter.yml."""
+"""Tests of the repair job of .github/workflows/file-modes.yml."""
 
 import unittest
 from pathlib import Path
@@ -10,8 +10,8 @@ class LinterRepairTest(unittest.TestCase):
     """Two runs that repair the same branch do not fail each other."""
 
     def setUp(self):
-        text = (ROOT / ".github/workflows/linter.yml").read_text(encoding="utf-8")
-        self.job = text[text.index("  repair-script-modes:") : text.index("  lint:")]
+        text = (ROOT / ".github/workflows/file-modes.yml").read_text(encoding="utf-8")
+        self.job = text[text.index("  repair-script-modes:") :]
 
     def test_the_branch_is_looked_at_before_the_commit_and_the_push(self):
         """The branch is fetched at the start, before the commit, before the push."""
