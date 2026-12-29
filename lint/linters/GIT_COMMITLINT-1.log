@@ -1,4 +1,4 @@
-command: commitlint --verbose --from 37809a68f94e21ea9af6e9ca2c9c15d1df50dd24 --to 40de552d8b31bd054e855fd0854b242c59b0dc02 --cwd /github/workspace
+command: commitlint --verbose --from fb2f2c15d312197d6b2f58de5ea8eb697409b59f --to 40de552d8b31bd054e855fd0854b242c59b0dc02 --cwd /github/workspace
 exit: 0
 
 === stdout ===
@@ -11,6 +11,29 @@ for one linter is not allowed, and no linter ran. JSCPD is on by default when li
 excluded, with the config in .github/linters/.jscpd.json. CHANGELOG.md is changed to match.
 
 Tests: the lint job of PR 87 must run the linters again (linter runs above 0 in lint.json).
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: limit the duplicates of every folder and its parents to 5 percent
+
+The step of the lint job ran jscpd for four fixed folders. It now runs it for every folder of the
+tracked files and for each parent folder of it (a/b/c, a/b and a), so the duplicates of a folder
+cannot hide behind the rest. The top level is the whole-code-base run of Super-Linter with the
+same config and threshold. CHANGELOG.md describes the step.
+
+Tests: the lint job of PR 87 runs the step; Prettier passes on linter.yml and CHANGELOG.md. The
+role does not change.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: limit duplicates to 5 percent in .github, files, tasks and templates, release 2.9.6
+
+The duplicate check of the lint job looked at the whole code base, where the share of one folder
+can hide behind the rest. A new step runs jscpd once for each of .github, files, tasks and
+templates with the threshold 5 and the config of the code base, and its output is part of the
+masked Super-Linter log on ci-results. VALIDATE_JSCPD is set to true in the workflow instead of
+relying on the default of Super-Linter. VERSION is 2.9.6 and CHANGELOG.md has the entry.
+
+Tests: the lint job of this pull request runs the new step; tests/test_linter_repair.py passes;
+Prettier passes on linter.yml and CHANGELOG.md. The role does not change.
 ✔   found 0 problems, 0 warnings
 
 === stderr ===
