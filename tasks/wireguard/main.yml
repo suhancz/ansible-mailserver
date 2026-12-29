@@ -385,19 +385,24 @@
     owner: root
     group: root
   notify: Restart WireGuard
-- name: Deploy WireGuard routing helper scripts
+- name: Deploy WireGuard routing helper script
   tags: wireguard
   ansible.builtin.template:
-    src: wireguard/{{ item }}.j2
-    dest: /etc/wireguard/helper/{{ item }}
+    src: wireguard/nat-routing.sh.j2
+    dest: /etc/wireguard/helper/nat-routing.sh
     owner: root
     group: root
     mode: ug=rwx,o=x
     backup: true
+  notify: Restart WireGuard
+- name: Remove the old WireGuard routing helper scripts
+  tags: wireguard
+  ansible.builtin.file:
+    path: /etc/wireguard/helper/{{ item }}
+    state: absent
   loop:
     - add-nat-routing.sh
     - remove-nat-routing.sh
-  notify: Restart WireGuard
 - name: Enable WireGuard config watch
   tags: wireguard
   ansible.builtin.systemd_service:

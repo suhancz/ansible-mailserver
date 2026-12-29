@@ -29,6 +29,15 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 
 - Not supported in place yet; see "Not finished".
 
+### From 2.9.6 (merged from `main`)
+
+- The lint job limits the duplicated code of every folder to 5 percent, not only of the whole codebase: one `jscpd` run for each folder of the tracked files and for each of its parent folders (step "Limit the duplicates of every folder to 5 percent" in `.github/workflows/linter.yml`). `lint.log` names the folders over the limit with their clones, and lists the findings of every failed linter; `jscpd-folders.json` lists all folders, worst first.
+- One script does the NAT routing of the WireGuard server: `/etc/wireguard/helper/nat-routing.sh add` in `PostUp` and `nat-routing.sh remove` in `PostDown` replace `add-nat-routing.sh` and `remove-nat-routing.sh`.
+- The Apache vhosts name their shared parts with the Apache `Include`, not with a Jinja `{% include %}`: the certificate lines of every HTTPS vhost, the PowerAdmin document root (clientip) and the redirect to HTTPS of the port 80 vhosts are files in `/etc/httpd/snippets` that `tasks/httpd/snippets.yml` writes before the vhosts (`httpd_ssl_certificate_file`, `httpd_poweradmin_docroot_file` and `httpd_redirect_*_file` in the defaults). The redirect keeps the exemption of the loopback addresses. The two Directory blocks of the PowerAdmin vhost share one Jinja macro.
+- The SpamAssassin rules are written by `tasks/mail/spamassassin_rules.yml`, which the role imports, and take the local parts and the domains from `spamassassin_mail_users_regex` and `spamassassin_domains_regex`.
+- New CI jobs `template-syntax` (the rendered PHP, shell, Python and INI templates are read by their checkers), `httpd-render` (`httpd -t` over the rendered vhosts) and `spamassassin-rules` (`spamassassin --lint` over the rules of the role).
+- The workflows repeat less: the action `.github/actions/boulder`, the matrix job of `full-build.yml`, the action `container-test`, and the input `append` of the action `collect-log`.
+
 ## 2.9.4
 
 ### Fixed

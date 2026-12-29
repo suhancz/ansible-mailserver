@@ -1,6 +1,6 @@
 ---
 # Renders the WireGuard files of the role for tests/vpn_routing.sh: the server
-# config, the two client configs and the two routing scripts, from the real
+# config, the two client configs and the routing script, from the real
 # templates and the real defaults. The addresses of the server are the ones of
 # the test network (203.0.113.1 on eth0, no IPv6 default route). Run by the
 # script with -e @keys.json (vpn_test_dir and wg_configs).
@@ -40,11 +40,8 @@
         - src: server.conf.j2
           dest: srv/wg0.conf
           mode: u=rw,go=
-        - src: add-nat-routing.sh.j2
-          dest: helper/add-nat-routing.sh
-          mode: u=rwx,go=
-        - src: remove-nat-routing.sh.j2
-          dest: helper/remove-nat-routing.sh
+        - src: nat-routing.sh.j2
+          dest: helper/nat-routing.sh
           mode: u=rwx,go=
     - name: Render the client configs
       ansible.builtin.template:

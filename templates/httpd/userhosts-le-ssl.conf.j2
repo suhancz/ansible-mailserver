@@ -40,10 +40,6 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
     Require all denied
   </FilesMatch>
 
-SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
-SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
-Include /etc/letsencrypt/options-ssl-apache.conf
-Header always set Strict-Transport-Security "max-age=31536000"
-SSLUseStapling on
+Include {{ httpd_ssl_certificate_file }}
 </VirtualHost>
 </IfModule>

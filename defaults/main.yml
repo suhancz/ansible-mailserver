@@ -190,6 +190,15 @@ dyndns_forward_dns_all_file: /etc/httpd/snippets/dyndns-forward-dns-all.inc
 # reloads Apache when its own files change.
 httpd_access_admin_file: /etc/httpd/snippets/access-admin.inc
 httpd_access_all_file: /etc/httpd/snippets/access-all.inc
+# The other parts that the vhosts share are Apache includes too, files of their
+# own that the vhosts name with Include (tasks/httpd/snippets.yml writes them
+# before any vhost): the certificate lines of the HTTPS vhosts, the document
+# root of PowerAdmin (clientip and dyndns) and, for each port 80 vhost, the
+# redirect of its names to HTTPS.
+httpd_ssl_certificate_file: /etc/httpd/snippets/ssl-certificate.inc
+httpd_poweradmin_docroot_file: /etc/httpd/snippets/poweradmin-docroot.inc
+httpd_redirect_domain_file: /etc/httpd/snippets/redirect-domain.inc
+httpd_redirect_webdav_file: /etc/httpd/snippets/redirect-webdav.inc
 # Whether dyndns-sync writes dyndns_addresses_file: only when DoH is on and
 # limited. A variable of its own, so that the script template has no
 # parentheses on its Jinja lines (shfmt reads the template as shell).
@@ -224,8 +233,23 @@ postgrey_whitelist_clients:
   - blogger.com
   - email.medium.com
 rbl_override:
-  - key: "verifier.port25.com"
-    value: "OK"
+  - { key: "verifier.port25.com", value: "OK" }
+# The alternations of the SpamAssassin rules below, written once: the local
+# parts that are mail addresses of this server (the system names and the
+# users) and the domains of the server
+# noqa jinja[spacing] the commas of the list are plain text
+spamassassin_mail_users_regex: >-
+  {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %}
+  {%- for user in users | default( [] ) %}
+  {%- set mail_users = mail_users.append( user['name'] ) %}
+  {%- endfor %}
+  {{- mail_users | join('|') -}}
+spamassassin_domains_regex: >-
+  {%- set domains = [mailserver_domain] %}
+  {%- for domain in custom_domains | default( [] ) %}
+  {%- set domains = domains.append( domain ) %}
+  {%- endfor %}
+  {{- domains | join('|') -}}
 spamassassin_rules:
   - type: "score"
     key: "MISSING_FROM"
@@ -283,133 +307,78 @@ spamassassin_rules:
     value: "3.0"
   - type: "body"
     key: "BE_POLITE"
-    # noqa jinja[spacing] some pipes here are regex, not Jinja2
-    value: >
-      /(hi|hello|dear) (
-      {%- set mail_users = ['root','postmaster','abuse',
-      'hostmaster','webmaster','dmarc-reports'] %}
-      {%- for user in users | default( [] ) %}
-      {%- set mail_users = mail_users.append( user['name'] ) %}
-      {%- endfor %}
-      {{- mail_users | join('|') -}}
-      )@(
-      {%- set domains = [mailserver_domain] %}
-      {%- for domain in custom_domains | default( [] ) %}
-      {%- set domains = domains.append( domain ) %}
-      {%- endfor %}
-      {{- domains | join('|') -}}
-      )/i
-  - type: "describe"
-    key: "BE_POLITE"
-    value: "This email doesn't use a proper name for the recipient"
-  - type: "score"
-    key: "BE_POLITE"
-    value: "5.0"
-  - type: "body"
-    key: "GOOD_EMAIL"
+    # noqa jinja[spacing] some pipes here are for regex purposes and not for Jinja2
     value: >-
-      /(debian|ubuntu|linux mint|centos|red hat|RHEL|OpenSUSE|Fedora|Arch
-      Linux|Raspberry Pi|Kali Linux)/i
-  - type: "describe"
-    key: "GOOD_EMAIL"
-    value: "I don't think spammer would include these words in the email body."
-  - type: "score"
-    key: "GOOD_EMAIL"
-    value: "-4.0"
-  - type: "body"
-    key: "BOUNCE_MSG"
+      /(hi|hello|dear) ({{ spamassassin_mail_users_regex }})@({{ spamassassin_domains_regex }})/i
+  - {
+      type: "describe",
+      key: "BE_POLITE",
+      value: "This email doesn't use a proper name for the recipient",
+    }
+  - { type: "score", key: "BE_POLITE", value: "5.0" }
+  - {
+      type: "body",
+      key: "GOOD_EMAIL",
+      value: "/(debian|ubuntu|linux mint|centos|red hat|RHEL|OpenSUSE|Fedora|Arch Linux|Raspberry Pi|Kali Linux)/i",
+    }
+  - {
+      type: "describe",
+      key: "GOOD_EMAIL",
+      value: "I don't think spammer would include these words in the email body.",
+    }
+  - { type: "score", key: "GOOD_EMAIL", value: "-4.0" }
+  - {
+      type: "body",
+      key: "BOUNCE_MSG",
+      value: "/(Undelivered Mail Returned to Sender|Undeliverable|Auto-Reply|Automatic reply)/i",
+    }
+  - {
+      type: "describe",
+      key: "BOUNCE_MSG",
+      value: "Undelivered mail notifications or auto-reply messages",
+    }
+  - { type: "score", key: "BOUNCE_MSG", value: "-1.5" }
+  - { type: "body", key: "__RESUME", value: "/(C.V|Resume)/i" }
+  - { type: "meta", key: "RESUME_VIRUS", value: "(__RESUME && __MIME_BASE64)" }
+  - {
+      type: "describe",
+      key: "RESUME_VIRUS",
+      value: "The attachment contains virus.",
+    }
+  - { type: "score", key: "RESUME_VIRUS", value: "5.5" }
+  - {
+      type: "rawbody",
+      key: "__MIME_BASE64",
+      value: "eval:check_for_mime('mime_base64_count')",
+    }
+  - {
+      type: "describe",
+      key: "__MIME_BASE64",
+      value: "Includes a base64 attachment",
+    }
+  - { type: "header", key: "__AT_IN_FROM", value: 'From =~ /\@/' }
+  - { type: "meta", key: "NO_AT_IN_FROM", value: "!__AT_IN_FROM" }
+  - { type: "score", key: "NO_AT_IN_FROM", value: "4.0" }
+  - { type: "header", key: "__DOT_IN_FROM", value: 'From =~ /\./' }
+  - { type: "meta", key: "NO_DOT_IN_FROM", value: "!__DOT_IN_FROM" }
+  - { type: "score", key: "NO_DOT_IN_FROM", value: "4.0" }
+  - { type: "allow_user_rules", key: "1", value: "# Allow user rules" }
+  - type: "header"
+    key: "SUBJECT_SPAM"
     value: >-
-      /(Undelivered Mail Returned to Sender|Undeliverable|Auto-Reply|Automatic
-      reply)/i
-  - type: "describe"
-    key: "BOUNCE_MSG"
-    value: "Undelivered mail notifications or auto-reply messages"
-  - type: "score"
-    key: "BOUNCE_MSG"
-    value: "-1.5"
-  - type: "body"
-    key: "__RESUME"
-    value: "/(C.V|Resume)/i"
-  - type: "meta"
-    key: "RESUME_VIRUS"
-    value: "(__RESUME && __MIME_BASE64)"
-  - type: "describe"
-    key: "RESUME_VIRUS"
-    value: "The attachment contains virus."
-  - type: "score"
-    key: "RESUME_VIRUS"
-    value: "5.5"
-  - type: "rawbody"
-    key: "__MIME_BASE64"
-    value: "eval:check_for_mime('mime_base64_count')"
-  - type: "describe"
-    key: "__MIME_BASE64"
-    value: "Includes a base64 attachment"
-  - type: "header"
-    key: "__AT_IN_FROM"
-    value: 'From =~ /\@/'
-  - type: "meta"
-    key: "NO_AT_IN_FROM"
-    value: "!__AT_IN_FROM"
-  - type: "score"
-    key: "NO_AT_IN_FROM"
-    value: "4.0"
-  - type: "header"
-    key: "__DOT_IN_FROM"
-    value: 'From =~ /\./'
-  - type: "meta"
-    key: "NO_DOT_IN_FROM"
-    value: "!__DOT_IN_FROM"
-  - type: "score"
-    key: "NO_DOT_IN_FROM"
-    value: "4.0"
-  - type: "allow_user_rules"
-    key: "1"
-    value: "# Allow user rules"
-  - type: "header"
-    key: "SUBJECT_SPAM"
-    # noqa jinja[spacing] some pipes here are plain text, not Jinja2
-    value: >
-      Subject =~ /(
-      {%- set mail_users = ['root','postmaster','abuse',
-      'hostmaster','webmaster','dmarc-reports'] %}
-      {%- for user in users | default( [] ) %}
-      {%- set mail_users = mail_users.append( user['name'] ) %}
-      {%- endfor %}
-      {{- mail_users | join('|') -}}
-      )@(
-      {%- set domains = [mailserver_domain] %}
-      {%- for domain in custom_domains | default( [] ) %}
-      {%- set domains = domains.append( domain ) %}
-      {%- endfor %}
-      {{- domains | join('|') -}}
-      )/i
-  - type: "describe"
-    key: "SUBJECT_SPAM"
-    value: "Subject contains my email address."
-  - type: "score"
-    key: "SUBJECT_SPAM"
-    value: "4.0"
+      Subject =~ /({{ spamassassin_mail_users_regex }})@({{ spamassassin_domains_regex }})/i
+  - {
+      type: "describe",
+      key: "SUBJECT_SPAM",
+      value: "Subject contains my email address.",
+    }
+  - { type: "score", key: "SUBJECT_SPAM", value: "4.0" }
   - type: "header"
     key: "__DOMAIN_IN_TO"
-    # noqa jinja[spacing] some pipes here are plain text, not Jinja2
-    value: >
-      To =~ /(
-      {%- set domains = [mailserver_domain] %}
-      {%- for domain in custom_domains | default( [] ) %}
-      {%- set domains = domains.append( domain ) %}
-      {%- endfor %}
-      {{- domains | join('|') -}}
-      )/
-  - type: "meta"
-    key: "NO_DOMAIN_IN_TO"
-    value: "!__DOMAIN_IN_TO"
-  - type: "score"
-    key: "NO_DOMAIN_IN_TO"
-    value: "3.0"
-# A host without IPv6 has no ansible_facts.default_ipv6.address: the records
-# with that address get an empty content here, and default_dns_records_to_add
-# (below) leaves them out
+    value: >-
+      To =~ /({{ spamassassin_domains_regex }})/
+  - { type: "meta", key: "NO_DOMAIN_IN_TO", value: "!__DOMAIN_IN_TO" }
+  - { type: "score", key: "NO_DOMAIN_IN_TO", value: "3.0" }
 default_dns_records:
   - type: "A"
     content: "{{ ansible_facts.default_ipv4.address }}"

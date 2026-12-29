@@ -41,6 +41,12 @@ inputs:
   extra-paths:
     description: More files to upload, one path per line
     default: ""
+  append:
+    description: >-
+      Shell commands whose output is added to result/full.log before it is
+      masked (the journals of a container, for example). A failing command
+      does not stop the action.
+    default: ""
 
 runs:
   using: composite
@@ -56,9 +62,13 @@ runs:
         HEAD_TEXT: ${{ inputs.head-text }}
         HEAD_FILE: ${{ inputs.head-file }}
         HEAD_TITLE: ${{ inputs.head-title }}
+        APPEND: ${{ inputs.append }}
       run: |
         mkdir -p result
         touch result/full.log
+        if [ -n "${APPEND}" ]; then
+          { eval "${APPEND}"; } >> result/full.log 2>&1 || true
+        fi
         if ! bash tests/mask_log.sh < result/full.log \
           > result/masked.log; then
           echo 'masking failed, log withheld' > result/masked.log

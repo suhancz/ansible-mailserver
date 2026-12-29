@@ -66,17 +66,7 @@
     groups: sa-milt
     append: true
 - name: Configure SPAMAssassin rules
-  ansible.builtin.lineinfile:
-    regexp: '^{{ item.type | regex_escape }}\s+{{ item.key | regex_escape }}\s'
-    line: "{{ item.type }} {{ item.key }}    {{ item.value }}"
-    path: /etc/mail/spamassassin/local.cf
-    mode: u=rw,og=r
-    owner: root
-    group: root
-    state: present
-    backup: true
-  loop: "{{ spamassassin_rules }}"
-  notify: Restart spamassassin
+  ansible.builtin.import_tasks: spamassassin_rules.yml
 - name: Upload sieve config
   ansible.builtin.copy:
     dest: /var/mail/SpamToJunk.sieve

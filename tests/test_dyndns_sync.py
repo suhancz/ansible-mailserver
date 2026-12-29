@@ -242,11 +242,12 @@ class DyndnsSyncContainerCheckTest(unittest.TestCase):
 class DyndnsSyncVhostsTest(unittest.TestCase):
     """The vhosts take the forward-dns names from the includes."""
 
-    # template: (variable, number of RequireAny blocks)
+    # template: (variable, number of RequireAny blocks in the source). The
+    # two Directory blocks of PowerAdmin call one macro, so the source has one.
     VHOSTS = {
         "kolab-webadmin-restrict.conf.j2": ("httpd_access_admin_file", 1),
         "cyrus-le-ssl.conf.j2": ("httpd_access_admin_file", 1),
-        "poweradmin-le-ssl.conf.j2": ("httpd_access_all_file", 2),
+        "poweradmin-le-ssl.conf.j2": ("httpd_access_all_file", 1),
     }
 
     def test_both_require_blocks_include_the_file_of_the_vhost(self):

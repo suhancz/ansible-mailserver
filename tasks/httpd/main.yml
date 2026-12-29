@@ -50,6 +50,8 @@
     #     executable: /usr/bin/bash
     #   register: generate_apache_selinux_policy
     #   changed_when: generate_apache_selinux_policy.rc == 0
+- name: Write the Apache snippets that the vhosts include
+  ansible.builtin.import_tasks: snippets.yml
 - name: Render generic web config templates
   ansible.builtin.template:
     src: "{{ item.src }}"

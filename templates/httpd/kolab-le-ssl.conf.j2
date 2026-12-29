@@ -95,11 +95,7 @@ Alias /freebusy /usr/share/kolab-freebusy/public_html/index.php
     </ifModule>
 </Directory>
 
-SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
-SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
-Include /etc/letsencrypt/options-ssl-apache.conf
-Header always set Strict-Transport-Security "max-age=31536000"
-SSLUseStapling on
+Include {{ httpd_ssl_certificate_file }}
 # DNS over HTTPS (the snippet is a file of its own)
 IncludeOptional /etc/httpd/snippets/dns-over-https.inc
 </VirtualHost>

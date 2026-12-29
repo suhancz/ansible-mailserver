@@ -1,0 +1,16 @@
+---
+# Writes the rules of spamassassin_rules (defaults/main.yml) into local.cf.
+# The tests render them with this same file (tests/spamassassin_rules.yml) and
+# let spamassassin --lint read the result.
+- name: Configure SPAMAssassin rules
+  ansible.builtin.lineinfile:
+    regexp: '^{{ item.type | regex_escape }}\s+{{ item.key | regex_escape }}\s'
+    line: "{{ item.type }} {{ item.key }}    {{ item.value }}"
+    path: /etc/mail/spamassassin/local.cf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    state: present
+    backup: true
+  loop: "{{ spamassassin_rules }}"
+  notify: Restart spamassassin
