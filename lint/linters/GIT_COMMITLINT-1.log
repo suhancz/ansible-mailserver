@@ -1,9 +1,51 @@
-command: commitlint --verbose --from d57c1dcef0654c9feceba36718a677a75d283a86 --to 4efe3deb13114e1dca326db79df8d69d017d1d14 --cwd /github/workspace
+command: commitlint --verbose --from 8bd2991352ff649f4b358fb057efc36cc5d6ccde --to e361b308742bb64949f885ed5967899cac0989b8 --cwd /github/workspace
 exit: 0
 
 === stdout ===
 ⧗   --- input ---
-chore: release 2.9.7
+chore: merge main (release 2.9.7) into feature/release-2.x
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: move the jobs of the linter into included workflow files (#89)
+
+* ci: move the jobs of the linter into included workflow files
+
+The file mode and line ending jobs are in file-modes.yml, the check of the
+duplicates of every folder is in duplicates.yml and the publishing of the
+lint log is in lint-report.yml. linter.yml keeps the Super-Linter job and
+calls the three files. The duplicates now have their own job and their own
+log (duplicates.log and jscpd-folders.json in the lint folder of ci-results).
+The tests read the new files, and a new test checks the split.
+
+Refs #88
+
+* test: read duplicates.yml in the folder duplicates test
+
+The test of the workflow that passes the log and the flag to
+split_lint_log.py reads duplicates.yml, where the call is now. The new test
+of the included files looks for the command that publishes the logs, not for
+the file name that the header of linter.yml also names.
+
+Refs #88
+
+* docs: name task branches feature/<task> for the mrak push
+
+The git_push tool of the MCP server refuses a branch that it does not
+allow. A branch ci/linter-included-workflows was refused and
+feature/linter-included-workflows was accepted, so AGENTS.md says to name
+every task branch feature/<task>.
+
+Refs #88
+
+* ci: let zizmor accept the local workflow calls in linter.yml
+
+* ci: use a conventional message for the maintenance branch merge
+
+* chore: release 2.9.7
+
+---------
+
+Co-authored-by: mrak-mcp <***@***>
 ✔   found 0 problems, 0 warnings
 
 === stderr ===
