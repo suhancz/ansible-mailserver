@@ -331,17 +331,29 @@ jobs:
           # Duplicates of the whole code base (threshold 5 in
           # .github/linters/.jscpd.json); the next step limits each folder
           VALIDATE_JSCPD: true
-      - name: Limit the duplicates of each folder to 5 percent
-        # One jscpd run for each folder, so that the duplicates of one folder
-        # do not hide behind the rest of the code base. The output goes to a
-        # file that the next step masks and publishes with the Super-Linter log.
+      - name: Limit the duplicates of every folder to 5 percent
+        # One jscpd run for every folder of the tracked files and for every
+        # parent folder of it (a/b/c, a/b and a), so that the duplicates of a
+        # folder do not hide behind the rest. The top level is the run of
+        # Super-Linter (VALIDATE_JSCPD) with the same config and threshold. The
+        # output goes to a file that the next step masks and publishes with the
+        # Super-Linter log.
         if: ${{ !cancelled() }}
         shell: bash
         run: |
           set +e
           status=0
           : > jscpd-folders.log
-          for folder in .github files tasks templates; do
+          mapfile -t folders < <(
+            git ls-files -z | xargs -0 -n1 dirname | sort -u | awk '
+              $0 != "." {
+                n = split($0, part, "/"); path = ""
+                for (i = 1; i <= n; i++) {
+                  path = (i == 1 ? part[i] : path "/" part[i]); print path
+                }
+              }' | sort -u
+          )
+          for folder in "${folders[@]}"; do
             printf '=== jscpd: %s (threshold 5) ===\n' "${folder}" \
               | tee -a jscpd-folders.log
             npx --yes jscpd --config .github/linters/.jscpd.json \
