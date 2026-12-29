@@ -1,0 +1,63 @@
+command: shfmt --apply-ignore --diff /github/workspace/templates/wireguard/nat-routing.sh.j2
+exit: 1
+
+=== stdout ===
+diff /github/workspace/templates/wireguard/nat-routing.sh.j2.orig /github/workspace/templates/wireguard/nat-routing.sh.j2
+--- /github/workspace/templates/wireguard/nat-routing.sh.j2.orig
++++ /github/workspace/templates/wireguard/nat-routing.sh.j2
+@@ -13,33 +13,33 @@
+ 
+ action="${1:-}"
+ case "$action" in
+-  add | remove) ;;
+-  *)
+-    echo "usage: $0 add|remove" >&2
+-    exit 2
+-    ;;
++add | remove) ;;
++*)
++	echo "usage: $0 add|remove" >&2
++	exit 2
++	;;
+ esac
+ 
+ # fw TOOL TABLE CHAIN RULE...: one rule, put at the top of the chain or deleted
+ fw() {
+-  local tool="$1" table="$2" chain="$3"
+-  shift 3
+-  if [ "$action" = add ]; then
+-    "$tool" -t "$table" -I "$chain" 1 "$@"
+-  else
+-    "$tool" -t "$table" -D "$chain" "$@"
+-  fi
++	local tool="$1" table="$2" chain="$3"
++	shift 3
++	if [ "$action" = add ]; then
++		"$tool" -t "$table" -I "$chain" 1 "$@"
++	else
++		"$tool" -t "$table" -D "$chain" "$@"
++	fi
+ }
+ 
+ # rules TOOL SUBNET: the rules of one IP version
+ rules() {
+-  local tool="$1" subnet="$2"
+-  fw "$tool" nat POSTROUTING -s "$subnet" -o "$IN_FACE" -j MASQUERADE
+-  fw "$tool" filter INPUT -i "$WG_FACE" -j ACCEPT
+-  fw "$tool" filter FORWARD -i "$IN_FACE" -o "$WG_FACE" -j ACCEPT
+-  fw "$tool" filter FORWARD -i "$WG_FACE" -o "$IN_FACE" -j ACCEPT
+-  # the clients reach each other through the server
+-  fw "$tool" filter FORWARD -i "$WG_FACE" -o "$WG_FACE" -j ACCEPT
++	local tool="$1" subnet="$2"
++	fw "$tool" nat POSTROUTING -s "$subnet" -o "$IN_FACE" -j MASQUERADE
++	fw "$tool" filter INPUT -i "$WG_FACE" -j ACCEPT
++	fw "$tool" filter FORWARD -i "$IN_FACE" -o "$WG_FACE" -j ACCEPT
++	fw "$tool" filter FORWARD -i "$WG_FACE" -o "$IN_FACE" -j ACCEPT
++	# the clients reach each other through the server
++	fw "$tool" filter FORWARD -i "$WG_FACE" -o "$WG_FACE" -j ACCEPT
+ }
+ 
+ ## IPv4 ##
+
+=== stderr ===
+
