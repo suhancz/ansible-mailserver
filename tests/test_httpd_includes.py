@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
@@ -170,6 +171,52 @@ class NoRepeatedBlocksTest(unittest.TestCase):
         self.assertEqual(
             self.repeated(copies), ["a.j2:1 and b.j2:1", "a.j2:2 and b.j2:2"]
         )
+
+
+class HttpdRenderJobTest(unittest.TestCase):
+    """The CI job renders the templates and runs httpd -t on them."""
+
+    ROOT = HTTPD.parent.parent
+    SCRIPT = ROOT / "tests" / "httpd_render_container.sh"
+    WORKFLOW = ROOT / ".github" / "workflows" / "tests.yml"
+
+    def test_the_script_is_valid_bash(self) -> None:
+        """bash -n reads it without running it."""
+        result = subprocess.run(
+            ["bash", "-n", str(self.SCRIPT)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_the_script_runs_the_command_of_dyndns_sync(self) -> None:
+        """The same httpd -t as dyndns-sync, and a broken file as control."""
+        script = self.SCRIPT.read_text(encoding="utf-8")
+        sync = (self.ROOT / "templates/dyndns/dyndns-sync.sh.j2").read_text("utf-8")
+        self.assertIn("httpd -t", sync)
+        self.assertRegex(script, r"(?m)^httpd -t$")
+        self.assertIn("NoSuchDirective", script)
+        self.assertIn("httpd -t accepted a broken file", script)
+
+    def test_the_script_renders_every_template_and_include(self) -> None:
+        """All vhosts by glob, and the access and DoH includes by name."""
+        script = self.SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('HTTPD.glob("*.conf.j2")', script)
+        for include in ("access.inc.j2", "dns-over-https.inc.j2"):
+            with self.subTest(include=include):
+                self.assertIn(include, script)
+                self.assertTrue((HTTPD / include).is_file())
+
+    def test_the_job_runs_the_script_and_is_in_the_report(self) -> None:
+        """The job calls the script, and the report waits for its result."""
+        text = self.WORKFLOW.read_text(encoding="utf-8")
+        job = text.split("  httpd-render:")[1].split("\n  report:")[0]
+        self.assertIn("bash tests/httpd_render_container.sh", job)
+        self.assertIn("name: httpd-render", job)
+        report = text.split("\n  report:")[1]
+        self.assertIn("      - httpd-render\n", report)
+        self.assertIn("needs.httpd-render.result == 'success'", report)
 
 
 if __name__ == "__main__":
