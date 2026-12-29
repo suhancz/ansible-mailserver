@@ -1,0 +1,97 @@
+---
+name: Lint report
+
+# Included by linter.yml. Adds the masked lint log and the duplicates log to
+# the branch ci-results with tests/publish_ci_log.sh, which keeps the history
+# of the branch, so that the findings can be read without opening the Actions
+# page:
+# - lint.log: result of the lint and duplicates jobs, commit, failed linters
+#   and the folders with too many duplicates
+# - lint/index.json: one entry per linter run with its exit code
+# - lint/linters/NAME.log and NAME.json: the masked output of one run
+# - lint/super-linter.log: the masked full log
+# - lint/duplicates.log, lint/jscpd-folders.json and lint/jscpd-folders.log:
+#   the duplicates of every folder
+# The folder lint is replaced by every run. A cancelled run publishes the log
+# it has; its result line says cancelled.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    inputs:
+      sha:
+        description: The exact commit that was linted
+        required: true
+        type: string
+      lint-result:
+        description: Result of the lint job
+        required: true
+        type: string
+      duplicates-result:
+        description: Result of the duplicates job
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  report-lint:
+    name: Publish the lint log on the ci-results branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the linted commit for the publishing helper
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - name: Download the lint log
+        uses: actions/download-artifact@main # zizmor: ignore[unpinned-uses]
+        with:
+          name: lint-log
+          path: result
+      - name: Download the duplicates log
+        # The job can be skipped or cancelled; then there is no artifact
+        uses: actions/download-artifact@main # zizmor: ignore[unpinned-uses]
+        with:
+          pattern: duplicates-log
+          merge-multiple: true
+          path: duplicates
+      - name: Add the lint log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CI_LOG_CLEAN: lint
+          LINT_RESULT: ${{ inputs.lint-result }}
+          DUPLICATES_RESULT: ${{ inputs.duplicates-result }}
+          COMMIT_SHA: ${{ inputs.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
+            github.run_id }}
+        run: |
+          set -eu
+          mkdir -p publish-files/lint
+          cp -R result/. publish-files/lint/
+          rm -f publish-files/lint/lint.log
+          if [[ -d duplicates ]]; then
+            cp -R duplicates/. publish-files/lint/
+          fi
+          {
+            echo "result of the lint job: ${LINT_RESULT}"
+            echo "result of the duplicates job: ${DUPLICATES_RESULT}"
+            echo "linted commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            cat result/lint.log
+            if [[ -f duplicates/duplicates.log ]]; then
+              echo
+              cat duplicates/duplicates.log
+            fi
+          } > publish-files/lint.log
+          bash tests/publish_ci_log.sh publish-files \
+            "Lint results of ${COMMIT_SHA}"

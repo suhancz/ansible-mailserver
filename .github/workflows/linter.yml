@@ -12,25 +12,19 @@ name: Lint Code Base
 # No tool is pinned to a version: always the latest. The unpinned-uses rule of
 # zizmor is therefore off in .github/linters/zizmor.yml.
 #
-# Executable files and line endings: every tracked file that starts with a
-# shebang must have the Git mode 100755, and an executable file without a
-# shebang fails the check. .gitattributes defines the line endings.
-# If a mode is missing or a file has other line endings, the job
-# repair-script-modes commits the fixes to the branch (one commit for the modes,
-# one for the line endings) and starts this workflow again; the lint job only
-# runs when modes and line endings are correct. A file that is only sourced or
-# read has no shebang and stays 100644.
+# This file keeps the Super-Linter job and calls three included workflows:
+# - file-modes.yml: the check of executable modes and line endings and the job
+#   that repairs them with a commit to the branch; the lint and duplicates
+#   jobs only run when modes and line endings are correct.
+# - duplicates.yml: the limit of 5 percent of duplicated code for every folder.
+# - lint-report.yml: adds the masked logs to the branch ci-results with
+#   tests/publish_ci_log.sh, so that the findings can be read without opening
+#   the Actions page (lint.log at the top of the branch, the details in the
+#   folder lint).
 #
 # Lint log: the lint job saves the log and the JSON worker results of
 # Super-Linter. tests/split_lint_log.py masks them with tests/mask_log.sh and
-# writes one file per linter run. The job report-lint adds them to the branch
-# ci-results with tests/publish_ci_log.sh, which keeps the history of the
-# branch, so that the findings can be read without opening the Actions page:
-# - lint.log: result, commit, failed linters
-# - lint/index.json: one entry per linter run with its exit code
-# - lint/linters/NAME.log and NAME.json: the masked output of one run
-# - lint/super-linter.log: the masked full log
-# The folder lint is replaced by every run.
+# writes one file per linter run.
 #
 # Superseded runs: a new run of the same event and branch cancels the run in
 # progress (the concurrency group below). A cancelled run publishes the log it
@@ -55,209 +49,20 @@ concurrency:
     github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
-env:
-  SCRIPT_MODE_CODE: |
-    import os
-    import subprocess
-    import sys
-
-    repair = os.environ.get("REPAIR_SCRIPT_MODES") == "1"
-    raw = subprocess.check_output(["git", "ls-files", "--stage", "-z"])
-    changes = []
-    missing = []
-    for entry in raw.split(b"\0"):
-        if not entry:
-            continue
-        metadata, raw_path = entry.split(b"\t", 1)
-        mode, _, stage = metadata.split()
-        if stage != b"0":
-            raise SystemExit("Unmerged index; refusing permission changes")
-        if mode not in (b"100644", b"100755"):
-            continue
-        path = os.fsdecode(raw_path)
-        if os.path.islink(path) or not os.path.isfile(path):
-            raise SystemExit("Working tree file is not regular: " + path)
-        with open(path, "rb") as stream:
-            shebang = stream.read(2) == b"#!"
-        if shebang and mode != b"100755":
-            changes.append(path)
-        elif mode == b"100755" and not shebang:
-            missing.append(path)
-    for path in changes:
-        if repair:
-            os.chmod(path, os.stat(path).st_mode | 0o111)
-            subprocess.run(
-                ["git", "update-index", "--chmod=+x", "--", path],
-                check=True,
-            )
-        print(("Fixed " if repair else "Expected 100755: ") + repr(path))
-    for path in missing:
-        print("Executable without shebang: " + repr(path))
-    print(
-        f"Shebang mode audit: {len(changes)} "
-        + ("fixed" if repair else "incorrect")
-        + f", {len(missing)} without shebang"
-    )
-    if missing:
-        sys.exit(1)
-    report = os.environ.get("MODE_CHECK_OUTPUT")
-    if report:
-        with open(report, "a", encoding="utf-8") as stream:
-            stream.write("correct=" + ("false" if changes else "true") + "\n")
-        sys.exit(0)
-    sys.exit(0 if repair or not changes else 1)
-
 jobs:
-  check-permissions:
-    name: Check executable permissions
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-    outputs:
-      sha: ${{ steps.checkout.outputs.commit }}
-      correct: ${{ steps.check.outputs.correct }}
-      eol_correct: ${{ steps.eol.outputs.correct }}
-    steps:
-      - name: Check out the exact submitted commit without write credentials
-        id: checkout
-        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
-        with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Check the modes of the files with a shebang
-        id: check
-        shell: bash
-        run: |
-          set -euo pipefail
-          REPAIR_SCRIPT_MODES=0 MODE_CHECK_OUTPUT="$GITHUB_OUTPUT" \
-            python3 -c "$SCRIPT_MODE_CODE"
-      - name: Check the line endings of the tracked files
-        id: eol
-        shell: bash
-        # Normalising in this temporary checkout only shows what would change
-        run: |
-          set -euo pipefail
-          git add --renormalize .
-          if git diff --cached --quiet; then
-            echo 'correct=true' >> "$GITHUB_OUTPUT"
-            echo 'Line endings audit: all files are normalised.'
-          else
-            echo 'correct=false' >> "$GITHUB_OUTPUT"
-            echo 'Line endings audit: these files have to be normalised:'
-            git diff --cached --name-only
-          fi
-      - name: Report a fork mismatch that cannot be repaired automatically
-        if: >-
-          ${{ github.event_name == 'pull_request' &&
-          github.event.pull_request.head.repo.full_name != github.repository &&
-          (steps.check.outputs.correct == 'false' ||
-          steps.eol.outputs.correct == 'false') }}
-        run: |
-          echo 'Fork file modes or line endings are incorrect;' \
-            'the contributor has to fix the branch.' \
-            'No write token is granted.' >&2
-          exit 1
-
-  repair-script-modes:
-    name: Repair and commit executable permissions
-    needs: check-permissions
-    # A push run and a run that this job started on the same branch are in
-    # different groups of the workflow, so two repairs could race for the
-    # branch; one repair at a time per branch, none is cancelled
-    concurrency:
-      group: >-
-        repair-file-modes-${{ github.repository }}-${{
-        github.head_ref || github.ref_name }}
-      cancel-in-progress: false
-    if: >-
-      ${{ (needs.check-permissions.outputs.correct == 'false' ||
-      needs.check-permissions.outputs.eol_correct == 'false') &&
-      (github.event_name != 'pull_request' ||
-      github.event.pull_request.head.repo.full_name == github.repository) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  file-modes:
+    name: File modes
     permissions:
       contents: write
       actions: write
-    steps:
-      - name: Check out the exact commit that was checked
-        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
-        with:
-          ref: ${{ needs.check-permissions.outputs.sha }}
-          fetch-depth: 0
-          persist-credentials: false
-      - name: Repair the modes and line endings and commit them to the branch
-        shell: bash
-        env:
-          TARGET_BRANCH: ${{ github.head_ref || github.ref_name }}
-          CHECKED_SHA: ${{ needs.check-permissions.outputs.sha }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          bot_email='41898282+github-actions[bot]@users.noreply.github.com'
-          remote="https://x-access-token:${GH_TOKEN}"
-          remote="${remote}@github.com/${GITHUB_REPOSITORY}.git"
-          test "$(git rev-parse HEAD)" = "$CHECKED_SHA"
-          # True when the branch is no longer at the checked commit: another
-          # run or a person pushed first, and a newer run takes over
-          branch_moved() {
-            git fetch "$remote" "refs/heads/$TARGET_BRANCH"
-            [[ "$(git rev-parse FETCH_HEAD)" != "$CHECKED_SHA" ]]
-          }
-          if branch_moved; then
-            echo 'The branch moved after the check; a newer run takes over.'
-            exit 0
-          fi
-          committed=false
-          REPAIR_SCRIPT_MODES=1 python3 -c "$SCRIPT_MODE_CODE"
-          # Look at the branch again just before the first commit
-          if branch_moved; then
-            echo 'The branch moved before the commit; a newer run takes over.'
-            exit 0
-          fi
-          if ! git diff --cached --quiet; then
-            git diff --cached --numstat \
-              | awk '$1 != 0 || $2 != 0 { bad = 1 } END { exit bad }'
-            git -c user.name='github-actions[bot]' \
-              -c user.email="$bot_email" \
-              commit -m 'ci: apply the executable mode of files with a shebang'
-            committed=true
-          fi
-          git add --renormalize .
-          if ! git diff --cached --quiet; then
-            git diff --cached --name-only
-            git -c user.name='github-actions[bot]' \
-              -c user.email="$bot_email" \
-              commit -m 'ci: normalize line endings according to .gitattributes'
-            committed=true
-          fi
-          if [[ "$committed" == false ]]; then
-            echo 'No changes to commit.'
-            exit 0
-          fi
-          # A push that loses the race for the branch is not a failure of the
-          # repair: the other run has pushed its fixes, and a newer run checks
-          # the result
-          if ! git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"; then
-            if branch_moved; then
-              echo 'The branch moved during the push; a newer run takes over.'
-              exit 0
-            fi
-            exit 1
-          fi
-          # Pushes with the workflow token start no workflows, so start the
-          # linter
-          gh workflow run linter.yml \
-            --repo "$GITHUB_REPOSITORY" --ref "$TARGET_BRANCH"
+    uses: ./.github/workflows/file-modes.yml
 
   lint:
     name: Lint Code Base
-    needs: check-permissions
+    needs: file-modes
     if: >-
-      ${{ needs.check-permissions.outputs.correct == 'true' &&
-      needs.check-permissions.outputs.eol_correct == 'true' }}
+      ${{ needs.file-modes.outputs.correct == 'true' &&
+      needs.file-modes.outputs.eol_correct == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -269,7 +74,7 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
         with:
-          ref: ${{ needs.check-permissions.outputs.sha }}
+          ref: ${{ needs.file-modes.outputs.sha }}
           # Full git history is needed to get a proper list of changed files
           fetch-depth: 0
           persist-credentials: false
@@ -328,38 +133,6 @@ jobs:
           VALIDATE_PYTHON_FLAKE8: false
           VALIDATE_PYTHON_RUFF: false
           VALIDATE_PYTHON_RUFF_FORMAT: false
-      - name: Limit the duplicates of every folder to 5 percent
-        # One jscpd run for every folder of the tracked files and for every
-        # parent folder of it (a/b/c, a/b and a), so that the duplicates of a
-        # folder do not hide behind the rest. The top level is the run of
-        # Super-Linter (VALIDATE_JSCPD) with the same config and threshold. The
-        # output goes to a file that the next step masks and publishes with the
-        # Super-Linter log.
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          set +e
-          status=0
-          : > jscpd-folders.log
-          mapfile -t folders < <(
-            git ls-files -z | xargs -0 -n1 dirname | sort -u | awk '
-              $0 != "." {
-                n = split($0, part, "/"); path = ""
-                for (i = 1; i <= n; i++) {
-                  path = (i == 1 ? part[i] : path "/" part[i]); print path
-                }
-              }' | sort -u
-          )
-          for folder in "${folders[@]}"; do
-            printf '=== jscpd: %s (threshold 5) ===\n' "${folder}" \
-              | tee -a jscpd-folders.log
-            npx --yes jscpd --config .github/linters/.jscpd.json \
-              --threshold 5 "${folder}" 2>&1 | tee -a jscpd-folders.log
-            if [[ "${PIPESTATUS[0]}" -ne 0 ]]; then
-              status=1
-            fi
-          done
-          exit "${status}"
       - name: Mask and collect the Super-Linter log
         if: ${{ always() }}
         shell: bash
@@ -374,8 +147,7 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null
           mkdir -p lint-result/out
           : > lint-result/raw.log
-          for file in super-linter.log super-linter-summary.md \
-            jscpd-folders.log; do
+          for file in super-linter.log super-linter-summary.md; do
             if [[ -f "$file" ]]; then
               printf '\n=== %s ===\n' "$file" >> lint-result/raw.log
               cat "$file" >> lint-result/raw.log
@@ -389,12 +161,7 @@ jobs:
             echo 'masking failed, log withheld' \
               > lint-result/out/super-linter.log
           fi
-          # The status is 1 when a folder has more duplicates than allowed
-          # (the last step of the job fails on it); lint.log and
-          # jscpd-folders.json name the folders and their clones
-          python3 tests/split_lint_log.py super-linter-output lint-result/out \
-            --jscpd-log jscpd-folders.log --fail-on-duplicates
-          echo "$?" > lint-result/split-status
+          python3 tests/split_lint_log.py super-linter-output lint-result/out
           if [[ ! -f lint-result/out/lint.log ]]; then
             echo 'no worker results found' > lint-result/out/lint.log
           fi
@@ -406,68 +173,32 @@ jobs:
           name: lint-log
           path: lint-result/out
           if-no-files-found: warn
-      - name: Fail when a folder has more duplicates than allowed
-        # The report of the folders is made and uploaded first, so that it
-        # also exists for a failed run
-        if: ${{ !cancelled() }}
-        shell: bash
-        run: |
-          status="$(cat lint-result/split-status 2>/dev/null || echo 1)"
-          if [[ "${status}" != 0 ]]; then
-            echo 'A folder has more duplicates than allowed, or the check did not run:'
-            cat lint-result/out/lint.log 2>/dev/null || true
-            exit 1
-          fi
+
+  duplicates:
+    name: Duplicates
+    needs: file-modes
+    if: >-
+      ${{ needs.file-modes.outputs.correct == 'true' &&
+      needs.file-modes.outputs.eol_correct == 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/duplicates.yml
+    with:
+      sha: ${{ needs.file-modes.outputs.sha }}
 
   report-lint:
-    name: Publish the lint log on the ci-results branch
-    needs: [check-permissions, lint]
+    name: Lint report
+    needs: [file-modes, lint, duplicates]
     # Pull requests from forks only get a read-only token; a cancelled
     # (superseded) run publishes its log
     if: >-
       ${{ always() && needs.lint.result != 'skipped' && (github.event_name !=
       'pull_request' || github.event.pull_request.head.repo.full_name ==
       github.repository) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
     permissions:
       contents: write
-    steps:
-      - name: Check out the linted commit for the publishing helper
-        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
-        with:
-          ref: ${{ needs.check-permissions.outputs.sha }}
-          persist-credentials: false
-      - name: Download the lint log
-        uses: actions/download-artifact@main # zizmor: ignore[unpinned-uses]
-        with:
-          name: lint-log
-          path: result
-      - name: Add the lint log to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          CI_LOG_CLEAN: lint
-          LINT_RESULT: ${{ needs.lint.result }}
-          COMMIT_SHA: ${{ needs.check-permissions.outputs.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{
-            github.run_id }}
-        run: |
-          set -eu
-          mkdir -p publish-files/lint
-          cp -R result/. publish-files/lint/
-          rm -f publish-files/lint/lint.log
-          {
-            echo "result of the lint job: ${LINT_RESULT}"
-            echo "linted commit: ${COMMIT_SHA}"
-            echo "branch: ${BRANCH_NAME}"
-            echo "event: ${EVENT_NAME}"
-            echo "run: ${RUN_URL}"
-            echo
-            cat result/lint.log
-          } > publish-files/lint.log
-          bash tests/publish_ci_log.sh publish-files \
-            "Lint results of ${COMMIT_SHA}"
+    uses: ./.github/workflows/lint-report.yml
+    with:
+      sha: ${{ needs.file-modes.outputs.sha }}
+      lint-result: ${{ needs.lint.result }}
+      duplicates-result: ${{ needs.duplicates.result }}
