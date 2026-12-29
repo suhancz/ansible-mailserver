@@ -6,6 +6,7 @@
 
 - The lint job limits the duplicated code of every folder to 5 percent, not only of the whole code base: one `jscpd` run for each folder of the tracked files and for each of its parent folders, so `a/b/c`, `a/b` and `a` each have their own limit (step "Limit the duplicates of every folder to 5 percent" in `.github/workflows/linter.yml`). The output is part of the published Super-Linter log. The check of the whole code base stays the `jscpd` run of Super-Linter with the same config.
 - One script does the NAT routing of the WireGuard server: `/etc/wireguard/helper/nat-routing.sh add` in `PostUp` and `nat-routing.sh remove` in `PostDown` of the server config replace `add-nat-routing.sh` and `remove-nat-routing.sh`. The rules and their order are the same, and any other argument ends with exit code 2 without a change. The role deletes the two old scripts; WireGuard restarts once to read the new config.
+- The Apache templates in `templates/httpd/` share three include files: `ssl-certificate.inc.j2` (the five certificate lines of the HTTPS vhosts), `poweradmin-docroot.inc.j2` (the document root, logs and directories of the clientip and dyndns vhosts) and `redirect-to-https.inc.j2` (the port 80 redirect of the main, webdav and horde vhosts). The vhosts render the same directives as before; only the indentation of the redirect conditions of the main vhost changes.
 
 ## 2.9.4
 

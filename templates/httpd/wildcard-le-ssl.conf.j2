@@ -20,10 +20,6 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   RewriteEngine on
   RewriteRule ^ https://youtu.be/LLFhKaqnWwk [END,NE,R=permanent]
 
-SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
-SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
-Include /etc/letsencrypt/options-ssl-apache.conf
-Header always set Strict-Transport-Security "max-age=31536000"
-SSLUseStapling on
+{% include 'ssl-certificate.inc.j2' %}
 </VirtualHost>
 </IfModule>

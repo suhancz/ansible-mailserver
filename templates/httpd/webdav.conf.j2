@@ -3,12 +3,6 @@
   ServerAlias {{ custom_domains | join(' webdav.') }}
 
   RewriteEngine on
-{% for custom_domain in [mailserver_domain] + custom_domains %}
-  RewriteCond %{SERVER_NAME} =webdav.{{ custom_domain }}
-{%- if loop.index != loop.length %}
-   [OR]
-{% endif %}
-{% endfor %}
-
-  RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+{% set redirect_names = ([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'webdav.') | list %}
+{% include 'redirect-to-https.inc.j2' %}
 </VirtualHost>
