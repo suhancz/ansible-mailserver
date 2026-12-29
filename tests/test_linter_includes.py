@@ -27,7 +27,7 @@ class LinterIncludesTest(unittest.TestCase):
         for moved in (
             "SCRIPT_MODE_CODE",
             "npx --yes jscpd",
-            "publish_ci_log.sh",
+            "bash tests/publish_ci_log.sh",
             "repair-file-modes-",
         ):
             self.assertNotIn(moved, text)

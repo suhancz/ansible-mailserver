@@ -236,9 +236,9 @@ class JscpdFoldersTest(unittest.TestCase):
         self.assertEqual(self.run_main("", "--fail-on-duplicates")[0], 1)
 
     def test_the_workflow_passes_the_log_and_the_flag(self):
-        """The lint job gives the folder log to the script and fails on it."""
+        """The duplicates job gives the folder log to the script and fails on it."""
         root = pathlib.Path(__file__).resolve().parent.parent
-        text = (root / ".github/workflows/linter.yml").read_text(encoding="utf-8")
+        text = (root / ".github/workflows/duplicates.yml").read_text(encoding="utf-8")
         self.assertIn("--jscpd-log jscpd-folders.log", text)
         self.assertIn("--fail-on-duplicates", text)
 
