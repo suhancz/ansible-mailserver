@@ -1,0 +1,27 @@
+command: commitlint --verbose --from c402ce159f82154ca8f1a5346287fce6f869326c --to e9378ccb3d5d1c3b5fcac8293fbefc920548d9b9 --cwd /github/workspace
+exit: 0
+
+=== stdout ===
+⧗   --- input ---
+fix: set the executable mode of the httpd render script
+
+The script has a shebang, like the other container scripts of tests/.
+
+Tests: the job "Check executable permissions" of the pull request.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+test: run httpd -t on the rendered Apache templates in CI
+
+New job httpd-render in tests.yml. tests/httpd_render_container.sh renders every vhost of
+templates/httpd, the two access includes and the DNS over HTTPS snippet with the defaults of the
+role in an AlmaLinux 8 container with httpd, mod_ssl and mod_authnz_pam, then runs httpd -t, the
+command that dyndns-sync runs before it reloads Apache. A file with an unknown directive has to
+fail, as a control. The job is in the needs and in the result of the report job.
+
+Tests: tests/test_httpd_includes.py checks that the script is valid bash, has the command and the
+control, renders the templates by glob, and that the job calls it and is in the report. The job
+itself has not run yet.
+✔   found 0 problems, 0 warnings
+
+=== stderr ===
+
