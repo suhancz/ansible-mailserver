@@ -2,9 +2,9 @@
   "name": "PYTHON_BLACK-1",
   "group": "PYTHON_BLACK",
   "tool": "black",
-  "command": "black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_linter_repair.py /github/workspace/tests/test_split_lint_log.py /github/workspace/tests/test_linter_includes.py",
-  "exit": "0",
-  "passed": true,
-  "stdout": "",
-  "stderr": "All done! \u2728 \ud83c\udf70 \u2728\n3 files would be left unchanged.\n"
+  "command": "black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/render_templates.py /github/workspace/tests/test_template_syntax.py",
+  "exit": "1",
+  "passed": false,
+  "stdout": "--- /github/workspace/tests/render_templates.py\t2026-12-29 22:54:46.171676+00:00\n+++ /github/workspace/tests/render_templates.py\t2026-12-29 22:55:56.286410+00:00\n@@ -92,11 +92,14 @@\n     values.setdefault(\"powerdns_api_key\", \"testapikey\")\n     values.setdefault(\"powerdns_db_password\", \"testdbpassword\")\n     values.setdefault(\n         \"pdns_settings\",\n         evaluate(\n-            {**defaults.get(\"pdns_config\", {}), **defaults.get(\"pdns_config_extra\", {})},\n+            {\n+                **defaults.get(\"pdns_config\", {}),\n+                **defaults.get(\"pdns_config_extra\", {}),\n+            },\n             values,\n         ),\n     )\n     for key, value in defaults.items():\n         if key in TEST_VARS or key in extra:\n",
+  "stderr": "would reformat /github/workspace/tests/render_templates.py\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file would be reformatted, 1 file would be left unchanged.\n"
 }

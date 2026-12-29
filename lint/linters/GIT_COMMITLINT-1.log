@@ -1,52 +1,66 @@
-command: commitlint --verbose --from 8bd2991352ff649f4b358fb057efc36cc5d6ccde --to e361b308742bb64949f885ed5967899cac0989b8 --cwd /github/workspace
-exit: 0
+command: commitlint --verbose --from 33f0f93dcff4332b68db87e5924b876a1135cbca --to 1d199d257fc4a030214eb45c71769c1071bd80ef --cwd /github/workspace
+exit: 1
 
 === stdout ===
 ⧗   --- input ---
-chore: merge main (release 2.9.7) into feature/release-2.x
-✔   found 0 problems, 0 warnings
+pdns: set include-dir with ini_file, write 99-ansible-mailserver.conf as pdns:pdns
+
+Move the tasks of tasks/pdns_config.yml into tasks/pdns.yml and drop the
+lookup of an existing include-dir: the role sets include-dir in pdns.conf
+with community.general.ini_file, creates the directory and writes the
+settings file into it. The include-dir and the files belong to pdns:pdns.
+The file is named 99-ansible-mailserver.conf like the Apache files.
+
+The check of the configuration is tested in the container job with
+pdns_server --config=check, with a broken file as control.
+✖   type must be one of [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test] [type-enum]
+
+✖   found 1 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
 ⧗   --- input ---
-ci: move the jobs of the linter into included workflow files (#89)
+feat: check the pdns configuration before a restart
 
-* ci: move the jobs of the linter into included workflow files
+The handler Check the pdns configuration before a restart listens to Restart pdns and runs
+pdns_server --config=check on the configuration directory. It is defined before Restart pdns, so a
+configuration with an error stops the play before the restart and the running pdns stays up.
 
-The file mode and line ending jobs are in file-modes.yml, the check of the
-duplicates of every folder is in duplicates.yml and the publishing of the
-lint log is in lint-report.yml. linter.yml keeps the Super-Linter job and
-calls the three files. The duplicates now have their own job and their own
-log (duplicates.log and jscpd-folders.json in the lint folder of ci-results).
-The tests read the new files, and a new test checks the split.
+The line about the task Restart pdns (public_dns and reset only) moves from Changed to Fixed in the changelog.
+✖   body's lines must not be longer than 100 characters [body-max-line-length]
 
-Refs #88
+✖   found 1 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
 
-* test: read duplicates.yml in the folder duplicates test
+⧗   --- input ---
+chore: raise VERSION to 2.10.0
 
-The test of the workflow that passes the log and the flag to
-split_lint_log.py reads duplicates.yml, where the call is now. The new test
-of the included files looks for the command that publishes the logs, not for
-the file name that the header of linter.yml also names.
+The pdns settings move to a file of the include-dir (see CHANGELOG.md, 2.10.0). Raised on request before the
+full build ran, although AGENTS.md asks for a passing build first.
+✖   body's lines must not be longer than 100 characters [body-max-line-length]
 
-Refs #88
+✖   found 1 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
 
-* docs: name task branches feature/<task> for the mrak push
+⧗   --- input ---
+feat: write the pdns settings into a file of the include-dir
 
-The git_push tool of the MCP server refuses a branch that it does not
-allow. A branch ci/linter-included-workflows was refused and
-feature/linter-included-workflows was accepted, so AGENTS.md says to name
-every task branch feature/<task>.
+The settings of the authoritative server are the data structure pdns_config (with pdns_config_extra merged
+over it) and are written to zz-ansible-mailserver.conf in the include-dir of pdns.conf, not to pdns.conf one
+lineinfile per key, which left a backup for every changed key. The role keeps the last active include-dir of
+pdns.conf; without one it adds include-dir=/etc/pdns/pdns.d in a block and creates the directory. pdns reads
+pdns.conf first and then the files of the directory in POSIX order, and a later plain key replaces an earlier
+one, so the file named zz-... wins.
 
-Refs #88
+pdns_comment_clashes (default false) comments out the keys in the other files of the directory.
 
-* ci: let zizmor accept the local workflow calls in linter.yml
+The task Restart pdns runs only with public_dns and reset, the handler restarts pdns after a change.
 
-* ci: use a conventional message for the maintenance branch merge
+VERSION is not raised: AGENTS.md asks for a passing full build first.
+✖   body's lines must not be longer than 100 characters [body-max-line-length]
 
-* chore: release 2.9.7
+✖   found 1 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
 
----------
-
-Co-authored-by: mrak-mcp <***@***>
-✔   found 0 problems, 0 warnings
 
 === stderr ===
 

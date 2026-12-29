@@ -1,19 +1,19 @@
 {
  "source": "lint.log",
  "meta": {
-  "result of the lint job": "success",
+  "result of the lint job": "failure",
   "result of the duplicates job": "success",
-  "linted commit": "e361b308742bb64949f885ed5967899cac0989b8",
-  "branch": "feature/release-2.x",
+  "linted commit": "1d199d257fc4a030214eb45c71769c1071bd80ef",
+  "branch": "feature/pdns-include-dir",
   "event": "push",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52460652949"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52631449390"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
   "failures": [],
   "events": {},
-  "lines": 22,
+  "lines": 46,
   "dropped_sections": [],
   "rescued_failures": 0
  },
@@ -23,7 +23,7 @@
    "title": "",
    "lines": [
     "",
-    "linter runs: 32, failed: 0",
+    "linter runs: 30, failed: 4",
     "details: index.json, one file per run in lint/linters/",
     ""
    ]
@@ -31,7 +31,35 @@
   {
    "title": "failed linters",
    "lines": [
-    "none",
+    "GIT_COMMITLINT-1 (commitlint) exit 1 -> lint/linters/GIT_COMMITLINT-1.log",
+    "NATURAL_LANGUAGE-1 (textlint) exit 1 -> lint/linters/NATURAL_LANGUAGE-1.log",
+    "PYTHON_BLACK-1 (black) exit 1 -> lint/linters/PYTHON_BLACK-1.log",
+    "YAML_PRETTIER-1 (prettier) exit 1 -> lint/linters/YAML_PRETTIER-1.log",
+    ""
+   ]
+  },
+  {
+   "title": "findings of the failed linters",
+   "lines": [
+    "GIT_COMMITLINT-1 (commitlint):",
+    "  ✖   type must be one of [build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test] [type-enum]",
+    "  ✖   found 1 problems, 0 warnings",
+    "  configuration with an error stops the play before the restart and the running pdns stays up.",
+    "  ✖   body's lines must not be longer than 100 characters [body-max-line-length]",
+    "  ✖   found 1 problems, 0 warnings",
+    "  ✖   body's lines must not be longer than 100 characters [body-max-line-length]",
+    "  ✖   found 1 problems, 0 warnings",
+    "  ✖   body's lines must not be longer than 100 characters [body-max-line-length]",
+    "  ✖   found 1 problems, 0 warnings",
+    "NATURAL_LANGUAGE-1 (textlint):",
+    "  7:173  ✓ error  Incorrect term: “user names”, use “usernames” instead  terminology",
+    "  ✖ 1 problem (1 error, 0 warnings, 0 infos)",
+    "PYTHON_BLACK-1 (black):",
+    "  --- /github/workspace/tests/render_templates.py\t2026-12-29 22:54:46.171676+00:00",
+    "  +++ /github/workspace/tests/render_templates.py\t2026-12-29 22:55:56.286410+00:00",
+    "YAML_PRETTIER-1 (prettier):",
+    "  [warn] tasks/pdns.yml",
+    "  [warn] Code style issues found in the above file. Run Prettier with --write to fix.",
     "",
     "linter runs: 0, failed: 0",
     "details: index.json, one file per run in lint/linters/",
@@ -48,7 +76,7 @@
   {
    "title": "duplicates per folder",
    "lines": [
-    "folders: 60, over the threshold: 0 (details: jscpd-folders.json, worst folder first)",
+    "folders: 61, over the threshold: 0 (details: jscpd-folders.json, worst folder first)",
     "highest: templates/httpd with 3.8%"
    ]
   }
