@@ -1,23 +1,36 @@
-command: commitlint --verbose --from 9224e1eb9b66006963120d562f028350a0af41ca --to 8bd2991352ff649f4b358fb057efc36cc5d6ccde --cwd /github/workspace
-exit: 1
+command: commitlint --verbose --from 877cc434607ec01c5959d3e28f6af1b93f62de60 --to 877cc434607ec01c5959d3e28f6af1b93f62de60 --cwd /github/workspace
+exit: 9
 
 === stdout ===
-⧗   --- input ---
-Merge main (release 2.9.6) into feature/release-2.x
+@commitlint/cli@21.2.3 - Lint your commit messages
 
+[input] reads from stdin if --edit, --env, --from and --to are omitted
 
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-ci: limit duplicates to 5 percent per folder, refactor duplicates, release 2.9.6
-
-Problem: the duplicate check of the lint job looked at the whole code base, so the duplicates of one folder could hide behind the rest.
-
-Result: jscpd runs for the whole repository and for each folder with the limit of 5 percent; duplicates are refactored, not ignored. Apache templates use Include for the shared snippets, SpamAssassin rules come from one shared task, a template-syntax CI job checks the rendered PHP, shell, Python and INI files, and lint.log lists the findings of failed linters. VERSION is 2.9.6 and CHANGELOG.md has the entry; merging publishes the release.
-✖   footer's lines must not be longer than 100 characters [footer-max-line-length]
-
-✖   found 1 problems, 0 warnings
-ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
-
+Options:
+  -c, --color           toggle colored output  [boolean] [default: true]
+  -g, --config          path to the config file; result code 9 if config is missing  [string]
+      --default-config  use built-in default config (@commitlint/config-conventional) when no rules are found  [boolean]
+      --print-config    print resolved config  [string] [choices: "", "text", "json"]
+  -d, --cwd             directory to execute in  [string] [default: (Working Directory)]
+  -e, --edit            read last commit message from the specified file or fallbacks to ./.git/COMMIT_EDITMSG  [string]
+  -E, --env             check message in the file at path given by environment variable value  [string]
+  -x, --extends         array of shareable configurations to extend  [array]
+  -H, --help-url        help url in error message  [string]
+  -f, --from            lower end of the commit range to lint; applies if edit=false  [string]
+      --from-last-tag   uses the last tag as the lower end of the commit range to lint; applies if edit=false and from is not set  [boolean]
+      --git-log-args    additional git log arguments as space separated string, example '--first-parent --cherry-pick'  [string]
+  -l, --last            just analyze the last commit; applies if edit=false  [boolean]
+  -o, --format          output format of the results  [string]
+  -p, --parser-preset   configuration preset to use for conventional-commits-parser  [string]
+  -q, --quiet           toggle console output  [boolean] [default: false]
+  -t, --to              upper end of the commit range to lint; applies if edit=false  [string]
+  -V, --verbose         enable verbose output for reports without problems  [boolean]
+      --legacy-output   use the legacy input output format (single-line 'input: ...')  [boolean]
+  -s, --strict          enable strict mode; result code 2 for warnings, 3 for errors  [boolean]
+      --options         path to a JSON file or Common.js module containing CLI options
+  -v, --version         display version information  [boolean]
+  -h, --help            Show help  [boolean]
 
 === stderr ===
+Invalid input flags: --from and --to point to the same commit. To lint that single commit, use --last (if HEAD) or --from 877cc434607ec01c5959d3e28f6af1b93f62de60^ --to 877cc434607ec01c5959d3e28f6af1b93f62de60.
 
