@@ -34,6 +34,12 @@ if ! python3.12 tests/render_templates.py templates "${out}" "${names[@]}"; then
 	exit 1
 fi
 
+ini_check='import configparser, sys
+parser = configparser.ConfigParser(interpolation=None)
+with open(sys.argv[1], encoding="utf-8") as stream:
+    parser.read_file(stream)
+print(len(parser.sections()), "sections")'
+
 status=0
 check() {
 	local what="$1"
@@ -46,12 +52,16 @@ check() {
 		status=1
 	fi
 }
-ini() {
-	python3.12 -c 'import configparser, sys
-parser = configparser.ConfigParser(interpolation=None)
-with open(sys.argv[1], encoding="utf-8") as stream:
-    parser.read_file(stream)
-print(len(parser.sections()), "sections")' "$1"
+# A checker must refuse a broken file, or the checks prove nothing
+control() {
+	local what="$1"
+	shift
+	if "$@" >/dev/null 2>&1; then
+		echo "##### FAILED: the checker accepted a broken file: ${what}"
+		status=1
+	else
+		echo "control: refused: ${what}"
+	fi
 }
 
 for file in "${php_files[@]}"; do
@@ -64,23 +74,15 @@ for file in "${python_files[@]}"; do
 	check "py_compile ${file}" python3.12 -m py_compile "${out}/${file}"
 done
 for file in "${ini_files[@]}"; do
-	check "INI parser ${file}" ini "${out}/${file}"
+	check "INI parser ${file}" python3.12 -c "${ini_check}" "${out}/${file}"
 done
 
-# Controls: a broken file must fail each checker, or the checks above prove
-# nothing
-printf '<?php\n$a = ;\n' >/tmp/broken.php
-printf 'if then fi done\n' >/tmp/broken.sh
-printf 'def f(:\n' >/tmp/broken.py
-printf 'key without a section\n' >/tmp/broken.ini
-for control in "php -l /tmp/broken.php" "bash -n /tmp/broken.sh" \
-	"python3.12 -m py_compile /tmp/broken.py" "ini /tmp/broken.ini"; do
-	# shellcheck disable=SC2086
-	if ${control} >/dev/null 2>&1; then
-		echo "##### FAILED: the checker accepted a broken file: ${control}"
-		status=1
-	else
-		echo "control: refused: ${control}"
-	fi
-done
+printf '%s\n' '<?php' "\$a = ;" >/tmp/broken.php
+printf '%s\n' 'if then fi done' >/tmp/broken.sh
+printf '%s\n' 'def f(:' >/tmp/broken.py
+printf '%s\n' 'key without a section' >/tmp/broken.ini
+control "php -l" php -l /tmp/broken.php
+control "bash -n" bash -n /tmp/broken.sh
+control "py_compile" python3.12 -m py_compile /tmp/broken.py
+control "INI parser" python3.12 -c "${ini_check}" /tmp/broken.ini
 exit "${status}"

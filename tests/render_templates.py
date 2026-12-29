@@ -56,9 +56,9 @@ def _bool(value):
     return value if isinstance(value, bool) else str(value).lower() in TRUE
 
 
-def _setup(environment):
+def _setup(jinja):
     """Add the Ansible filters that the templates use."""
-    environment.filters.update(
+    jinja.filters.update(
         {
             "bool": _bool,
             "regex_replace": lambda v, pattern, text="": re.sub(pattern, text, v),
@@ -66,7 +66,7 @@ def _setup(environment):
             "split": lambda v, sep=None: str(v).split(sep),
         }
     )
-    return environment
+    return jinja
 
 
 def environment(native=False):
