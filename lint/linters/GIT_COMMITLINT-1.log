@@ -1,7 +1,30 @@
-command: commitlint --verbose --from fb2f2c15d312197d6b2f58de5ea8eb697409b59f --to 9bd2003c359fb5ccc55409ffb3af615195981aff --cwd /github/workspace
-exit: 0
+command: commitlint --verbose --from fb2f2c15d312197d6b2f58de5ea8eb697409b59f --to 143c680ad78f49f984abb0331dd4960c7c8cc27e --cwd /github/workspace
+exit: 1
 
 === stdout ===
+⧗   --- input ---
+fix: make template_syntax_container.sh executable
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+feat: Apache includes for the shared parts of the vhosts, syntax checks of rendered templates
+
+- the vhosts name the certificate lines, the PowerAdmin document root and the redirect to HTTPS
+  with the Apache Include, not with a Jinja include: tasks/httpd_snippets.yml writes the files
+  into /etc/httpd/snippets before the vhosts (new defaults httpd_ssl_certificate_file,
+  httpd_poweradmin_docroot_file, httpd_redirect_{domain,horde,webdav}_file)
+- tests/render_templates.py renders the templates and the snippets from the task file, for the
+  unit tests and the CI scripts; httpd_render_container.sh uses it and checks that httpd -t
+  refuses a vhost whose include is missing
+- new job template-syntax: php -l, bash -n, py_compile and an INI parser read the rendered PHP,
+  shell, Python and dscreate templates
+
+Tests: the unit tests pass (test_httpd_includes and test_dyndns_sync follow the new includes).
+The CI jobs run for the first time in CI.
+✖   subject must not be sentence-case [subject-case]
+
+✖   found 1 problems, 0 warnings
+ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
+
 ⧗   --- input ---
 feat: report the duplicates per folder and lint the SpamAssassin rules
 

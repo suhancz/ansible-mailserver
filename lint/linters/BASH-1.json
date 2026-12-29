@@ -2,9 +2,9 @@
   "name": "BASH-1",
   "group": "BASH",
   "tool": "shellcheck",
-  "command": "shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/templates/wireguard/nat-routing.sh.j2 /github/workspace/tests/httpd_render_container.sh",
-  "exit": "0",
-  "passed": true,
-  "stdout": "",
+  "command": "shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/templates/wireguard/nat-routing.sh.j2 /github/workspace/tests/httpd_render_container.sh /github/workspace/tests/template_syntax_container.sh",
+  "exit": "1",
+  "passed": false,
+  "stdout": "\nIn /github/workspace/tests/template_syntax_container.sh line 49:\nini() {\n^-- SC2329 (info): This function is never invoked. Check usage (or ignored if invoked indirectly).\n\n\nIn /github/workspace/tests/template_syntax_container.sh line 72:\nprintf '<?php\\n$a = ;\\n' >/tmp/broken.php\n       ^---------------^ SC2016 (info): Expressions don't expand in single quotes, use double quotes for that.\n\nFor more information:\n  https://www.shellcheck.net/wiki/SC2016 -- Expressions don't expand in singl...\n  https://www.shellcheck.net/wiki/SC2329 -- This function is never invoked. C...\n",
   "stderr": ""
 }
