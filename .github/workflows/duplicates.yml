@@ -1,0 +1,104 @@
+---
+name: Duplicates
+
+# Included by linter.yml. One jscpd run for every folder of the tracked files
+# and for every parent folder of it (a/b/c, a/b and a), so that the duplicates
+# of a folder do not hide behind the rest. The top level is the run of
+# Super-Linter (VALIDATE_JSCPD) with the same config and threshold.
+# tests/split_lint_log.py masks the output and writes duplicates.log and
+# jscpd-folders.json (all folders, worst first, with their clones); the job
+# lint-report publishes them in the lint folder of the ci-results branch.
+# The job fails when a folder has more duplicates than allowed or when the
+# check did not run.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    inputs:
+      sha:
+        description: The exact commit to check
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  duplicates:
+    name: Limit the duplicates of every folder to 5 percent
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          ref: ${{ inputs.sha }}
+          persist-credentials: false
+      - name: Run jscpd for every folder
+        shell: bash
+        run: |
+          set +e
+          : > jscpd-folders.log
+          mapfile -t folders < <(
+            git ls-files -z | xargs -0 -n1 dirname | sort -u | awk '
+              $0 != "." {
+                n = split($0, part, "/"); path = ""
+                for (i = 1; i <= n; i++) {
+                  path = (i == 1 ? part[i] : path "/" part[i]); print path
+                }
+              }' | sort -u
+          )
+          for folder in "${folders[@]}"; do
+            printf '=== jscpd: %s (threshold 5) ===\n' "${folder}" \
+              | tee -a jscpd-folders.log
+            npx --yes jscpd --config .github/linters/.jscpd.json \
+              --threshold 5 "${folder}" 2>&1 | tee -a jscpd-folders.log
+          done
+          exit 0
+      - name: Mask and collect the duplicates log
+        if: ${{ always() }}
+        shell: bash
+        # Only the masked log is uploaded. The Actions shell exits on the first
+        # error by default, so set +e keeps the step going.
+        run: |
+          set +e
+          set -u
+          mkdir -p duplicates-result/empty duplicates-result/split \
+            duplicates-result/out
+          if ! bash tests/mask_log.sh < jscpd-folders.log \
+            > duplicates-result/out/jscpd-folders.log; then
+            echo 'masking failed, log withheld' \
+              > duplicates-result/out/jscpd-folders.log
+          fi
+          # The status is 1 when a folder has more duplicates than allowed or
+          # the log has no folder at all
+          python3 tests/split_lint_log.py duplicates-result/empty \
+            duplicates-result/split --jscpd-log jscpd-folders.log \
+            --fail-on-duplicates
+          echo "$?" > duplicates-result/split-status
+          cp duplicates-result/split/lint.log duplicates-result/out/duplicates.log
+          cp duplicates-result/split/jscpd-folders.json duplicates-result/out/
+          if [[ ! -f duplicates-result/out/duplicates.log ]]; then
+            echo 'the duplicates check did not run' \
+              > duplicates-result/out/duplicates.log
+          fi
+          exit 0
+      - name: Upload the masked duplicates log
+        if: ${{ always() }}
+        uses: actions/upload-artifact@main # zizmor: ignore[unpinned-uses]
+        with:
+          name: duplicates-log
+          path: duplicates-result/out
+          if-no-files-found: warn
+      - name: Fail when a folder has more duplicates than allowed
+        # The report is made and uploaded first, so that it also exists for a
+        # failed run
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          status="$(cat duplicates-result/split-status 2>/dev/null || echo 1)"
+          if [[ "${status}" != 0 ]]; then
+            echo 'A folder has more duplicates than allowed, or the check did not run:'
+            cat duplicates-result/out/duplicates.log 2>/dev/null || true
+            exit 1
+          fi
