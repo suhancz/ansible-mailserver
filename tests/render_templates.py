@@ -32,6 +32,7 @@ TEST_VARS = {
     "mailserver_domain": "example.test",
     "mailserver_hostname": "mail",
     "mailserver_admin_user": "admin",
+    "ldap_admin_password": "secret1",
     "custom_domains": ["one.test", "two.test"],
     "users": [
         {"name": "admin", "password": "secret1"},
@@ -123,7 +124,9 @@ def render(name, variables=None, **extra):
 def snippets(variables=None):
     """Return {path: text} of the files that tasks/httpd/snippets.yml writes."""
     base = variables if variables is not None else context()
-    tasks = yaml.safe_load((ROOT / "tasks" / "httpd" / "snippets.yml").read_text("utf-8"))
+    tasks = yaml.safe_load(
+        (ROOT / "tasks" / "httpd" / "snippets.yml").read_text("utf-8")
+    )
     written = {}
     for task in tasks:
         template = task.get("ansible.builtin.template")

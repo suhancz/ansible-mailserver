@@ -191,7 +191,9 @@
             fx_source: tasks/mail/spamassassin.yml
             fx_out: spam_rules.yml
             fx_specs:
-              - Configure SPAMAssassin rules
+              # The playbook tests/spamassassin_rules.yml has the name of the
+              # imported file: name the role's file by its full path
+              - "Configure SPAMAssassin rules::sub=spamassassin_rules.yml=>{{ role_dir }}/tasks/mail/spamassassin_rules.yml"
         - name: Check the rules
           vars:
             rules: "{{ lookup('ansible.builtin.file', '/etc/mail/spamassassin/local.cf').splitlines() }}"

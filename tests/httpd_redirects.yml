@@ -23,6 +23,7 @@
   gather_facts: false
   vars:
     mailserver_domain: suhan.cz
+    httpd_ssl_certificate_file: /etc/httpd/snippets/ssl-certificate.inc
     template_dir: "{{ playbook_dir }}/../templates/httpd"
     task_dir: "{{ playbook_dir }}/../tasks"
     render_dir: /tmp/httpd-redirects
@@ -69,12 +70,8 @@
           - "'/var/www/postfixadmin' not in conf"
           - "'AuthLDAP' not in conf"
           - "'Directory Manager' not in conf"
-          - >-
-            'SSLCertificateFile /etc/letsencrypt/certificates/suhan.cz.pem'
-            in conf
-          - >-
-            'SSLCertificateKeyFile /etc/letsencrypt/certificates/suhan.cz.key'
-            in conf
+          - "'Include ' ~ httpd_ssl_certificate_file in conf"
+          - "'SSLCertificateFile' not in conf"
     - name: Check the tasks that deploy the redirect and the DNS records
       vars:
         tasks_text: >-
