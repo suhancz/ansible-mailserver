@@ -356,9 +356,11 @@ class DyndnsSyncUnitsTest(unittest.TestCase):
         """The path unit starts the service when the access log changes."""
         path = read("templates/systemd/dyndns-sync.path.j2")
         vhost = read("templates/httpd/dyndns-le-ssl.conf.j2")
+        docroot = read("templates/httpd/poweradmin-docroot.inc.j2")
         log = "/var/log/httpd/poweradmin_access.log"
         self.assertIn(f"PathModified={log}", path)
-        self.assertIn(log, vhost)
+        self.assertIn("Include {{ httpd_poweradmin_docroot_file }}", vhost)
+        self.assertIn(log, docroot)
         self.assertIn("Unit=dyndns-sync.service", path)
 
     def test_the_service_runs_the_installed_script_without_a_start_limit(self):

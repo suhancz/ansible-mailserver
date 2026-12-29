@@ -58,33 +58,9 @@ jobs:
             bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: backup-templates
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/collect-log
         with:
-          name: test-backup-templates-result
-          path: result/test-backup-templates.log
-          if-no-files-found: error
+          name: backup-templates
 
   unit:
     name: Unit tests of the scripts and the task files on AlmaLinux 8
@@ -115,33 +91,15 @@ jobs:
             bash -euxc "$TEST_SCRIPT" 2>&1 | tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: unit
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e FAIL -e ERROR -e Traceback -e 'Error:' \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/collect-log
         with:
-          name: test-unit-result
-          path: result/test-unit.log
-          if-no-files-found: error
+          name: unit
+          base: "false"
+          patterns: |
+            FAIL
+            ERROR
+            Traceback
+            Error:
 
   systemd:
     name: ${{ matrix.title }} in a systemd container on AlmaLinux 8
@@ -179,6 +137,10 @@ jobs:
             title: Backup and restore of vsftpd
             playbook: tests/backup_restore_vsftpd.yml
             prepare: dnf -y install vsftpd
+          - name: spamassassin-rules
+            title: SpamAssassin rules, linted by SpamAssassin
+            playbook: tests/spamassassin_rules.yml
+            prepare: dnf -y install spamassassin
     steps:
       - name: Check out the repository
         uses: actions/checkout@main
@@ -225,13 +187,16 @@ jobs:
             docker exec -w /roles/ansible_mailserver mrak \
               bash -euxc "$TEST_SCRIPT"
           } 2>&1 | tee result/full.log
-      - name: Add the journal of the container to the log
+      - name: Add the journal of the container, mask and collect the log
         if: ${{ always() }}
-        shell: bash
-        run: |
-          mkdir -p result
-          touch result/full.log
-          {
+        uses: ./.github/actions/collect-log
+        with:
+          name: ${{ matrix.name }}
+          patterns: |
+            systemd state
+            dirsrv
+            slapd
+          append: |
             echo
             echo '=== journal of the container (last 300 lines) ==='
             docker exec mrak journalctl --no-pager -n 300 || true
@@ -242,37 +207,6 @@ jobs:
             echo
             echo '=== dirsrv error logs ==='
             docker exec mrak bash -c 'tail -n 100 /var/log/dirsrv/slapd-*/errors' || true
-          } >> result/full.log 2>&1
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: ${{ matrix.name }}
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures and recap ==='
-            grep -n -e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR \
-              -e 'Error:' -e 'systemd state' -e dirsrv -e slapd \
-              result/masked.log | tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
-        with:
-          name: test-${{ matrix.name }}-result
-          path: result/test-${{ matrix.name }}.log
-          if-no-files-found: error
 
   vpn-routing:
     name: VPN routing test
@@ -304,43 +238,11 @@ jobs:
             sudo apparmor_parser -R "${profile}"
           fi
       - name: Test the VPN routing
-        shell: bash
-        timeout-minutes: 12
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
-            ghcr.io/almalinux/almalinux:8 bash tests/vpn_routing_container.sh 2>&1 |
-            tee result/full.log
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: vpn-routing
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures ==='
-            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/container-test
         with:
-          name: test-vpn-routing-result
-          path: result/test-vpn-routing.log
-          if-no-files-found: error
+          name: vpn-routing
+          script: tests/vpn_routing_container.sh
+          docker-args: --privileged
 
   lan-source-443:
     name: Port 443 from the sources of the views test
@@ -352,49 +254,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Probe port 443 from the LAN and the outside source
-        shell: bash
-        timeout-minutes: 8
         # No role is deployed: a listener in a plain AlmaLinux 8 container
         # and curl --interface from addresses added to the loopback, as in
         # the views test of tests/container_deploy.sh. It runs in about a
         # minute, so a rule or a kernel setting that drops the connection
         # shows long before the full build is done.
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
-            ghcr.io/almalinux/almalinux:8 \
-            bash tests/lan_source_443_container.sh 2>&1 |
-            tee result/full.log
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: lan-source-443
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures ==='
-            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/container-test
         with:
-          name: test-lan-source-443-result
-          path: result/test-lan-source-443.log
-          if-no-files-found: error
+          name: lan-source-443
+          script: tests/lan_source_443_container.sh
+          docker-args: --privileged
 
   nft-ftp-passive:
     name: Syntax of the FTP passive-port rules
@@ -406,49 +275,53 @@ jobs:
         with:
           persist-credentials: false
       - name: Check the rendered nftables file with nft -c
-        shell: bash
-        timeout-minutes: 8
         # No role is deployed. The container shares the cgroup namespace of
         # the runner and creates a cgroup, so that nft finds the cgroup that
         # the rule names (the role checks the file without that line).
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker run --rm --privileged --cgroupns=host \
-            -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
-            -v "${PWD}:/repo:ro" -w /repo \
-            ghcr.io/almalinux/almalinux:8 \
-            bash tests/nft_ftp_passive_container.sh 2>&1 |
-            tee result/full.log
-      - name: Mask and collect the log for the report
-        if: ${{ always() }}
-        shell: bash
-        env:
-          TEST_NAME: nft-ftp-passive
-        # Only the masked log is uploaded; if masking fails, nothing of the
-        # raw log is published
-        run: |
-          mkdir -p result
-          touch result/full.log
-          if ! bash tests/mask_log.sh < result/full.log \
-            > result/masked.log; then
-            echo 'masking failed, log withheld' > result/masked.log
-          fi
-          {
-            echo '=== Excerpt: failures ==='
-            grep -n -e '##### ' -e FAILED -e 'Error' result/masked.log |
-              tail -n 120 || true
-            echo
-            echo '=== Full log (masked) ==='
-            cat result/masked.log
-          } > "result/test-${TEST_NAME}.log"
-      - name: Upload the masked log
-        if: ${{ always() }}
-        uses: actions/upload-artifact@main
+        uses: ./.github/actions/container-test
         with:
-          name: test-nft-ftp-passive-result
-          path: result/test-nft-ftp-passive.log
-          if-no-files-found: error
+          name: nft-ftp-passive
+          script: tests/nft_ftp_passive_container.sh
+          docker-args: >-
+            --privileged --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw
+
+  httpd-render:
+    name: Apache test of the rendered vhosts
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Check the rendered Apache files with httpd -t
+        # No role is deployed: the container renders the templates of
+        # templates/httpd with the defaults and runs the command that
+        # dyndns-sync runs before it reloads Apache.
+        uses: ./.github/actions/container-test
+        with:
+          name: httpd-render
+          script: tests/httpd_render_container.sh
+          patterns: |
+            Syntax error
+            AH0
+
+  template-syntax:
+    name: Syntax of the rendered PHP, shell, Python and INI templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Check the rendered templates with the checkers of their languages
+        # php -l, bash -n, py_compile and the INI parser read the files that
+        # tests/render_templates.py makes from the templates
+        uses: ./.github/actions/container-test
+        with:
+          name: template-syntax
+          script: tests/template_syntax_container.sh
 
   report:
     name: Publish the logs on the ci-results branch
@@ -459,6 +332,8 @@ jobs:
       - vpn-routing
       - lan-source-443
       - nft-ftp-passive
+      - httpd-render
+      - template-syntax
     # Pull requests from forks only get a read-only token
     if: >-
       ${{ always() && (github.event_name != 'pull_request' ||
@@ -480,39 +355,18 @@ jobs:
           merge-multiple: true
           path: result
       - name: Add the logs to the ci-results branch history
-        shell: bash
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TEST_RESULT: >-
+        uses: ./.github/actions/publish-log
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          result: >-
             ${{ contains(needs.*.result, 'cancelled') && 'cancelled' ||
             (needs.templates.result == 'success' &&
             needs.unit.result == 'success' &&
             needs.systemd.result == 'success' &&
             needs.vpn-routing.result == 'success' &&
             needs.lan-source-443.result == 'success' &&
-            needs.nft-ftp-passive.result == 'success') && 'success' || 'failure' }}
-          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
-          EVENT_NAME: ${{ github.event_name }}
-          RUN_URL: >-
-            ${{ github.server_url }}/${{ github.repository
-            }}/actions/runs/${{ github.run_id }}
-        run: |
-          set -eu
-          mkdir publish-files
-          for file in result/test-*.log; do
-            [ -f "$file" ] || continue
-            name="$(basename "$file")"
-            {
-              echo "result of all tests: ${TEST_RESULT}"
-              echo "tested commit: ${COMMIT_SHA}"
-              echo "branch: ${BRANCH_NAME}"
-              echo "event: ${EVENT_NAME}"
-              echo "run: ${RUN_URL}"
-              echo
-              cat "$file"
-            } > "publish-files/$name"
-          done
-          bash tests/ci_log_layout.sh publish-files
-          bash tests/publish_ci_log.sh publish-files \
-            "CI results of ${COMMIT_SHA}"
+            needs.nft-ftp-passive.result == 'success' &&
+            needs.httpd-render.result == 'success' &&
+            needs.template-syntax.result == 'success') && 'success' || 'failure' }}
+          result-label: result of all tests
+          title: CI results of

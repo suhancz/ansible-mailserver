@@ -328,6 +328,38 @@ jobs:
           VALIDATE_PYTHON_FLAKE8: false
           VALIDATE_PYTHON_RUFF: false
           VALIDATE_PYTHON_RUFF_FORMAT: false
+      - name: Limit the duplicates of every folder to 5 percent
+        # One jscpd run for every folder of the tracked files and for every
+        # parent folder of it (a/b/c, a/b and a), so that the duplicates of a
+        # folder do not hide behind the rest. The top level is the run of
+        # Super-Linter (VALIDATE_JSCPD) with the same config and threshold. The
+        # output goes to a file that the next step masks and publishes with the
+        # Super-Linter log.
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set +e
+          status=0
+          : > jscpd-folders.log
+          mapfile -t folders < <(
+            git ls-files -z | xargs -0 -n1 dirname | sort -u | awk '
+              $0 != "." {
+                n = split($0, part, "/"); path = ""
+                for (i = 1; i <= n; i++) {
+                  path = (i == 1 ? part[i] : path "/" part[i]); print path
+                }
+              }' | sort -u
+          )
+          for folder in "${folders[@]}"; do
+            printf '=== jscpd: %s (threshold 5) ===\n' "${folder}" \
+              | tee -a jscpd-folders.log
+            npx --yes jscpd --config .github/linters/.jscpd.json \
+              --threshold 5 "${folder}" 2>&1 | tee -a jscpd-folders.log
+            if [[ "${PIPESTATUS[0]}" -ne 0 ]]; then
+              status=1
+            fi
+          done
+          exit "${status}"
       - name: Mask and collect the Super-Linter log
         if: ${{ always() }}
         shell: bash
@@ -342,7 +374,8 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null
           mkdir -p lint-result/out
           : > lint-result/raw.log
-          for file in super-linter.log super-linter-summary.md; do
+          for file in super-linter.log super-linter-summary.md \
+            jscpd-folders.log; do
             if [[ -f "$file" ]]; then
               printf '\n=== %s ===\n' "$file" >> lint-result/raw.log
               cat "$file" >> lint-result/raw.log
@@ -356,7 +389,12 @@ jobs:
             echo 'masking failed, log withheld' \
               > lint-result/out/super-linter.log
           fi
-          python3 tests/split_lint_log.py super-linter-output lint-result/out
+          # The status is 1 when a folder has more duplicates than allowed
+          # (the last step of the job fails on it); lint.log and
+          # jscpd-folders.json name the folders and their clones
+          python3 tests/split_lint_log.py super-linter-output lint-result/out \
+            --jscpd-log jscpd-folders.log --fail-on-duplicates
+          echo "$?" > lint-result/split-status
           if [[ ! -f lint-result/out/lint.log ]]; then
             echo 'no worker results found' > lint-result/out/lint.log
           fi
@@ -368,6 +406,18 @@ jobs:
           name: lint-log
           path: lint-result/out
           if-no-files-found: warn
+      - name: Fail when a folder has more duplicates than allowed
+        # The report of the folders is made and uploaded first, so that it
+        # also exists for a failed run
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          status="$(cat lint-result/split-status 2>/dev/null || echo 1)"
+          if [[ "${status}" != 0 ]]; then
+            echo 'A folder has more duplicates than allowed, or the check did not run:'
+            cat lint-result/out/lint.log 2>/dev/null || true
+            exit 1
+          fi
 
   report-lint:
     name: Publish the lint log on the ci-results branch

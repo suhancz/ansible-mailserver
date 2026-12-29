@@ -1,0 +1,113 @@
+---
+name: Collect the log of a test
+description: >-
+  Masks result/full.log with tests/mask_log.sh, writes result/test-NAME.log
+  (the excerpt of the failures, then the masked log) and uploads it as the
+  artifact test-NAME-result, which the report job publishes on the ci-results
+  branch.
+
+# Used by the jobs that write result/full.log and are published on the
+# ci-results branch. The caller runs the step with if: always() and has
+# checked out the role. Only the masked log is uploaded; if masking fails,
+# nothing of the raw log is published.
+
+inputs:
+  name:
+    description: Name of the test; the file is result/test-NAME.log
+    required: true
+  patterns:
+    description: One more grep pattern per line for the excerpt
+    default: ""
+  base:
+    description: >-
+      true: fatal:, FAILED, failed=, PLAY RECAP, ERROR, Error: and
+      mailserver-converge are in the excerpt; false: only the patterns
+    default: "true"
+  title:
+    description: Title of the excerpt
+    default: "Excerpt: failures and recap"
+  lines:
+    description: Number of lines of the excerpt (the last ones)
+    default: "120"
+  head-text:
+    description: A text for the top of the report file, or empty
+    default: ""
+  head-file:
+    description: File whose text goes after head-text, or empty
+    default: ""
+  head-title:
+    description: Title of the text of head-file
+    default: ""
+  extra-paths:
+    description: More files to upload, one path per line
+    default: ""
+  append:
+    description: >-
+      Shell commands whose output is added to result/full.log before it is
+      masked (the journals of a container, for example). A failing command
+      does not stop the action.
+    default: ""
+
+runs:
+  using: composite
+  steps:
+    - name: Mask the log and write the report file
+      shell: bash
+      env:
+        TEST_NAME: ${{ inputs.name }}
+        EXTRA_PATTERNS: ${{ inputs.patterns }}
+        BASE_PATTERNS: ${{ inputs.base }}
+        EXCERPT_TITLE: ${{ inputs.title }}
+        EXCERPT_LINES: ${{ inputs.lines }}
+        HEAD_TEXT: ${{ inputs.head-text }}
+        HEAD_FILE: ${{ inputs.head-file }}
+        HEAD_TITLE: ${{ inputs.head-title }}
+        APPEND: ${{ inputs.append }}
+      run: |
+        mkdir -p result
+        touch result/full.log
+        if [ -n "${APPEND}" ]; then
+          { eval "${APPEND}"; } >> result/full.log 2>&1 || true
+        fi
+        if ! bash tests/mask_log.sh < result/full.log \
+          > result/masked.log; then
+          echo 'masking failed, log withheld' > result/masked.log
+        fi
+        args=()
+        if [ "${BASE_PATTERNS}" = true ]; then
+          args+=(-e fatal: -e FAILED -e failed= -e 'PLAY RECAP' -e ERROR
+            -e 'Error:' -e mailserver-converge)
+        fi
+        while IFS= read -r pattern; do
+          if [ -n "${pattern}" ]; then
+            args+=(-e "${pattern}")
+          fi
+        done <<< "${EXTRA_PATTERNS}"
+        {
+          if [ -n "${HEAD_TEXT}" ]; then
+            echo "${HEAD_TEXT}"
+            echo
+          fi
+          if [ -n "${HEAD_FILE}" ]; then
+            echo "=== ${HEAD_TITLE} ==="
+            cat "${HEAD_FILE}" || true
+            echo
+          fi
+          echo "=== ${EXCERPT_TITLE} ==="
+          if [ "${#args[@]}" -gt 0 ]; then
+            grep -n "${args[@]}" result/masked.log |
+              tail -n "${EXCERPT_LINES}" || true
+          fi
+          echo
+          echo '=== Full log (masked) ==='
+          cat result/masked.log
+        } > "result/test-${TEST_NAME}.log"
+    - name: Upload the masked log
+      if: ${{ always() }}
+      uses: actions/upload-artifact@main
+      with:
+        name: test-${{ inputs.name }}-result
+        path: |
+          result/test-${{ inputs.name }}.log
+          ${{ inputs.extra-paths }}
+        if-no-files-found: error
