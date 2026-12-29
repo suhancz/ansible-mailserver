@@ -1,0 +1,17 @@
+command: commitlint --verbose --from 37809a68f94e21ea9af6e9ca2c9c15d1df50dd24 --to 40de552d8b31bd054e855fd0854b242c59b0dc02 --cwd /github/workspace
+exit: 0
+
+=== stdout ===
+⧗   --- input ---
+fix: remove VALIDATE_JSCPD from the lint job, it conflicts with the excluded linters
+
+Super-Linter stopped with "please either only include (VALIDATE=true) or exclude (VALIDATE=false)
+linters, but not both": the job already excludes linters with VALIDATE_*=false, so a true value
+for one linter is not allowed, and no linter ran. JSCPD is on by default when linters are
+excluded, with the config in .github/linters/.jscpd.json. CHANGELOG.md is changed to match.
+
+Tests: the lint job of PR 87 must run the linters again (linter runs above 0 in lint.json).
+✔   found 0 problems, 0 warnings
+
+=== stderr ===
+
