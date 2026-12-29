@@ -1,4 +1,4 @@
-command: commitlint --verbose --from fb2f2c15d312197d6b2f58de5ea8eb697409b59f --to a1c953a10809b1610283c5ee9e9f575bd7f29f33 --cwd /github/workspace
+command: commitlint --verbose --from a9c8df2939b1a3868e0a90375d6907ca035adc3c --to a1c953a10809b1610283c5ee9e9f575bd7f29f33 --cwd /github/workspace
 exit: 0
 
 === stdout ===
@@ -16,86 +16,6 @@ the redirect conditions of the main vhost changes.
 Tests: tests/test_httpd_includes.py renders the templates with Jinja and checks the certificate
 lines, the document root and the redirect names; tests/test_dyndns_sync.py looks for the log in
 the new include; the dnsdist and dyndns tests pass; CHANGELOG.md has the entry.
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-fix: set the executable mode of the WireGuard routing script template
-
-The template has a shebang, like the two it replaces, so the check of the executable modes wants
-mode 755 for it.
-
-Tests: the job "Check executable permissions" of the pull request.
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-refactor: one WireGuard routing script with the argument add or remove
-
-The two scripts add-nat-routing.sh and remove-nat-routing.sh repeated the same variables and
-rules. templates/wireguard/nat-routing.sh.j2 does both: nat-routing.sh add inserts the rules at
-the top of their chains and nat-routing.sh remove deletes the same rules in the same order; any
-other argument ends with exit code 2 and runs no firewall tool. The server config calls it in
-PostUp and PostDown, tasks/wireguard.yml deploys the one script and deletes the two old ones, and
-the VPN routing test and the restore test name the new file. CHANGELOG.md has the entry.
-
-Tests: tests/test_wireguard_nat_routing.py renders the template and runs it with stubs of
-iptables and ip6tables (the order of the rules, add against remove, the port only for IPv4, the
-wrong argument, PostUp and PostDown); the job "VPN routing test" runs the script in network
-namespaces; the job "Restore after a deploy" checks the file.
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-refactor: share the variables of the WireGuard NAT routing scripts in one include
-
-add-nat-routing.sh.j2 and remove-nat-routing.sh.j2 started with the same eleven lines (the
-interfaces, the pools and the port), which jscpd found as a clone of 9.8 percent of the folder.
-The variables are now in templates/wireguard/nat-routing-vars.sh.j2, which both templates include
-after the shebang. The rendered scripts have the same lines as before; only the rules differ.
-
-Tests: the job "VPN routing test" renders both scripts from the real templates and runs them
-(tests/vpn_routing.yml, tests/vpn_routing.sh); the 200 unit tests pass.
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-refactor: share the build, log collection and log publishing steps of the test workflows
-
-full-build.yml and tests.yml repeated the same steps in every job: Buildx, cache and image build,
-the masking of the log with the excerpt and the upload, and the report step. Three actions now do
-it once: build-image (layer cache of GitHub Actions and registry cache on ghcr), collect-log and
-publish-log. The file names, artifact names, excerpts and header lines of the logs stay the same.
-The workflow of the full build has packages: write for the registry cache, as the push runs write
-it. The actions are the same files as on feature/kolab.
-
-Tests: the jobs of tests.yml and full-build.yml run the actions; tests/test_collections_before_
-playbooks.py, tests/test_lan_source_443.py and tests/test_ftp.py pass; Prettier passes.
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-fix: remove VALIDATE_JSCPD from the lint job, it conflicts with the excluded linters
-
-Super-Linter stopped with "please either only include (VALIDATE=true) or exclude (VALIDATE=false)
-linters, but not both": the job already excludes linters with VALIDATE_*=false, so a true value
-for one linter is not allowed, and no linter ran. JSCPD is on by default when linters are
-excluded, with the config in .github/linters/.jscpd.json. CHANGELOG.md is changed to match.
-
-Tests: the lint job of PR 87 must run the linters again (linter runs above 0 in lint.json).
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-ci: limit the duplicates of every folder and its parents to 5 percent
-
-The step of the lint job ran jscpd for four fixed folders. It now runs it for every folder of the
-tracked files and for each parent folder of it (a/b/c, a/b and a), so the duplicates of a folder
-cannot hide behind the rest. The top level is the whole-code-base run of Super-Linter with the
-same config and threshold. CHANGELOG.md describes the step.
-
-Tests: the lint job of PR 87 runs the step; Prettier passes on linter.yml and CHANGELOG.md. The
-role does not change.
-✔   found 0 problems, 0 warnings
-⧗   --- input ---
-ci: limit duplicates to 5 percent in .github, files, tasks and templates, release 2.9.6
-
-The duplicate check of the lint job looked at the whole code base, where the share of one folder
-can hide behind the rest. A new step runs jscpd once for each of .github, files, tasks and
-templates with the threshold 5 and the config of the code base, and its output is part of the
-masked Super-Linter log on ci-results. VALIDATE_JSCPD is set to true in the workflow instead of
-relying on the default of Super-Linter. VERSION is 2.9.6 and CHANGELOG.md has the entry.
-
-Tests: the lint job of this pull request runs the new step; tests/test_linter_repair.py passes;
-Prettier passes on linter.yml and CHANGELOG.md. The role does not change.
 ✔   found 0 problems, 0 warnings
 
 === stderr ===
