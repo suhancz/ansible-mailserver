@@ -328,6 +328,29 @@ jobs:
           VALIDATE_PYTHON_FLAKE8: false
           VALIDATE_PYTHON_RUFF: false
           VALIDATE_PYTHON_RUFF_FORMAT: false
+          # Duplicates of the whole code base (threshold 5 in
+          # .github/linters/.jscpd.json); the next step limits each folder
+          VALIDATE_JSCPD: true
+      - name: Limit the duplicates of each folder to 5 percent
+        # One jscpd run for each folder, so that the duplicates of one folder
+        # do not hide behind the rest of the code base. The output goes to a
+        # file that the next step masks and publishes with the Super-Linter log.
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          set +e
+          status=0
+          : > jscpd-folders.log
+          for folder in .github files tasks templates; do
+            printf '=== jscpd: %s (threshold 5) ===\n' "${folder}" \
+              | tee -a jscpd-folders.log
+            npx --yes jscpd --config .github/linters/.jscpd.json \
+              --threshold 5 "${folder}" 2>&1 | tee -a jscpd-folders.log
+            if [[ "${PIPESTATUS[0]}" -ne 0 ]]; then
+              status=1
+            fi
+          done
+          exit "${status}"
       - name: Mask and collect the Super-Linter log
         if: ${{ always() }}
         shell: bash
@@ -342,7 +365,8 @@ jobs:
           sudo chown -R "$(id -u):$(id -g)" . 2>/dev/null
           mkdir -p lint-result/out
           : > lint-result/raw.log
-          for file in super-linter.log super-linter-summary.md; do
+          for file in super-linter.log super-linter-summary.md \
+            jscpd-folders.log; do
             if [[ -f "$file" ]]; then
               printf '\n=== %s ===\n' "$file" >> lint-result/raw.log
               cat "$file" >> lint-result/raw.log
