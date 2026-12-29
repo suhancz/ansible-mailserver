@@ -1,29 +1,9 @@
 command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/render_templates.py /github/workspace/tests/test_template_syntax.py
-exit: 1
+exit: 0
 
 === stdout ===
---- /github/workspace/tests/render_templates.py	2026-12-29 22:57:41.401637+00:00
-+++ /github/workspace/tests/render_templates.py	2026-12-29 22:58:58.071310+00:00
-@@ -92,11 +92,14 @@
-     values.setdefault("powerdns_api_key", "testapikey")
-     values.setdefault("powerdns_db_password", "testdbpassword")
-     values.setdefault(
-         "pdns_settings",
-         evaluate(
--            {**defaults.get("pdns_config", {}), **defaults.get("pdns_config_extra", {})},
-+            {
-+                **defaults.get("pdns_config", {}),
-+                **defaults.get("pdns_config_extra", {}),
-+            },
-             values,
-         ),
-     )
-     for key, value in defaults.items():
-         if key in TEST_VARS or key in extra:
 
 === stderr ===
-would reformat /github/workspace/tests/render_templates.py
-
-Oh no! 💥 💔 💥
-1 file would be reformatted, 1 file would be left unchanged.
+All done! ✨ 🍰 ✨
+2 files would be left unchanged.
 
