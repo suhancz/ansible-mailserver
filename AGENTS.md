@@ -65,6 +65,11 @@ repository or is a local override with its reason.
   separate branch and PR against `main`; what is in neither branch goes to the
   owner as instructions (a Bash one-liner for the server).
 - Name files after what they do.
+- Branch names (mrak MCP): `git_push` of the MCP server refuses a branch that
+  it does not allow ("not an allowed push branch"). Name every task branch
+  `feature/<task>`, also for CI or documentation work: `ci/<task>` was
+  refused, `feature/<task>` was accepted. Do not push such a task with the
+  GitHub connector instead; it writes whole files only.
 - Read `README.md` for the role variables and keep it current when behaviour
   changes.
 - MCP server (mrak): when a task needs something that the MCP tools cannot do
