@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # Render the Apache templates of templates/httpd with the defaults of the role
-# and check them with httpd -t, the command that dyndns-sync runs before it
-# reloads Apache. Run it in a container of the role's base image from the root
-# of the repository; nothing of the role is deployed.
+# (tests/render_templates.py) and check them with httpd -t, the command that
+# dyndns-sync runs before it reloads Apache. The files that the vhosts name
+# with Include are written the way tasks/httpd_snippets.yml writes them. Run it
+# in a container of the role's base image from the root of the repository;
+# nothing of the role is deployed.
 set -euo pipefail
 
 dnf -y install epel-release >/dev/null
@@ -26,58 +28,33 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=example.test \
 
 python3.12 - <<'PY'
 import pathlib
-import re
+import sys
 
-import jinja2
-import yaml
+sys.path.insert(0, "tests")
+import render_templates as rt  # noqa: E402  # pylint: disable=import-error
 
-HTTPD = pathlib.Path("templates/httpd")
-with open("defaults/main.yml", encoding="utf-8") as handle:
-    defaults = yaml.safe_load(handle)
-wireguard = dict(defaults.get("wireguard") or {})
-wireguard.update(ipv4_pool="10.8.0.0/24", ipv6_pool="fd00::/64")
-context = {
-    **defaults,
-    "mailserver_domain": "example.test",
-    "mailserver_hostname": "mail",
-    "mailserver_admin_user": "admin",
-    "custom_domains": ["one.test", "two.test"],
-    "wireguard": wireguard,
-}
-environment = jinja2.Environment(
-    loader=jinja2.FileSystemLoader(str(HTTPD)),
-    keep_trailing_newline=True,
-    trim_blocks=True,
-)
-environment.filters["regex_replace"] = lambda value, pattern, text: re.sub(
-    pattern, text, value
-)
+context = rt.context()
 
 
-def write(template, destination, **extra):
-    text = environment.get_template(template).render(**{**context, **extra})
+def write(destination, text):
     pathlib.Path(destination).write_text(text, encoding="utf-8")
-    print(f"rendered {template} -> {destination}")
+    print(f"rendered -> {destination}")
 
 
-for path in sorted(HTTPD.glob("*.conf.j2")):
-    write(path.name, f"/etc/httpd/conf.d/{path.name[:-3]}")
-write(
-    "access.inc.j2",
-    defaults["httpd_access_admin_file"],
-    item={"dyndns_file": defaults["dyndns_forward_dns_file"]},
-)
-write(
-    "access.inc.j2",
-    defaults["httpd_access_all_file"],
-    item={"dyndns_file": defaults["dyndns_forward_dns_all_file"]},
-)
-write(
-    "dns-over-https.inc.j2",
-    "/etc/httpd/snippets/dns-over-https.inc",
-    dns_over_https_path=context.get("dns_over_https_path", "/dns-query"),
-    dnsdist_doh_port=context.get("dnsdist_doh_port", 8053),
-)
+for path in sorted((rt.TEMPLATES / "httpd").glob("*.conf.j2")):
+    write(f"/etc/httpd/conf.d/{path.name[:-3]}", rt.render(f"httpd/{path.name}"))
+for destination, text in rt.snippets(context).items():
+    write(destination, text)
+for name, key in (
+    ("admin", "httpd_access_admin_file"),
+    ("all", "httpd_access_all_file"),
+):
+    dyndns = context["dyndns_forward_dns_file" if name == "admin" else "dyndns_forward_dns_all_file"]
+    write(
+        context[key],
+        rt.render("httpd/access.inc.j2", item={"dyndns_file": dyndns}),
+    )
+write("/etc/httpd/snippets/dns-over-https.inc", rt.render("httpd/dns-over-https.inc.j2"))
 PY
 
 echo "##### rendered files"
@@ -93,4 +70,14 @@ if httpd -t 2>/dev/null; then
 	exit 1
 fi
 rm -f /etc/httpd/conf.d/zz-broken.conf
-echo "control: a broken file is refused"
+
+# Control: a vhost whose include is missing must fail too, so that the vhosts
+# really read the files above
+mv /etc/httpd/snippets/ssl-certificate.inc /etc/httpd/snippets/ssl.moved
+if httpd -t 2>/dev/null; then
+	echo "##### FAILED: httpd -t accepted vhosts without their include"
+	exit 1
+fi
+mv /etc/httpd/snippets/ssl.moved /etc/httpd/snippets/ssl-certificate.inc
+httpd -t
+echo "control: a broken file and a missing include are refused"

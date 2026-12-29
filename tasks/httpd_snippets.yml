@@ -1,0 +1,54 @@
+---
+# The Apache includes that the vhosts name with Include: files of their own in
+# /etc/httpd/snippets, written before any vhost is rendered (tasks/httpd.yml
+# imports this file first), so that Apache finds them when it reads the
+# vhosts. The tags are those of the tasks that render the vhosts.
+- name: Create the directory of the Apache snippets of the vhosts
+  tags: &snippet_tags
+    - httpd
+    - dyndns
+    - horde
+    - postfixadmin
+    - poweradmin
+    - wireguard
+    - webdav
+  ansible.builtin.file:
+    path: "{{ httpd_ssl_certificate_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,og=rx
+# The redirect of a port 80 vhost names every name of the vhost (redirect_names
+# of templates/httpd/redirect-to-https.inc.j2); the other files have no names
+- name: Write the Apache snippets of the vhosts
+  tags: *snippet_tags
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  vars:
+    redirect_names: "{{ item.names | default([]) }}"
+  loop:
+    - src: httpd/ssl-certificate.inc.j2
+      dest: "{{ httpd_ssl_certificate_file }}"
+    - src: httpd/poweradmin-docroot.inc.j2
+      dest: "{{ httpd_poweradmin_docroot_file }}"
+    - src: httpd/redirect-to-https.inc.j2
+      dest: "{{ httpd_redirect_domain_file }}"
+      names: >-
+        {{ [mailserver_hostname ~ '.' ~ mailserver_domain, mailserver_domain] +
+        custom_domains }}
+    - src: httpd/redirect-to-https.inc.j2
+      dest: "{{ httpd_redirect_horde_file }}"
+      names: >-
+        {{ ([mailserver_domain] + custom_domains) |
+        map('regex_replace', '^', 'horde.') | list }}
+    - src: httpd/redirect-to-https.inc.j2
+      dest: "{{ httpd_redirect_webdav_file }}"
+      names: >-
+        {{ ([mailserver_domain] + custom_domains) |
+        map('regex_replace', '^', 'webdav.') | list }}
+  notify: Restart httpd

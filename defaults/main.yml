@@ -150,6 +150,16 @@ dyndns_forward_dns_all_file: /etc/httpd/snippets/dyndns-forward-dns-all.inc
 # reloads Apache when its own files change.
 httpd_access_admin_file: /etc/httpd/snippets/access-admin.inc
 httpd_access_all_file: /etc/httpd/snippets/access-all.inc
+# The other parts that the vhosts share are Apache includes too, files of their
+# own that the vhosts name with Include (tasks/httpd_snippets.yml writes them
+# before any vhost): the certificate lines of the HTTPS vhosts, the document
+# root of PowerAdmin (clientip and dyndns) and, for each port 80 vhost, the
+# redirect of its names to HTTPS.
+httpd_ssl_certificate_file: /etc/httpd/snippets/ssl-certificate.inc
+httpd_poweradmin_docroot_file: /etc/httpd/snippets/poweradmin-docroot.inc
+httpd_redirect_domain_file: /etc/httpd/snippets/redirect-domain.inc
+httpd_redirect_horde_file: /etc/httpd/snippets/redirect-horde.inc
+httpd_redirect_webdav_file: /etc/httpd/snippets/redirect-webdav.inc
 # Whether dyndns-sync writes dyndns_addresses_file: only when DoH is on and
 # limited. A variable of its own, so that the script template has no
 # parentheses on its Jinja lines (shfmt reads the template as shell).

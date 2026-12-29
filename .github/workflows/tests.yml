@@ -306,6 +306,23 @@ jobs:
             Syntax error
             AH0
 
+  template-syntax:
+    name: Syntax of the rendered PHP, shell, Python and INI templates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Check the rendered templates with the checkers of their languages
+        # php -l, bash -n, py_compile and the INI parser read the files that
+        # tests/render_templates.py makes from the templates
+        uses: ./.github/actions/container-test
+        with:
+          name: template-syntax
+          script: tests/template_syntax_container.sh
+
   report:
     name: Publish the logs on the ci-results branch
     needs:
@@ -316,6 +333,7 @@ jobs:
       - lan-source-443
       - nft-ftp-passive
       - httpd-render
+      - template-syntax
     # Pull requests from forks only get a read-only token
     if: >-
       ${{ always() && (github.event_name != 'pull_request' ||
@@ -348,6 +366,7 @@ jobs:
             needs.vpn-routing.result == 'success' &&
             needs.lan-source-443.result == 'success' &&
             needs.nft-ftp-passive.result == 'success' &&
-            needs.httpd-render.result == 'success') && 'success' || 'failure' }}
+            needs.httpd-render.result == 'success' &&
+            needs.template-syntax.result == 'success') && 'success' || 'failure' }}
           result-label: result of all tests
           title: CI results of

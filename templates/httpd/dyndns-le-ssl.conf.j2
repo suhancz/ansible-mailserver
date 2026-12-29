@@ -1,10 +1,10 @@
 <IfModule mod_ssl.c>
 SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
-{% include 'ssl-certificate.inc.j2' %}
+Include {{ httpd_ssl_certificate_file }}
   ServerName dyndns.{{ mailserver_domain }}
 
-{% include 'poweradmin-docroot.inc.j2' %}
+Include {{ httpd_poweradmin_docroot_file }}
 # DNS over HTTPS (the snippet is a file of its own); before the catch-all rule
 IncludeOptional /etc/httpd/snippets/dns-over-https.inc
 RewriteEngine on

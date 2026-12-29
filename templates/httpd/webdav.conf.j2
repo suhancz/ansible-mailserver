@@ -3,6 +3,5 @@
   ServerAlias {{ custom_domains | join(' webdav.') }}
 
   RewriteEngine on
-{% set redirect_names = ([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'webdav.') | list %}
-{% include 'redirect-to-https.inc.j2' %}
+  Include {{ httpd_redirect_webdav_file }}
 </VirtualHost>

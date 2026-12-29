@@ -1,22 +1,24 @@
-"""Tests of the include files of the Apache templates, rendered with Jinja."""
+"""Tests of the Apache includes of the vhosts in templates/httpd.
+
+The vhosts name the shared parts with the Include of Apache, not with the
+include of Jinja: tasks/httpd_snippets.yml writes each part to a file of its
+own, and tests/render_templates.py renders the files from that task file.
+"""
 
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-import jinja2
+ROOT = Path(__file__).resolve().parent.parent
+HTTPD = ROOT / "templates" / "httpd"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-HTTPD = Path(__file__).resolve().parent.parent / "templates" / "httpd"
-VARS = {
-    "mailserver_domain": "example.test",
-    "mailserver_hostname": "mail",
-    "custom_domains": ["one.test", "two.test"],
-    "httpd_access_admin_file": "/etc/httpd/snippets/access-admin.inc",
-    "httpd_access_all_file": "/etc/httpd/snippets/access-all.inc",
-}
+import render_templates as rt  # noqa: E402  # pylint: disable=wrong-import-position
+
 SSL_LINES = (
     "SSLCertificateFile /etc/letsencrypt/certificates/example.test.pem\n"
     "SSLCertificateKeyFile /etc/letsencrypt/certificates/example.test.key\n"
@@ -24,19 +26,40 @@ SSL_LINES = (
     'Header always set Strict-Transport-Security "max-age=31536000"\n'
     "SSLUseStapling on\n"
 )
+SNIPPETS = "/etc/httpd/snippets/"
 
 
 def render(name: str) -> str:
-    """Render a template of templates/httpd the way Ansible does."""
-    environment = jinja2.Environment(
-        loader=jinja2.FileSystemLoader(str(HTTPD)),
-        keep_trailing_newline=True,
-        trim_blocks=True,
-    )
-    environment.filters["regex_replace"] = lambda value, pattern, text: re.sub(
-        pattern, text, value
-    )
-    return environment.get_template(name).render(**VARS)
+    """Render a template of templates/httpd."""
+    return rt.render("httpd/" + name)
+
+
+class ApacheIncludeTest(unittest.TestCase):
+    """The templates use Apache includes and no Jinja include."""
+
+    def test_no_template_uses_a_jinja_include(self) -> None:
+        """A shared part is a file for Apache, not a copy made by Jinja."""
+        for path in sorted(rt.TEMPLATES.rglob("*.j2")):
+            with self.subTest(template=path.name):
+                text = path.read_text(encoding="utf-8")
+                self.assertNotRegex(text, r"\{%-?\s*(include|import|extends)")
+
+    def test_every_included_file_is_written_by_a_task(self) -> None:
+        """Each Include of a vhost names a file that the role writes."""
+        variables = rt.context()
+        written = set(rt.snippets(variables)) | {
+            variables["httpd_access_admin_file"],
+            variables["httpd_access_all_file"],
+            variables["dyndns_forward_dns_file"],
+            variables["dyndns_forward_dns_all_file"],
+            SNIPPETS + "dns-over-https.inc",
+            "/etc/letsencrypt/options-ssl-apache.conf",
+        }
+        for path in sorted(HTTPD.glob("*.conf.j2")):
+            with self.subTest(vhost=path.name):
+                text = render(path.name)
+                found = re.findall(r"^\s*Include(?:Optional)?\s+(\S+)", text, re.M)
+                self.assertTrue(set(found) <= written, set(found) - written)
 
 
 class SslIncludeTest(unittest.TestCase):
@@ -53,22 +76,21 @@ class SslIncludeTest(unittest.TestCase):
         "webdav",
         "wildcard",
     )
+    FILE = SNIPPETS + "ssl-certificate.inc"
 
-    def test_every_vhost_has_the_certificate_lines_in_one_block(self) -> None:
-        """The five lines come out as they stood in the templates."""
-        for vhost in self.VHOSTS:
-            with self.subTest(vhost=vhost):
-                text = render(f"{vhost}-le-ssl.conf.j2")
-                self.assertEqual(text.count("SSLCertificateFile"), 1)
-                self.assertIn(SSL_LINES, text)
+    def test_the_file_has_the_five_lines(self) -> None:
+        """The task writes the certificate lines of the vhosts."""
+        self.assertEqual(rt.snippets()[self.FILE], SSL_LINES)
 
-    def test_the_vhosts_do_not_repeat_the_lines(self) -> None:
-        """The templates name the include and hold none of the lines."""
+    def test_every_vhost_includes_the_file_and_has_no_lines_of_its_own(self) -> None:
+        """The vhosts name the file once and hold none of the lines."""
         for vhost in self.VHOSTS:
             with self.subTest(vhost=vhost):
                 source = (HTTPD / f"{vhost}-le-ssl.conf.j2").read_text("utf-8")
-                self.assertIn("{% include 'ssl-certificate.inc.j2' %}", source)
+                self.assertIn("Include {{ httpd_ssl_certificate_file }}\n", source)
                 self.assertNotIn("SSLCertificateFile", source)
+                text = render(f"{vhost}-le-ssl.conf.j2")
+                self.assertEqual(text.count("Include " + self.FILE + "\n"), 1)
 
     def test_the_doh_include_stays_in_every_vhost(self) -> None:
         """The DNS over HTTPS snippet is still named in each HTTPS vhost."""
@@ -83,21 +105,27 @@ class SslIncludeTest(unittest.TestCase):
 class PoweradminDocrootTest(unittest.TestCase):
     """clientip and dyndns share the document root of PowerAdmin."""
 
-    def test_both_vhosts_get_the_same_root_and_logs(self) -> None:
-        """The root, the logs and the two Directory blocks are in both."""
+    FILE = SNIPPETS + "poweradmin-docroot.inc"
+
+    def test_the_file_has_the_root_the_logs_and_the_directories(self) -> None:
+        """The root, the logs and the two Directory blocks are in the file."""
+        text = rt.snippets()[self.FILE]
+        self.assertIn("  DocumentRoot /var/www/poweradmin/\n", text)
+        self.assertIn("CustomLog /var/log/httpd/poweradmin_access.log combined", text)
+        self.assertEqual(text.count("<Directory"), 2)
+
+    def test_both_vhosts_include_it(self) -> None:
+        """The vhosts have the include and no root of their own."""
         for vhost in ("clientip", "dyndns"):
             with self.subTest(vhost=vhost):
                 text = render(f"{vhost}-le-ssl.conf.j2")
-                self.assertIn("  DocumentRoot /var/www/poweradmin/\n", text)
-                self.assertIn(
-                    "CustomLog /var/log/httpd/poweradmin_access.log combined", text
-                )
-                self.assertEqual(text.count("<Directory"), 2)
+                self.assertIn("Include " + self.FILE + "\n", text)
+                self.assertNotIn("DocumentRoot", text)
                 self.assertIn(f"ServerName {vhost}.example.test", text)
 
 
 class RedirectIncludeTest(unittest.TestCase):
-    """The port 80 vhosts send every name to HTTPS with one include."""
+    """The port 80 vhosts send every name to HTTPS with one include each."""
 
     NAMES = {
         "domain": ["mail.example.test", "example.test", "one.test", "two.test"],
@@ -107,9 +135,10 @@ class RedirectIncludeTest(unittest.TestCase):
 
     def test_each_name_has_a_condition_and_the_last_has_no_or(self) -> None:
         """The conditions are joined with [OR] and end before the rule."""
+        written = rt.snippets()
         for vhost, names in self.NAMES.items():
             with self.subTest(vhost=vhost):
-                text = render(f"{vhost}.conf.j2")
+                text = written[f"{SNIPPETS}redirect-{vhost}.inc"]
                 found = re.findall(r"RewriteCond %\{SERVER_NAME\} =(\S+)", text)
                 self.assertEqual(found, names)
                 self.assertEqual(len(re.findall(r"\[OR\]", text)), len(names) - 1)
@@ -119,11 +148,23 @@ class RedirectIncludeTest(unittest.TestCase):
                     r"%\{SERVER_NAME\}%\{REQUEST_URI\} \[END,NE,R=permanent\]\n",
                 )
 
+    def test_each_vhost_includes_its_own_file(self) -> None:
+        """A vhost names its file and holds no condition of its own."""
+        for vhost in self.NAMES:
+            with self.subTest(vhost=vhost):
+                text = render(f"{vhost}.conf.j2")
+                self.assertIn(f"Include {SNIPPETS}redirect-{vhost}.inc\n", text)
+                self.assertNotIn("SERVER_NAME", text)
+
     def test_the_domain_vhost_still_checks_that_the_request_is_plain(self) -> None:
         """Only the main vhost has the HTTPS condition and the engine switch."""
         text = render("domain.conf.j2")
         self.assertIn("RewriteEngine on", text)
         self.assertIn("RewriteCond %{HTTPS} off", text)
+        self.assertLess(
+            text.index("RewriteCond %{HTTPS} off"),
+            text.index("Include " + SNIPPETS + "redirect-domain.inc"),
+        )
 
 
 class NoRepeatedBlocksTest(unittest.TestCase):
@@ -176,7 +217,6 @@ class NoRepeatedBlocksTest(unittest.TestCase):
 class HttpdRenderJobTest(unittest.TestCase):
     """The CI job renders the templates and runs httpd -t on them."""
 
-    ROOT = HTTPD.parent.parent
     SCRIPT = ROOT / "tests" / "httpd_render_container.sh"
     WORKFLOW = ROOT / ".github" / "workflows" / "tests.yml"
 
@@ -191,18 +231,20 @@ class HttpdRenderJobTest(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_the_script_runs_the_command_of_dyndns_sync(self) -> None:
-        """The same httpd -t as dyndns-sync, and a broken file as control."""
+        """The same httpd -t as dyndns-sync, and broken files as controls."""
         script = self.SCRIPT.read_text(encoding="utf-8")
-        sync = (self.ROOT / "templates/dyndns/dyndns-sync.sh.j2").read_text("utf-8")
+        sync = (ROOT / "templates/dyndns/dyndns-sync.sh.j2").read_text("utf-8")
         self.assertIn("httpd -t", sync)
         self.assertRegex(script, r"(?m)^httpd -t$")
         self.assertIn("NoSuchDirective", script)
         self.assertIn("httpd -t accepted a broken file", script)
+        self.assertIn("httpd -t accepted vhosts without their include", script)
 
-    def test_the_script_renders_every_template_and_include(self) -> None:
-        """All vhosts by glob, and the access and DoH includes by name."""
+    def test_the_script_renders_every_vhost_and_include(self) -> None:
+        """All vhosts by glob, the includes of the role and the access files."""
         script = self.SCRIPT.read_text(encoding="utf-8")
-        self.assertIn('HTTPD.glob("*.conf.j2")', script)
+        self.assertIn('.glob("*.conf.j2")', script)
+        self.assertIn("rt.snippets(context)", script)
         for include in ("access.inc.j2", "dns-over-https.inc.j2"):
             with self.subTest(include=include):
                 self.assertIn(include, script)

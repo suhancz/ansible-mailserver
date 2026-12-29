@@ -359,7 +359,7 @@ class DyndnsSyncUnitsTest(unittest.TestCase):
         docroot = read("templates/httpd/poweradmin-docroot.inc.j2")
         log = "/var/log/httpd/poweradmin_access.log"
         self.assertIn(f"PathModified={log}", path)
-        self.assertIn("{% include 'poweradmin-docroot.inc.j2' %}", vhost)
+        self.assertIn("Include {{ httpd_poweradmin_docroot_file }}", vhost)
         self.assertIn(log, docroot)
         self.assertIn("Unit=dyndns-sync.service", path)
 
