@@ -93,6 +93,32 @@ class TemplateSyntaxTest(unittest.TestCase):
                 self.assertNotIn("{%", text)
                 self.assertTrue(text.lstrip().startswith("<?php"))
 
+    def test_the_pdns_settings_are_key_value_lines(self):
+        """One key=value line per setting, no repeated key, no Python booleans."""
+        settings = rt.context()["pdns_settings"]
+        for name in listed("pdns_files"):
+            with self.subTest(template=name):
+                text = self.render(name)
+                self.assertNotIn("{{", text)
+                keys = []
+                for line in text.splitlines():
+                    if not line.strip() or line.startswith("#"):
+                        continue
+                    self.assertRegex(line, r"^[a-z0-9-]+=.*$")
+                    key, value = line.split("=", 1)
+                    self.assertNotIn(value, ("True", "False", "None"), line)
+                    keys.append(key)
+                self.assertEqual(len(keys), len(settings))
+                self.assertEqual(len(keys), len(set(keys)))
+
+    def test_the_script_checks_the_pdns_file_with_pdns_server(self):
+        """The container job reads the file with pdns_server and has a control."""
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertEqual(listed("pdns_files"), ["pdns/ansible-mailserver.conf"])
+        self.assertIn("include-dir=", text)
+        self.assertIn('check "pdns_server --config=check" pdns_server', text)
+        self.assertIn('control "pdns_server --config=check" pdns_server', text)
+
     def test_the_job_runs_the_script_and_is_in_the_report(self):
         """The job calls the script, and the report waits for its result."""
         text = (ROOT / ".github/workflows/tests.yml").read_text(encoding="utf-8")
