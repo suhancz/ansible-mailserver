@@ -4,7 +4,7 @@
 
 ### Changed
 
-- The lint job limits the duplicated code of every folder to 5 percent, not only of the whole code base: one `jscpd` run for each folder of the tracked files and for each of its parent folders, so `a/b/c`, `a/b` and `a` each have their own limit (step "Limit the duplicates of every folder to 5 percent" in `.github/workflows/linter.yml`). The output is part of the published Super-Linter log. `VALIDATE_JSCPD` is set to `true` in the workflow, so that the check of the whole code base cannot be switched off by a default. The role does not change.
+- The lint job limits the duplicated code of every folder to 5 percent, not only of the whole code base: one `jscpd` run for each folder of the tracked files and for each of its parent folders, so `a/b/c`, `a/b` and `a` each have their own limit (step "Limit the duplicates of every folder to 5 percent" in `.github/workflows/linter.yml`). The output is part of the published Super-Linter log. The check of the whole code base stays the `jscpd` run of Super-Linter with the same config. The role does not change.
 
 ## 2.9.4
 
