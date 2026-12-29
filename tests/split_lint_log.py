@@ -1,13 +1,20 @@
 """Split the JSON worker results of Super-Linter into one masked file per linter.
 
 Usage: split_lint_log.py INPUT_DIR OUTPUT_DIR [--target PATH ...]
+           [--jscpd-log FILE] [--fail-on-duplicates]
 
 INPUT_DIR holds super-linter-worker-results-*.json. OUTPUT_DIR gets:
-- lint.log: the summary, the failed linters and the confirmation of targets
+- lint.log: the summary, the failed linters, the folders with too many
+  duplicates and the confirmation of targets
 - index.json: one entry per linter run
 - linters/NAME.log and linters/NAME.json: the masked output of one run
+- jscpd-folders.json: one entry per folder of the jscpd log (--jscpd-log),
+  the worst folder first, with the clones that make the duplicates
 The text of every record passes through tests/mask_log.sh before it is
 written; if masking fails, the text is withheld.
+
+With --fail-on-duplicates the exit status is 1 when a folder has more
+duplicates than its threshold, or when the jscpd log has no folder at all.
 """
 
 import argparse
@@ -21,6 +28,13 @@ HERE = pathlib.Path(__file__).resolve().parent
 MASK = HERE / "mask_log.sh"
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 PREFIX = "super-linter-worker-results-"
+SECTION = re.compile(r"^=== jscpd: (.+) \(threshold (\d+(?:\.\d+)?)\) ===$")
+TOTAL = re.compile(
+    r"^\W*Total:\W+(\d+)\W+(\d+)\W+(\d+)\W+(\d+)\W+(\d+) \((\d+(?:\.\d+)?)%\)"
+)
+CLONE_FIRST = re.compile(r"^ - (\S+) \[([^\]]+)\] \((\d+) lines, \d+ tokens\)")
+CLONE_SECOND = re.compile(r"^   (\S+) \[([^\]]+)\]")
+TOO_MANY = "ERROR: jscpd found too many duplicates"
 
 
 def records(text):
@@ -97,7 +111,106 @@ def collect(root, mask=mask_text):
     return entries
 
 
-def write(entries, out, targets):
+def parse_jscpd(text):
+    """Return one entry per folder of the jscpd log, the worst folder first.
+
+    The log has one block per folder: a line "=== jscpd: FOLDER (threshold N)
+    ===", the clones that jscpd prints and its table, whose last row is the
+    total of the folder.
+    """
+    folders = []
+    current = None
+    clone = None
+    for line in text.splitlines():
+        line = line.rstrip()
+        match = SECTION.match(line)
+        if match:
+            current = {
+                "folder": match.group(1),
+                "threshold": float(match.group(2)),
+                "files": 0,
+                "lines": 0,
+                "clones": 0,
+                "duplicated_lines": 0,
+                "percent": 0.0,
+                "error": False,
+                "clone_list": [],
+            }
+            folders.append(current)
+            clone = None
+            continue
+        if current is None:
+            continue
+        total = TOTAL.match(line)
+        first = CLONE_FIRST.match(line)
+        second = CLONE_SECOND.match(line)
+        if total:
+            current["files"] = int(total.group(1))
+            current["lines"] = int(total.group(2))
+            current["clones"] = int(total.group(4))
+            current["duplicated_lines"] = int(total.group(5))
+            current["percent"] = float(total.group(6))
+        elif line.startswith(TOO_MANY):
+            current["error"] = True
+        elif first:
+            clone = {
+                "first": first.group(1) + " [" + first.group(2) + "]",
+                "lines": int(first.group(3)),
+                "second": "",
+            }
+            current["clone_list"].append(clone)
+        elif second and clone is not None and not clone["second"]:
+            clone["second"] = second.group(1) + " [" + second.group(2) + "]"
+    for folder in folders:
+        folder["over"] = folder["error"] or folder["percent"] > folder["threshold"]
+    return sorted(folders, key=lambda item: (-item["percent"], item["folder"]))
+
+
+def duplicate_lines(folders):
+    """Return the lines of the summary about the duplicates of the folders."""
+    over = [item for item in folders if item["over"]]
+    lines = [
+        "=== duplicates per folder ===",
+        "folders: "
+        + str(len(folders))
+        + ", over the threshold: "
+        + str(len(over))
+        + " (details: jscpd-folders.json, worst folder first)",
+    ]
+    for item in over:
+        lines.append(
+            item["folder"]
+            + ": "
+            + str(item["percent"])
+            + "% over "
+            + str(item["threshold"])
+            + "% ("
+            + str(item["duplicated_lines"])
+            + " of "
+            + str(item["lines"])
+            + " lines, "
+            + str(item["clones"])
+            + " clones)"
+        )
+        lines += [
+            "  "
+            + c["first"]
+            + " <-> "
+            + c["second"]
+            + " ("
+            + str(c["lines"])
+            + " lines)"
+            for c in item["clone_list"]
+        ]
+    if not over and folders:
+        worst = folders[0]
+        lines.append(
+            "highest: " + worst["folder"] + " with " + str(worst["percent"]) + "%"
+        )
+    return lines
+
+
+def write(entries, out, targets, folders=None):
     """Write the files of all entries and the summary."""
     out = pathlib.Path(out)
     (out / "linters").mkdir(parents=True, exist_ok=True)
@@ -151,6 +264,11 @@ def write(entries, out, targets):
         + item["log"]
         for item in failed
     ] or ["none"]
+    if folders is not None:
+        (out / "jscpd-folders.json").write_text(
+            json.dumps(folders, indent=2) + "\n", encoding="utf-8"
+        )
+        lines += [""] + duplicate_lines(folders)
     if targets:
         lines += ["", "=== checked targets ==="]
         for target in targets:
@@ -172,8 +290,19 @@ def main(argv=None):
     parser.add_argument("input_dir")
     parser.add_argument("output_dir")
     parser.add_argument("--target", action="append", default=[])
+    parser.add_argument("--jscpd-log")
+    parser.add_argument("--fail-on-duplicates", action="store_true")
     args = parser.parse_args(argv)
-    write(collect(args.input_dir), args.output_dir, args.target)
+    folders = None
+    if args.jscpd_log:
+        path = pathlib.Path(args.jscpd_log)
+        text = path.read_text(errors="replace") if path.is_file() else ""
+        folders = parse_jscpd(mask_text(text))
+    write(collect(args.input_dir), args.output_dir, args.target, folders)
+    if args.fail_on_duplicates and (
+        not folders or any(item["over"] for item in folders)
+    ):
+        return 1
     return 0
 
 

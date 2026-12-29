@@ -124,5 +124,98 @@ class SplitLintLogTest(unittest.TestCase):
         )
 
 
+TABLE = "| Total: | {files} | {lines} | 100 | {clones} | {dup} ({pct}%) | 5 (1%) |\n"
+
+JSCPD_LOG = (
+    "=== jscpd: .github (threshold 5) ===\n"
+    "Using config from .github/linters/.jscpd.json\n"
+    "Clone found (yaml)\n"
+    " - actions/a.yml [262:7 - 269:24] (8 lines, 78 tokens)\n"
+    "   workflows/b.yml [153:9 - 160:26]\n"
+    + TABLE.format(files=13, lines=2486, clones=1, dup=160, pct="6.44")
+    + "Found 1 clones.\n"
+    "ERROR: jscpd found too many duplicates (6.4%) over threshold (5.0%)\n"
+    "=== jscpd: defaults (threshold 5) ===\n"
+    "No duplicates found.\n"
+    + TABLE.format(files=1, lines=500, clones=0, dup=0, pct="0.00")
+    + "=== jscpd: tasks (threshold 5) ===\n"
+    + TABLE.format(files=9, lines=900, clones=2, dup=18, pct="2.00")
+)
+
+
+class JscpdFoldersTest(unittest.TestCase):
+    """Tests of the report about the duplicates of every folder."""
+
+    def setUp(self):
+        """Load the script before every test."""
+        self.module = load_script()
+
+    def run_main(self, log, *flags):
+        """Run the script on an empty input folder; return status and files."""
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(os.path.join(root, "in"))
+            if log is not None:
+                write(root, "jscpd-folders.log", log)
+            out = os.path.join(root, "out")
+            args = [os.path.join(root, "in"), out]
+            args += ["--jscpd-log", os.path.join(root, "jscpd-folders.log")]
+            status = self.module.main(args + list(flags))
+            files = {}
+            for path in pathlib.Path(out).rglob("*"):
+                if path.is_file():
+                    files[str(path.relative_to(out))] = path.read_text()
+            return status, files
+
+    def test_the_worst_folder_comes_first_with_its_clones(self):
+        """The JSON lists the folders by percent, with the two sides of a clone."""
+        _, files = self.run_main(JSCPD_LOG)
+        folders = json.loads(files["jscpd-folders.json"])
+        self.assertEqual(
+            [f["folder"] for f in folders], [".github", "tasks", "defaults"]
+        )
+        worst = folders[0]
+        self.assertEqual((worst["percent"], worst["lines"]), (6.44, 2486))
+        self.assertTrue(worst["over"])
+        self.assertEqual(
+            worst["clone_list"][0]["second"], "workflows/b.yml [153:9 - 160:26]"
+        )
+        self.assertFalse(folders[1]["over"])
+
+    def test_the_summary_names_the_folders_over_the_threshold(self):
+        """lint.log has a line for each folder over the threshold and its clones."""
+        _, files = self.run_main(JSCPD_LOG)
+        summary = files["lint.log"]
+        self.assertIn("folders: 3, over the threshold: 1", summary)
+        self.assertIn(".github: 6.44% over 5.0% (160 of 2486 lines, 1 clones)", summary)
+        self.assertIn("actions/a.yml [262:7 - 269:24] <-> workflows/b.yml", summary)
+        self.assertNotIn("defaults:", summary)
+
+    def test_the_status_fails_only_with_the_flag(self):
+        """A folder over the threshold fails the run when asked to."""
+        self.assertEqual(self.run_main(JSCPD_LOG)[0], 0)
+        self.assertEqual(self.run_main(JSCPD_LOG, "--fail-on-duplicates")[0], 1)
+
+    def test_folders_under_the_threshold_pass(self):
+        """Without an ERROR line and under the threshold the status is 0."""
+        ok = JSCPD_LOG.split("=== jscpd: defaults")[1]
+        log = "=== jscpd: defaults" + ok
+        status, files = self.run_main(log, "--fail-on-duplicates")
+        self.assertEqual(status, 0)
+        self.assertIn("over the threshold: 0", files["lint.log"])
+        self.assertIn("highest: tasks with 2.0%", files["lint.log"])
+
+    def test_a_missing_or_empty_log_fails_with_the_flag(self):
+        """No folder result means the check did not run, so it does not pass."""
+        self.assertEqual(self.run_main(None, "--fail-on-duplicates")[0], 1)
+        self.assertEqual(self.run_main("", "--fail-on-duplicates")[0], 1)
+
+    def test_the_workflow_passes_the_log_and_the_flag(self):
+        """The lint job gives the folder log to the script and fails on it."""
+        root = pathlib.Path(__file__).resolve().parent.parent
+        text = (root / ".github/workflows/linter.yml").read_text(encoding="utf-8")
+        self.assertIn("--jscpd-log jscpd-folders.log", text)
+        self.assertIn("--fail-on-duplicates", text)
+
+
 if __name__ == "__main__":
     unittest.main()
