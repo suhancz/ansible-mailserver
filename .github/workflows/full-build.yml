@@ -168,7 +168,8 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p result
-          bash tests/container_deploy.sh ${MODE} 2>&1 | tee result/full.log
+          bash tests/container_deploy.sh ${MODE:+"${MODE}"} 2>&1 |
+            tee result/full.log
       - name: Add the journals of the container, mask and collect the log
         if: ${{ always() }}
         uses: ./.github/actions/collect-log

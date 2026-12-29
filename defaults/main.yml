@@ -184,6 +184,22 @@ postgrey_whitelist_clients:
   - email.medium.com
 rbl_override:
   - { key: "verifier.port25.com", value: "OK" }
+# The alternations of the SpamAssassin rules below, written once: the local
+# parts that are mail addresses of this server (the system names and the
+# users) and the domains of the server
+# noqa jinja[spacing] the commas of the list are plain text
+spamassassin_mail_users_regex: >-
+  {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %}
+  {%- for user in users | default( [] ) %}
+  {%- set mail_users = mail_users.append( user['name'] ) %}
+  {%- endfor %}
+  {{- mail_users | join('|') -}}
+spamassassin_domains_regex: >-
+  {%- set domains = [mailserver_domain] %}
+  {%- for domain in custom_domains | default( [] ) %}
+  {%- set domains = domains.append( domain ) %}
+  {%- endfor %}
+  {{- domains | join('|') -}}
 spamassassin_rules:
   - { type: "score", key: "MISSING_FROM", value: "5.0" }
   - { type: "score", key: "MISSING_DATE", value: "5.0" }
@@ -226,20 +242,8 @@ spamassassin_rules:
   - type: "body"
     key: "BE_POLITE"
     # noqa jinja[spacing] some pipes here are for regex purposes and not for Jinja2
-    value: >
-      /(hi|hello|dear) (
-      {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %}
-      {%- for user in users | default( [] ) %}
-      {%- set mail_users = mail_users.append( user['name'] ) %}
-      {%- endfor %}
-      {{- mail_users | join('|') -}}
-      )@(
-      {%- set domains = [mailserver_domain] %}
-      {%- for domain in custom_domains | default( [] ) %}
-      {%- set domains = domains.append( domain ) %}
-      {%- endfor %}
-      {{- domains | join('|') -}}
-      )/i
+    value: >-
+      /(hi|hello|dear) ({{ spamassassin_mail_users_regex }})@({{ spamassassin_domains_regex }})/i
   - {
       type: "describe",
       key: "BE_POLITE",
@@ -295,21 +299,8 @@ spamassassin_rules:
   - { type: "allow_user_rules", key: "1", value: "# Allow user rules" }
   - type: "header"
     key: "SUBJECT_SPAM"
-    # noqa jinja[spacing] some pipes here are as plain text and not for Jinja2
-    value: >
-      Subject =~ /(
-      {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %}
-      {%- for user in users | default( [] ) %}
-      {%- set mail_users = mail_users.append( user['name'] ) %}
-      {%- endfor %}
-      {{- mail_users | join('|') -}}
-      )@(
-      {%- set domains = [mailserver_domain] %}
-      {%- for domain in custom_domains | default( [] ) %}
-      {%- set domains = domains.append( domain ) %}
-      {%- endfor %}
-      {{- domains | join('|') -}}
-      )/i
+    value: >-
+      Subject =~ /({{ spamassassin_mail_users_regex }})@({{ spamassassin_domains_regex }})/i
   - {
       type: "describe",
       key: "SUBJECT_SPAM",
@@ -318,15 +309,8 @@ spamassassin_rules:
   - { type: "score", key: "SUBJECT_SPAM", value: "4.0" }
   - type: "header"
     key: "__DOMAIN_IN_TO"
-    # noqa jinja[spacing] some pipes here are as plain text and not for Jinja2
-    value: >
-      To =~ /(
-      {%- set domains = [mailserver_domain] %}
-      {%- for domain in custom_domains | default( [] ) %}
-      {%- set domains = domains.append( domain ) %}
-      {%- endfor %}
-      {{- domains | join('|') -}}
-      )/
+    value: >-
+      To =~ /({{ spamassassin_domains_regex }})/
   - { type: "meta", key: "NO_DOMAIN_IN_TO", value: "!__DOMAIN_IN_TO" }
   - { type: "score", key: "NO_DOMAIN_IN_TO", value: "3.0" }
 default_dns_records:
