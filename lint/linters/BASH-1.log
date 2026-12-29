@@ -1,0 +1,20 @@
+command: shellcheck --color --rcfile /action/lib/.automation/.shellcheckrc /github/workspace/templates/wireguard/nat-routing.sh.j2 /github/workspace/tests/httpd_render_container.sh /github/workspace/tests/template_syntax_container.sh
+exit: 1
+
+=== stdout ===
+
+In /github/workspace/tests/template_syntax_container.sh line 49:
+ini() {
+^-- SC2329 (info): This function is never invoked. Check usage (or ignored if invoked indirectly).
+
+
+In /github/workspace/tests/template_syntax_container.sh line 72:
+printf '<?php\n$a = ;\n' >/tmp/broken.php
+       ^---------------^ SC2016 (info): Expressions don't expand in single quotes, use double quotes for that.
+
+For more information:
+  https://www.shellcheck.net/wiki/SC2016 -- Expressions don't expand in singl...
+  https://www.shellcheck.net/wiki/SC2329 -- This function is never invoked. C...
+
+=== stderr ===
+
