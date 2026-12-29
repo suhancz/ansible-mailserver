@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.9.7
+
+### Changed
+
+- The jobs of `.github/workflows/linter.yml` live in included workflow files that `linter.yml` calls as `./.github/workflows/NAME.yml`: `file-modes.yml` (the check and the repair of the executable permissions, moved unchanged), `duplicates.yml` and `lint-report.yml` (the former `report-lint` job). The Super-Linter job stays in `linter.yml`. The called jobs have a prefix in their names, for example `File modes / Check executable permissions`; a required status check with an old name has to be renamed in the branch protection.
+- The duplicates of every folder (limit 5 percent) run in their own job with their own log: `tests/split_lint_log.py` writes `duplicates.log` and `jscpd-folders.json`, the artifact is `duplicates-log`, and `lint-report.yml` publishes `lint/duplicates.log`, `lint/jscpd-folders.json` and `lint/jscpd-folders.log` on `ci-results` and appends the summary to `lint.log`. The Super-Linter job no longer runs the folder loop. The job still fails over the limit or when the check did not run.
+- `.github/linters/zizmor.yml`: `linter.yml` joins the files that the `self-repository` rule ignores, because actionlint does not accept the `$/` syntax for included workflows yet.
+- The release workflow merges main into `feature/release-2.x` with the message `chore: merge main (release <version>) into <branch>`, so that the merge commit follows Conventional Commits without relying on the merge-commit ignore rule of commitlint.
+
 ## 2.9.6
 
 ### Changed
