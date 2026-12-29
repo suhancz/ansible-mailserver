@@ -120,7 +120,6 @@ def parse_jscpd(text):
     """
     folders = []
     current = None
-    clone = None
     for line in text.splitlines():
         line = line.rstrip()
         match = SECTION.match(line)
@@ -137,7 +136,6 @@ def parse_jscpd(text):
                 "clone_list": [],
             }
             folders.append(current)
-            clone = None
             continue
         if current is None:
             continue
@@ -153,14 +151,19 @@ def parse_jscpd(text):
         elif line.startswith(TOO_MANY):
             current["error"] = True
         elif first:
-            clone = {
-                "first": first.group(1) + " [" + first.group(2) + "]",
-                "lines": int(first.group(3)),
-                "second": "",
-            }
-            current["clone_list"].append(clone)
-        elif second and clone is not None and not clone["second"]:
-            clone["second"] = second.group(1) + " [" + second.group(2) + "]"
+            current["clone_list"].append(
+                {
+                    "first": first.group(1) + " [" + first.group(2) + "]",
+                    "lines": int(first.group(3)),
+                    "second": "",
+                }
+            )
+        elif (
+            second and current["clone_list"] and not current["clone_list"][-1]["second"]
+        ):
+            current["clone_list"][-1]["second"] = (
+                second.group(1) + " [" + second.group(2) + "]"
+            )
     for folder in folders:
         folder["over"] = folder["error"] or folder["percent"] > folder["threshold"]
     return sorted(folders, key=lambda item: (-item["percent"], item["folder"]))
@@ -296,7 +299,9 @@ def main(argv=None):
     folders = None
     if args.jscpd_log:
         path = pathlib.Path(args.jscpd_log)
-        text = path.read_text(errors="replace") if path.is_file() else ""
+        text = (
+            path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
+        )
         folders = parse_jscpd(mask_text(text))
     write(collect(args.input_dir), args.output_dir, args.target, folders)
     if args.fail_on_duplicates and (
