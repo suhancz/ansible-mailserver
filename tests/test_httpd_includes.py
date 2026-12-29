@@ -212,7 +212,7 @@ class HttpdRenderJobTest(unittest.TestCase):
         """The job calls the script, and the report waits for its result."""
         text = self.WORKFLOW.read_text(encoding="utf-8")
         job = text.split("  httpd-render:")[1].split("\n  report:")[0]
-        self.assertIn("bash tests/httpd_render_container.sh", job)
+        self.assertIn("script: tests/httpd_render_container.sh", job)
         self.assertIn("name: httpd-render", job)
         report = text.split("\n  report:")[1]
         self.assertIn("      - httpd-render\n", report)

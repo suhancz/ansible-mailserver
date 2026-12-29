@@ -66,7 +66,11 @@ class LanSource443Test(unittest.TestCase):
         self.assertIn("lan-source-443", jobs)
         self.assertIn("lan-source-443", jobs["report"]["needs"])
         self.assertIn("needs.lan-source-443.result == 'success'", text)
-        runs = " ".join(step.get("run", "") for step in jobs["lan-source-443"]["steps"])
+        steps = jobs["lan-source-443"]["steps"]
+        runs = " ".join(
+            step.get("run", "") + (step.get("with") or {}).get("script", "")
+            for step in steps
+        )
         self.assertIn("tests/lan_source_443_container.sh", runs)
 
 
