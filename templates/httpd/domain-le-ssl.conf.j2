@@ -1,16 +1,12 @@
 <IfModule mod_ssl.c>
 SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
+{% include 'ssl-certificate.inc.j2' %}
         ServerName {{ mailserver_hostname }}.{{ mailserver_domain }}
         ServerAlias {{ ([mailserver_domain] + custom_domains) | join(' ') }}
         
         DocumentRoot /var/www/html/
 
-Include /etc/letsencrypt/options-ssl-apache.conf
-SSLCertificateFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.pem
-SSLCertificateKeyFile /etc/letsencrypt/certificates/{{ mailserver_domain }}.key
-Header always set Strict-Transport-Security "max-age=31536000"
-SSLUseStapling on
 
         # DNS over HTTPS also at this name (the snippet is a file of its own,
         # rendered or removed by tasks/httpd.yml)

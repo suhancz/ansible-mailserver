@@ -1,6 +1,7 @@
 <IfModule mod_ssl.c>
 SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
 <VirtualHost *:443>
+{% include 'ssl-certificate.inc.j2' %}
   ServerName poweradmin.vpn.{{ mailserver_domain }}
   ServerAlias poweradmin.{{ mailserver_domain }}
 
@@ -28,7 +29,6 @@ SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
   </Directory>
 
 
-{% include 'ssl-certificate.inc.j2' %}
 # DNS over HTTPS (the snippet is a file of its own)
 IncludeOptional /etc/httpd/snippets/dns-over-https.inc
 </VirtualHost>

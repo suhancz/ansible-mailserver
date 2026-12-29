@@ -1,6 +1,8 @@
 """Tests of the include files of the Apache templates, rendered with Jinja."""
 
 import re
+import shutil
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -41,6 +43,7 @@ class SslIncludeTest(unittest.TestCase):
 
     VHOSTS = (
         "clientip",
+        "domain",
         "dyndns",
         "horde",
         "postfixadmin",
@@ -120,6 +123,53 @@ class RedirectIncludeTest(unittest.TestCase):
         text = render("domain.conf.j2")
         self.assertIn("RewriteEngine on", text)
         self.assertIn("RewriteCond %{HTTPS} off", text)
+
+
+class NoRepeatedBlocksTest(unittest.TestCase):
+    """No block of lines stands twice in the templates of templates/httpd."""
+
+    BLOCK = 5
+    TOKENS = 50
+    maxDiff = None
+
+    @staticmethod
+    def lines(path: Path) -> list[tuple[int, str]]:
+        """The numbered lines of a file, without blanks and indentation."""
+        text = path.read_text(encoding="utf-8")
+        return [
+            (number, line.strip())
+            for number, line in enumerate(text.splitlines(), 1)
+            if line.strip()
+        ]
+
+    def repeated(self, paths: list[Path]) -> list[str]:
+        """Where a block of BLOCK lines occurs more than once."""
+        seen: dict[tuple[str, ...], list[str]] = {}
+        for path in paths:
+            lines = self.lines(path)
+            for start in range(len(lines) - self.BLOCK + 1):
+                window = lines[start : start + self.BLOCK]
+                key = tuple(text for _, text in window)
+                if len(re.findall(r"\w+|[^\w\s]", " ".join(key))) < self.TOKENS:
+                    continue
+                seen.setdefault(key, []).append(f"{path.name}:{window[0][0]}")
+        return [" and ".join(places) for places in seen.values() if len(places) > 1]
+
+    def test_the_templates_repeat_no_block(self) -> None:
+        """A repeated block belongs in an include file."""
+        self.assertEqual(self.repeated(sorted(HTTPD.glob("*.j2"))), [])
+
+    def test_the_check_finds_a_repeated_block(self) -> None:
+        """The check is not empty by accident: two copies are reported."""
+        folder = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, folder)
+        copies = []
+        for name in ("a.j2", "b.j2"):
+            copies.append(folder / name)
+            copies[-1].write_text("# own line\n" + SSL_LINES, encoding="utf-8")
+        self.assertEqual(
+            self.repeated(copies), ["a.j2:1 and b.j2:1", "a.j2:2 and b.j2:2"]
+        )
 
 
 if __name__ == "__main__":
