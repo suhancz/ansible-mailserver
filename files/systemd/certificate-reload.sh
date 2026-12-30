@@ -38,7 +38,8 @@ echo "--- certificate-reload: $(date -u '+%F %T') UTC, certificate ${cert}, inst
 backup_nss() {
 	local file
 	for file in "${instance_dir}"/cert*.db "${instance_dir}"/key*.db \
-		"${instance_dir}/secmod.db" "${instance_dir}/pkcs11.txt"; do
+		"${instance_dir}/secmod.db" "${instance_dir}/pkcs11.txt" \
+		"${instance_dir}/dse.ldif"; do
 		if [ -e "${file}" ]; then
 			cp -a "${file}" "${backup}/" || return 1
 		fi
@@ -53,6 +54,35 @@ run_step() {
 	"$@" || status=$?
 	echo "--- step: exit ${status}" >&2
 	return "${status}"
+}
+
+# The symmetric keys of the attribute encryption of every backend (the entries
+# cn=AES and cn=3DES under cn=encrypted attribute keys in dse.ldif) are wrapped
+# with the public key of the server certificate. A new certificate has a new
+# key pair, so the server cannot unwrap them and logs "attrcrypt_unwrap_key -
+# Failed to unwrap key for cipher AES" and "All prepared ciphers are not
+# available" at every start. Without encrypted attributes nothing is lost: the
+# stale key entries go (the server is stopped) and the server makes new ones
+# with the new certificate. With a configured attribute (an entry under
+# cn=encrypted attributes) the old keys are the only way to read the data, so
+# they stay. LDIF lines are folded: a line that starts with a space continues
+# the line before it.
+drop_stale_encryption_keys() {
+	local file="$1" out count
+	[ -f "${file}" ] || return 0
+	if awk 'BEGIN { RS = "" } { u = tolower($0); gsub(/\n /, "", u); if (u ~ /(^|\n)dn: cn=[^,]+,cn=encrypted attributes,/) found = 1 } END { exit !found }' "${file}"; then
+		echo "Attributes are encrypted in ${file}: the keys of the attribute encryption stay" >&2
+		return 0
+	fi
+	count="$(awk 'BEGIN { RS = "" } { u = tolower($0); gsub(/\n /, "", u); if (u ~ /^dn: cn=(aes|3des),cn=encrypted attribute keys,/) n++ } END { print n + 0 }' "${file}")" || return 0
+	[ "${count}" -gt 0 ] || return 0
+	out="$(mktemp)" || return 0
+	if awk 'BEGIN { RS = ""; ORS = "\n\n" } { u = tolower($0); gsub(/\n /, "", u); if (u ~ /^dn: cn=(aes|3des),cn=encrypted attribute keys,/) next; print }' "${file}" >"${out}"; then
+		# cat keeps the owner, the mode and the SELinux label of the file
+		cat "${out}" >"${file}" && echo "--- step: ${count} stale keys of the attribute encryption removed from ${file}" >&2
+	fi
+	rm -f "${out}"
+	return 0
 }
 
 describe_certificate() {
@@ -165,6 +195,8 @@ update_directory_server() {
 		echo "The import failed, the old certificate database is put back" >&2
 		cp -a "${backup}/." "${instance_dir}/"
 		status=1
+	else
+		drop_stale_encryption_keys "${instance_dir}/dse.ldif"
 	fi
 	if ! systemctl start "dirsrv@${instance}"; then
 		status=1
