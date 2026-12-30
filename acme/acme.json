@@ -1,24 +1,35 @@
 {
  "source": "acme/acme.log",
  "meta": {
-  "result of the job": "cancelled",
+  "result of all tests": "cancelled",
   "tested commit": "abbf75d4edf0f866ba784372121ccc0ebb8cac96",
   "branch": "feature/kolab",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52733486237"
+  "event": "push",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52733483905"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
   "last_lines": [
    "=== Excerpt: failures and recap ===",
-   "10:=== mailserver-converge.service (last 300 lines) ===",
+   "20:=== mailserver-converge.service (last 300 lines) ===",
    "=== Full log (masked) ===",
    "=== image build (last 40 lines, UTC times) ===",
    "=== containers ===",
-   "CONTAINER ID   IMAGE                                      COMMAND                  CREATED          STATUS                            PORTS                 NAMES",
-   "35e167701349   letsencrypt/boulder-vtcomboserver:latest   \"docker-entrypoint.s…\"   5 seconds ago    Up 5 seconds (health: starting)   3306/tcp, 33060/tcp   boulder-bvitess-1",
-   "0be5aa17b01c   proxysql/proxysql:2.7.2                    \"proxysql -f --idle-…\"   11 seconds ago   Up 10 seconds                                           boulder-bproxysql-1",
-   "80a34eeaed5e   mariadb:10.11.13                           \"docker-entrypoint.s…\"   16 seconds ago   Up 16 seconds                     3306/tcp              boulder-bmariadb-1",
+   "CONTAINER ID   IMAGE                                          COMMAND                  CREATED          STATUS                      PORTS                                                                                                                                   NAMES",
+   "099f5a1398f6   letsencrypt/boulder-tools:latest               \"test/entrypoint.sh …\"   15 seconds ago   Up 15 seconds               0.0.0.0:4001->4001/tcp, [::]:4001->4001/tcp, 0.0.0.0:4431->4431/tcp, [::]:4431->4431/tcp, 0.0.0.0:8055->8055/tcp, [::]:8055->8055/tcp   boulder-run",
+   "00598a6ec3c9   letsencrypt/boulder-sunlight:latest            \"/boulder/test/sunli…\"   22 seconds ago   Up 16 seconds                                                                                                                                                       boulder-bsunlight2-1",
+   "fc7a05fc9c8a   letsencrypt/boulder-sunlight:latest            \"/boulder/test/sunli…\"   22 seconds ago   Up 16 seconds                                                                                                                                                       boulder-bsunlight-1",
+   "3e60a89c8d8e   chrislusf/seaweedfs:4.56                       \"/entrypoint.sh shel…\"   22 seconds ago   Exited (0) 16 seconds ago                                                                                                                                           boulder-bseaweedfs-configure-1",
+   "8a861f52e7a6   chrislusf/seaweedfs:4.56                       \"/entrypoint.sh mini…\"   22 seconds ago   Up 21 seconds (healthy)     7333/tcp, 8080/tcp, 8333/tcp, 8888/tcp, 9333/tcp, 18080/tcp, 18888/tcp, 19333/tcp                                                       boulder-bseaweedfs-1",
+   "d73c448eee43   redis:8.0.2                                    \"redis-server /test/…\"   22 seconds ago   Up 21 seconds               6379/tcp                                                                                                                                boulder-bredis_2-1",
+   "c0361edfd4cd   redis:8.0.2                                    \"redis-server /test/…\"   22 seconds ago   Up 21 seconds               6379/tcp                                                                                                                                boulder-bredis_1-1",
+   "d7717e8c1412   jaegertracing/all-in-one:1.76.0                \"/go/bin/all-in-one-…\"   22 seconds ago   Up 21 seconds               4317-4318/tcp, 9411/tcp, 14250/tcp, 14268/tcp, 16686/tcp                                                                                boulder-bjaeger-1",
+   "f9d00282290a   hashicorp/consul:2.0.3                         \"docker-entrypoint.s…\"   22 seconds ago   Up 21 seconds               8300-8302/tcp, 8500/tcp, 8301-8302/udp, 8600/tcp, 8600/udp                                                                              boulder-bconsul-1",
+   "004d3b9ec211   ghcr.io/pkimetal/pkimetal-dev:20261120180849   \"/app/pkimetal\"          22 seconds ago   Up 21 seconds                                                                                                                                                       boulder-bpkimetal-1",
+   "18881195750e   letsencrypt/boulder-vtcomboserver:latest       \"docker-entrypoint.s…\"   32 seconds ago   Up 32 seconds (healthy)     3306/tcp, 33060/tcp                                                                                                                     boulder-bvitess-1",
+   "3fd9675e60db   proxysql/proxysql:2.7.2                        \"proxysql -f --idle-…\"   38 seconds ago   Up 37 seconds                                                                                                                                                       boulder-bproxysql-1",
+   "9627be79f746   mariadb:10.11.13                               \"docker-entrypoint.s…\"   43 seconds ago   Up 43 seconds               3306/tcp                                                                                                                                boulder-bmariadb-1",
    "=== mailserver-converge.service (last 300 lines) ===",
    "Error response from daemon: No such container: testhost",
    "=== failures of the converge run, recovered ones included ===",
@@ -26,7 +37,7 @@
   ],
   "failures": [],
   "events": {},
-  "lines": 23,
+  "lines": 34,
   "dropped_sections": [
    "Excerpt: failures and recap"
   ],
@@ -49,10 +60,20 @@
   {
    "title": "containers",
    "lines": [
-    "CONTAINER ID   IMAGE                                      COMMAND                  CREATED          STATUS                            PORTS                 NAMES",
-    "35e167701349   letsencrypt/boulder-vtcomboserver:latest   \"docker-entrypoint.s…\"   5 seconds ago    Up 5 seconds (health: starting)   3306/tcp, 33060/tcp   boulder-bvitess-1",
-    "0be5aa17b01c   proxysql/proxysql:2.7.2                    \"proxysql -f --idle-…\"   11 seconds ago   Up 10 seconds                                           boulder-bproxysql-1",
-    "80a34eeaed5e   mariadb:10.11.13                           \"docker-entrypoint.s…\"   16 seconds ago   Up 16 seconds                     3306/tcp              boulder-bmariadb-1",
+    "CONTAINER ID   IMAGE                                          COMMAND                  CREATED          STATUS                      PORTS                                                                                                                                   NAMES",
+    "099f5a1398f6   letsencrypt/boulder-tools:latest               \"test/entrypoint.sh …\"   15 seconds ago   Up 15 seconds               0.0.0.0:4001->4001/tcp, [::]:4001->4001/tcp, 0.0.0.0:4431->4431/tcp, [::]:4431->4431/tcp, 0.0.0.0:8055->8055/tcp, [::]:8055->8055/tcp   boulder-run",
+    "00598a6ec3c9   letsencrypt/boulder-sunlight:latest            \"/boulder/test/sunli…\"   22 seconds ago   Up 16 seconds                                                                                                                                                       boulder-bsunlight2-1",
+    "fc7a05fc9c8a   letsencrypt/boulder-sunlight:latest            \"/boulder/test/sunli…\"   22 seconds ago   Up 16 seconds                                                                                                                                                       boulder-bsunlight-1",
+    "3e60a89c8d8e   chrislusf/seaweedfs:4.56                       \"/entrypoint.sh shel…\"   22 seconds ago   Exited (0) 16 seconds ago                                                                                                                                           boulder-bseaweedfs-configure-1",
+    "8a861f52e7a6   chrislusf/seaweedfs:4.56                       \"/entrypoint.sh mini…\"   22 seconds ago   Up 21 seconds (healthy)     7333/tcp, 8080/tcp, 8333/tcp, 8888/tcp, 9333/tcp, 18080/tcp, 18888/tcp, 19333/tcp                                                       boulder-bseaweedfs-1",
+    "d73c448eee43   redis:8.0.2                                    \"redis-server /test/…\"   22 seconds ago   Up 21 seconds               6379/tcp                                                                                                                                boulder-bredis_2-1",
+    "c0361edfd4cd   redis:8.0.2                                    \"redis-server /test/…\"   22 seconds ago   Up 21 seconds               6379/tcp                                                                                                                                boulder-bredis_1-1",
+    "d7717e8c1412   jaegertracing/all-in-one:1.76.0                \"/go/bin/all-in-one-…\"   22 seconds ago   Up 21 seconds               4317-4318/tcp, 9411/tcp, 14250/tcp, 14268/tcp, 16686/tcp                                                                                boulder-bjaeger-1",
+    "f9d00282290a   hashicorp/consul:2.0.3                         \"docker-entrypoint.s…\"   22 seconds ago   Up 21 seconds               8300-8302/tcp, 8500/tcp, 8301-8302/udp, 8600/tcp, 8600/udp                                                                              boulder-bconsul-1",
+    "004d3b9ec211   ghcr.io/pkimetal/pkimetal-dev:20261120180849   \"/app/pkimetal\"          22 seconds ago   Up 21 seconds                                                                                                                                                       boulder-bpkimetal-1",
+    "18881195750e   letsencrypt/boulder-vtcomboserver:latest       \"docker-entrypoint.s…\"   32 seconds ago   Up 32 seconds (healthy)     3306/tcp, 33060/tcp                                                                                                                     boulder-bvitess-1",
+    "3fd9675e60db   proxysql/proxysql:2.7.2                        \"proxysql -f --idle-…\"   38 seconds ago   Up 37 seconds                                                                                                                                                       boulder-bproxysql-1",
+    "9627be79f746   mariadb:10.11.13                               \"docker-entrypoint.s…\"   43 seconds ago   Up 43 seconds               3306/tcp                                                                                                                                boulder-bmariadb-1",
     ""
    ]
   },
