@@ -47,3 +47,85 @@ jobs:
         uses: github/codeql-action/upload-sarif@main
         with:
           sarif_file: devskim-results.sarif
+
+      - name: Mask and collect the log for the report
+        if: ${{ !cancelled() }}
+        shell: bash
+        # Only the masked log is uploaded; if masking fails, nothing of the
+        # raw log is published
+        run: |
+          mkdir -p result
+          {
+            echo '=== DevSkim findings per rule ==='
+            if [ -f devskim-results.sarif ]; then
+              jq -r '[.runs[].results[]?] | "findings: \(length)"' \
+                devskim-results.sarif
+              jq -r '[.runs[].results[]?.ruleId] | group_by(.)
+                | map("\(.[0]) \(length)") | .[]' devskim-results.sarif
+              echo
+              echo '=== DevSkim findings ==='
+              jq -r '.runs[].results[]? | "\(.ruleId) \(.locations[0].physicalLocation.artifactLocation.uri):\(.locations[0].physicalLocation.region.startLine // 0) \(.message.text)"' \
+                devskim-results.sarif
+            else
+              echo 'no SARIF file: the scan did not finish'
+            fi
+          } > result/devskim.raw
+          if ! bash tests/mask_log.sh < result/devskim.raw \
+            > result/devskim.log; then
+            echo 'masking failed, log withheld' > result/devskim.log
+          fi
+          rm -f result/devskim.raw
+      - name: Upload the masked log
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@main
+        with:
+          name: devskim-result
+          path: result/devskim.log
+          if-no-files-found: error
+
+  report:
+    name: Publish the log on the ci-results branch
+    needs: lint
+    # No write token for a pull request from a fork
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          name: devskim-result
+          path: result
+      - name: Add the log to the ci-results branch history
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_RESULT: ${{ needs.lint.result }}
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BRANCH_NAME: ${{ github.head_ref || github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RUN_URL: >-
+            ${{ github.server_url }}/${{ github.repository
+            }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -eu
+          mkdir -p publish-files/workflows
+          {
+            echo "result of the job: ${JOB_RESULT}"
+            echo "tested commit: ${COMMIT_SHA}"
+            echo "branch: ${BRANCH_NAME}"
+            echo "event: ${EVENT_NAME}"
+            echo "run: ${RUN_URL}"
+            echo
+            cat result/devskim.log
+          } > publish-files/workflows/devskim.log
+          bash tests/publish_ci_log.sh publish-files \
+            "DevSkim of ${COMMIT_SHA}"
