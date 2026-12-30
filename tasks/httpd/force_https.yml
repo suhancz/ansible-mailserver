@@ -13,8 +13,16 @@
 # clients serve HTTPS (owner). The vpn. equivalents of the mail, Kolab and
 # WebDAV names are checked: they are aliases of vhosts of this server and the
 # wildcard certificate *.vpn.<domain> covers them.
+- name: Look for the Apache snippets before the pending handlers
+  ansible.builtin.include_tasks: httpd/snippets_diag.yml
+  vars:
+    snippets_diag_label: before the first restart of httpd in force_https.yml
 - name: Apply the pending handlers so that Apache serves the HTTPS vhosts
   ansible.builtin.meta: flush_handlers
+- name: Look for the Apache snippets after the pending handlers
+  ansible.builtin.include_tasks: httpd/snippets_diag.yml
+  vars:
+    snippets_diag_label: after the first restart of httpd in force_https.yml
 - name: Define the names that Apache serves over HTTPS
   vars:
     https_domains: "{{ [mailserver_domain] + custom_domains }}"
@@ -175,6 +183,10 @@
     path: /etc/httpd/https-confirmed
     state: absent
   when: not (https_confirmed | bool)
+- name: Look for the Apache snippets before the new port 80 vhosts
+  ansible.builtin.include_tasks: httpd/snippets_diag.yml
+  vars:
+    snippets_diag_label: after the render of the port 80 vhosts
 - name: Apply the new port 80 vhosts
   ansible.builtin.meta: flush_handlers
 - name: Check that the redirect works
