@@ -102,6 +102,7 @@ api_key="$(sed -n 's/^api-key=//p' /tmp/pdns/pdns.d/99-ansible-mailserver.conf)"
 mkdir -p /tmp/pdns-run
 pdns_server --daemon=no --guardian=no --config-dir=/tmp/pdns \
 	--socket-dir=/tmp/pdns-run --launch=bind --bind-config=/tmp/named.conf \
+	--load-modules=/usr/lib64/pdns/libgmysqlbackend.so \
 	>/tmp/pdns-run/log 2>&1 &
 api_url="http://127.0.0.1:${api_port}/api/v1/servers/localhost"
 api_code=000

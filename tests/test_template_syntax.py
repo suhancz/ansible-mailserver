@@ -142,9 +142,9 @@ class TemplateSyntaxTest(unittest.TestCase):
     def test_lego_asks_the_api_on_the_port_of_the_variable(self):
         """PDNS_API_URL of lego follows pdns_api_port."""
         name = "systemd/lego.env.j2"
-        self.assertIn("PDNS_API_URL=http://127.0.0.1:8081/\n", rt.render(name))
+        self.assertIn('PDNS_API_URL="http://127.0.0.1:8081/"\n', rt.render(name))
         text = rt.render(name, rt.context(pdns_api_port=8082))
-        self.assertIn("PDNS_API_URL=http://127.0.0.1:8082/\n", text)
+        self.assertIn('PDNS_API_URL="http://127.0.0.1:8082/"\n', text)
         self.assertNotIn("8081", text)
 
     def test_the_script_checks_the_pdns_file_with_pdns_server(self):
