@@ -30,7 +30,8 @@ class SpamassassinRulesTest(unittest.TestCase):
         self.assertIn("import_tasks: ../tasks/mail/spamassassin_rules.yml", play)
         self.assertNotIn("lineinfile", role.split("Configure SPAMAssassin rules")[1])
         self.assertIn(
-            'loop: "{{ spamassassin_rules }}"', read("tasks/mail/spamassassin_rules.yml")
+            'loop: "{{ spamassassin_rules }}"',
+            read("tasks/mail/spamassassin_rules.yml"),
         )
 
     def test_the_job_lints_with_spamassassin(self):
