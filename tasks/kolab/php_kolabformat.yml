@@ -59,11 +59,13 @@
           - php-kolab
   block:
     - name: Install the tools to rebuild a package
-      ansible.builtin.package:
-        name: >-
+      vars:
+        manage_packages_title: the tools to rebuild a package
+        manage_packages_state: present
+        manage_packages_names: >-
           {{ lookup('ansible.builtin.file', 'dnf/kolab-rebuild.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
-        state: present
+      ansible.builtin.import_tasks: os/manage_packages.yml
     - name: Create the build directory
       ansible.builtin.file:
         path: "{{ kolab_build_dir }}"

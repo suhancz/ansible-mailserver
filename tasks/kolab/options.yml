@@ -4,15 +4,16 @@
 # file storage and free/busy components; what is switched on here are the
 # options that need an extra package and a line of configuration.
 - name: Install the optional packages of Kolab
-  ansible.builtin.dnf:
-    name: >-
+  vars:
+    manage_packages_title: the optional packages of Kolab
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/kolab-optional.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    skip_broken: true
-    state: "{{ mailserver_package_state }}"
-  notify:
-    - Restart httpd
-    - Restart php-fpm
+    manage_packages_skip_broken: true
+    manage_packages_notify:
+      - Restart httpd
+      - Restart php-fpm
+  ansible.builtin.import_tasks: os/manage_packages.yml
 # The packages are read here, because the task above and the packages task of
 # the OS may have installed or missed the packages that the next tasks look for
 - name: Read the installed packages

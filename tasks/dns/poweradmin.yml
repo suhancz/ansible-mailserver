@@ -19,13 +19,13 @@
       tags:
         - dyndns
         - poweradmin
-      ansible.builtin.dnf:
-        name: >-
+      vars:
+        manage_packages_title: the PHP 8.3 packages beside the system PHP
+        manage_packages_names: >-
           {{ lookup('ansible.builtin.file', 'dnf/php83.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
-        enablerepo: remi
-        state: "{{ mailserver_package_state }}"
-      register: poweradmin_php_packages
+        manage_packages_enablerepo: remi
+      ansible.builtin.import_tasks: os/manage_packages.yml
     - name: Start PHP-FPM 8.3
       tags:
         - dyndns
@@ -33,7 +33,7 @@
       ansible.builtin.systemd_service:
         name: php83-php-fpm
         enabled: true
-        state: "{{ 'restarted' if poweradmin_php_packages.changed else 'started' }}"
+        state: "{{ 'restarted' if manage_packages_result.changed else 'started' }}"
     - name: Look for a PowerAdmin 3 installation
       tags:
         - dyndns

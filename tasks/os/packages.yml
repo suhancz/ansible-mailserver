@@ -27,11 +27,12 @@
 - name: Install EL repositories
   tags:
     - always
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the EL repositories
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/repositories.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 # The packages of the machine that runs Ansible: install.sh and the Dockerfile
 # install this list before Ansible starts, and it is installed here too, so
 # that a server that they did not set up has the same packages. The Python
@@ -39,11 +40,12 @@
 - name: Install the DNF packages of the Ansible controller
   tags:
     - always
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of the Ansible controller
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/controller.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 # yamllint disable rule:line-length
 - name: Set up UEK repository
   tags: wireguard
@@ -80,10 +82,12 @@
     # yamllint disable-line rule:line-length
     key: "https://rpms.remirepo.net/enterprise/{{ ansible_facts.distribution_major_version }}/RPM-GPG-KEY-remi"
 - name: Set up Remi repository
-  ansible.builtin.package:
+  vars:
+    manage_packages_title: the Remi repository
+    manage_packages_state: present
     # yamllint disable-line rule:line-length
-    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_facts.distribution_major_version }}.rpm"
-    state: present
+    manage_packages_names: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_facts.distribution_major_version }}.rpm"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Accept Kolab GPG key
   tags:
     - kolab
@@ -95,10 +99,12 @@
   tags:
     - kolab
     - users
-  ansible.builtin.package:
+  vars:
+    manage_packages_title: the Kolab repository
+    manage_packages_state: present
     # yamllint disable-line rule:line-length
-    name: "https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el{{ ansible_facts.distribution_major_version }}.rpm"
-    state: present
+    manage_packages_names: "https://mirror.apheleia-it.ch/repos/Kolab:/16/kolab-16-for-el{{ ansible_facts.distribution_major_version }}.rpm"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 # yamllint disable rule:line-length
 # - name: Set up Symas OpenLDAP for Linux RPM repository
 #   tags:
@@ -280,115 +286,128 @@
       changed_when: "'Enabling module streams' in enable_php_module.stdout"
 - name: Install the DNF packages that every run needs
   tags: always
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages that every run needs
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of Postfix
   tags:
     - postfix
     - mail
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of Postfix
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/postfix.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of the certificates
   tags:
     - ssl
     - security
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of the certificates
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/ssl.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of DKIM
   tags:
     - dkim
     - mail
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of DKIM
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/dkim.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of DMARC
   tags:
     - dmarc
     - mail
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of DMARC
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/dmarc.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of SpamAssassin
   tags:
     - spamassassin
     - mail
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of SpamAssassin
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/spamassassin.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of the FTP server
   tags: ftp
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of the FTP server
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/ftp.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of MongoDB
   tags: mongodb
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of MongoDB
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/mongodb.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of fail2ban
   tags:
     - fail2ban
     - security
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of fail2ban
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/fail2ban.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of the antivirus
   tags:
     - antivirus
     - security
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of the antivirus
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/antivirus.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of DNS
   tags:
     - dns
     - poweradmin
     - dyndns
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of DNS
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/dns.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of Redis
   tags: redis
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of Redis
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/redis.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of WireGuard
   tags:
     - wireguard
     - dyndns
     - poweradmin
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of WireGuard
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/wireguard.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of the Apache authentication
   tags:
     - httpd
@@ -397,48 +416,54 @@
     - poweradmin
     - wireguard
     - webdav
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of the Apache authentication
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/httpd-auth.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of WebDAV
   tags: webdav
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of WebDAV
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/webdav.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of the user web sites
   tags:
     - httpd
     - users
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of the user web sites
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/userhosts.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
-  notify: Restart httpd
+    manage_packages_notify:
+      - Restart httpd
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of the IMAP synchronisation
   tags:
     - imapsync
     - users
     - mail
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of the IMAP synchronisation
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/imapsync.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of Kolab
   tags:
     - kolab
     - users
     - mail
-  ansible.builtin.package:
-    name: >-
+  vars:
+    manage_packages_title: the DNF packages of Kolab
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/kolab.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
+  ansible.builtin.import_tasks: os/manage_packages.yml
 # The Kolab repository builds php-kolabformat and php-kolab for the PHP 7.2 ABI,
 # so they do not install on php:remi-7.4: dnf says that both require
 # php(api) = 20170718-64 (log of the ACME test, run 48095958761). Missing is
@@ -456,9 +481,10 @@
       select('match', '[A-Za-z0-9]') | list }}
   block:
     - name: Install the Kolab PHP extension packages
-      ansible.builtin.package:
-        name: "{{ kolab_php_names }}"
-        state: "{{ mailserver_package_state }}"
+      vars:
+        manage_packages_title: the Kolab PHP extension packages
+        manage_packages_names: "{{ kolab_php_names }}"
+      ansible.builtin.import_tasks: os/manage_packages.yml
   rescue:
     - name: List the builds of the Kolab PHP extension that are offered
       ansible.builtin.dnf:
@@ -493,13 +519,15 @@
 - name: Install the PHP 7.4 packages of the web applications
   tags:
     - poweradmin
-  ansible.builtin.dnf:
-    name: >-
+  vars:
+    manage_packages_title: the PHP 7.4 packages of the web applications
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/php74.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    enablerepo: remi
-    state: "{{ mailserver_package_state }}"
-  notify: Restart php-fpm
+    manage_packages_enablerepo: remi
+    manage_packages_notify:
+      - Restart php-fpm
+  ansible.builtin.import_tasks: os/manage_packages.yml
 # - name: Reset the PHP DNF module
 #   ansible.builtin.command: dnf module reset php -y
 #   tags:
@@ -632,9 +660,10 @@
     el7_leftover_packages: >-
       {{ ansible_facts.packages |
       mailserver_installed_from(el7_candidates, '[.]el7') }}
-  ansible.builtin.package:
-    name: "{{ el7_leftover_packages }}"
-    state: absent
+    manage_packages_title: the packages that came from the EL7 repositories
+    manage_packages_names: "{{ el7_leftover_packages }}"
+    manage_packages_state: absent
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Remove the repository files of the EL7 repositories
   tags: ldap
   ansible.builtin.file:
@@ -654,13 +683,14 @@
         name: wireguard
   rescue:
     - name: Install UEK packages
-      ansible.builtin.dnf:
-        name: >-
+      vars:
+        manage_packages_title: the UEK packages
+        manage_packages_names: >-
           {{ lookup('ansible.builtin.file',
           'dnf/wireguard-kernel.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
-        enablerepo: ol8_baseos_latest
-        state: "{{ mailserver_package_state }}"
+        manage_packages_enablerepo: ol8_baseos_latest
+      ansible.builtin.import_tasks: os/manage_packages.yml
     - name: Reboot to pick up changes
       ansible.builtin.reboot:
         reboot_timeout: 600
