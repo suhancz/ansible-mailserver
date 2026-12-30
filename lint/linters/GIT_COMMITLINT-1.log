@@ -1,9 +1,47 @@
-command: commitlint --verbose --from e786ecb84c410d4e291680817bd2e188b98255cf --to 256cb3a2333147a941fd03fa2bdf4332bba25440 --cwd /github/workspace
+command: commitlint --verbose --from 33f0f93dcff4332b68db87e5924b876a1135cbca --to 256cb3a2333147a941fd03fa2bdf4332bba25440 --cwd /github/workspace
 exit: 0
 
 === stdout ===
 ⧗   --- input ---
 docs: say that only the API check runs without the gmysql settings
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+docs: describe the controller packages and the :2 image test in the 2.10.0 changelog
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: run the template syntax test in the :2 image and install the controller packages
+
+- container-test takes an image input (default AlmaLinux 8).
+  The template-syntax job uses ghcr.io/suhancz/ansible-mailserver:2.
+- The test installs the latest versions of its packages and skips the metadata
+  of the repositories that no package needs. It shows the dnf output and the
+  time of each install step.
+- The Install packages task of the role installs files/dnf/controller.txt too.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+fix(ci): run the API check on the rendered file without the gmysql settings
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+fix(ci): load the gmysql settings in the API check, quote the lego API URL, format the DKIM task
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+feat(dns): make the pdns, recursor and API ports variables
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+refactor: write the pdns settings into a file of the include-dir
+
+The settings of the authoritative server are the data structure pdns_config, with
+pdns_config_extra merged over it. They are rendered to 99-ansible-mailserver.conf in the
+include-dir, no longer to pdns.conf with one lineinfile per key.
+
+The role sets include-dir in pdns.conf with community.general.ini_file, creates the
+directory and writes the file. The directory and the files belong to pdns:pdns.
+
+The handler "Check the pdns configuration before a restart" runs pdns_server --config=check
+before Restart pdns, so a broken configuration stops the play and pdns stays up.
+
+The container job runs pdns_server --config=check on the rendered file, with a broken file
+as control. VERSION is 2.10.0.
 ✔   found 0 problems, 0 warnings
 
 === stderr ===
