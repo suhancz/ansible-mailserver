@@ -99,6 +99,7 @@ Mailserver suite on RPM-based distros
     postgrey_whitelist_clients: # list of client domains that Postgrey does not delay, written together with `undeliverable_exceptions`; default: facebook.com, bounce.twitter.com, blogger.com, email.medium.com
     spamassassin_rules: # list of SpamAssassin rules (`type`, `key`, `value`, for example type `score`), see defaults/main.yml for the default list
     dyndns_client_ref: ede6556c6b1d25c6b2f7c5484aef3a9038f65048 # commit of PowerAdmin whose addons/dynamic_dns_client.py is installed as the DynDNS client
+    kolab_advanced_search_version: v2.1.6 # tag of GMS-SA/roundcube-advanced-search that is checked out as the Roundcube advanced_search plugin; change it to take a newer release
     userhost_ldap_password: # password of the read-only LDAP account of the user web sites; default: made once and kept in /tmp/ansible-mailserver-install.userhost_ldap_password (32 characters)
     family_mode: yes # boolean if users would be identified only by given name (assuming the surname is identical)
     default_surname: Doe # used in family mode so adding users via the role don't need surname to be added
