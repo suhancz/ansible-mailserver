@@ -189,6 +189,33 @@ class ConvertTest(unittest.TestCase):
         self.assertEqual(summary["failures"], [])
         self.assertEqual(summary["failed_tasks"], [])
 
+    def test_failed_result_without_failure_has_the_end_of_the_log(self):
+        """The job failed, no event says why: the last task and lines are copied."""
+        last = "the step after the deployment ended with exit code 1"
+        tail = [f"line {number}" for number in range(120)]
+        text = (
+            "result of the container deployment: failure\n\n=== Full log ===\n"
+            "TASK [a : last] ***\n"
+            + "\n".join(tail)
+            + "\nlocalhost                  : ok=5    changed=0    unreachable=0"
+            "    failed=0\n" + last + "\n"
+        )
+        summary = ci_log_to_json.convert(text, "t.log")["summary"]
+        self.assertFalse(summary["failed"])
+        self.assertEqual(summary["last_task"], "a : last")
+        found = summary["last_lines"]
+        self.assertEqual(len(found), ci_log_to_json.MAX_LAST_LINES)
+        self.assertEqual(found[-1], last)
+        self.assertEqual(
+            list(summary)[:4], ["failed", "failed_tasks", "last_task", "last_lines"]
+        )
+
+    def test_passed_result_has_no_end_of_the_log(self):
+        """A job that passed, or a failure with events, has no last_lines."""
+        ok = "result: success\n\n=== Full log ===\nTASK [a : b] ***\n"
+        self.assertNotIn("last_lines", ci_log_to_json.convert(ok, "o.log")["summary"])
+        self.assertNotIn("last_lines", self.document["summary"])
+
     def test_excerpt_dropped(self):
         """The excerpt section is replaced by the events."""
         titles = [section["title"] for section in self.document["sections"]]
