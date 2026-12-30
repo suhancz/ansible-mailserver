@@ -19,6 +19,7 @@ FILES = (
 
 
 def main():
+    """Print the parse state of each Postfix file and the lines near an error."""
     aug = augeas.Augeas(flags=augeas.Augeas.NO_MODL_AUTOLOAD)
     for path, lens in FILES:
         aug.transform(lens, path)
@@ -42,7 +43,7 @@ def main():
             rows = handle.read().split(b"\n")
         print("  lines in the file:", len(rows))
         for num in range(max(1, line - 5), min(len(rows), line + 3) + 1):
-            print("  %d: %r" % (num, rows[num - 1]))
+            print(f"  {num}: {rows[num - 1]!r}")
 
 
 main()
