@@ -15,7 +15,8 @@
       {{ wg_clients | default([]) | map(attribute='name') |
       mailserver_duplicates }}
 # Every address of the server and of the clients must be used once, whether a
-# client address was generated or set by the user.
+# client address was generated or set by the user. Different spellings of one
+# IPv6 address (fd00:99::1 and fd00:99:0:0:0:0:0:1) count as one address.
 - name: Check that no VPN address is used twice
   ansible.builtin.assert:
     that:
@@ -26,7 +27,7 @@
     quiet: true
   vars:
     wg_all_addresses: >-
-      {{ [wg_server_ipv4, wg_server_ipv6]
+      {{ ([wg_server_ipv4, wg_server_ipv6]
       + (wg_clients | default([]) | map(attribute='cidr')
       | map('split', ', ') | flatten | map('split', '/') | map('first')
-      | list) }}
+      | list)) | map('mailserver_ip_canonical') | list }}

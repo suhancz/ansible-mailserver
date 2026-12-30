@@ -79,6 +79,37 @@ class DuplicateTest(unittest.TestCase):
         self.assertEqual([], self.module.mailserver_duplicates(["a", "b"]))
 
 
+class IpCanonicalTest(unittest.TestCase):
+    """Tests of the one form of an IP address."""
+
+    def setUp(self):
+        """Load the filter."""
+        self.module = load_filter()
+
+    def test_spellings_of_one_ipv6_address_are_equal(self):
+        """Long, compressed and uppercase forms give the same text."""
+        forms = ["fd00:99::1", "fd00:99:0:0:0:0:0:1", "FD00:0099::0001", " fd00:99::1 "]
+        self.assertEqual(
+            {"fd00:99::1"},
+            {self.module.mailserver_ip_canonical(form) for form in forms},
+        )
+
+    def test_different_addresses_stay_different(self):
+        """Only the spelling is removed, not the difference."""
+        self.assertNotEqual(
+            self.module.mailserver_ip_canonical("fd00:99::1"),
+            self.module.mailserver_ip_canonical("fd00:99::10"),
+        )
+
+    def test_an_ipv4_address_stays(self):
+        """A dotted address has one form."""
+        self.assertEqual("10.99.0.2", self.module.mailserver_ip_canonical("10.99.0.2"))
+
+    def test_a_text_that_is_no_address_stays(self):
+        """The check for repeated addresses still sees it, as it is."""
+        self.assertEqual("nonsense", self.module.mailserver_ip_canonical(" nonsense"))
+
+
 class VpnClientsTest(unittest.TestCase):
     """Tests of the VPN clients of the users."""
 
@@ -234,11 +265,12 @@ class InstalledFromTest(unittest.TestCase):
         )
 
     def test_the_plugin_names_its_filters(self):
-        """The six filters are registered."""
+        """The seven filters are registered."""
         self.assertEqual(
             [
                 "mailserver_duplicates",
                 "mailserver_installed_from",
+                "mailserver_ip_canonical",
                 "mailserver_next_id",
                 "mailserver_uid_owners",
                 "mailserver_userhost_domains",

@@ -1,6 +1,21 @@
 """Filters that build small lists and maps for the tasks of the role."""
 
+import ipaddress
 import re
+
+
+def mailserver_ip_canonical(value):
+    """Return an IP address in its shortest form, in lowercase.
+
+    fd00:99:0:0:0:0:0:1, FD00:99::1 and fd00:99::1 are one address and give the
+    same text, so that a check for repeated addresses sees them as equal. A text
+    that is no IP address stays as it is, apart from the spaces around it.
+    """
+    text = str(value).strip()
+    try:
+        return ipaddress.ip_address(text).compressed
+    except ValueError:
+        return text
 
 
 def mailserver_userhost_domains(mail_domains, main_domain):
@@ -135,6 +150,7 @@ class FilterModule:  # pylint: disable=too-few-public-methods
             "mailserver_userhost_domains": mailserver_userhost_domains,
             "mailserver_installed_from": mailserver_installed_from,
             "mailserver_duplicates": mailserver_duplicates,
+            "mailserver_ip_canonical": mailserver_ip_canonical,
             "mailserver_vpn_clients": mailserver_vpn_clients,
             "mailserver_next_id": mailserver_next_id,
             "mailserver_uid_owners": mailserver_uid_owners,
