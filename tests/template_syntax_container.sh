@@ -8,9 +8,29 @@
 # image from the root of the repository; nothing of the role is deployed.
 set -uo pipefail
 
-dnf -y install epel-release >/dev/null
-dnf -y install php-cli python3.12 python3.12-pip pdns pdns-backend-mysql >/dev/null
+# The repositories are set up in the image (the :2 image of the role); this
+# test adds none
+# The packages come from BaseOS, AppStream, EPEL, Remi and the PowerDNS
+# repository for the authoritative server. The metadata of the other
+# repositories of the image is large and no package here needs it.
+skip_repos=(
+	--disablerepo='ol8_*'
+	--disablerepo='copr:*'
+	--disablerepo='raven*'
+	--disablerepo='elrepo*'
+	--disablerepo='mongodb*'
+	--disablerepo='powertools'
+	--disablerepo='extras'
+	--disablerepo='powerdns-recursor*'
+	--disablerepo='dnsdist*'
+)
+start="$(date +%s)"
+dnf -y install --refresh "${skip_repos[@]}" \
+	php-cli python3.12 python3.12-pip pdns pdns-backend-mysql curl
+echo "##### dnf install took $(($(date +%s) - start)) s"
+start="$(date +%s)"
 python3.12 -m pip install --quiet jinja2 pyyaml
+echo "##### pip install took $(($(date +%s) - start)) s"
 
 out=/tmp/rendered
 php_files=(

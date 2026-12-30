@@ -186,14 +186,18 @@
     name: "https://pkgs.sysadmins.ws/el{{ ansible_facts.distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_facts.distribution_major_version }}.noarch.rpm"
     disable_gpg_check: true
 # The packages are in files/dnf/base.txt, which the Docker image and the CI
-# jobs read as well (grep -v '^#' files/dnf/base.txt)
+# jobs read as well (grep -v '^#' files/dnf/base.txt). The packages of the
+# controller (files/dnf/controller.txt, which the Docker image and install.sh
+# install before Ansible runs) are installed here too, so that a server keeps
+# them and the tools they bring (the syntax checkers of the tests) are there.
 - name: Install packages
   tags:
     - always
   ansible.builtin.package:
     name: >-
-      {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
+      {{ (lookup('ansible.builtin.file', 'dnf/controller.txt').splitlines() +
+      lookup('ansible.builtin.file', 'dnf/base.txt').splitlines()) |
+      select('match', '[A-Za-z0-9]') | unique | list }}
     state: "{{ mailserver_package_state }}"
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
