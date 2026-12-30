@@ -9,16 +9,13 @@ be the VPN address of the client.
 """
 
 import socket
-import sys
 
-
-def _family(address):
-    return socket.AF_INET6 if ":" in address else socket.AF_INET
+import vpn_echo_common
 
 
 def serve(address, port):
     """Answer connections until the process is killed."""
-    with socket.socket(_family(address), socket.SOCK_STREAM) as sock:
+    with socket.socket(vpn_echo_common.family(address), socket.SOCK_STREAM) as sock:
         sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         sock.bind((address, port))
         sock.listen(8)
@@ -39,15 +36,8 @@ def ask(address, port):
             continue
         print(data.decode().strip())
         return 0
-    print(f"no answer from {address} port {port}")
-    return 1
+    return vpn_echo_common.no_answer("tcp", address, port)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 4 or sys.argv[1] not in ("serve", "ask"):
-        print(__doc__)
-        sys.exit(2)
-    if sys.argv[1] == "serve":
-        serve(sys.argv[2], int(sys.argv[3]))
-    else:
-        sys.exit(ask(sys.argv[2], int(sys.argv[3])))
+    vpn_echo_common.run(__doc__, serve, ask)
