@@ -38,7 +38,7 @@
 - name: Wait until PowerDNS listens
   ansible.builtin.wait_for:
     host: 127.0.0.1
-    port: 5300
+    port: "{{ pdns_port }}"
     timeout: 60
   when: public_dns | bool
 - name: Make sure PowerDNS recursor is running
@@ -51,7 +51,7 @@
 - name: Wait until the recursor listens
   ansible.builtin.wait_for:
     host: 127.0.0.1
-    port: 5301
+    port: "{{ recursor_port }}"
     timeout: 60
   when: public_dns | bool
 - name: Make sure DNSDist is running

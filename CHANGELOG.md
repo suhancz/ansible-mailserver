@@ -1,5 +1,24 @@
 # Changelog
 
+## 2.10.0
+
+### Added
+
+- The settings of the PowerDNS authoritative server are the data structure `pdns_config` in `defaults/main.yml`, and `pdns_config_extra` is merged over it key by key, so only the settings that differ are listed (the same way as `recursor_config` and `recursor_config_extra`). The authoritative server has no YAML format: the file holds `key=value` lines. The other variables are `pdns_conf_path`, `pdns_conf_owner`, `pdns_include_dir` and `pdns_include_file`.
+- The handler `Check the pdns configuration before a restart` listens to `Restart pdns` and runs `pdns_server --config=check` on the configuration directory before the restart. Handlers run in the order of `handlers/main.yml`, so a configuration with an error stops the play and the running pdns is not restarted.
+- The ports of the DNS services are variables: `pdns_port` (5300, the authoritative server; `local-port` of `pdns_config`), `recursor_port` (5301, the recursor) and `pdns_api_port` (8081, the PowerDNS API). The forwarders of the recursor, the DNSDist backends, the wait tasks and handlers, the calls of the API in `tasks/propagate_dkim_txt_records.yml` and `tasks/wait_for_dns.yml` and the `PDNS_API_URL` of lego (`tasks/ssl.yml`, `templates/systemd/lego.env.j2`) use them, so a changed port is changed in one place. `pdns_config` sets `webserver-port` to `pdns_api_port`, so the file of the role has this line now (the value is the default of pdns). The ports in `tests/container_deploy.sh` and in the comments of the systemd drop-ins stay the default values.
+
+### Changed
+
+- The settings are written to `/etc/pdns/pdns.d/99-ansible-mailserver.conf` (`tasks/pdns.yml`, `templates/pdns/ansible-mailserver.conf.j2`) and no longer to `pdns.conf` one `lineinfile` per key, which left a backup of `pdns.conf` for every changed key. The role sets `include-dir=/etc/pdns/pdns.d` in `pdns.conf` with `community.general.ini_file` (a file without sections) and creates the directory. pdns reads `pdns.conf` first and then the files of the directory in POSIX order, and a later plain key replaces an earlier one: the name starts with `99-`, like the Apache files of the role, so that the file is read after the other numbered files. The include-dir, `pdns.conf` and the file of the role belong to `pdns:pdns`. The old lines of the role in `pdns.conf` of an existing server stay and are overridden.
+- pdns is restarted by the handler `Restart pdns` when the configuration changed.
+- The task `Install packages` in `tasks/packages.yml` installs `files/dnf/controller.txt` together with `files/dnf/base.txt`, so a server keeps the packages of the controller. The Docker image installed them before.
+- The job `template-syntax` of `tests.yml` runs in the released image `ghcr.io/suhancz/ansible-mailserver:2` (the new input `image` of the action `container-test`; the default is still AlmaLinux 8). `tests/template_syntax_container.sh` installs the latest versions of its packages without the metadata of the repositories that no package needs, prints the output of `dnf` and the time of each install step, and adds no repository. The complete rendered file, with its `gmysql-*` settings, passes `pdns_server --config=check`. The check of the API runs on a copy of that file without the `gmysql-*` and `launch` lines, because the `gmysql` backend needs a running MariaDB, and `pdns_server` starts with a bind backend instead: 200 with the key, 401 without it, and no answer on the next port. The role still writes the `gmysql-*` settings.
+
+### Fixed
+
+- The task `Restart pdns` in `tasks/pdns.yml` runs only with `public_dns` and `reset`; it ran on every run before.
+
 ## 2.9.7
 
 ### Changed
