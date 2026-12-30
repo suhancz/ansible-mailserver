@@ -6,7 +6,7 @@ Marks (owner, 2026-11-27): `[x]` done and verified; `[ ]` to do; `[ ] in progres
 
 ## Summary
 
-- Items: done 80, in progress 49, to do 157 (286 in total)
+- Items: done 80, in progress 50, to do 156 (286 in total)
 - Categories: done 1, in progress 14, not started 4 (19 files in `todo/` with marks, listed by priority below)
 - 2026-12-18 (split): this index was 50 KB and is split by topic into [count history, goal and current state](TODO-history-and-state.md) and [owner decisions, open decisions, findings and the old resume prompt](TODO-decisions-and-findings.md). The text was moved without changes. The two files are next to the index and not in `todo/`, so that their relative links keep working. The split item of [release](todo/release.md) is in progress (the link check was not run): in progress 46 to 47, to do 159 to 158; the release line is 4, 1, 12. No other mark changed.
 - The dated history of the counts, with the 2026-12-18 handover line, is in the first file above.
@@ -69,7 +69,7 @@ Priority 3, lint and review work that keeps CI green:
 State in progress, done 23, in progress 0, to do 9:
 [lint: Super-Linter, wording, pins, Trivy, modules, executables](todo/lint.md)
 
-State in progress, done 0, in progress 3, to do 4:
+State in progress, done 0, in progress 4, to do 3:
 [lint of the full codebase: Codespell, Black, isort, Pylint, ShellCheck, SQLFluff, ansible-lint](todo/lint-full-codebase.md)
 
 State not started, done 0, in progress 0, to do 9:
