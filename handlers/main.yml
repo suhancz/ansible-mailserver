@@ -38,7 +38,8 @@
 # A failed restart of httpd must say why: systemd only reports that the control
 # process exited. The restart does not stop the run by itself; the two handlers
 # that listen to its name print the state of the unit, the syntax check of the
-# configuration, the journal and the listening sockets, and then stop the run.
+# configuration, the journal, the snippets, the vhost files with their Include
+# lines and the listening sockets, and then stop the run.
 - name: Restart httpd
   when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
@@ -59,6 +60,12 @@
     httpd -t 2>&1 | tail -n 30
     echo '##### httpd: journal of the last 40 lines'
     journalctl -u httpd --no-pager -n 40 2>&1
+    echo '##### httpd: the snippets that the vhosts include'
+    ls -l /etc/httpd/snippets 2>&1
+    echo '##### httpd: the vhost files'
+    ls -l /etc/httpd/conf.d 2>&1 | tail -n 80
+    echo '##### httpd: the Include lines of the vhosts'
+    grep -rn '^ *Include ' /etc/httpd/conf.d 2>&1 | tail -n 80
     echo '##### httpd: listening sockets'
     ss -ltnp 2>&1
   args:
