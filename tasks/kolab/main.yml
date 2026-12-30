@@ -444,6 +444,13 @@
 # reloads Apache before tasks/httpd/webdav.yml runs.
 - name: Install the PAM service and the module of the Apache logins
   ansible.builtin.import_tasks: httpd/pam_login.yml
+# The vhost of Cyrus names the certificate snippet with Include, and Apache
+# does not start or reload with a missing file ("Could not open configuration
+# file /etc/httpd/snippets/ssl-certificate.inc"). certificate-reload reloads
+# Apache before tasks/httpd/main.yml writes the snippets, so they are written
+# here too, before the vhost (the second run of the file changes nothing).
+- name: Write the Apache snippets that the vhost of Cyrus includes
+  ansible.builtin.import_tasks: httpd/snippets.yml
 - name: Make the vhosts of the HTTP service of Cyrus
   ansible.builtin.template:
     src: "{{ item.src }}"

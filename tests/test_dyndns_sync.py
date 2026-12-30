@@ -312,6 +312,12 @@ class DyndnsSyncVhostsTest(unittest.TestCase):
             kolab.index("import_tasks: httpd/access_includes.yml"),
             kolab.index("src: httpd/cyrus-le-ssl.conf.j2"),
         )
+        # certificate-reload reloads Apache before tasks/httpd/main.yml runs,
+        # and the vhost of Cyrus includes the certificate snippet
+        self.assertLess(
+            kolab.index("import_tasks: httpd/snippets.yml"),
+            kolab.index("src: httpd/cyrus-le-ssl.conf.j2"),
+        )
         wireguard = {
             task["name"]: task
             for task in yaml.safe_load(read("tasks/wireguard/main.yml"))
