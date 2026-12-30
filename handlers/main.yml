@@ -35,6 +35,10 @@
     daemon_reload: true
     enabled: true
     state: restarted
+# A failed restart of httpd must say why: systemd only reports that the control
+# process exited. The restart does not stop the run by itself; the two handlers
+# that listen to its name print the state of the unit, the syntax check of the
+# configuration, the journal and the listening sockets, and then stop the run.
 - name: Restart httpd
   when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
@@ -42,6 +46,36 @@
     daemon_reload: true
     enabled: true
     state: restarted
+  register: httpd_restart
+  ignore_errors: true
+- name: Find out why httpd did not restart
+  listen: Restart httpd
+  when: httpd_restart is failed
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo '##### httpd: systemctl status'
+    systemctl status httpd --no-pager --full 2>&1 | tail -n 30
+    echo '##### httpd: httpd -t'
+    httpd -t 2>&1 | tail -n 30
+    echo '##### httpd: journal of the last 40 lines'
+    journalctl -u httpd --no-pager -n 40 2>&1
+    echo '##### httpd: listening sockets'
+    ss -ltnp 2>&1
+  args:
+    executable: /bin/bash
+  register: httpd_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why httpd did not restart
+  listen: Restart httpd
+  when: httpd_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ httpd_restart_diagnosis.stdout_lines | default([]) }}"
+- name: Stop the run after the failed restart of httpd
+  listen: Restart httpd
+  when: httpd_restart is failed
+  ansible.builtin.fail:
+    msg: "httpd did not restart: {{ httpd_restart.msg | default('') }}"
 - name: Restart kolab
   ansible.builtin.systemd_service:
     name: "{{ kolab_service }}"
