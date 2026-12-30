@@ -1,11 +1,15 @@
 ---
 # The Apache includes that the vhosts name with Include: files of their own in
-# /etc/httpd/snippets, written before any vhost is rendered (tasks/httpd/main.yml
-# imports this file first), so that Apache finds them when it reads the
-# vhosts. The tags are those of the tasks that render the vhosts.
+# /etc/httpd/snippets, written before any vhost is rendered
+# (tasks/httpd/main.yml imports this file first), so that Apache finds them
+# when it reads the vhosts. The tags are those of the tasks that render the
+# vhosts, and ssl: the gate of tasks/httpd/force_https.yml has that tag and
+# renders the port 80 vhosts with these includes, also in the ACME test (tags
+# os, mariadb, dns and ssl), where no other task writes them.
 - name: Create the directory of the Apache snippets of the vhosts
   tags: &snippet_tags
     - httpd
+    - ssl
     - dyndns
     - kolab
     - postfixadmin
