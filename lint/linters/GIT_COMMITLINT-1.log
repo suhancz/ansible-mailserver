@@ -1,18 +1,17 @@
-command: commitlint --verbose --from 33f0f93dcff4332b68db87e5924b876a1135cbca --to 75f0807e6d1b5d98fd01426c528e78a0989fbe98 --cwd /github/workspace
-exit: 1
+command: commitlint --verbose --from 33f0f93dcff4332b68db87e5924b876a1135cbca --to a3ebf091dd2af04c1a81b8708532463d9535783a --cwd /github/workspace
+exit: 0
 
 === stdout ===
 ⧗   --- input ---
 ci: run the template syntax test in the :2 image and install the controller packages
 
-- container-test takes an image input (default AlmaLinux 8); the template-syntax job uses ghcr.io/suhancz/ansible-mailserver:2.
-- The test installs the latest versions of its packages, adds no repository, shows the dnf output and the time of each install step.
-- The Install packages task of the role installs files/dnf/controller.txt too, so a server keeps the packages of the controller.
-✖   body's lines must not be longer than 100 characters [body-max-line-length]
-
-✖   found 1 problems, 0 warnings
-ⓘ   Get help: https://github.com/conventional-changelog/commitlint/#what-is-commitlint
-
+- container-test takes an image input (default AlmaLinux 8).
+  The template-syntax job uses ghcr.io/suhancz/ansible-mailserver:2.
+- The test installs the latest versions of its packages and skips the metadata
+  of the repositories that no package needs. It shows the dnf output and the
+  time of each install step.
+- The Install packages task of the role installs files/dnf/controller.txt too.
+✔   found 0 problems, 0 warnings
 ⧗   --- input ---
 fix(ci): run the API check on the rendered file without the gmysql settings
 ✔   found 0 problems, 0 warnings
