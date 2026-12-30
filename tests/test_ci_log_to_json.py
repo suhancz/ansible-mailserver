@@ -394,6 +394,26 @@ class DiagnosticsTest(unittest.TestCase):
         self.assertNotIn("module_checks", self.document["summary"])
         self.assertNotIn("apache_modules", self.document["summary"])
 
+    def test_failure_messages(self):
+        """The last topic of the ACME diagnostics is copied to the summary."""
+        title = "##### acme-host: testhost: msg, stderr and stdout of the failure"
+        text = (
+            "\n=== Full log ===\n"
+            "##### acme-host: testhost: error logs of Apache\n"
+            f"{title} (last 10)\n"
+            '##### acme-host: "msg": "first"\n'
+            '##### acme-host: "stderr": "' + "x" * 600 + '"\n'
+        )
+        summary = ci_log_to_json.convert(text, "a.log")["summary"]
+        found = summary["failure_messages"]
+        self.assertEqual(found[0], '"msg": "first"')
+        self.assertEqual(len(found[1]), ci_log_to_json.MESSAGE_LINE_LIMIT)
+        self.assertEqual(len(found), 2)
+
+    def test_failure_messages_only_when_printed(self):
+        """A log without that topic has no such key."""
+        self.assertNotIn("failure_messages", self.document["summary"])
+
     def test_optional_keys_come_before_failures(self):
         """A long list of failures does not push the optional keys out of reach."""
         text = (

@@ -136,6 +136,12 @@ APACHE_MODULE = re.compile(r"\b[a-z][a-z0-9_]*_module \((?:shared|static)\)")
 MAX_MODULE_CHECKS = 12
 MODULE_LINE_LIMIT = 4000
 MAX_APACHE_MODULES = 200
+# The last topic of diagnose_acme (tests/container_deploy.sh): the msg, stderr
+# and stdout values of the failed task, at most 10 lines of 480 characters
+FAILURE_TITLE = "testhost: msg, stderr and stdout of the failure"
+STAGE_PREFIX = re.compile(r"^##### [A-Za-z-]+: ")
+MAX_MESSAGES = 12
+MESSAGE_LINE_LIMIT = 480
 # A result line of the header with another value than these means a failed job
 PASSED_RESULTS = ("success", "skipped", "")
 # The end of a log whose result says failure but which has no failure event
@@ -349,6 +355,27 @@ def module_lines(lines, start):
     return checks[:MAX_MODULE_CHECKS], modules[:MAX_APACHE_MODULES]
 
 
+def failure_messages(lines, start):
+    """Return the msg, stderr and stdout lines that diagnose_acme prints last.
+
+    tests/container_deploy.sh ends its diagnostics with the last 10 "msg",
+    "stderr" and "stdout" values of the failed task, after the title
+    FAILURE_TITLE. In a log of 300 lines or more they are far from the top of
+    the JSON file, so they are copied to the summary: the prefix of the line
+    ("##### acme-host: ") goes, every line is cut at MESSAGE_LINE_LIMIT.
+    """
+    found = []
+    inside = False
+    for line in lines[start:]:
+        text = STAGE_PREFIX.sub("", line)
+        if FAILURE_TITLE in text:
+            inside = True
+            continue
+        if inside and text.strip():
+            found.append(text[:MESSAGE_LINE_LIMIT])
+    return found[-MAX_MESSAGES:]
+
+
 def optional_summary(lines, start):
     """Return the keys of the summary that only some logs have.
 
@@ -361,6 +388,7 @@ def optional_summary(lines, start):
         "doh_diagnostics": doh_diagnostics(lines, start),
         "module_checks": checks,
         "apache_modules": modules,
+        "failure_messages": failure_messages(lines, start),
     }
     return {key: value for key, value in optional.items() if value}
 
