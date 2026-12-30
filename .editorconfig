@@ -5,3 +5,14 @@ root = true
 charset = utf-8
 end_of_line = lf
 insert_final_newline = true
+trim_trailing_whitespace = true
+
+# Blank context lines of a patch are a single space
+[*.patch]
+trim_trailing_whitespace = false
+
+# Spaces, never tabs. Shell files are left out on purpose: shfmt reads this
+# file, and without an indentation rule it keeps the tabs of the shell files
+# (the heredocs of some scripts hold YAML and Python with spaces).
+[*.{yml,yaml,json,py}]
+indent_style = space
