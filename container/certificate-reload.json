@@ -1,107 +1,28 @@
 {
  "source": "container/certificate-reload.log",
  "meta": {
-  "result of all tests": "failure",
-  "tested commit": "b3130cd57d04a8ba37bdb84b1ddf89c05e79bbba",
+  "result of all tests": "cancelled",
+  "tested commit": "c2cca1aab01b36cf1889e87bf452f25ea751d2fb",
   "branch": "feature/kolab",
-  "event": "push",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52619453905"
+  "event": "pull_request",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52654536144"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
-  "failures": [
-   {
-    "line": 12,
-    "section": "",
-    "kind": "error",
-    "text": "Error: certutil: could not find certificate named \"Lets-Encrypt-issuer\": SEC_ERROR_INVALID_ARGS: security library: invalid arguments."
-   }
-  ],
-  "events": {
-   "error": 1
-  },
-  "lines": 70,
+  "failures": [],
+  "events": {},
+  "lines": 7,
   "dropped_sections": [],
   "rescued_failures": 0
  },
- "events": [
-  {
-   "line": 12,
-   "section": "",
-   "kind": "error",
-   "text": "Error: certutil: could not find certificate named \"Lets-Encrypt-issuer\": SEC_ERROR_INVALID_ARGS: security library: invalid arguments."
-  }
- ],
+ "events": [],
  "sections": [
   {
    "title": "",
    "lines": [
     "",
-    "--- certificate-reload: 2026-12-29 21:54:52 UTC, certificate /etc/letsencrypt/certificates/mailserver-ci.org.crt, instance 'testhost'",
-    "--- certificate-reload: 2026-12-29 21:57:26 UTC, certificate /etc/letsencrypt/certificates/mailserver-ci.org.crt, instance 'testhost'",
-    "--- step: dsctl testhost tls remove-cert Server-Cert",
-    "--- step: exit 0",
-    "--- step: dsctl testhost tls remove-cert Lets-Encrypt-issuer",
-    "Error: certutil: could not find certificate named \"Lets-Encrypt-issuer\": SEC_ERROR_INVALID_ARGS: security library: invalid arguments.",
-    "--- step: exit 1",
-    "--- certificate: /tmp/tmp.HBkAkTRxYI",
-    "subject=CN = mailserver-ci.org",
-    "issuer=C = US, O = good guys, CN = int rsa b",
-    "notBefore=Dec 29 20:56:22 2026 GMT",
-    "notAfter=Mar 29 20:56:21 2027 GMT",
-    "--- certificate: /tmp/tmp.hDOoCmSQCd/issuer-1.pem",
-    "subject=C = US, O = good guys, CN = int rsa b",
-    "issuer=C = US, O = good guys, CN = root rsa",
-    "notBefore=Jul  1 00:00:00 2025 GMT",
-    "notAfter=Jun 30 23:59:59 2028 GMT",
-    "--- step: dsctl testhost tls import-ca /tmp/tmp.hDOoCmSQCd/issuer-1.pem Lets-Encrypt-issuer",
-    "--- step: exit 0",
-    "--- step: dsctl testhost tls import-server-key-cert /tmp/tmp.HBkAkTRxYI /etc/letsencrypt/certificates/mailserver-ci.org.key",
-    "--- step: exit 0",
-    "Job for httpd.service failed.",
-    "See \"systemctl status httpd.service\" and \"journalctl -xe\" for details.",
-    "--- httpd did not reload or restart",
-    "● httpd.service - The Apache HTTP Server",
-    "   Loaded: loaded (/usr/lib/systemd/system/httpd.service; enabled; vendor preset: disabled)",
-    "  Drop-In: /etc/systemd/system/httpd.service.d",
-    "           └─php-fpm.conf, php74-php-fpm.conf, php83-php-fpm.conf",
-    "   Active: active (running) since Tue 2026-12-29 21:56:51 UTC; 37s ago",
-    "     Docs: man:httpd.service(8)",
-    "  Process: 117202 ExecReload=/usr/sbin/httpd $OPTIONS -k graceful (code=exited, status=1/FAILURE)",
-    " Main PID: 111031 (httpd)",
-    "   Status: \"Running, listening on: port 443, port 80\"",
-    "   CGroup: /system.slice/docker-cfa61ad9fdeba9b7172524816f1579043a10fe6a0d36b685d57c891d2b1bd681.scope/system.slice/httpd.service",
-    "           ├─111031 /usr/sbin/httpd -DFOREGROUND",
-    "           ├─111033 /usr/sbin/httpd -DFOREGROUND",
-    "           ├─111034 /usr/sbin/httpd -DFOREGROUND",
-    "           ├─111035 /usr/sbin/httpd -DFOREGROUND",
-    "           └─111036 /usr/sbin/httpd -DFOREGROUND",
-    "",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org systemd[1]: Starting The Apache HTTP Server...",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org httpd[111031]: AH00558: httpd: Could not reliably determine the server's fully qualified domain name, using testhost.mailserver-ci.org. Set the 'ServerName' directive globally to suppress this message",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org systemd[1]: Started The Apache HTTP Server.",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org httpd[111031]: Server configured, listening on: port 443, port 80",
-    "Dec 29 21:57:28 testhost.mailserver-ci.org systemd[1]: Reloading The Apache HTTP Server.",
-    "Dec 29 21:57:29 testhost.mailserver-ci.org httpd[117202]: httpd: Syntax error on line 356 of /etc/httpd/conf/httpd.conf: Syntax error on line 38 of /etc/httpd/conf.d/002-cyrus.mailserver-ci.org-le-ssl.conf: Could not open configuration file /etc/httpd/snippets/ssl-certificate.inc: No such file or directory",
-    "Dec 29 21:57:29 testhost.mailserver-ci.org systemd[1]: httpd.service: Control process exited, code=exited status=1",
-    "Dec 29 21:57:29 testhost.mailserver-ci.org systemd[1]: Reload failed for The Apache HTTP Server.",
-    "-- Logs begin at Tue 2026-12-29 21:44:43 UTC, end at Tue 2026-12-29 21:57:29 UTC. --",
-    "Dec 29 21:56:48 testhost.mailserver-ci.org systemd[1]: Starting The Apache HTTP Server...",
-    "Dec 29 21:56:48 testhost.mailserver-ci.org httpd[110465]: AH00558: httpd: Could not reliably determine the server's fully qualified domain name, using testhost.mailserver-ci.org. Set the 'ServerName' directive globally to suppress this message",
-    "Dec 29 21:56:48 testhost.mailserver-ci.org systemd[1]: Started The Apache HTTP Server.",
-    "Dec 29 21:56:48 testhost.mailserver-ci.org httpd[110465]: Server configured, listening on: port 443, port 80",
-    "Dec 29 21:56:50 testhost.mailserver-ci.org systemd[1]: Stopping The Apache HTTP Server...",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org systemd[1]: httpd.service: Succeeded.",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org systemd[1]: Stopped The Apache HTTP Server.",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org systemd[1]: Starting The Apache HTTP Server...",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org httpd[111031]: AH00558: httpd: Could not reliably determine the server's fully qualified domain name, using testhost.mailserver-ci.org. Set the 'ServerName' directive globally to suppress this message",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org systemd[1]: Started The Apache HTTP Server.",
-    "Dec 29 21:56:51 testhost.mailserver-ci.org httpd[111031]: Server configured, listening on: port 443, port 80",
-    "Dec 29 21:57:28 testhost.mailserver-ci.org systemd[1]: Reloading The Apache HTTP Server.",
-    "Dec 29 21:57:29 testhost.mailserver-ci.org httpd[117202]: httpd: Syntax error on line 356 of /etc/httpd/conf/httpd.conf: Syntax error on line 38 of /etc/httpd/conf.d/002-cyrus.mailserver-ci.org-le-ssl.conf: Could not open configuration file /etc/httpd/snippets/ssl-certificate.inc: No such file or directory",
-    "Dec 29 21:57:29 testhost.mailserver-ci.org systemd[1]: httpd.service: Control process exited, code=exited status=1",
-    "Dec 29 21:57:29 testhost.mailserver-ci.org systemd[1]: Reload failed for The Apache HTTP Server."
+    "Error response from daemon: No such container: testhost"
    ]
   }
  ]
