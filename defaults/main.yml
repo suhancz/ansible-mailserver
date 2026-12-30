@@ -36,6 +36,15 @@ mailserver_package_state: >-
   and not (mailserver_image_build | default(false) | bool)
   else 'latest' }}
 reset: false
+# The ports of the DNS chain on this server: DNSDist answers on 53 and asks the
+# authoritative server on pdns_port and the recursor on recursor_port. Both
+# listen on the loopback addresses (and the recursor's forwarders and the
+# health checks use them), so change them here and nowhere else. The API of
+# pdns (tasks that call it, and lego) is on pdns_api_port of 127.0.0.1;
+# pdns_config sets webserver-port to it.
+pdns_port: 5300
+recursor_port: 5301
+pdns_api_port: 8081
 # PowerDNS Recursor (tasks/pdns_recursor_config.yml). recursor_config is the
 # default configuration in the YAML format of Recursor 5 and later. Set
 # recursor_config_extra to change or add settings: it is merged over
@@ -60,12 +69,12 @@ recursor_config:
     export_etc_hosts: true
     forward_zones: >-
       {{ recursor_zones | map('regex_replace', '^(.*)$',
-      '{"zone": "\1", "forwarders": ["127.0.0.1:5300"]}') |
+      '{"zone": "\1", "forwarders": ["127.0.0.1:' ~ pdns_port ~ '"]}') |
       map('from_json') | list }}
   incoming:
     listen:
-      - 0.0.0.0:5301
-      - "[::]:5301"
+      - "0.0.0.0:{{ recursor_port }}"
+      - "[::]:{{ recursor_port }}"
   outgoing:
     source_address:
       - 0.0.0.0
@@ -104,7 +113,7 @@ pdns_config:
   gmysql-dbname: powerdnsdb
   dnsupdate: "yes"
   local-address: "0.0.0.0 [::]"
-  local-port: "5300"
+  local-port: "{{ pdns_port }}"
   gmysql-dnssec: "yes"
   secondary-do-renotify: "yes"
   autosecondary: "yes"
@@ -112,6 +121,7 @@ pdns_config:
   allow-dnsupdate-from: "127.0.0.0/8,::1"
   api: "yes"
   api-key: "{{ powerdns_api_key }}"
+  webserver-port: "{{ pdns_api_port }}"
 pdns_config_extra: {}
 # The sources that DNSDist (templates/dnsdist/dnsdist.conf.j2) treats as
 # internal: the recursor answers them and they may read the VPN names. Every

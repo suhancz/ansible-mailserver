@@ -92,7 +92,7 @@
 - name: Wait until pdns listens after a restart
   ansible.builtin.wait_for:
     host: 127.0.0.1
-    port: 5300
+    port: "{{ pdns_port }}"
     timeout: 60
   listen: Restart pdns
 - name: Restart pdns-recursor
@@ -104,7 +104,7 @@
 - name: Wait until the recursor listens after a restart
   ansible.builtin.wait_for:
     host: 127.0.0.1
-    port: 5301
+    port: "{{ recursor_port }}"
     timeout: 60
   listen: Restart pdns-recursor
 # DNSDist asks the recursor for the SOA of the mail domain in its health check
@@ -121,7 +121,7 @@
       - +comments
       - "@127.0.0.1"
       - -p
-      - "5301"
+      - "{{ recursor_port }}"
       - SOA
       - "{{ mailserver_domain }}"
   register: recursor_answer

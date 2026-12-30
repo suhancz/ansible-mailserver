@@ -111,6 +111,42 @@ class TemplateSyntaxTest(unittest.TestCase):
                 self.assertEqual(len(keys), len(settings))
                 self.assertEqual(len(keys), len(set(keys)))
 
+    def test_the_pdns_port_follows_the_variable(self):
+        """local-port is pdns_port: 5300 by default, the override elsewhere."""
+        name = "pdns/ansible-mailserver.conf.j2"
+        self.assertIn("\nlocal-port=5300\n", "\n" + rt.render(name) + "\n")
+        text = rt.render(name, rt.context(pdns_port=5400))
+        self.assertIn("\nlocal-port=5400\n", "\n" + text + "\n")
+        self.assertNotIn("5300", text)
+
+    def test_dnsdist_asks_the_ports_of_the_variables(self):
+        """The two backends of DNSDist are pdns_port and recursor_port."""
+        name = "dnsdist/dnsdist.conf.j2"
+        text = rt.render(name)
+        self.assertIn("address='127.0.0.1:5300', pool='auth'", text)
+        self.assertIn("address='127.0.0.1:5301', pool='recursor'", text)
+        text = rt.render(name, rt.context(pdns_port=5400, recursor_port=5401))
+        self.assertIn("address='127.0.0.1:5400', pool='auth'", text)
+        self.assertIn("address='127.0.0.1:5401', pool='recursor'", text)
+        self.assertNotIn("5300", text)
+        self.assertNotIn("5301", text)
+
+    def test_the_pdns_api_port_follows_the_variable(self):
+        """webserver-port is pdns_api_port: 8081 by default, else the override."""
+        name = "pdns/ansible-mailserver.conf.j2"
+        self.assertIn("\nwebserver-port=8081\n", "\n" + rt.render(name) + "\n")
+        text = rt.render(name, rt.context(pdns_api_port=8082))
+        self.assertIn("\nwebserver-port=8082\n", "\n" + text + "\n")
+        self.assertNotIn("8081", text)
+
+    def test_lego_asks_the_api_on_the_port_of_the_variable(self):
+        """PDNS_API_URL of lego follows pdns_api_port."""
+        name = "systemd/lego.env.j2"
+        self.assertIn("PDNS_API_URL=http://127.0.0.1:8081/\n", rt.render(name))
+        text = rt.render(name, rt.context(pdns_api_port=8082))
+        self.assertIn("PDNS_API_URL=http://127.0.0.1:8082/\n", text)
+        self.assertNotIn("8081", text)
+
     def test_the_script_checks_the_pdns_file_with_pdns_server(self):
         """The container job reads the file with pdns_server and has a control."""
         text = SCRIPT.read_text(encoding="utf-8")

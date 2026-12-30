@@ -92,6 +92,46 @@ pdns_layout /tmp/pdns
 cp "${out}/pdns/ansible-mailserver.conf" /tmp/pdns/pdns.d/99-ansible-mailserver.conf
 check "pdns_server --config=check" pdns_server --config=check --config-dir=/tmp/pdns
 
+# The API answers on the rendered port: pdns_server runs with the rendered file
+# (a bind backend with an empty config instead of MariaDB), the port and the key
+# are read from that file, the key gets 200 and no key gets 401. A port next to
+# the rendered one has to refuse the connection, or the check proves nothing.
+api_port="$(sed -n 's/^webserver-port=//p' /tmp/pdns/pdns.d/99-ansible-mailserver.conf)"
+api_key="$(sed -n 's/^api-key=//p' /tmp/pdns/pdns.d/99-ansible-mailserver.conf)"
+: >/tmp/named.conf
+mkdir -p /tmp/pdns-run
+pdns_server --daemon=no --guardian=no --config-dir=/tmp/pdns \
+	--socket-dir=/tmp/pdns-run --launch=bind --bind-config=/tmp/named.conf \
+	>/tmp/pdns-run/log 2>&1 &
+api_url="http://127.0.0.1:${api_port}/api/v1/servers/localhost"
+api_code=000
+for _ in $(seq 20); do
+	api_code="$(curl -s -o /dev/null -w '%{http_code}' -H "X-API-Key: ${api_key}" "${api_url}")"
+	[ "${api_code}" = 200 ] && break
+	sleep 1
+done
+if [ -n "${api_port}" ] && [ "${api_code}" = 200 ]; then
+	echo "ok: the pdns API answers on 127.0.0.1:${api_port}"
+else
+	echo "##### FAILED: the pdns API did not answer 200 on port '${api_port}' (got ${api_code})"
+	tail -n 20 /tmp/pdns-run/log
+	status=1
+fi
+no_key="$(curl -s -o /dev/null -w '%{http_code}' "${api_url}")"
+if [ "${no_key}" = 401 ]; then
+	echo 'ok: the pdns API refuses a request without the key'
+else
+	echo "##### FAILED: a request without the key got ${no_key}, not 401"
+	status=1
+fi
+if curl -s -o /dev/null "http://127.0.0.1:$((api_port + 1))/"; then
+	echo "##### FAILED: something answers on port $((api_port + 1)): the check proves nothing"
+	status=1
+else
+	echo "control: nothing answers on port $((api_port + 1))"
+fi
+kill %1 2>/dev/null || true
+
 printf '%s\n' '<?php' "\$a = ;" >/tmp/broken.php
 printf '%s\n' 'if then fi done' >/tmp/broken.sh
 printf '%s\n' 'def f(:' >/tmp/broken.py

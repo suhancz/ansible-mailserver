@@ -6,6 +6,7 @@
 
 - The settings of the PowerDNS authoritative server are the data structure `pdns_config` in `defaults/main.yml`, and `pdns_config_extra` is merged over it key by key, so only the settings that differ are listed (the same way as `recursor_config` and `recursor_config_extra`). The authoritative server has no YAML format: the file holds `key=value` lines. The other variables are `pdns_conf_path`, `pdns_conf_owner`, `pdns_include_dir` and `pdns_include_file`.
 - The handler `Check the pdns configuration before a restart` listens to `Restart pdns` and runs `pdns_server --config=check` on the configuration directory before the restart. Handlers run in the order of `handlers/main.yml`, so a configuration with an error stops the play and the running pdns is not restarted.
+- The ports of the DNS services are variables: `pdns_port` (5300, the authoritative server; `local-port` of `pdns_config`), `recursor_port` (5301, the recursor) and `pdns_api_port` (8081, the PowerDNS API). The forwarders of the recursor, the DNSDist backends, the wait tasks and handlers, the calls of the API in `tasks/propagate_dkim_txt_records.yml` and `tasks/wait_for_dns.yml` and the `PDNS_API_URL` of lego (`tasks/ssl.yml`, `templates/systemd/lego.env.j2`) use them, so a changed port is changed in one place. `pdns_config` sets `webserver-port` to `pdns_api_port`, so the file of the role has this line now (the value is the default of pdns). The ports in `tests/container_deploy.sh` and in the comments of the systemd drop-ins stay the default values.
 
 ### Changed
 
