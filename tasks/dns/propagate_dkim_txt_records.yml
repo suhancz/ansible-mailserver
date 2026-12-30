@@ -47,8 +47,8 @@
         # yamllint disable-line rule:line-length
         port: "{{ item }}" # noqa var-naming[no-reserved] we refer to a port here, so I call it a port
       loop:
-        - 5300
-        - 5301
+        - "{{ pdns_port }}"
+        - "{{ recursor_port }}"
         - 53
     # A new selector leaves the TXT record of the old one in the zone; the
     # mail of the domain is signed with the new selector only (Selector in
@@ -62,7 +62,7 @@
       # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
       ansible.builtin.uri:
         url: >-
-          http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+          http://127.0.0.1:{{ pdns_api_port }}/api/v1/servers/localhost/zones/{{
           domain_item }}.
         headers:
           X-API-Key: "{{ powerdns_api_key }}"
@@ -83,7 +83,7 @@
       # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
       ansible.builtin.uri:
         url: >-
-          http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+          http://127.0.0.1:{{ pdns_api_port }}/api/v1/servers/localhost/zones/{{
           domain_item }}.
         method: PATCH
         headers:
@@ -101,7 +101,7 @@
       # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
       ansible.builtin.uri:
         url: >-
-          http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+          http://127.0.0.1:{{ pdns_api_port }}/api/v1/servers/localhost/zones/{{
           domain_item }}./rectify
         method: PUT
         headers:

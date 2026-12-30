@@ -75,6 +75,15 @@ public_dns: false
 dyndns_client_ref: ede6556c6b1d25c6b2f7c5484aef3a9038f65048
 reset: false
 forgotten_mariadb_root_password: false
+# The ports of the DNS chain on this server: DNSDist answers on 53 and asks the
+# authoritative server on pdns_port and the recursor on recursor_port. Both
+# listen on the loopback addresses (and the recursor's forwarders and the
+# health checks use them), so change them here and nowhere else. The API of
+# pdns (tasks that call it, and lego) is on pdns_api_port of 127.0.0.1;
+# pdns_config sets webserver-port to it.
+pdns_port: 5300
+recursor_port: 5301
+pdns_api_port: 8081
 # PowerDNS Recursor (tasks/dns/pdns_recursor_config.yml). recursor_config is the
 # default configuration in the YAML format of Recursor 5 and later. Set
 # recursor_config_extra to change or add settings: it is merged over
@@ -99,12 +108,12 @@ recursor_config:
     export_etc_hosts: true
     forward_zones: >-
       {{ recursor_zones | map('regex_replace', '^(.*)$',
-      '{"zone": "\1", "forwarders": ["127.0.0.1:5300"]}') |
+      '{"zone": "\1", "forwarders": ["127.0.0.1:' ~ pdns_port ~ '"]}') |
       map('from_json') | list }}
   incoming:
     listen:
-      - 0.0.0.0:5301
-      - "[::]:5301"
+      - "0.0.0.0:{{ recursor_port }}"
+      - "[::]:{{ recursor_port }}"
   outgoing:
     source_address:
       - 0.0.0.0
@@ -122,6 +131,38 @@ recursor_config:
 #         - name: example.com
 #           reason: zone of this server, forwarded to the local pdns
 recursor_config_extra: {}
+# PowerDNS authoritative server (tasks/dns/pdns.yml). The settings are written to
+# one file of the include-dir, not to pdns.conf: the role sets include-dir to
+# pdns_include_dir in pdns.conf and writes pdns_include_file there. pdns.conf
+# itself is not changed except for include-dir: the files of the directory are
+# read after it and win. pdns_config_extra is merged over pdns_config key by
+# key, so name only what differs. The authoritative
+# server has no YAML format: the file holds key=value lines.
+pdns_conf_path: /etc/pdns/pdns.conf
+pdns_conf_owner: pdns
+pdns_include_dir: /etc/pdns/pdns.d
+# pdns loads the files of the include-dir in POSIX order and a later plain
+# setting replaces an earlier one: the name starts with 99- like the Apache
+# files of the role, so that it is read after the other numbered files
+pdns_include_file: 99-ansible-mailserver.conf
+pdns_config:
+  launch: gmysql
+  gmysql-host: localhost
+  gmysql-user: powerdns
+  gmysql-password: "{{ powerdns_db_password }}"
+  gmysql-dbname: powerdnsdb
+  dnsupdate: "yes"
+  local-address: "0.0.0.0 [::]"
+  local-port: "{{ pdns_port }}"
+  gmysql-dnssec: "yes"
+  secondary-do-renotify: "yes"
+  autosecondary: "yes"
+  allow-unsigned-autoprimary: "yes"
+  allow-dnsupdate-from: "127.0.0.0/8,::1"
+  api: "yes"
+  api-key: "{{ powerdns_api_key }}"
+  webserver-port: "{{ pdns_api_port }}"
+pdns_config_extra: {}
 # The sources that DNSDist (templates/dnsdist/dnsdist.conf.j2) treats as
 # internal: the recursor answers them and they may read the VPN names. Every
 # other source is public, like the internet: it reaches only the authoritative

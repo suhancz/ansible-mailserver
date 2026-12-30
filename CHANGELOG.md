@@ -45,6 +45,13 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 - The duplicates of every folder (limit 5 percent) run in their own job with their own log: `duplicates.log` and `jscpd-folders.json`, the artifact `duplicates-log`, published on `ci-results` by `lint-report.yml`.
 - The release workflow merges main into `feature/release-2.x` with the message `chore: merge main (release <version>) into <branch>`.
 
+### From 2.10.0 (merged from `main`)
+
+- The settings of the PowerDNS authoritative server are the data structure `pdns_config` in `defaults/main.yml`, and `pdns_config_extra` is merged over it key by key (like `recursor_config` and `recursor_config_extra`). They are written to `/etc/pdns/pdns.d/99-ansible-mailserver.conf` (`tasks/dns/pdns.yml`, `templates/pdns/ansible-mailserver.conf.j2`) and no longer to `pdns.conf` one `lineinfile` per key. The role sets `include-dir` in `pdns.conf` with `community.general.ini_file`; the directory and the file belong to `pdns:pdns`. The variables are `pdns_conf_path`, `pdns_conf_owner`, `pdns_include_dir` and `pdns_include_file`. The old lines of the role in `pdns.conf` of an existing server stay and are overridden.
+- The handler `Check the pdns configuration before a restart` listens to `Restart pdns` and runs `pdns_server --config=check` before the restart, so a configuration with an error stops the play and the running pdns is not restarted. The task `Restart pdns` in `tasks/dns/pdns.yml` runs only with `public_dns` and `reset`.
+- The ports of the DNS services are variables: `pdns_port` (5300), `recursor_port` (5301) and `pdns_api_port` (8081, `webserver-port` of `pdns_config`). The recursor forwarders, the DNSDist backends, the wait tasks and handlers, the DKIM propagation (`tasks/dns/propagate_dkim_txt_records.yml`) and the `PDNS_API_URL` of lego (`tasks/security/ssl.yml`, `templates/systemd/lego.env.j2`) use them.
+- The job `template-syntax` of `tests.yml` runs in the released image `ghcr.io/suhancz/ansible-mailserver:2` (the new input `image` of the action `container-test`). The complete rendered PowerDNS file passes `pdns_server --config=check`; the check of the API runs on a copy without the `gmysql-*` and `launch` lines (the `gmysql` backend needs MariaDB): 200 with the key, 401 without it, and no answer on the next port.
+
 ## 2.9.4
 
 ### Fixed

@@ -93,6 +93,20 @@ def context(**extra):
     wireguard = dict(defaults.get("wireguard") or {})
     wireguard.update(ipv4_pool="10.8.0.0/24", ipv6_pool="fd00::/64")
     values = {**defaults, **TEST_VARS, "wireguard": wireguard, **extra}
+    # tasks/dns/pdns.yml: pdns_config | combine(pdns_config_extra). Ansible
+    # templates the values too, and the secrets are facts of tasks/main.yml.
+    values.setdefault("powerdns_api_key", "testapikey")
+    values.setdefault("powerdns_db_password", "testdbpassword")
+    values.setdefault(
+        "pdns_settings",
+        evaluate(
+            {
+                **defaults.get("pdns_config", {}),
+                **defaults.get("pdns_config_extra", {}),
+            },
+            values,
+        ),
+    )
     for key, value in defaults.items():
         if key in TEST_VARS or key in extra:
             continue

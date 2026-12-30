@@ -60,18 +60,18 @@
     timeout: 60
   loop:
     - host: 127.0.0.1
-      port: 8081
+      port: "{{ pdns_api_port }}"
     - host: 127.0.0.1
-      port: 5300
+      port: "{{ pdns_port }}"
     - host: 127.0.0.1
-      port: 5301
+      port: "{{ recursor_port }}"
     - host: "{{ ansible_facts.default_ipv4.address }}"
       port: 53
 - name: Wait until the PowerDNS API serves the zone of the mail domain
   # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
   ansible.builtin.uri:
     url: >-
-      http://127.0.0.1:8081/api/v1/servers/localhost/zones/{{
+      http://127.0.0.1:{{ pdns_api_port }}/api/v1/servers/localhost/zones/{{
       mailserver_domain }}.
     headers:
       X-API-Key: "{{ powerdns_api_key }}"
@@ -124,8 +124,8 @@
     - name: Ask every hop for the status of its answers
       vars:
         dig_servers: >-
-          {{ [{'server': '127.0.0.1', 'port': 5300},
-          {'server': '127.0.0.1', 'port': 5301},
+          {{ [{'server': '127.0.0.1', 'port': pdns_port},
+          {'server': '127.0.0.1', 'port': recursor_port},
           {'server': ansible_facts.default_ipv4.address, 'port': 53}] }}
         dig_questions: >-
           {{ [{'type': 'SOA', 'name': mailserver_domain, 'extra': ''},
@@ -179,9 +179,9 @@
         cmd: |
           set -o pipefail
           rec_control trace-regex '.*' || true
-          dig +time=3 +tries=1 +noall +comments @127.0.0.1 -p 5301 \
+          dig +time=3 +tries=1 +noall +comments @127.0.0.1 -p {{ recursor_port }} \
             NS _acme-challenge.dyndns.{{ mailserver_domain }} || true
-          dig +time=3 +tries=1 +noall +comments @127.0.0.1 -p 5301 \
+          dig +time=3 +tries=1 +noall +comments @127.0.0.1 -p {{ recursor_port }} \
             NS _acme-challenge.vpn.{{ mailserver_domain }} || true
           sleep 1
           rec_control trace-regex || true
@@ -189,11 +189,11 @@
           journalctl --no-pager --since '-60 seconds' -u pdns-recursor |
             tail -n 150 || true
           echo '; delegations and the name server in the authoritative server'
-          dig +norecurse +noall +answer +authority @127.0.0.1 -p 5300 \
+          dig +norecurse +noall +answer +authority @127.0.0.1 -p {{ pdns_port }} \
             NS dyndns.{{ mailserver_domain }} || true
-          dig +norecurse +noall +answer +authority @127.0.0.1 -p 5300 \
+          dig +norecurse +noall +answer +authority @127.0.0.1 -p {{ pdns_port }} \
             NS vpn.{{ mailserver_domain }} || true
-          dig +norecurse +noall +answer +authority @127.0.0.1 -p 5300 \
+          dig +norecurse +noall +answer +authority @127.0.0.1 -p {{ pdns_port }} \
             A ns.{{ mailserver_domain }} || true
           rec_control dump-throttlemap - 2>&1 | tail -n 20 || true
         executable: /bin/bash

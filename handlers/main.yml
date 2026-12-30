@@ -101,6 +101,17 @@
 # CI run 49672182849 DNSDist and the recursor restarted before the
 # authoritative server and the recursor answered SERVFAIL; that order is
 # probably not the whole cause, but it is the wrong one.
+# Handlers run in the order of this file, so the check runs before the restart
+# and a failed check stops the play with the running pdns left untouched.
+# --config=check parses pdns.conf and the include-dir with error checking.
+- name: Check the pdns configuration before a restart
+  ansible.builtin.command:
+    argv:
+      - pdns_server
+      - --config=check
+      - "--config-dir={{ pdns_conf_path | dirname }}"
+  changed_when: false
+  listen: Restart pdns
 - name: Restart pdns
   ansible.builtin.systemd_service:
     name: pdns
@@ -114,7 +125,7 @@
 - name: Wait until pdns listens after a restart
   ansible.builtin.wait_for:
     host: 127.0.0.1
-    port: 5300
+    port: "{{ pdns_port }}"
     timeout: 60
   listen: Restart pdns
 - name: Restart pdns-recursor
@@ -126,7 +137,7 @@
 - name: Wait until the recursor listens after a restart
   ansible.builtin.wait_for:
     host: 127.0.0.1
-    port: 5301
+    port: "{{ recursor_port }}"
     timeout: 60
   listen: Restart pdns-recursor
 # DNSDist asks the recursor for the SOA of the mail domain in its health check
@@ -143,7 +154,7 @@
       - +comments
       - "@127.0.0.1"
       - -p
-      - "5301"
+      - "{{ recursor_port }}"
       - SOA
       - "{{ mailserver_domain }}"
   register: recursor_answer

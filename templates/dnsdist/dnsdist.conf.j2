@@ -55,8 +55,8 @@ setACL({'0.0.0.0/0', '::/0'}) -- Allow all IPs access
 -- recursor does not flip it for a single missed answer, and it is up again
 -- after the first good answer (rise=1), so a backend that was marked down
 -- while the recursor was starting does not stay down.
-newServer({address='127.0.0.1:5300', pool='auth', checkName='{{ mailserver_domain }}.', checkType='SOA', checkInterval=1, checkTimeout=2000, maxCheckFailures=3, rise=1})
-newServer({address='127.0.0.1:5301', pool='recursor', checkName='{{ mailserver_domain }}.', checkType='SOA', checkInterval=1, checkTimeout=2000, maxCheckFailures=3, rise=1})
+newServer({address='127.0.0.1:{{ pdns_port }}', pool='auth', checkName='{{ mailserver_domain }}.', checkType='SOA', checkInterval=1, checkTimeout=2000, maxCheckFailures=3, rise=1})
+newServer({address='127.0.0.1:{{ recursor_port }}', pool='recursor', checkName='{{ mailserver_domain }}.', checkType='SOA', checkInterval=1, checkTimeout=2000, maxCheckFailures=3, rise=1})
 
 internal_nets = newNMG()
 {% for network in internal_networks %}
