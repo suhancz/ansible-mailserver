@@ -1,0 +1,64 @@
+---
+# Manages packages (installs, updates or removes them, depending on the
+# state) with the package module. When dnf cannot resolve the request (a
+# build of the repository needs a newer PHP than the enabled module, for
+# example), the rescue runs it again with ansible.builtin.dnf and nobest, so
+# that dnf may take an older build than the best one, and remembers what that
+# changed in mailserver_downgraded_packages. The handler Show the downgraded
+# packages prints the list. When the second try fails too, the run stops with
+# its error.
+#
+# Every task that manages packages imports this file (import_tasks, so that
+# the tags of the import reach the tasks here). The caller reads the
+# requirements file of files/dnf/ (or builds the list in another way) and
+# sets:
+#   manage_packages_names        the package names or URLs (a list)
+#   manage_packages_title        what is managed, for the task names; a
+#                                task without it fails on the undefined
+#                                variable
+# and optionally:
+#   manage_packages_state        default mailserver_package_state
+#   manage_packages_enablerepo   a repository to enable for the request
+#   manage_packages_skip_broken  true to leave out what cannot be installed
+#   manage_packages_disable_gpg_check  true for a repository package whose
+#                                key is not installed yet
+#   manage_packages_notify       a list of the handlers to notify when
+#                                packages changed
+# After the import, manage_packages_result is the result of the run that
+# worked (the first or the one with nobest), so a caller can read its changed.
+- name: Manage packages with a fallback to nobest
+  block:
+    - name: "Manage {{ manage_packages_title }}"
+      ansible.builtin.package:
+        name: "{{ manage_packages_names }}"
+        state: "{{ manage_packages_state | default(mailserver_package_state) }}"
+        enablerepo: "{{ manage_packages_enablerepo | default(omit) }}"
+        skip_broken: "{{ manage_packages_skip_broken | default(omit) }}"
+        disable_gpg_check: >-
+          {{ manage_packages_disable_gpg_check | default(omit) }}
+      register: manage_packages_result
+      notify: "{{ manage_packages_notify | default([]) }}"
+  rescue:
+    - name: "Retry with nobest: {{ manage_packages_title }}"
+      ansible.builtin.dnf:
+        name: "{{ manage_packages_names }}"
+        state: "{{ manage_packages_state | default(mailserver_package_state) }}"
+        enablerepo: "{{ manage_packages_enablerepo | default(omit) }}"
+        skip_broken: "{{ manage_packages_skip_broken | default(omit) }}"
+        disable_gpg_check: >-
+          {{ manage_packages_disable_gpg_check | default(omit) }}
+        nobest: true
+      register: manage_packages_result
+      notify: "{{ manage_packages_notify | default([]) }}"
+    - name: "Remember the packages of {{ manage_packages_title }}"
+      ansible.builtin.set_fact:
+        mailserver_downgraded_packages: >-
+          {{ (mailserver_downgraded_packages | default([])) +
+          [{'group': manage_packages_title,
+          'packages': manage_packages_result.results | default([]) |
+          select('match', '^(Installed|Upgraded|Downgraded):') |
+          map('regex_replace', '^[A-Za-z]+: ', '') | list,
+          'reason': ansible_failed_result.msg | default('') |
+          regex_replace('\\s+', ' ') | truncate(300)}] }}
+      changed_when: true
+      notify: Show the downgraded packages

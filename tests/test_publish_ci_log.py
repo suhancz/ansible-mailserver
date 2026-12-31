@@ -25,7 +25,8 @@ class PublishCiLogHeaderTest(unittest.TestCase):
     """The header of a log commit names the branch that the run tested."""
 
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
+        # The folder is removed by addCleanup, not by a with block
+        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
         self.addCleanup(tmp.cleanup)
         self.root = tmp.name
         self.remote = os.path.join(self.root, "remote.git")

@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.10.1
+
+### Changed
+
+- The workflow `collections-pin.yml` prints its result on every run, in the log and in the job summary: that nothing needs to change, the diff of what changed (and whether it was committed), or that nothing was changed because of an error. An error does not fail the workflow: the file stays as it is and a warning names what went wrong (Galaxy did not answer in three attempts, the pins could not be written, or the commit or push failed).
+- `tests/test_galaxy_requirements.py` accepts dependencies in `collections/requirements-git.yml` that `requirements.yml` does not name (`community.library_inventory_filtering_v1` of `community.dns`, which the pin installs and whose repository has no `_v1` suffix). `tests/test_collections_pin_workflow.py` checks the three results.
+
+### Added
+
+- The workflow `spamassassin-lint.yml` has a job `sieve` that compiles `files/spamassassin/SpamToJunk.sieve` with `sievec` of Dovecot (package `dovecot-pigeonhole`, the compiler that `tasks/spamassassin.yml` runs) in the `:2` image, through `tests/spamassassin-lint.sh sieve`. The script also feeds `sievec` a broken script, which it must refuse. The rules of SpamAssassin stay with the job `spamassassin-rules` of `tests.yml`. `tests/test_spamassassin_lint.py` checks the job and that it names no Cyrus tool. The script takes the package from `files/dnf/base.txt`, the requirements file that the role installs from (a comment there names `sievec`).
+- Packages are managed by one task, `tasks/manage_packages.yml`, as on the 3.x branch: it uses the package module and, when dnf cannot resolve the request, runs it again with `ansible.builtin.dnf` and `nobest`, so that dnf may take an older build than the best one. The handler `Show the downgraded packages` prints what that changed (`mailserver_downgraded_packages`); a second failure stops the run with its error. Every package install of `tasks/packages.yml` uses it: the EL repositories, the Remi and Raven release packages (with `manage_packages_disable_gpg_check`), the packages of the role, the PHP 7.4 packages and the UEK packages. The Docker image layer that runs the package tasks copies `tasks/manage_packages.yml` and `handlers/main.yml` too. `tests/test_manage_packages.py` checks the task, the handler, the callers and that Dockerfile copy.
+
 ## 2.10.0
 
 ### Added
