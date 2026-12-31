@@ -57,7 +57,7 @@ full | acme | recursor) ;;
 	;;
 esac
 
-image=ansible-mailserver:ci
+image="${MAILSERVER_IMAGE:-ansible-mailserver:ci}"
 name=testhost
 # The limit of the wait for the configuration; the partial modes are short
 wait_minutes=60

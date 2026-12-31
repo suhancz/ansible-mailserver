@@ -1,0 +1,86 @@
+---
+name: Full build on AlmaLinux 9
+
+# The same full build as full-build.yml, from scratch on AlmaLinux 9 with
+# systemd: the image is built from the Dockerfile with ALMALINUX_VERSION=9, the
+# whole role is deployed in it with Boulder as the ACME server
+# (tests/container_deploy.sh) and the services are checked. The role targets
+# AlmaLinux 8 (install.sh, Kolab 16 and its PHP 7.2 packages), so this test
+# shows what stops a run on 9. It does not block the release: no other job
+# waits for it, and it is not part of full-build.yml. The masked log is the
+# artifact test-container-el9-result.
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: ["feature/kolab"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: full-build-el9-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  container-el9:
+    name: Full build in a systemd container on AlmaLinux 9
+    runs-on: ubuntu-latest
+    # A step has its own limit that fits a healthy run, so that a hung step
+    # fails alone and the log is still collected. The start of Boulder takes
+    # up to 45 minutes when its images are not in the registry yet.
+    timeout-minutes: 145
+    env:
+      MAILSERVER_IMAGE: ansible-mailserver:ci-el9
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main
+        with:
+          persist-credentials: false
+      - name: Start Boulder, the ACME test server
+        timeout-minutes: 45
+        uses: ./.github/actions/boulder
+      - name: Build the image on AlmaLinux 9
+        timeout-minutes: 30
+        uses: ./.github/actions/build-image
+        with:
+          tag: ansible-mailserver:ci-el9
+          build-args: ALMALINUX_VERSION=9
+          cache-suffix: -el9
+      - name: Deploy the role and check the services
+        shell: bash
+        timeout-minutes: 70
+        run: |
+          set -o pipefail
+          mkdir -p result
+          bash tests/container_deploy.sh 2>&1 | tee result/full.log
+      - name: Add the end of the image build and the journal to the log
+        if: ${{ always() }}
+        shell: bash
+        run: |
+          mkdir -p result
+          touch result/build.log result/full.log
+          {
+            echo
+            echo '=== operating system of the container ==='
+            docker exec testhost cat /etc/os-release || true
+            echo
+            echo '=== image build (last 60 lines, UTC times) ==='
+            tail -n 60 result/build.log
+            echo
+            echo '=== mailserver-converge.service (last 300 lines) ==='
+            docker exec testhost journalctl -u mailserver-converge \
+              --no-pager -n 300 || true
+            echo
+            echo '=== failed units ==='
+            docker exec testhost systemctl --failed --no-pager || true
+            echo
+            echo '=== journal of the container (last 100 lines) ==='
+            docker exec testhost journalctl --no-pager -n 100 || true
+          } >> result/full.log 2>&1
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        uses: ./.github/actions/collect-log
+        with:
+          name: container-el9

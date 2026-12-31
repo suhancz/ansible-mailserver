@@ -8,8 +8,11 @@
 # checkov:skip=CKV_DOCKER_7: the role targets the current AlmaLinux 8; the tooling it installs is not pinned either, and CI rebuilds the image on every run
 # checkov:skip=CKV_DOCKER_3: systemd runs as PID 1 and needs root; the services of the role drop their privileges themselves
 # The base image is the current AlmaLinux 8 init image on purpose (see the Checkov skips above)
+# ALMALINUX_VERSION is 8 unless the build says otherwise: the test full-build-el9.yml
+# builds the same role on AlmaLinux 9 (--build-arg ALMALINUX_VERSION=9)
+ARG ALMALINUX_VERSION=8
 # hadolint ignore=DL3007
-FROM ghcr.io/almalinux/8-init:latest
+FROM ghcr.io/almalinux/${ALMALINUX_VERSION}-init:latest
 
 ENV container=docker
 # The folder of the collections of the role: the image build installs them here,
