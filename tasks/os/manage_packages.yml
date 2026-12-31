@@ -20,6 +20,8 @@
 #   manage_packages_state        default mailserver_package_state
 #   manage_packages_enablerepo   a repository to enable for the request
 #   manage_packages_skip_broken  true to leave out what cannot be installed
+#   manage_packages_disable_gpg_check  true for a repository package whose
+#                                key is not installed yet
 #   manage_packages_notify       a list of the handlers to notify when
 #                                packages changed
 # After the import, manage_packages_result is the result of the run that
@@ -32,6 +34,8 @@
         state: "{{ manage_packages_state | default(mailserver_package_state) }}"
         enablerepo: "{{ manage_packages_enablerepo | default(omit) }}"
         skip_broken: "{{ manage_packages_skip_broken | default(omit) }}"
+        disable_gpg_check: >-
+          {{ manage_packages_disable_gpg_check | default(omit) }}
       register: manage_packages_result
       notify: "{{ manage_packages_notify | default([]) }}"
   rescue:
@@ -41,14 +45,16 @@
         state: "{{ manage_packages_state | default(mailserver_package_state) }}"
         enablerepo: "{{ manage_packages_enablerepo | default(omit) }}"
         skip_broken: "{{ manage_packages_skip_broken | default(omit) }}"
+        disable_gpg_check: >-
+          {{ manage_packages_disable_gpg_check | default(omit) }}
         nobest: true
       register: manage_packages_result
       notify: "{{ manage_packages_notify | default([]) }}"
     - name: "Remember the packages of {{ manage_packages_title }}"
       ansible.builtin.set_fact:
         mailserver_downgraded_packages: >-
-          {{ (mailserver_downgraded_packages | default([])) + [{
-          'group': manage_packages_title,
+          {{ (mailserver_downgraded_packages | default([])) +
+          [{'group': manage_packages_title,
           'packages': manage_packages_result.results | default([]) |
           select('match', '^(Installed|Upgraded|Downgraded):') |
           map('regex_replace', '^[A-Za-z]+: ', '') | list,
