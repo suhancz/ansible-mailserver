@@ -1,26 +1,9 @@
-command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_collections_pin_workflow.py /github/workspace/tests/test_galaxy_requirements.py /github/workspace/tests/test_manage_packages.py /github/workspace/tests/test_spamassassin_lint.py
-exit: 1
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_collections_pin_workflow.py /github/workspace/tests/test_fail2ban_filters.py /github/workspace/tests/test_galaxy_requirements.py /github/workspace/tests/test_manage_packages.py /github/workspace/tests/test_publish_ci_log.py /github/workspace/tests/test_spamassassin_lint.py
+exit: 0
 
 === stdout ===
---- /github/workspace/tests/test_spamassassin_lint.py	2026-12-31 02:43:13.406707+00:00
-+++ /github/workspace/tests/test_spamassassin_lint.py	2026-12-31 02:43:50.118368+00:00
-@@ -33,11 +33,11 @@
- 
-     def test_the_script_checks_the_script_of_the_role_and_a_broken_one(self):
-         """The role's file must compile and a broken file must be refused."""
-         text = SCRIPT.read_text(encoding="utf-8")
-         self.assertIn(f'check "sievec {SIEVE}"', text)
--        self.assertIn("control \"a broken sieve script\"", text)
-+        self.assertIn('control "a broken sieve script"', text)
-         self.assertTrue((ROOT / SIEVE).is_file())
- 
-     def test_the_role_compiles_it_with_the_same_compiler(self):
-         """The task of the role runs sievec on the file that the job lints."""
-         task = (ROOT / "tasks/spamassassin.yml").read_text(encoding="utf-8")
 
 === stderr ===
-would reformat /github/workspace/tests/test_spamassassin_lint.py
-
-Oh no! 💥 💔 💥
-1 file would be reformatted, 3 files would be left unchanged.
+All done! ✨ 🍰 ✨
+6 files would be left unchanged.
 
