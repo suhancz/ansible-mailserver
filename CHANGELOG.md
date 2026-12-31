@@ -45,6 +45,11 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 - The duplicates of every folder (limit 5 percent) run in their own job with their own log: `duplicates.log` and `jscpd-folders.json`, the artifact `duplicates-log`, published on `ci-results` by `lint-report.yml`.
 - The release workflow merges main into `feature/release-2.x` with the message `chore: merge main (release <version>) into <branch>`.
 
+### From 2.10.1 (merged from `main`)
+
+- The workflow `collections-pin.yml` prints its result on every run, in the log and in the job summary: that nothing needs to change, the diff of what changed (and whether it was committed), or that nothing was changed because of an error. An error does not fail the workflow: the file stays as it is and a warning names what went wrong. `tests/test_galaxy_requirements.py` accepts the dependencies that the pin adds (`community.library_inventory_filtering_v1`), and `tests/test_collections_pin_workflow.py` checks the three results.
+- On `main`, `spamassassin-lint.yml` compiles the sieve script with the compiler of Dovecot and `tasks/packages.yml` uses `tasks/manage_packages.yml`. This branch keeps its own versions (Cyrus `sievec`, `tasks/os/manage_packages.yml`); the merge adds only the progress lines of the lint script: every step is announced with the time, and a heartbeat line every 10 seconds runs while `dnf` installs.
+
 ### From 2.10.0 (merged from `main`)
 
 - The settings of the PowerDNS authoritative server are the data structure `pdns_config` in `defaults/main.yml`, and `pdns_config_extra` is merged over it key by key (like `recursor_config` and `recursor_config_extra`). They are written to `/etc/pdns/pdns.d/99-ansible-mailserver.conf` (`tasks/dns/pdns.yml`, `templates/pdns/ansible-mailserver.conf.j2`) and no longer to `pdns.conf` one `lineinfile` per key. The role sets `include-dir` in `pdns.conf` with `community.general.ini_file`; the directory and the file belong to `pdns:pdns`. The variables are `pdns_conf_path`, `pdns_conf_owner`, `pdns_include_dir` and `pdns_include_file`. The old lines of the role in `pdns.conf` of an existing server stay and are overridden.

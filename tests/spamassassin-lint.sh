@@ -40,14 +40,47 @@ if [[ "${#packages[@]}" -eq 0 ]]; then
 	echo "##### FAILED: no package of files/dnf/spamassassin.txt for ${mode}"
 	exit 1
 fi
+# Every step says what it does before it starts, so that a run never looks
+# stalled: the log shows the step in progress, not a silent gap
+step() {
+	echo "##### step: $* ($(date +%T))"
+}
+
+# Runs a command and prints a line every 10 seconds while it runs: dnf prints
+# no progress when its output is not a terminal, and a silent download looks
+# like a stalled job
+heartbeat() {
+	local begin ticker status_of_command
+	begin="$(date +%s)"
+	(
+		while sleep 10; do
+			echo "##### heartbeat: still running after $(($(date +%s) - begin)) s: $*"
+		done
+	) &
+	ticker=$!
+	"$@"
+	status_of_command=$?
+	kill "${ticker}" 2>/dev/null
+	wait "${ticker}" 2>/dev/null
+	return "${status_of_command}"
+}
+
+echo "##### mode: ${mode}"
+echo "##### packages: ${packages[*]}"
+echo "##### image: $(. /etc/os-release && echo "${PRETTY_NAME}")"
+step "install ${packages[*]} with dnf (repositories of the image, the large ones skipped)"
 start="$(date +%s)"
-dnf -y install --refresh "${skip_repos[@]}" "${packages[@]}"
+heartbeat dnf -y install --refresh "${skip_repos[@]}" "${packages[@]}"
 echo "##### dnf install took $(($(date +%s) - start)) s"
+for package in "${packages[@]}"; do
+	echo "##### installed: $(rpm -q "${package}")"
+done
 
 status=0
 check() {
 	local what="$1"
 	shift
+	echo "##### run: $*"
 	if "$@" >/tmp/check.log 2>&1; then
 		echo "ok: ${what}"
 	else
@@ -60,15 +93,18 @@ check() {
 control() {
 	local what="$1"
 	shift
-	if "$@" >/dev/null 2>&1; then
+	echo "##### run: $*"
+	if "$@" >/tmp/control.log 2>&1; then
 		echo "##### FAILED: the checker accepted a broken file: ${what}"
 		status=1
 	else
 		echo "control: refused: ${what}"
+		sed 's/^/  the checker said: /' /tmp/control.log
 	fi
 }
 
 if [[ "${mode}" == rules ]]; then
+	step "lint the rules that tests/spamassassin_rules.yml writes with spamassassin --lint"
 	check "the rules, linted by spamassassin" \
 		ansible-playbook -i case_container, -c local \
 		-e ansible_python_interpreter=/usr/bin/python3.12 \
@@ -76,13 +112,21 @@ if [[ "${mode}" == rules ]]; then
 else
 	# The package may keep sievec outside of PATH
 	sievec="$(command -v sievec || echo /usr/lib/cyrus-imapd/sievec)"
+	echo "##### compiler: ${sievec}"
 	out=/tmp/sieve
 	mkdir -p "${out}"
+	step "compile files/spamassassin/SpamToJunk.sieve ($(wc -l <files/spamassassin/SpamToJunk.sieve) lines)"
 	check "sievec files/spamassassin/SpamToJunk.sieve" \
 		"${sievec}" files/spamassassin/SpamToJunk.sieve "${out}/SpamToJunk.svbin"
+	step "control: a broken script must be refused"
 	printf 'if header :contains "Subject" "x" {\n' >"${out}/broken.sieve"
 	control "a broken sieve script" \
 		"${sievec}" "${out}/broken.sieve" "${out}/broken.svbin"
 fi
 
+if [[ "${status}" -eq 0 ]]; then
+	step "done: every check passed"
+else
+	step "done: a check FAILED"
+fi
 exit "${status}"
