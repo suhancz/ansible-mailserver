@@ -39,7 +39,7 @@ class KolabRebuildTest(unittest.TestCase):
         for argv in argvs:
             self.assertFalse({"download", "--source"} <= set(argv), argv)
 
-    def test_the_source_rpm_is_named_by_dnf_and_downloaded_by_url(self):
+    def test_the_source_rpm_is_named_by_dnf_repoquery(self):
         """The name comes from the sourcerpm of the kolab-16 package."""
         tasks = yaml.safe_load(REBUILD.read_text(encoding="utf-8"))
         task = next(t for t in tasks if t["name"].startswith("Name the source"))
@@ -47,17 +47,29 @@ class KolabRebuildTest(unittest.TestCase):
         self.assertIn("repoquery", argv)
         self.assertIn("kolab-16", argv)
         self.assertIn("%{sourcerpm}", argv)
-        self.assertNotIn("get_url", REBUILD.read_text(encoding="utf-8"))
 
-    def test_the_download_takes_the_src_package_from_kolab_16(self):
-        """dnf download names kolab-16, which lists the .src packages."""
+    def test_the_url_comes_from_repoquery_and_get_url_downloads_it(self):
+        """dnf download finds no .src of a binary repository (CI, 2026-12-31)."""
         tasks = yaml.safe_load(REBUILD.read_text(encoding="utf-8"))
-        task = next(t for t in tasks if t["name"].startswith("Download the source"))
+        task = next(t for t in tasks if t["name"].startswith("Get the URL"))
         argv = task["ansible.builtin.command"]["argv"]
-        self.assertEqual(argv[:2], ["dnf", "download"])
+        self.assertEqual(argv[:3], ["dnf", "-q", "repoquery"])
         self.assertEqual(argv[argv.index("--repo") + 1], "kolab-16")
-        self.assertNotIn("--source", argv)
-        self.assertIn("creates", task["ansible.builtin.command"])
+        self.assertIn("--location", argv)
+        self.assertEqual(task["register"], "kolab_srpm_url")
+        download = next(t for t in tasks if t["name"].startswith("Download the source"))
+        self.assertEqual(
+            download["ansible.builtin.get_url"]["url"],
+            "{{ kolab_srpm_url.stdout_lines | first }}",
+        )
+
+    def test_no_task_runs_dnf_download(self):
+        """The failing command is gone."""
+        text = REBUILD.read_text(encoding="utf-8")
+        tasks = yaml.safe_load(text)
+        for task in tasks:
+            argv = task.get("ansible.builtin.command", {}).get("argv", [])
+            self.assertNotIn("download", argv, task["name"])
 
 
 if __name__ == "__main__":
