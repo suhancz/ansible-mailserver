@@ -47,6 +47,8 @@ RUN grep -v -e '^#' -e '^$' /tmp/install/files/dnf/controller.txt \
 # buildx cache of the CI jobs) when the rest of the role changes.
 COPY meta/main.yml /tmp/roles/ansible_mailserver/meta/main.yml
 COPY tasks/packages.yml /tmp/roles/ansible_mailserver/tasks/packages.yml
+COPY tasks/manage_packages.yml /tmp/roles/ansible_mailserver/tasks/manage_packages.yml
+COPY handlers/main.yml /tmp/roles/ansible_mailserver/handlers/main.yml
 COPY files/dnf /tmp/roles/ansible_mailserver/files/dnf
 COPY files/python /tmp/roles/ansible_mailserver/files/python
 COPY docker/mailserver-packages.sh /tmp/mailserver-packages.sh

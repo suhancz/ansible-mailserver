@@ -20,11 +20,12 @@
 - name: Install EL repositories
   tags:
     - always
-  ansible.builtin.package:
-    name: >-
+  ansible.builtin.import_tasks: manage_packages.yml
+  vars:
+    manage_packages_title: the EL repositories
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/repositories.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    state: "{{ mailserver_package_state }}"
 - name: Set up UEK repository
   tags: wireguard
   ansible.builtin.blockinfile:
@@ -52,9 +53,12 @@
     create: true
 - name: Set up Remi repository
   tags: horde
-  ansible.builtin.dnf:
-    name: "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_facts.distribution_major_version }}.rpm"
-    disable_gpg_check: true
+  ansible.builtin.import_tasks: manage_packages.yml
+  vars:
+    manage_packages_title: the Remi repository
+    manage_packages_disable_gpg_check: true
+    manage_packages_names:
+      - "https://rpms.remirepo.net/enterprise/remi-release-{{ ansible_facts.distribution_major_version }}.rpm"
 # The packages of the master repositories are signed with 0xFD380FBB, not with
 # the older 0xCBC8B383 that the repository files listed (the full build failed
 # with "Public key ... is not installed"). ansible.builtin.package does not
@@ -182,9 +186,12 @@
 - name: Set up Raven repository
   tags:
     - always
-  ansible.builtin.dnf:
-    name: "https://pkgs.sysadmins.ws/el{{ ansible_facts.distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_facts.distribution_major_version }}.noarch.rpm"
-    disable_gpg_check: true
+  ansible.builtin.import_tasks: manage_packages.yml
+  vars:
+    manage_packages_title: the Raven repository
+    manage_packages_disable_gpg_check: true
+    manage_packages_names:
+      - "https://pkgs.sysadmins.ws/el{{ ansible_facts.distribution_major_version }}/base/x86_64/raven-release.el{{ ansible_facts.distribution_major_version }}.noarch.rpm"
 # The packages are in files/dnf/base.txt, which the Docker image and the CI
 # jobs read as well (grep -v '^#' files/dnf/base.txt). The packages of the
 # controller (files/dnf/controller.txt, which the Docker image and install.sh
@@ -193,12 +200,13 @@
 - name: Install packages
   tags:
     - always
-  ansible.builtin.package:
-    name: >-
+  ansible.builtin.import_tasks: manage_packages.yml
+  vars:
+    manage_packages_title: the packages of the role
+    manage_packages_names: >-
       {{ (lookup('ansible.builtin.file', 'dnf/controller.txt').splitlines() +
       lookup('ansible.builtin.file', 'dnf/base.txt').splitlines()) |
       select('match', '[A-Za-z0-9]') | unique | list }}
-    state: "{{ mailserver_package_state }}"
 - name: Reset the PHP DNF module
   ansible.builtin.command: dnf module reset php -y
   tags:
@@ -212,16 +220,18 @@
   changed_when: enable_php74_module.rc == 0
 - name: Install PHP 7.4 packages
   tags: horde
-  ansible.builtin.dnf:
-    name: >-
+  ansible.builtin.import_tasks: manage_packages.yml
+  vars:
+    manage_packages_title: the PHP 7.4 packages
+    manage_packages_enablerepo: remi
+    manage_packages_names: >-
       {{ lookup('ansible.builtin.file', 'dnf/php74.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
-    enablerepo: remi
-    state: "{{ mailserver_package_state }}"
-  register: php74_packages
 - name: Restart php74-php-fpm
   # noqa no-handler we want results now, no time to wait for a handler
-  when: php74_packages.changed and not (mailserver_image_build | default(false) | bool)
+  when: >-
+    manage_packages_result.changed and
+    not (mailserver_image_build | default(false) | bool)
   tags: horde
   ansible.builtin.systemd_service:
     name: php74-php-fpm
@@ -238,12 +248,14 @@
         name: wireguard
   rescue:
     - name: Install UEK packages
-      ansible.builtin.dnf:
-        name: >-
-          {{ lookup('ansible.builtin.file', 'dnf/wireguard-kernel.txt').splitlines() |
+      ansible.builtin.import_tasks: manage_packages.yml
+      vars:
+        manage_packages_title: the UEK packages
+        manage_packages_enablerepo: ol8_baseos_latest
+        manage_packages_names: >-
+          {{ lookup('ansible.builtin.file',
+          'dnf/wireguard-kernel.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
-        enablerepo: ol8_baseos_latest
-        state: "{{ mailserver_package_state }}"
     - name: Reboot to pick up changes
       ansible.builtin.reboot:
         reboot_timeout: 600
