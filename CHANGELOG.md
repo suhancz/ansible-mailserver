@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.10.1
+
+### Changed
+
+- The workflow `collections-pin.yml` prints its result on every run, in the log and in the job summary: that nothing needs to change, the diff of what changed (and whether it was committed), or an error. When Galaxy does not answer in three attempts the job now fails with an error instead of passing with a note, and a failed step is named in an error annotation.
+- `tests/test_galaxy_requirements.py` accepts dependencies in `collections/requirements-git.yml` that `requirements.yml` does not name (`community.library_inventory_filtering_v1` of `community.dns`, which the pin installs and whose repository has no `_v1` suffix). `tests/test_collections_pin_workflow.py` checks the three results.
+
 ## 2.10.0
 
 ### Added
