@@ -61,10 +61,23 @@
         mode: u=rw,og=r
         owner: root
         group: root
+    - name: Create the build directory of the Python packages of the MySQL modules
+      ansible.builtin.file:
+        path: /opt/mailserver/tmp
+        state: directory
+        mode: u=rwx,go=rx
+        owner: root
+        group: root
+    # python-augeas is built from source, and its build imports a compiled
+    # module from the temporary directory of pip. That fails ("failed to map
+    # segment from shared object") when /tmp is mounted noexec, so pip builds
+    # in a directory under /opt/mailserver.
     - name: Install the Python packages of the MySQL modules
       ansible.builtin.pip:
         requirements: /opt/mailserver/requirements/requirements-mysql.txt
         state: present
+      environment:
+        TMPDIR: /opt/mailserver/tmp
 - name: Install the Python requirements of the DNS modules
   tags:
     - dns
