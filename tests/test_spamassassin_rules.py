@@ -45,6 +45,43 @@ class SpamassassinRulesTest(unittest.TestCase):
         self.assertIn("spamassassin", entry["prepare"])
         self.assertIn("spamassassin --lint", read("tests/spamassassin_rules.yml"))
 
+    def test_the_container_job_lints_the_rules_and_the_sieve_script(self):
+        """The job runs in the :2 image, installs the role's list, is reported."""
+        workflow = read(".github/workflows/spamassassin-lint.yml")
+        data = yaml.safe_load(workflow)
+        self.assertEqual(set(data["jobs"]), {"rules", "sieve", "report"})
+        self.assertEqual(data["jobs"]["report"]["needs"], ["rules", "sieve"])
+        self.assertIn("spamassassin-lint.sh rules", workflow)
+        self.assertIn("spamassassin-lint.sh sieve", workflow)
+        paths = data[True]["push"]["paths"]
+        for path in (
+            "files/dnf/spamassassin.txt",
+            "tasks/mail/spamassassin_rules.yml",
+            "tests/spamassassin-lint.sh",
+            ".github/workflows/spamassassin-lint.yml",
+        ):
+            self.assertIn(path, paths)
+        self.assertIn("ghcr.io/suhancz/ansible-mailserver:2", workflow)
+        self.assertIn("./.github/actions/publish-log", workflow)
+        for name in ("linter.yml", "tests.yml", "tests-unit.yml"):
+            self.assertNotIn("spamassassin-lint", read(f".github/workflows/{name}"))
+        script = read("tests/spamassassin-lint.sh")
+        self.assertIn("files/dnf/spamassassin.txt", script)
+        self.assertIn("--disablerepo=", script)
+        self.assertNotIn("epel-release", script)
+        self.assertNotIn("dovecot", script)
+        self.assertIn("tests/spamassassin_rules.yml", script)
+        self.assertIn("/usr/lib/cyrus-imapd/sievec", script)
+        self.assertIn("files/spamassassin/SpamToJunk.sieve", script)
+        packages = [
+            line
+            for line in read("files/dnf/spamassassin.txt").splitlines()
+            if line and not line.startswith("#")
+        ]
+        self.assertEqual(
+            packages, ["spamassassin", "spamass-milter", "cyrus-imapd"]
+        )
+
     def test_the_rules_take_the_lists_from_the_variables(self):
         """The users and the domains are built once, not in every rule."""
         defaults = yaml.safe_load(read("defaults/main.yml"))

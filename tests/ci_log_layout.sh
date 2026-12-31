@@ -37,6 +37,10 @@ for file in "$dir"/*.log; do
 		stem="${base#test-}"
 		folder="$stem"
 		;;
+	test-spamassassin-lint-*)
+		folder=spamassassin-lint
+		stem="${base#test-spamassassin-lint-}"
+		;;
 	test-vpn-*)
 		folder=vpn
 		stem="${base#test-vpn-}"
