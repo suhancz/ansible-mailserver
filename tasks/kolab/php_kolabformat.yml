@@ -6,11 +6,11 @@
 # test (run 48095958761) shows dnf saying that both packages require
 # php(api) = 20170718-64 and php(zend-abi) = 20170718-64 and that the
 # providers of PHP 7.2 are filtered out by the modular filtering.
-# The source packages come from the src directory of the Kolab mirror
-# (kolab_source_url), by the name that dnf repoquery gives for the binary
-# package: the source repositories of Kolab have no repodata (CI run of
-# 2026-12-31: status 404), so dnf download --source cannot find them, and
-# enabling every source repository took about 6 minutes.
+# The source packages come from kolab-16 itself, which lists them as .src
+# packages (repoquery in the CI log of 2026-12-31), by the name that dnf
+# repoquery gives for the binary package: the separate source repositories of
+# Kolab have no repodata (status 404), so dnf download --source cannot find
+# them, and enabling every source repository took about 6 minutes.
 # The source packages of libkolabxml and libkolab build both for the PHP that
 # is enabled: the build dependencies bring php-devel of the enabled stream.
 # libkolabxml comes first, because libkolab builds against its development
@@ -54,9 +54,6 @@
   vars:
     kolab_build_dir: /var/cache/mailserver-build
     kolab_build_top: "/var/cache/mailserver-build/rpmbuild-{{ kolab_php_series }}"
-    kolab_source_url: >-
-      https://mirror.apheleia-it.ch/repos/Kolab:/16/CentOS_{{
-      ansible_facts.distribution_major_version }}/src
     kolab_build_packages:
       - name: libkolabxml
         install:

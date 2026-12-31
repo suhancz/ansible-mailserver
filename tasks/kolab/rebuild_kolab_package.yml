@@ -1,7 +1,7 @@
 ---
 # Rebuilds one source package of the Kolab repository for the enabled PHP and
 # installs the packages that the item names. Needs kolab_package (name and
-# install), kolab_build_dir, kolab_build_top and kolab_source_url from
+# install), kolab_build_dir and kolab_build_top from
 # tasks/kolab/php_kolabformat.yml, which runs it once for libkolabxml and once
 # for libkolab. kolab_build_top is named after the PHP series.
 - name: Name the source package of {{ kolab_package.name }}
@@ -31,12 +31,16 @@
       package of {{ kolab_package.name }}.
     quiet: true
 - name: Download the source package of {{ kolab_package.name }}
-  ansible.builtin.get_url:
-    url: "{{ kolab_source_url }}/{{ kolab_srpm_name.stdout_lines | first }}"
-    dest: "{{ kolab_build_dir }}/{{ kolab_srpm_name.stdout_lines | first }}"
-    mode: u=rw,go=r
-    owner: root
-    group: root
+  ansible.builtin.command:
+    argv:
+      - dnf
+      - download
+      - --repo
+      - kolab-16
+      - --destdir
+      - "{{ kolab_build_dir }}"
+      - "{{ kolab_srpm_name.stdout_lines | first | regex_replace('[.]rpm$', '') }}"
+    creates: "{{ kolab_build_dir }}/{{ kolab_srpm_name.stdout_lines | first }}"
 - name: Find the source package of {{ kolab_package.name }}
   ansible.builtin.find:
     paths: "{{ kolab_build_dir }}"
@@ -48,7 +52,7 @@
       - kolab_srpm.files | length > 0
     fail_msg: >-
       No source package of {{ kolab_package.name }} is in {{
-      kolab_build_dir }} after the download from {{ kolab_source_url }}.
+      kolab_build_dir }} after the download from kolab-16.
     quiet: true
 # dnf prints "Nothing to do" when the build dependencies are installed already
 - name: Install the build dependencies of {{ kolab_package.name }}

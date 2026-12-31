@@ -20,7 +20,7 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 - pdns starts after MariaDB (a systemd drop-in with `After=` and `Wants=`). Postfix and Cyrus IMAP read LDAP here, so they have no such drop-in.
 - The system PHP is the DNF module `php:remi-8.2`, no longer `php:remi-7.4`: Roundcube 1.7 of the Kolab repository needs PHP 8.1 or newer, and the image build failed on `php-common >= 8.1` with 7.4. Piwigo and the file host keep PHP 7.4 (the side-by-side `php74-php-fpm` packages), PowerAdmin 4 keeps PHP 8.3. `php-kolabformat` and `php-kolab` are rebuilt for the enabled PHP (to check: not run on PHP 8.2; a failed rebuild only prints a warning). The PHP probe scripts in `tests/probes` default to `remi-8.2`.
 - The Apache fail2ban jails read `/var/log/httpd/*error*log`, as in 2.8.0.
-- The rebuild of `php-kolabformat` and `php-kolab` no longer enables the source repositories (the Kolab ones have no repodata, and enabling all of them took about 6 minutes). It names the source package with `dnf repoquery` and downloads it from the `src` directory of the Kolab mirror (`kolab_source_url` in `tasks/kolab/php_kolabformat.yml`). `tests/test_kolab_rebuild.py` checks this (to check: not run in CI).
+- The rebuild of `php-kolabformat` and `php-kolab` no longer enables the source repositories (the Kolab ones have no repodata, and enabling all of them took about 6 minutes). It names the source package with `dnf repoquery --repo kolab-16` and downloads it with `dnf download --repo kolab-16`, because that repository lists the `.src` packages itself. `tests/test_kolab_rebuild.py` checks this (to check: not run in CI).
 
 ### Not finished
 

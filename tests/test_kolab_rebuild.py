@@ -42,26 +42,22 @@ class KolabRebuildTest(unittest.TestCase):
     def test_the_source_rpm_is_named_by_dnf_and_downloaded_by_url(self):
         """The name comes from the sourcerpm of the kolab-16 package."""
         tasks = yaml.safe_load(REBUILD.read_text(encoding="utf-8"))
-        by_module = {
-            next(k for k in t if k.startswith("ansible.builtin.")): t
-            for t in tasks
-            if t["name"].startswith(("Name the source", "Download the source"))
-        }
-        argv = by_module["ansible.builtin.command"]["ansible.builtin.command"]["argv"]
+        task = next(t for t in tasks if t["name"].startswith("Name the source"))
+        argv = task["ansible.builtin.command"]["argv"]
         self.assertIn("repoquery", argv)
         self.assertIn("kolab-16", argv)
         self.assertIn("%{sourcerpm}", argv)
-        url = by_module["ansible.builtin.get_url"]["ansible.builtin.get_url"]["url"]
-        self.assertTrue(url.startswith("{{ kolab_source_url }}/"))
+        self.assertNotIn("get_url", REBUILD.read_text(encoding="utf-8"))
 
-    def test_the_url_is_the_src_directory_of_the_kolab_mirror(self):
-        """The variable ends in src and names the major version of the OS."""
-        text = " ".join(SERIES.read_text(encoding="utf-8").split())
-        self.assertIn(
-            "kolab_source_url: >- https://mirror.apheleia-it.ch/repos/Kolab:/16/"
-            "CentOS_{{ ansible_facts.distribution_major_version }}/src",
-            text,
-        )
+    def test_the_download_takes_the_src_package_from_kolab_16(self):
+        """dnf download names kolab-16, which lists the .src packages."""
+        tasks = yaml.safe_load(REBUILD.read_text(encoding="utf-8"))
+        task = next(t for t in tasks if t["name"].startswith("Download the source"))
+        argv = task["ansible.builtin.command"]["argv"]
+        self.assertEqual(argv[:2], ["dnf", "download"])
+        self.assertEqual(argv[argv.index("--repo") + 1], "kolab-16")
+        self.assertNotIn("--source", argv)
+        self.assertIn("creates", task["ansible.builtin.command"])
 
 
 if __name__ == "__main__":
