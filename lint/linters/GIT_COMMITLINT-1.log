@@ -1,50 +1,12 @@
-command: commitlint --verbose --from e361b308742bb64949f885ed5967899cac0989b8 --to c603d1a88aa5a96c09302d7558dea7feeaf2a949 --cwd /github/workspace
+command: commitlint --verbose --from 335a8b469931a06ebaa98812f9d52741b6f38b28 --to 263b9d42156f00c936baef5bee4ff74c7a3e82da --cwd /github/workspace
 exit: 0
 
 === stdout ===
 ⧗   --- input ---
-chore: merge main (release 2.10.0) into feature/release-2.x
+ci: pin the git fallback of the collections to Galaxy
 ✔   found 0 problems, 0 warnings
 ⧗   --- input ---
-feat(dns): write the pdns settings into an include-dir file and make the ports variables (#90)
-
-* refactor: write the pdns settings into a file of the include-dir
-
-The settings of the authoritative server are the data structure pdns_config, with
-pdns_config_extra merged over it. They are rendered to 99-ansible-mailserver.conf in the
-include-dir, no longer to pdns.conf with one lineinfile per key.
-
-The role sets include-dir in pdns.conf with community.general.ini_file, creates the
-directory and writes the file. The directory and the files belong to pdns:pdns.
-
-The handler "Check the pdns configuration before a restart" runs pdns_server --config=check
-before Restart pdns, so a broken configuration stops the play and pdns stays up.
-
-The container job runs pdns_server --config=check on the rendered file, with a broken file
-as control. VERSION is 2.10.0.
-
-* feat(dns): make the pdns, recursor and API ports variables
-
-* fix(ci): load the gmysql settings in the API check, quote the lego API URL, format the DKIM task
-
-* fix(ci): run the API check on the rendered file without the gmysql settings
-
-* ci: run the template syntax test in the :2 image and install the controller packages
-
-- container-test takes an image input (default AlmaLinux 8).
-  The template-syntax job uses ghcr.io/suhancz/ansible-mailserver:2.
-- The test installs the latest versions of its packages and skips the metadata
-  of the repositories that no package needs. It shows the dnf output and the
-  time of each install step.
-- The Install packages task of the role installs files/dnf/controller.txt too.
-
-* docs: describe the controller packages and the :2 image test in the 2.10.0 changelog
-
-* docs: say that only the API check runs without the gmysql settings
-
----------
-
-Co-authored-by: mrak-mcp <***@***>
+ci: make the collection pin print its result on every run, release 2.10.1
 ✔   found 0 problems, 0 warnings
 
 === stderr ===
