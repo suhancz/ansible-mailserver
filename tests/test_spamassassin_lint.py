@@ -55,8 +55,19 @@ class SpamassassinLintTest(unittest.TestCase):
             for step in document["jobs"]["sieve"]["steps"]
             if str(step.get("uses", "")).endswith("collect-log")
         )
-        for pattern in ("##### step", "##### installed", "##### run"):
+        for pattern in (
+            "##### step",
+            "##### installed",
+            "##### run",
+            "##### heartbeat",
+        ):
             self.assertIn(pattern, collect["with"]["patterns"])
+
+    def test_the_package_install_prints_a_heartbeat(self):
+        """dnf prints no progress into a pipe, so a ticker shows it is alive."""
+        text = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn("heartbeat() {", text)
+        self.assertIn("heartbeat dnf -y install --refresh", text)
 
     def test_the_role_compiles_it_with_the_same_compiler(self):
         """The task of the role runs sievec on the file that the job lints."""

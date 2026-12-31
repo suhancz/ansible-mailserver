@@ -45,12 +45,31 @@ step() {
 	echo "##### step: $* ($(date +%T))"
 }
 
+# Runs a command and prints a line every 10 seconds while it runs: dnf prints
+# no progress when its output is not a terminal, and a silent download looks
+# like a stalled job
+heartbeat() {
+	local begin ticker status_of_command
+	begin="$(date +%s)"
+	(
+		while sleep 10; do
+			echo "##### heartbeat: still running after $(($(date +%s) - begin)) s: $*"
+		done
+	) &
+	ticker=$!
+	"$@"
+	status_of_command=$?
+	kill "${ticker}" 2>/dev/null
+	wait "${ticker}" 2>/dev/null
+	return "${status_of_command}"
+}
+
 echo "##### mode: ${mode}"
 echo "##### packages: ${packages[*]}"
 echo "##### image: $(. /etc/os-release && echo "${PRETTY_NAME}")"
 step "install ${packages[*]} with dnf (repositories of the image, the large ones skipped)"
 start="$(date +%s)"
-dnf -y install --refresh "${skip_repos[@]}" "${packages[@]}"
+heartbeat dnf -y install --refresh "${skip_repos[@]}" "${packages[@]}"
 echo "##### dnf install took $(($(date +%s) - start)) s"
 for package in "${packages[@]}"; do
 	echo "##### installed: $(rpm -q "${package}")"
