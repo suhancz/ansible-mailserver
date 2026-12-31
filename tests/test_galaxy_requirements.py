@@ -24,16 +24,26 @@ class GalaxyRequirementsTest(unittest.TestCase):
     """The Galaxy and the git requirements agree."""
 
     def test_every_collection_has_a_git_entry(self):
-        """A collection missing from the fallback is missing from the build."""
+        """A collection missing from the fallback is missing from the build.
+
+        The fallback installs with --no-deps, so it also names the
+        dependencies that Galaxy installs (community.library_inventory_
+        filtering_v1 of community.dns): it may have more entries.
+        """
         names = {name for name, _ in git_entries()}
-        self.assertEqual(galaxy_names(), names)
+        self.assertLessEqual(galaxy_names(), names)
 
     def test_the_repository_is_named_like_the_collection(self):
-        """community.mysql is cloned from community.mysql.git, not another name."""
+        """community.mysql is cloned from community.mysql.git, not another name.
+
+        A collection name may end in _v1 for a major version of a repository
+        that has no such suffix (community.library_inventory_filtering).
+        """
         for name, url in git_entries():
+            repository = re.sub(r"_v\d+$", "", name)
             self.assertEqual(
                 url,
-                f"https://github.com/ansible-collections/{name}.git",
+                f"https://github.com/ansible-collections/{repository}.git",
                 name,
             )
 

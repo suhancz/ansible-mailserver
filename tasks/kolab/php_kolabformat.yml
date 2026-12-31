@@ -18,9 +18,10 @@
 # resolve). A new build of the Kolab repository is not rebuilt automatically
 # while they are locked. Only the PHP command line is checked here, not the
 # PHP-FPM that serves Roundcube.
-# Not tested in CI yet; a failure only prints a warning, the role runs without
-# the extensions as before (the calendar, task and note objects need them).
-# Started from tasks/kolab/options.yml.
+# Not tested in CI yet. The calendar, address book, task and note objects of
+# Kolab need both extensions, so a failure fails the play (owner decision,
+# 2026-12-31), and the rebuild runs first in tasks/kolab/main.yml, before
+# setup-kolab.
 - name: Probe the PHP series and the Kolab extensions
   ansible.builtin.command:
     argv:
@@ -114,11 +115,13 @@
         name: "{{ kolab_locked }}"
         state: present
   rescue:
-    - name: Warn that the Kolab PHP extensions could not be rebuilt
-      ansible.builtin.debug:
+    - name: Fail because the Kolab PHP extensions could not be rebuilt
+      ansible.builtin.fail:
         msg: >-
           php-kolabformat and php-kolab could not be rebuilt for the enabled
-          PHP: {{ ansible_failed_result.msg | default('') }} {{
-          ansible_failed_result.stderr | default('') }}. The Kolab calendar,
-          task and note objects may not work in Roundcube. The packages were
-          not version-locked.
+          PHP ({{ kolab_php_series }}), and Kolab needs them for the calendar,
+          address book, tasks and notes. Failed task: {{
+          ansible_failed_task.name | default('') }}. {{
+          ansible_failed_result.msg | default('') }} {{
+          ansible_failed_result.stderr | default('') }} The packages were not
+          version-locked.

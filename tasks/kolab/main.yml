@@ -1,4 +1,11 @@
 ---
+# The calendar, address book, tasks and notes of Kolab need php-kolabformat and
+# php-kolab, which the Kolab repository builds for PHP 7.2 only. They are
+# rebuilt for the enabled PHP first, before anything of the setup changes the
+# machine, and the play fails when that does not work.
+- name: Build the PHP extensions of Kolab
+  ansible.builtin.import_tasks: kolab/php_kolabformat.yml
+  tags: users
 # setup-kolab stops when SELinux is configured to enforce a policy (it reads
 # /etc/selinux/config and the current mode), and the Kolab guide says that the
 # web admin and Cyrus IMAP with the Kolab SASL daemon need SELinux not to

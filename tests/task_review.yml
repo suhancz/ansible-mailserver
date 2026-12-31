@@ -314,6 +314,11 @@
       role_dir ~ '/tasks/security/antivirus.yml') }}
     options_text: >-
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/kolab/options.yml') }}
+    kolab_main_text: >-
+      {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/kolab/main.yml') }}
+    php_kolab_text: >-
+      {{ lookup('ansible.builtin.file',
+      role_dir ~ '/tasks/kolab/php_kolabformat.yml') }}
     mariadb_text: >-
       {{ lookup('ansible.builtin.file', role_dir ~ '/tasks/mariadb/main.yml') }}
     renewal_text: >-
@@ -390,7 +395,12 @@
           - "'state: restarted' not in antivirus_text"
           - "'rpm -q' not in options_text"
           - "'package_facts' in options_text"
-          - "'kolab/php_kolabformat.yml' in options_text"
+          - "'kolab/php_kolabformat.yml' not in options_text"
+          - >-
+            kolab_main_text.index('kolab/php_kolabformat.yml')
+            < kolab_main_text.index('- name: Setup kolab')
+          - "'ansible.builtin.fail:' in php_kolab_text"
+          - "'ansible.builtin.debug:' not in php_kolab_text.split('rescue:')[1]"
           - "'mariadb_socket_plugin.changed' in mariadb_text"
         quiet: true
     - name: Check the scripts of the certificates

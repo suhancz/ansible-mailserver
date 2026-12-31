@@ -54,13 +54,6 @@
   notify:
     - Restart httpd
     - Restart php-fpm
-# php-kolabformat of EPEL does not install with the PHP of this role: rebuild it
-- name: Rebuild php-kolabformat if it is missing
-  ansible.builtin.import_tasks: kolab/php_kolabformat.yml
-  tags:
-    - kolab
-    - users
-    - mail
 # Manticore (collaborative editing of documents) keeps its data in MongoDB and
 # fails to start when mongod is not running. The package comes from the Kolab
 # repository; if the repository does not have it for this OS, the tasks below

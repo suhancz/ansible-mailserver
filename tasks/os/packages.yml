@@ -483,10 +483,11 @@
 # so they do not install on php:remi-7.4: dnf says that both require
 # php(api) = 20170718-64 (log of the ACME test, run 48095958761). Missing is
 # only a warning here; tasks/kolab/php_kolabformat.yml rebuilds them for the
-# enabled PHP. When dnf cannot install them, the rescue prints the message of
-# dnf and the builds that the repositories offer, so that the cause can be
-# read from the log. After the rebuild the packages are held with dnf
-# versionlock, so that this task does not bring back the PHP 7.2 builds.
+# enabled PHP before setup-kolab and fails the play when it cannot. When dnf
+# cannot install them, the rescue prints the message of dnf and the builds
+# that the repositories offer, so that the cause can be read from the log.
+# After the rebuild the packages are held with dnf versionlock, so that this
+# task does not bring back the PHP 7.2 builds.
 - name: Install the Kolab PHP extension
   tags:
     - always
@@ -527,8 +528,8 @@
     - always
   ansible.builtin.debug:
     msg: >-
-      php-kolabformat could not be installed for the enabled PHP module. The
-      Kolab calendar, task and note objects may not work in Roundcube.
+      php-kolabformat could not be installed for the enabled PHP module. It is
+      rebuilt before the Kolab setup, and the play fails if that does not work.
 # The same PHP 7.4 packages as on main (without the Horde parts), side by
 # side with the system PHP. Piwigo, the file host and PowerAdmin run on it.
 - name: Install the PHP 7.4 packages of the web applications
