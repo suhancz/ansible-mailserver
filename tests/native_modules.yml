@@ -239,7 +239,7 @@
           - "'getenforce.stdout | default' in antivirus_text"
           - "'ansible.builtin.find' in antivirus_text"
           - "'when: clamav_database.matched == 0' in antivirus_text"
-          - "'changed_when: sa_update.rc == 0' in antivirus_text"
+          - "'changed_when: sa_update.rc in [0, 3]' in antivirus_text"
         quiet: true
     - name: Check the safe mode and the reset file of MariaDB
       ansible.builtin.assert:
