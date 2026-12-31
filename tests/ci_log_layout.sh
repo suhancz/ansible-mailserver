@@ -5,6 +5,7 @@
 # moves to <folder>/<name>.log, where the folder is the test category and the
 # name has no test- prefix, for example:
 #   test-acme.log                    -> acme/acme.log
+#   test-container-el9.log           -> container-el9/container-el9.log
 #   test-ssh-backups-functional.log  -> systemd-ssh/backups-functional.log
 #   test-backups-functional.log      -> systemd/backups-functional.log
 #   test-vpn-routing.log             -> vpn/routing.log
@@ -33,7 +34,7 @@ for file in "$dir"/*.log; do
 		folder=container
 		stem=certificate-reload
 		;;
-	test-container | test-acme | test-sssd | test-pdns-recursor | test-postfix-config | test-manticore-dropin | test-systemd-hardening)
+	test-container | test-container-el9 | test-acme | test-sssd | test-pdns-recursor | test-postfix-config | test-manticore-dropin | test-systemd-hardening)
 		stem="${base#test-}"
 		folder="$stem"
 		;;

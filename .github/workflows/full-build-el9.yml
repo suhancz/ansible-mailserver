@@ -8,7 +8,8 @@ name: Full build on AlmaLinux 9
 # AlmaLinux 8 (install.sh, Kolab 16 and its PHP 7.2 packages), so this test
 # shows what stops a run on 9. It does not block the release: no other job
 # waits for it, and it is not part of full-build.yml. The masked log is the
-# artifact test-container-el9-result.
+# artifact test-container-el9-result, and the report job publishes it on the
+# branch ci-results (container-el9/).
 
 on: # yamllint disable-line rule:truthy
   push:
@@ -84,3 +85,39 @@ jobs:
         uses: ./.github/actions/collect-log
         with:
           name: container-el9
+
+  # The log goes to the ci-results branch as container-el9/container-el9.log
+  # and container-el9.json (tests/ci_log_layout.sh), apart from the logs of the
+  # full build on AlmaLinux 8. The job runs after a failure or a cancellation
+  # too, as in full-build.yml.
+  report:
+    name: Publish the log on the ci-results branch
+    needs: [container-el9]
+    # Pull requests from forks only get a read-only token
+    if: >-
+      ${{ always() && (github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main
+        with:
+          pattern: test-container-el9-result
+          merge-multiple: true
+          path: result
+      - name: Add the log to the ci-results branch history
+        uses: ./.github/actions/publish-log
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          result: ${{ needs.container-el9.result }}
+          title: Full build on AlmaLinux 9 results of
+          file-glob: "*.log"
+          event-line: "false"

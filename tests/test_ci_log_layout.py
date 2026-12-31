@@ -19,6 +19,7 @@ MOVES = {
     "test-ssh-backups-functional.log": "systemd-ssh/backups-functional.log",
     "test-ssh-restore-after-deploy.log": "systemd-ssh/restore-after-deploy.log",
     "test-container.log": "container/container.log",
+    "test-container-el9.log": "container-el9/container-el9.log",
     "test-acme.log": "acme/acme.log",
     "test-sssd.log": "sssd/sssd.log",
     "test-pdns-recursor.log": "pdns-recursor/pdns-recursor.log",
