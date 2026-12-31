@@ -1,15 +1,98 @@
 {
  "source": "unit/users.log",
  "meta": {
-  "result of all tests": "success",
-  "tested commit": "b6d62fb68bfd70fdb9450fcf1a74f79e025d5fdc",
+  "result of all tests": "cancelled",
+  "tested commit": "9d52321c3c88cfc06b7836f4a52192399c505281",
   "branch": "feature/kolab",
   "event": "push",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52898075161"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/52987476800"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
+  "last_task": "Check the addresses",
+  "last_lines": [
+   "}",
+   "PLAY [Without mail_domains only the primary address and the aliases are used] ***",
+   "TASK [Derive the usernames and addresses] **************************************",
+   "included: ansible_mailserver for case_legacy => (item=misc/normalize_users.yml)",
+   "included: ansible_mailserver for case_legacy => (item=misc/generate_addresses.yml)",
+   "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***",
+   "ok: [case_legacy] => (item=bob) => {",
+   "    \"ansible_loop_var\": \"user_item\",",
+   "    \"changed\": false,",
+   "    \"msg\": \"All assertions passed\",",
+   "    \"user_item\": {",
+   "        \"aliases\": [",
+   "            \"***@***\"",
+   "        ],",
+   "        \"name\": \"bob\",",
+   "        \"password\": \"***\"",
+   "    }",
+   "}",
+   "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***",
+   "ok: [case_legacy] => {\"changed\": false, \"cmd\": [\"/usr/bin/python3.12\", \"-m\", \"pip\", \"install\", \"Unidecode\"], \"name\": [\"Unidecode\"], \"requirements\": null, \"state\": \"present\", \"stderr\": \"WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system ",
+   "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********",
+   "ok: [case_legacy] => {\"changed\": false, \"changed_when_result\": false, \"rc\": 0, \"stderr\": \"\", \"stderr_lines\": [], \"stdout\": \"[\\\"bob\\\"]\", \"stdout_lines\": [\"[\\\"bob\\\"]\"]}",
+   "TASK [ansible_mailserver : Derive effective usernames] *************************",
+   "ok: [case_legacy] => {\"ansible_facts\": {\"normalized_users\": [{\"aliases\": [\"***@***\"], \"name\": \"bob\", \"name_input\": \"bob\", \"password\": \"***\"}]}, \"changed\": false}",
+   "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***",
+   "ok: [case_legacy] => (item=bob) => {",
+   "    \"ansible_loop_var\": \"user_item\",",
+   "    \"changed\": false,",
+   "    \"msg\": \"All assertions passed\",",
+   "    \"user_item\": {",
+   "        \"aliases\": [",
+   "            \"***@***\"",
+   "        ],",
+   "        \"name\": \"bob\",",
+   "        \"name_input\": \"bob\",",
+   "        \"password\": \"***\"",
+   "    }",
+   "}",
+   "TASK [ansible_mailserver : Check that no two users share a username] ***********",
+   "ok: [case_legacy] => {",
+   "    \"changed\": false,",
+   "    \"msg\": \"All assertions passed\"",
+   "}",
+   "TASK [ansible_mailserver : Use the users with effective names from now on] *****",
+   "ok: [case_legacy] => {\"ansible_facts\": {\"users\": [{\"aliases\": [\"***@***\"], \"name\": \"bob\", \"name_input\": \"bob\", \"password\": \"***\"}]}, \"changed\": false}",
+   "TASK [ansible_mailserver : Check that the users with effective names are in use] ***",
+   "ok: [case_legacy] => {",
+   "    \"changed\": false,",
+   "    \"msg\": \"All assertions passed\"",
+   "}",
+   "TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***",
+   "ok: [case_legacy] => {\"ansible_facts\": {\"address_inputs\": [\"Doe\"]}, \"changed\": false}",
+   "TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************",
+   "ok: [case_legacy] => {\"changed\": false, \"changed_when_result\": false, \"rc\": 0, \"stderr\": \"\", \"stderr_lines\": [], \"stdout\": \"[\\\"Doe\\\"]\", \"stdout_lines\": [\"[\\\"Doe\\\"]\"]}",
+   "TASK [ansible_mailserver : Remember the converted names] ***********************",
+   "ok: [case_legacy] => {\"ansible_facts\": {\"address_ascii_names\": {\"Doe\": \"doe\"}}, \"changed\": false}",
+   "TASK [ansible_mailserver : Work out the addresses and display names of every user] ***",
+   "ok: [case_legacy] => {\"ansible_facts\": {\"users\": [{\"address_display_names\": {\"***@***\": \"bob\", \"***@***\": \"bob\"}, \"aliases\": [\"***@***\"], \"all_addresses\": [\"***@***\", \"***@***\"], \"display_name\": \"bob\", \"generated_aliases\": [], \"name\": \"bob\", \"name_input\": \"bob\", \"password\": \"***\", \"primary_address\":",
+   "TASK [ansible_mailserver : Check that no address belongs to two users] *********",
+   "ok: [case_legacy] => {",
+   "    \"changed\": false,",
+   "    \"msg\": \"All assertions passed\"",
+   "}",
+   "TASK [ansible_mailserver : Use the domains of mail_domains as custom domains] ***",
+   "skipping: [case_legacy] => {\"changed\": false, \"false_condition\": \"mail_domains is defined\", \"skip_reason\": \"Conditional result was False\"}",
+   "TASK [Check the addresses] *****************************************************",
+   "ok: [case_legacy] => {",
+   "    \"changed\": false,",
+   "    \"msg\": \"All assertions passed\"",
+   "}",
+   "PLAY RECAP *********************************************************************",
+   "case_addresses             : ok=21   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   ",
+   "case_bad_name              : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   ",
+   "case_dup_address           : ok=15   changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   ",
+   "case_dup_name              : ok=7    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   ",
+   "case_family                : ok=11   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   ",
+   "case_legacy                : ok=16   changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   ",
+   "case_long_name             : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   ",
+   "case_missing               : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   ",
+   "case_plain                 : ok=10   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   "
+  ],
   "failures": [],
   "events": {
    "task": 97,
@@ -17,7 +100,7 @@
    "fatal": 2,
    "recap": 9
   },
-  "lines": 1238,
+  "lines": 1159,
   "dropped_sections": [
    "Excerpt: failures and recap"
   ],
@@ -25,238 +108,238 @@
  },
  "events": [
   {
-   "line": 332,
+   "line": 253,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames",
    "text": "TASK [Derive the usernames] ****************************************************"
   },
   {
-   "line": 335,
+   "line": 256,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 393,
+   "line": 314,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 396,
+   "line": 317,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 399,
+   "line": 320,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 402,
+   "line": 323,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 471,
+   "line": 392,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no two users share a username",
    "text": "TASK [ansible_mailserver : Check that no two users share a username] ***********"
   },
   {
-   "line": 477,
+   "line": 398,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Use the users with effective names from now on",
    "text": "TASK [ansible_mailserver : Use the users with effective names from now on] *****"
   },
   {
-   "line": 480,
+   "line": 401,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the users with effective names are in use",
    "text": "TASK [ansible_mailserver : Check that the users with effective names are in use] ***"
   },
   {
-   "line": 486,
+   "line": 407,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the derived usernames",
    "text": "TASK [Check the derived usernames] *********************************************"
   },
   {
-   "line": 492,
+   "line": 413,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check that an explicit name is kept as typed",
    "text": "TASK [Check that an explicit name is kept as typed] ****************************"
   },
   {
-   "line": 500,
+   "line": 421,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames",
    "text": "TASK [Derive the usernames] ****************************************************"
   },
   {
-   "line": 503,
+   "line": 424,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 544,
+   "line": 465,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 547,
+   "line": 468,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 550,
+   "line": 471,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 553,
+   "line": 474,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 601,
+   "line": 522,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no two users share a username",
    "text": "TASK [ansible_mailserver : Check that no two users share a username] ***********"
   },
   {
-   "line": 607,
+   "line": 528,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Use the users with effective names from now on",
    "text": "TASK [ansible_mailserver : Use the users with effective names from now on] *****"
   },
   {
-   "line": 610,
+   "line": 531,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the users with effective names are in use",
    "text": "TASK [ansible_mailserver : Check that the users with effective names are in use] ***"
   },
   {
-   "line": 616,
+   "line": 537,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the derived usernames",
    "text": "TASK [Check the derived usernames] *********************************************"
   },
   {
-   "line": 624,
+   "line": 545,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames",
    "text": "TASK [Derive the usernames] ****************************************************"
   },
   {
-   "line": 627,
+   "line": 548,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 628,
+   "line": 549,
    "section": "Full log (masked)",
    "kind": "error",
    "task": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "[ERROR]: Task failed: Action failed: Cannot derive a username: set `name`, or give `firstname` (and `surname` when family_mode is off)."
   },
   {
-   "line": 648,
+   "line": 569,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check that the right check failed",
    "text": "TASK [Check that the right check failed] ***************************************"
   },
   {
-   "line": 656,
+   "line": 577,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames",
    "text": "TASK [Derive the usernames] ****************************************************"
   },
   {
-   "line": 659,
+   "line": 580,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 681,
+   "line": 602,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 684,
+   "line": 605,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 687,
+   "line": 608,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 690,
+   "line": 611,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 716,
+   "line": 637,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no two users share a username",
    "text": "TASK [ansible_mailserver : Check that no two users share a username] ***********"
   },
   {
-   "line": 717,
+   "line": 638,
    "section": "Full log (masked)",
    "kind": "error",
    "task": "ansible_mailserver : Check that no two users share a username",
    "text": "[ERROR]: Task failed: Action failed: These usernames belong to more than one user: akovacs. Set `name` explicitly for all but one of them."
   },
   {
-   "line": 725,
+   "line": 646,
    "section": "Full log (masked)",
    "kind": "fatal",
    "host": "case_dup_name",
@@ -265,371 +348,371 @@
    "text": "fatal: [case_dup_name]: FAILED! => {"
   },
   {
-   "line": 732,
+   "line": 653,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check that the right check failed",
    "text": "TASK [Check that the right check failed] ***************************************"
   },
   {
-   "line": 740,
+   "line": 661,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames",
    "text": "TASK [Derive the usernames] ****************************************************"
   },
   {
-   "line": 743,
+   "line": 664,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 754,
+   "line": 675,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 757,
+   "line": 678,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 760,
+   "line": 681,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 763,
+   "line": 684,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 764,
+   "line": 685,
    "section": "Full log (masked)",
    "kind": "error",
    "task": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "[ERROR]: Task failed: Action failed: Username 'snake_case' is not valid: lowercase ASCII letters, digits and hyphens only, starting with a letter, not ending in a hyphen, at most 31 characters. Set `name` explicitly for this user."
   },
   {
-   "line": 785,
+   "line": 706,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check that the right check failed",
    "text": "TASK [Check that the right check failed] ***************************************"
   },
   {
-   "line": 793,
+   "line": 714,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames",
    "text": "TASK [Derive the usernames] ****************************************************"
   },
   {
-   "line": 796,
+   "line": 717,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 807,
+   "line": 728,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 810,
+   "line": 731,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 813,
+   "line": 734,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 816,
+   "line": 737,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 817,
+   "line": 738,
    "section": "Full log (masked)",
    "kind": "error",
    "task": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "[ERROR]: Task failed: Action failed: Username 'abcdefghijklmnopqrstuvwxyzabcdef' is not valid: lowercase ASCII letters, digits and hyphens only, starting with a letter, not ending in a hyphen, at most 31 characters. Set `name` explicitly for this user."
   },
   {
-   "line": 838,
+   "line": 759,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check that the right check failed",
    "text": "TASK [Check that the right check failed] ***************************************"
   },
   {
-   "line": 846,
+   "line": 767,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames and addresses",
    "text": "TASK [Derive the usernames and addresses] **************************************"
   },
   {
-   "line": 850,
+   "line": 771,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 899,
+   "line": 820,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 902,
+   "line": 823,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 905,
+   "line": 826,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 908,
+   "line": 829,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 962,
+   "line": 883,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no two users share a username",
    "text": "TASK [ansible_mailserver : Check that no two users share a username] ***********"
   },
   {
-   "line": 968,
+   "line": 889,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Use the users with effective names from now on",
    "text": "TASK [ansible_mailserver : Use the users with effective names from now on] *****"
   },
   {
-   "line": 971,
+   "line": 892,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the users with effective names are in use",
    "text": "TASK [ansible_mailserver : Check that the users with effective names are in use] ***"
   },
   {
-   "line": 977,
+   "line": 898,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Collect the names the addresses and display names are built from",
    "text": "TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***"
   },
   {
-   "line": 980,
+   "line": 901,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the names to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************"
   },
   {
-   "line": 983,
+   "line": 904,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Remember the converted names",
    "text": "TASK [ansible_mailserver : Remember the converted names] ***********************"
   },
   {
-   "line": 986,
+   "line": 907,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Work out the addresses and display names of every user",
    "text": "TASK [ansible_mailserver : Work out the addresses and display names of every user] ***"
   },
   {
-   "line": 989,
+   "line": 910,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no address belongs to two users",
    "text": "TASK [ansible_mailserver : Check that no address belongs to two users] *********"
   },
   {
-   "line": 995,
+   "line": 916,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Use the domains of mail_domains as custom domains",
    "text": "TASK [ansible_mailserver : Use the domains of mail_domains as custom domains] ***"
   },
   {
-   "line": 998,
+   "line": 919,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the addresses of the first user",
    "text": "TASK [Check the addresses of the first user] ***********************************"
   },
   {
-   "line": 1004,
+   "line": 925,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the display names of the first user per address",
    "text": "TASK [Check the display names of the first user per address] *******************"
   },
   {
-   "line": 1010,
+   "line": 931,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the addresses of a user of another family",
    "text": "TASK [Check the addresses of a user of another family] *************************"
   },
   {
-   "line": 1016,
+   "line": 937,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the display names of an official-looking and a nickname-looking name",
    "text": "TASK [Check the display names of an official-looking and a nickname-looking name] ***"
   },
   {
-   "line": 1022,
+   "line": 943,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the custom domains",
    "text": "TASK [Check the custom domains] ************************************************"
   },
   {
-   "line": 1030,
+   "line": 951,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames and addresses",
    "text": "TASK [Derive the usernames and addresses] **************************************"
   },
   {
-   "line": 1034,
+   "line": 955,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 1058,
+   "line": 979,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 1061,
+   "line": 982,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 1064,
+   "line": 985,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 1067,
+   "line": 988,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 1093,
+   "line": 1014,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no two users share a username",
    "text": "TASK [ansible_mailserver : Check that no two users share a username] ***********"
   },
   {
-   "line": 1099,
+   "line": 1020,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Use the users with effective names from now on",
    "text": "TASK [ansible_mailserver : Use the users with effective names from now on] *****"
   },
   {
-   "line": 1102,
+   "line": 1023,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the users with effective names are in use",
    "text": "TASK [ansible_mailserver : Check that the users with effective names are in use] ***"
   },
   {
-   "line": 1108,
+   "line": 1029,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Collect the names the addresses and display names are built from",
    "text": "TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***"
   },
   {
-   "line": 1111,
+   "line": 1032,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the names to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************"
   },
   {
-   "line": 1114,
+   "line": 1035,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Remember the converted names",
    "text": "TASK [ansible_mailserver : Remember the converted names] ***********************"
   },
   {
-   "line": 1117,
+   "line": 1038,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Work out the addresses and display names of every user",
    "text": "TASK [ansible_mailserver : Work out the addresses and display names of every user] ***"
   },
   {
-   "line": 1120,
+   "line": 1041,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no address belongs to two users",
    "text": "TASK [ansible_mailserver : Check that no address belongs to two users] *********"
   },
   {
-   "line": 1121,
+   "line": 1042,
    "section": "Full log (masked)",
    "kind": "error",
    "task": "ansible_mailserver : Check that no address belongs to two users",
    "text": "[ERROR]: Task failed: Action failed: These addresses belong to more than one user: ***@*** (asmitha, asmithb). Change the aliases, the `mail_domains` styles or the `name` of one of the users."
   },
   {
-   "line": 1129,
+   "line": 1050,
    "section": "Full log (masked)",
    "kind": "fatal",
    "host": "case_dup_address",
@@ -638,126 +721,126 @@
    "text": "fatal: [case_dup_address]: FAILED! => {"
   },
   {
-   "line": 1136,
+   "line": 1057,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check that the right check failed",
    "text": "TASK [Check that the right check failed] ***************************************"
   },
   {
-   "line": 1144,
+   "line": 1065,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Derive the usernames and addresses",
    "text": "TASK [Derive the usernames and addresses] **************************************"
   },
   {
-   "line": 1148,
+   "line": 1069,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that every user has enough data to derive a username",
    "text": "TASK [ansible_mailserver : Check that every user has enough data to derive a username] ***"
   },
   {
-   "line": 1162,
+   "line": 1083,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Make sure Unidecode is available for the Python of Ansible",
    "text": "TASK [ansible_mailserver : Make sure Unidecode is available for the Python of Ansible] ***"
   },
   {
-   "line": 1165,
+   "line": 1086,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the usernames to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the usernames to plain Latin ASCII] *********"
   },
   {
-   "line": 1168,
+   "line": 1089,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Derive effective usernames",
    "text": "TASK [ansible_mailserver : Derive effective usernames] *************************"
   },
   {
-   "line": 1171,
+   "line": 1092,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels",
    "text": "TASK [ansible_mailserver : Check that the usernames are valid POSIX names and DNS labels] ***"
   },
   {
-   "line": 1186,
+   "line": 1107,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no two users share a username",
    "text": "TASK [ansible_mailserver : Check that no two users share a username] ***********"
   },
   {
-   "line": 1192,
+   "line": 1113,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Use the users with effective names from now on",
    "text": "TASK [ansible_mailserver : Use the users with effective names from now on] *****"
   },
   {
-   "line": 1195,
+   "line": 1116,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that the users with effective names are in use",
    "text": "TASK [ansible_mailserver : Check that the users with effective names are in use] ***"
   },
   {
-   "line": 1201,
+   "line": 1122,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Collect the names the addresses and display names are built from",
    "text": "TASK [ansible_mailserver : Collect the names the addresses and display names are built from] ***"
   },
   {
-   "line": 1204,
+   "line": 1125,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Convert the names to plain Latin ASCII",
    "text": "TASK [ansible_mailserver : Convert the names to plain Latin ASCII] *************"
   },
   {
-   "line": 1207,
+   "line": 1128,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Remember the converted names",
    "text": "TASK [ansible_mailserver : Remember the converted names] ***********************"
   },
   {
-   "line": 1210,
+   "line": 1131,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Work out the addresses and display names of every user",
    "text": "TASK [ansible_mailserver : Work out the addresses and display names of every user] ***"
   },
   {
-   "line": 1213,
+   "line": 1134,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Check that no address belongs to two users",
    "text": "TASK [ansible_mailserver : Check that no address belongs to two users] *********"
   },
   {
-   "line": 1219,
+   "line": 1140,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "ansible_mailserver : Use the domains of mail_domains as custom domains",
    "text": "TASK [ansible_mailserver : Use the domains of mail_domains as custom domains] ***"
   },
   {
-   "line": 1222,
+   "line": 1143,
    "section": "Full log (masked)",
    "kind": "task",
    "name": "Check the addresses",
    "text": "TASK [Check the addresses] *****************************************************"
   },
   {
-   "line": 1229,
+   "line": 1150,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_addresses",
@@ -771,7 +854,7 @@
    "text": "case_addresses             : ok=21   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   "
   },
   {
-   "line": 1230,
+   "line": 1151,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_bad_name",
@@ -785,7 +868,7 @@
    "text": "case_bad_name              : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   "
   },
   {
-   "line": 1231,
+   "line": 1152,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_dup_address",
@@ -799,7 +882,7 @@
    "text": "case_dup_address           : ok=15   changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   "
   },
   {
-   "line": 1232,
+   "line": 1153,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_dup_name",
@@ -813,7 +896,7 @@
    "text": "case_dup_name              : ok=7    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   "
   },
   {
-   "line": 1233,
+   "line": 1154,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_family",
@@ -827,7 +910,7 @@
    "text": "case_family                : ok=11   changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   "
   },
   {
-   "line": 1234,
+   "line": 1155,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_legacy",
@@ -841,7 +924,7 @@
    "text": "case_legacy                : ok=16   changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0   "
   },
   {
-   "line": 1235,
+   "line": 1156,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_long_name",
@@ -855,7 +938,7 @@
    "text": "case_long_name             : ok=6    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   "
   },
   {
-   "line": 1236,
+   "line": 1157,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_missing",
@@ -869,7 +952,7 @@
    "text": "case_missing               : ok=2    changed=0    unreachable=0    failed=0    skipped=0    rescued=1    ignored=0   "
   },
   {
-   "line": 1237,
+   "line": 1158,
    "section": "Full log (masked)",
    "kind": "recap",
    "host": "case_plain",
@@ -897,8 +980,8 @@
     "+ microdnf -y install python3.12 python3.12-pip dnf",
     "+ for attempt in 1 2 3",
     "++ date -u +%T",
-    "+ echo 'microdnf attempt 1 at 04:15:08'",
-    "microdnf attempt 1 at 04:15:08",
+    "microdnf attempt 1 at 15:07:16",
+    "+ echo 'microdnf attempt 1 at 15:07:16'",
     "+ timeout 120 /usr/bin/microdnf -y install python3.12 python3.12-pip dnf",
     "Downloading metadata...",
     "Downloading metadata...",
@@ -976,85 +1059,6 @@
     " Removing:          0 packages",
     " Downgrading:       0 packages",
     "Downloading packages...",
-    "+ echo 'microdnf attempt 1 failed'",
-    "microdnf attempt 1 failed",
-    "+ for attempt in 1 2 3",
-    "++ date -u +%T",
-    "microdnf attempt 2 at 04:18:32",
-    "+ echo 'microdnf attempt 2 at 04:18:32'",
-    "+ timeout 120 /usr/bin/microdnf -y install python3.12 python3.12-pip dnf",
-    "Package                                                Repository     Size",
-    "Installing:                                                               ",
-    " acl-2.4.0-1.el8_10.x86_64                             baseos      87.3 kB",
-    " cracklib-2.9.6-15.el8.x86_64                          baseos      95.3 kB",
-    " cracklib-dicts-2.9.6-15.el8.x86_64                    baseos       4.1 MB",
-    " cryptsetup-libs-2.3.7-7.el8.x86_64                    baseos     499.7 kB",
-    " dbus-1:1.12.8-29.el8_10.x86_64                        baseos      42.5 kB",
-    " dbus-common-1:1.12.8-29.el8_10.noarch                 baseos      47.4 kB",
-    " dbus-daemon-1:1.12.8-29.el8_10.x86_64                 baseos     245.9 kB",
-    " dbus-libs-1:1.12.8-29.el8_10.x86_64                   baseos     188.6 kB",
-    " dbus-tools-1:1.12.8-29.el8_10.x86_64                  baseos      87.4 kB",
-    " device-mapper-8:1.02.181-15.el8_10.3.x86_64           baseos     387.4 kB",
-    " device-mapper-libs-8:1.02.181-15.el8_10.3.x86_64      baseos     420.4 kB",
-    " diffutils-3.6-6.el8.x86_64                            baseos     369.7 kB",
-    " dnf-4.7.0-21.el8_10.alma.1.noarch                     baseos     555.2 kB",
-    " dnf-data-4.7.0-21.el8_10.alma.1.noarch                baseos     160.2 kB",
-    " elfutils-debuginfod-client-0.190-2.el8.alma.1.x86_64  baseos      77.4 kB",
-    " elfutils-default-yama-scope-0.190-2.el8.alma.1.noarch baseos      52.9 kB",
-    " elfutils-libs-0.190-2.el8.alma.1.x86_64               baseos     311.3 kB",
-    " expat-2.5.0-12.el8_10.x86_64                          baseos     139.4 kB",
-    " gdbm-1:1.18-2.el8.x86_64                              baseos     131.7 kB",
-    " gdbm-libs-1:1.18-2.el8.x86_64                         baseos      60.7 kB",
-    " gzip-1.9-15.el8_10.x86_64                             baseos     170.3 kB",
-    " ima-evm-utils-1.3.2-12.el8.x86_64                     baseos      64.3 kB",
-    " kmod-libs-25-20.el8.x86_64                            baseos      69.1 kB",
-    " libcomps-0.1.18-1.el8.x86_64                          baseos      82.9 kB",
-    " libevent-2.1.8-11.el8_10.x86_64                       baseos     259.9 kB",
-    " libfdisk-2.32.1-50.el8_10.x86_64                      baseos     260.2 kB",
-    " libnsl2-1.2.0-2.20180605git4a062cf.el8.x86_64         baseos      58.9 kB",
-    " libpwquality-1.4.4-6.el8.x86_64                       baseos     108.6 kB",
-    " libreport-filesystem-2.9.5-15.el8.alma.1.x86_64       baseos      20.7 kB",
-    " libseccomp-2.5.2-1.el8.x86_64                         baseos      71.8 kB",
-    " libsemanage-2.9-12.el8_10.x86_64                      baseos     171.9 kB",
-    " libtirpc-1.1.4-12.el8_10.x86_64                       baseos     115.7 kB",
-    " libutempter-1.1.6-14.el8.x86_64                       baseos      32.3 kB",
-    " libxkbcommon-0.9.1-1.el8.x86_64                       appstream  118.9 kB",
-    " mpdecimal-2.5.1-3.el8.x86_64                          appstream   94.1 kB",
-    " pam-1.3.1-40.el8_10.x86_64                            baseos     767.1 kB",
-    " platform-python-3.6.8-82.el8_10.alma.1.x86_64         baseos      91.2 kB",
-    " platform-python-pip-9.0.3-24.el8.noarch               baseos       1.6 MB",
-    " platform-python-setuptools-39.2.0-9.el8_10.noarch     baseos     645.3 kB",
-    " python3-dnf-4.7.0-21.el8_10.alma.1.noarch             baseos     562.7 kB",
-    " python3-gpg-1.13.1-12.el8.x86_64                      baseos     248.6 kB",
-    " python3-hawkey-0.63.0-21.el8_10.alma.1.x86_64         baseos     120.4 kB",
-    " python3-libcomps-0.1.18-1.el8.x86_64                  baseos      52.1 kB",
-    " python3-libdnf-0.63.0-21.el8_10.alma.1.x86_64         baseos     798.1 kB",
-    " python3-libs-3.6.8-82.el8_10.alma.1.x86_64            baseos       8.2 MB",
-    " python3-pip-wheel-9.0.3-24.el8.noarch                 baseos     884.4 kB",
-    " python3-rpm-4.14.3-32.el8_10.x86_64                   baseos     158.2 kB",
-    " python3-setuptools-wheel-39.2.0-9.el8_10.noarch       baseos     292.8 kB",
-    " python3-unbound-1.16.2-5.14.el8_10.6.x86_64           appstream  133.8 kB",
-    " python3.12-3.12.16-2.el8_10.x86_64                    appstream   32.8 kB",
-    " python3.12-libs-3.12.16-2.el8_10.x86_64               appstream   10.5 MB",
-    " python3.12-pip-23.2.1-4.el8.noarch                    appstream    3.4 MB",
-    " python3.12-pip-wheel-23.2.1-4.el8.noarch              appstream    1.5 MB",
-    " python3.12-setuptools-68.2.2-5.el8_10.noarch          appstream    1.8 MB",
-    " rpm-build-libs-4.14.3-32.el8_10.x86_64                baseos     160.4 kB",
-    " rpm-plugin-systemd-inhibit-4.14.3-32.el8_10.x86_64    baseos      80.4 kB",
-    " shadow-utils-2:4.6-24.el8_10.x86_64                   baseos       1.3 MB",
-    " systemd-239-82.el8_10.19.x86_64                       baseos       3.8 MB",
-    " systemd-pam-239-82.el8_10.19.x86_64                   baseos     531.0 kB",
-    " tpm2-tss-2.3.2-6.el8.x86_64                           baseos     280.9 kB",
-    " unbound-libs-1.16.2-5.14.el8_10.6.x86_64              appstream  594.8 kB",
-    " util-linux-2.32.1-50.el8_10.x86_64                    baseos       2.6 MB",
-    " xkeyboard-config-2.28-1.el8.noarch                    appstream  800.8 kB",
-    "Transaction Summary:",
-    " Installing:       63 packages",
-    " Reinstalling:      0 packages",
-    " Upgrading:         0 packages",
-    " Obsoleting:        0 packages",
-    " Removing:          0 packages",
-    " Downgrading:       0 packages",
     "Running transaction test...",
     "Installing: expat;2.5.0-12.el8_10;x86_64;baseos",
     "Installing: libtirpc;1.1.4-12.el8_10;x86_64;baseos",
@@ -1157,25 +1161,25 @@
     "  Obtaining dependency information for pycparser from https://files.pythonhosted.org/packages/b6/ae/315bbeee126a769cbde43cf4908acb4b40408d8bf8bbf334dd7368d8dadf/pycparser-3.12-py3-none-any.whl.metadata",
     "  Downloading pycparser-3.12-py3-none-any.whl.metadata (9.7 kB)",
     "Downloading pip-26.3.1-py3-none-any.whl (2.0 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 37.4 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.0/2.0 MB 54.6 MB/s eta 0:00:00",
     "Downloading ansible_core-2.21.7-py3-none-any.whl (2.4 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 170.4 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 2.4/2.4 MB 111.1 MB/s eta 0:00:00",
     "Downloading Unidecode-1.4.0-py3-none-any.whl (235 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.8/235.8 kB 100.6 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 235.8/235.8 kB 135.1 MB/s eta 0:00:00",
     "Downloading jinja2-3.1.6-py3-none-any.whl (134 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 94.1 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 134.9/134.9 kB 126.3 MB/s eta 0:00:00",
     "Downloading pyyaml-6.0.5-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (848 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 198.5 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 848.8/848.8 kB 272.2 MB/s eta 0:00:00",
     "Downloading resolvelib-1.2.1-py3-none-any.whl (18 kB)",
     "Downloading cryptography-51.0.1-cp311-abi3-manylinux_2_28_x86_64.whl (4.9 MB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 90.9 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 4.9/4.9 MB 187.7 MB/s eta 0:00:00",
     "Downloading packaging-26.4-py3-none-any.whl (140 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 89.3 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 140.0/140.0 kB 122.9 MB/s eta 0:00:00",
     "Downloading cffi-2.1.1-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl (221 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 129.0 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 221.8/221.8 kB 176.0 MB/s eta 0:00:00",
     "Downloading markupsafe-3.0.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (22 kB)",
     "Downloading pycparser-3.12-py3-none-any.whl (62 kB)",
-    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 41.6 MB/s eta 0:00:00",
+    "   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ 62.6/62.6 kB 59.8 MB/s eta 0:00:00",
     "Installing collected packages: Unidecode, resolvelib, PyYAML, pycparser, pip, packaging, MarkupSafe, jinja2, cffi, cryptography, ansible-core",
     "Successfully installed MarkupSafe-3.0.4 PyYAML-6.0.5 Unidecode-1.4.0 ansible-core-2.21.7 cffi-2.1.1 cryptography-51.0.1 jinja2-3.1.6 packaging-26.4 pip-26.3.1 pycparser-3.12 resolvelib-1.2.1",
     "WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv",
