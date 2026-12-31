@@ -141,7 +141,7 @@ MAX_APACHE_MODULES = 200
 FAILURE_TITLE = "testhost: msg, stderr and stdout of the failure"
 STAGE_PREFIX = re.compile(r"^##### [A-Za-z-]+: ")
 MAX_MESSAGES = 12
-MESSAGE_LINE_LIMIT = 480
+MESSAGE_LINE_LIMIT = 4000
 # A result line of the header with another value than these means a failed job
 PASSED_RESULTS = ("success", "skipped", "")
 # The end of a log whose result says failure but which has no failure event

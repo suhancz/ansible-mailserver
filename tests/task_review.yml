@@ -17,7 +17,8 @@
 # not double quoted with a backslash, that the Razor steps have creates:, that
 # the SpamAssassin timer is started and not restarted on every run, that the
 # MongoDB limit uses pam_limits, that the FTP config has no SSLv2 or SSLv3,
-# that sa-update is changed on the exit code 0, that Manticore is found with
+# that sa-update is changed on the exit codes 0 and 3 and fails on 2 and 4 or
+# higher, that Manticore is found with
 # the package facts, that MariaDB is not restarted on every run and that the
 # scripts of the certificates are the static files that the configuration is
 # written for. Every list entry that contains a colon and a space is a folded
@@ -382,7 +383,10 @@
     - name: Check the antivirus, Kolab option and MariaDB tasks
       ansible.builtin.assert:
         that:
-          - "'changed_when: sa_update.rc == 0' in antivirus_text"
+          - "'changed_when: sa_update.rc in [0, 3]' in antivirus_text"
+          - >-
+            'failed_when: sa_update.rc == 2 or sa_update.rc >= 4'
+            in antivirus_text
           - "'state: restarted' not in antivirus_text"
           - "'rpm -q' not in options_text"
           - "'package_facts' in options_text"

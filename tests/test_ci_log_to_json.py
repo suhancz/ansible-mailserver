@@ -402,7 +402,7 @@ class DiagnosticsTest(unittest.TestCase):
             "##### acme-host: testhost: error logs of Apache\n"
             f"{title} (last 10)\n"
             '##### acme-host: "msg": "first"\n'
-            '##### acme-host: "stderr": "' + "x" * 600 + '"\n'
+            '##### acme-host: "stderr": "' + "x" * 5000 + '"\n'
         )
         summary = ci_log_to_json.convert(text, "a.log")["summary"]
         found = summary["failure_messages"]

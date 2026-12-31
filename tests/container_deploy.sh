@@ -231,7 +231,7 @@ diagnose_acme() (
 		echo 'testhost: msg, stderr and stdout of the failure (last 10)'
 		docker exec "${name}" journalctl -u mailserver-converge --no-pager 2>&1 |
 			grep -o '"\(msg\|stderr\|stdout\)": "[^"]*"' | tail -n 10
-	} 2>&1 | cut -c1-480 | awk '
+	} 2>&1 | cut -c1-6000 | awk '
 		/^(boulder|network|host): / || /^testhost: (CA file|hosts file|name lookup|directory with the Boulder|resolv\.conf|IPv[46])/ { topic = "boulder" }
 		/^testhost: (pdns|dnsdist|packages|TCP|UDP|TXT)/ { topic = "dns" }
 		/^testhost: (directory server|Kolab|error logs|crashes|backtrace|msg)/ { topic = "host" }
