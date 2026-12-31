@@ -22,6 +22,7 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 - The Apache fail2ban jails read `/var/log/httpd/*error*log`, as in 2.8.0.
 - The rebuild of `php-kolabformat` and `php-kolab` no longer enables the source repositories (the Kolab ones have no repodata, and enabling all of them took about 6 minutes). It names the source package with `dnf repoquery --repo kolab-16` and downloads it with `dnf download --repo kolab-16`, because that repository lists the `.src` packages itself. `tests/test_kolab_rebuild.py` checks this (to check: not run in CI).
 - New test `.github/workflows/full-build-el9.yml`: the full build from scratch in a systemd container on AlmaLinux 9 (`ALMALINUX_VERSION=9` in the Dockerfile, `MAILSERVER_IMAGE` in `tests/container_deploy.sh`, `build-args` and `cache-suffix` in the action `build-image`). It starts on `feature/kolab` and by hand, and blocks nothing. The role targets AlmaLinux 8, so the first runs show what stops it on 9.
+- `install.sh` accepts AlmaLinux 9 without its warning, and the task "Enable PowerTools" in `tasks/os/packages.yml` enables `crb` from AlmaLinux 9 on (the repository is called `powertools` on 8).
 
 ### Not finished
 

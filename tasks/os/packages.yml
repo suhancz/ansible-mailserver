@@ -224,9 +224,11 @@
     backup: true
     create: true
 # yamllint enable rule:line-length
+# The repository of the build tools is called powertools on AlmaLinux 8 and crb
+# (CodeReady Builder) from 9 on; EPEL and Remi need it
 - name: Enable PowerTools
   community.general.dnf_config_manager:
-    name: powertools
+    name: "{{ 'crb' if ansible_facts.distribution_major_version | int >= 9 else 'powertools' }}"
     state: enabled
 # The commands below have no Ansible module: ansible.builtin.dnf installs the
 # packages of a module stream, it does not only enable or reset it. They report
