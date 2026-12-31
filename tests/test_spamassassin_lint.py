@@ -38,6 +38,26 @@ class SpamassassinLintTest(unittest.TestCase):
         self.assertIn('control "a broken sieve script"', text)
         self.assertTrue((ROOT / SIEVE).is_file())
 
+    def test_the_script_prints_what_it_does(self):
+        """Every step is announced and the report excerpt keeps those lines."""
+        text = SCRIPT.read_text(encoding="utf-8")
+        for announced in (
+            "install ${packages[*]} with dnf",
+            "compile files/spamassassin/SpamToJunk.sieve",
+            "control: a broken script must be refused",
+            "done: every check passed",
+        ):
+            self.assertIn(announced, text)
+        self.assertEqual(text.count('echo "##### run: $*"'), 2)
+        document = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+        collect = next(
+            step
+            for step in document["jobs"]["sieve"]["steps"]
+            if str(step.get("uses", "")).endswith("collect-log")
+        )
+        for pattern in ("##### step", "##### installed", "##### run"):
+            self.assertIn(pattern, collect["with"]["patterns"])
+
     def test_the_role_compiles_it_with_the_same_compiler(self):
         """The task of the role runs sievec on the file that the job lints."""
         task = (ROOT / "tasks/spamassassin.yml").read_text(encoding="utf-8")

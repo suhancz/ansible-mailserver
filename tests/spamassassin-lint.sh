@@ -39,14 +39,28 @@ if [[ "${#packages[@]}" -eq 0 ]]; then
 	echo "##### FAILED: no package of files/dnf/base.txt for ${mode}"
 	exit 1
 fi
+# Every step says what it does before it starts, so that a run never looks
+# stalled: the log shows the step in progress, not a silent gap
+step() {
+	echo "##### step: $* ($(date +%T))"
+}
+
+echo "##### mode: ${mode}"
+echo "##### packages: ${packages[*]}"
+echo "##### image: $(. /etc/os-release && echo "${PRETTY_NAME}")"
+step "install ${packages[*]} with dnf (repositories of the image, the large ones skipped)"
 start="$(date +%s)"
 dnf -y install --refresh "${skip_repos[@]}" "${packages[@]}"
 echo "##### dnf install took $(($(date +%s) - start)) s"
+for package in "${packages[@]}"; do
+	echo "##### installed: $(rpm -q "${package}")"
+done
 
 status=0
 check() {
 	local what="$1"
 	shift
+	echo "##### run: $*"
 	if "$@" >/tmp/check.log 2>&1; then
 		echo "ok: ${what}"
 	else
@@ -59,22 +73,32 @@ check() {
 control() {
 	local what="$1"
 	shift
-	if "$@" >/dev/null 2>&1; then
+	echo "##### run: $*"
+	if "$@" >/tmp/control.log 2>&1; then
 		echo "##### FAILED: the checker accepted a broken file: ${what}"
 		status=1
 	else
 		echo "control: refused: ${what}"
+		sed 's/^/  sievec said: /' /tmp/control.log
 	fi
 }
 
 # The package may keep sievec outside of PATH
 sievec="$(command -v sievec || echo /usr/bin/sievec)"
+echo "##### compiler: ${sievec}"
 out=/tmp/sieve
 mkdir -p "${out}"
+step "compile files/spamassassin/SpamToJunk.sieve ($(wc -l <files/spamassassin/SpamToJunk.sieve) lines)"
 check "sievec files/spamassassin/SpamToJunk.sieve" \
 	"${sievec}" files/spamassassin/SpamToJunk.sieve "${out}/SpamToJunk.svbin"
+step "control: a broken script must be refused"
 printf 'if header :contains "Subject" "x" {\n' >"${out}/broken.sieve"
 control "a broken sieve script" \
 	"${sievec}" "${out}/broken.sieve" "${out}/broken.svbin"
 
+if [[ "${status}" -eq 0 ]]; then
+	step "done: every check passed"
+else
+	step "done: a check FAILED"
+fi
 exit "${status}"
