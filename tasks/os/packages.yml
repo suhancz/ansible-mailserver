@@ -234,7 +234,11 @@
 # packages of a module stream, it does not only enable or reset it. They report
 # a change only when dnf says that it changed a stream (the text is the one of
 # the dnf documentation; tests/os_packages.yml checks that the tasks read it).
+# go-toolset is a module stream on AlmaLinux 8 only; from 9 on it is a plain
+# package and dnf says "missing groups or modules: go-toolset" (CI log of the
+# AlmaLinux 9 build, 2026-12-31). golang of files/dnf/base.txt installs Go there.
 - name: Enable the go-toolset DNF module
+  when: ansible_facts.distribution_major_version | int < 9
   ansible.builtin.command: dnf module enable go-toolset -y
   register: enable_go_toolset
   changed_when: "'Enabling module streams' in enable_go_toolset.stdout"

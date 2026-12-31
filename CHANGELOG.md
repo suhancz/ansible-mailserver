@@ -22,7 +22,7 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 - The Apache fail2ban jails read `/var/log/httpd/*error*log`, as in 2.8.0.
 - The rebuild of `php-kolabformat` and `php-kolab` no longer enables the source repositories (the Kolab ones have no repodata, and enabling all of them took about 6 minutes). It names the source package with `dnf repoquery --repo kolab-16` and gets the URL of the file with `dnf repoquery --repo kolab-16 --location`, which `get_url` downloads, because that repository lists the `.src` packages itself and `dnf download` does not find them. `tests/test_kolab_rebuild.py` checks this (to check: not run in CI).
 - New test `.github/workflows/full-build-el9.yml`: the full build from scratch in a systemd container on AlmaLinux 9 (`ALMALINUX_VERSION=9` in the Dockerfile, `MAILSERVER_IMAGE` in `tests/container_deploy.sh`, `build-args` and `cache-suffix` in the action `build-image`). It starts on `feature/kolab` and by hand, and blocks nothing; its log is published on the `ci-results` branch as `container-el9/container-el9.log` (`tests/ci_log_layout.sh`). The role targets AlmaLinux 8, so the first runs show what stops it on 9.
-- `install.sh` accepts AlmaLinux 9 without its warning, and the task "Enable PowerTools" in `tasks/os/packages.yml` enables `crb` from AlmaLinux 9 on (the repository is called `powertools` on 8).
+- `install.sh` accepts AlmaLinux 9 without its warning, and the task "Enable PowerTools" in `tasks/os/packages.yml` enables `crb` from AlmaLinux 9 on (the repository is called `powertools` on 8), and the go-toolset DNF module is enabled on 8 only (on 9 it is a plain package, and `golang` of `files/dnf/base.txt` installs Go).
 
 ### Not finished
 
