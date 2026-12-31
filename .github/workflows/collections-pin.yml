@@ -6,9 +6,11 @@ name: Pin the collections
 # repository and the release tag of what Galaxy installed to
 # collections/requirements-git.yml, which collections/install.sh uses when
 # Galaxy does not answer. Every run prints one of three results (log and job
-# summary): nothing to change, the diff of what changed, or an error (Galaxy
-# did not answer, or a step failed). A change is committed to the branch by the
-# workflow; a push with the token of the workflow does not start another run.
+# summary): nothing to change, the diff of what changed, or that nothing was
+# changed because of an error. An error never fails the workflow: the file
+# stays as it is and a warning names the step. A change is committed to the
+# branch by the workflow; a push with the token of the workflow does not start
+# another run.
 
 on: # yamllint disable-line rule:truthy
   push:
@@ -38,6 +40,7 @@ jobs:
           persist-credentials: false
       - name: Download the collections from Galaxy
         id: galaxy
+        continue-on-error: true
         shell: bash
         run: |
           python3 -m venv /tmp/venv
@@ -48,20 +51,23 @@ jobs:
               echo 'Installed from Galaxy:'
               /tmp/venv/bin/ansible-galaxy collection list \
                 -p /tmp/collections
+              echo 'ok=true' >> "$GITHUB_OUTPUT"
               exit 0
             fi
             [ "$attempt" -lt 3 ] && sleep 20
           done
-          echo '::error::Galaxy did not answer in 3 attempts;' \
-            'requirements-git.yml was not checked.'
-          exit 1
+          echo 'ok=false' >> "$GITHUB_OUTPUT"
       - name: Write the repositories and tags of what Galaxy installed
         id: pin
+        if: ${{ steps.galaxy.outputs.ok == 'true' }}
+        continue-on-error: true
         run: >-
           python3 tests/galaxy_pin.py /tmp/collections
           collections/requirements-git.yml
       - name: Commit a changed file to the branch
         id: commit
+        if: ${{ steps.pin.outcome == 'success' }}
+        continue-on-error: true
         shell: bash
         env:
           TARGET_BRANCH: ${{ github.ref_name }}
@@ -92,15 +98,26 @@ jobs:
             commit -m 'ci: pin the git fallback of the collections to Galaxy'
           git push "$remote" "HEAD:refs/heads/$TARGET_BRANCH"
           echo "Committed the change to $TARGET_BRANCH." | tee -a "$summary"
-      - name: Report a failure
-        if: ${{ failure() }}
+      - name: Report that nothing was changed because of an error
+        if: ${{ always() }}
         shell: bash
         env:
+          GALAXY_OK: ${{ steps.galaxy.outputs.ok }}
           GALAXY: ${{ steps.galaxy.outcome }}
           PIN: ${{ steps.pin.outcome }}
           COMMIT: ${{ steps.commit.outcome }}
         run: |
-          msg="The pin failed: download from Galaxy $GALAXY,"
-          msg="$msg write of the file $PIN, commit and push $COMMIT."
-          echo "::error::$msg"
+          if [ "$GALAXY" != success ]; then
+            why='the download from Galaxy failed'
+          elif [ "$GALAXY_OK" != true ]; then
+            why='Galaxy did not answer in 3 attempts'
+          elif [ "$PIN" != success ]; then
+            why='the repositories and tags could not be written (see that step)'
+          elif [ "$COMMIT" != success ]; then
+            why='the change could not be committed or pushed (see that step)'
+          else
+            exit 0
+          fi
+          msg="requirements-git.yml was not changed: $why."
+          echo "::warning::$msg"
           echo "$msg" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"

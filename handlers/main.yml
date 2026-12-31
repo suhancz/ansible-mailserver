@@ -277,3 +277,18 @@
   ansible.builtin.command:
     cmd: mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
   changed_when: true
+# The packages that tasks/manage_packages.yml had to handle with nobest,
+# because dnf could not resolve the request for the best builds. The list is
+# kept in mailserver_downgraded_packages (one entry for each request: the
+# group, the packages that dnf installed and the first dnf error). This is the
+# last handler of the file, so it runs after the restarts above. Handlers run
+# at the end of the play, or at a meta: flush_handlers, so a flush earlier in
+# the role prints the list as it is then.
+- name: Show the downgraded packages
+  ansible.builtin.debug:
+    msg: >-
+      {{ item.group }}: {{ (item.packages | join(', ')) or 'dnf listed no
+      packages' }}. Not the best build, because dnf said: {{ item.reason }}
+  loop: "{{ mailserver_downgraded_packages | default([]) }}"
+  loop_control:
+    label: "{{ item.group }}"
