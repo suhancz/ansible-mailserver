@@ -8,7 +8,7 @@
 # Bash 3.2 (the one of macOS) and for the tools of both Linux and macOS: no
 # readlink -f, no find -quit, no empty array under set -u.
 #
-# On the server itself, as root on AlmaLinux 8, from a checkout of the role:
+# On the server itself, as root on AlmaLinux 8 (9 is in test), from a checkout of the role:
 #   sudo ./install.sh --config /etc/mailserver
 # From your own machine, over ssh:
 #   ./install.sh --host server.example.org --config ~/mailserver-config
@@ -198,8 +198,10 @@ else
 	if [ -r /etc/os-release ]; then
 		# shellcheck disable=SC1091
 		. /etc/os-release
-		if [ "${ID:-}" != almalinux ] || [ "${VERSION_ID%%.*}" != 8 ]; then
-			echo "install.sh: warning: made for AlmaLinux 8, this is ${PRETTY_NAME:-unknown}" >&2
+		# 8 is what the role is made for; 9 is the one of the test full-build-el9.yml
+		if [ "${ID:-}" != almalinux ] ||
+			{ [ "${VERSION_ID%%.*}" != 8 ] && [ "${VERSION_ID%%.*}" != 9 ]; }; then
+			echo "install.sh: warning: made for AlmaLinux 8 (9 is in test), this is ${PRETTY_NAME:-unknown}" >&2
 		fi
 	fi
 fi
