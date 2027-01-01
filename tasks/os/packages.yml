@@ -205,18 +205,27 @@
     state: present
     backup: true
     create: true
+# MongoDB 5.0 has no packages for AlmaLinux 9 (CI log of 2027-01-01: "No package
+# mongodb-org available"). MongoDB 9.0 supports AlmaLinux 8, 9 and 10, so both
+# releases use it. Data of a machine on 5.0 cannot go to 9.0 in one step (every
+# major release in between has to run once), so that upgrade is not automatic.
+- name: Remove the MongoDB 5.0 repository
+  tags: mongodb
+  ansible.builtin.file:
+    path: /etc/yum.repos.d/mongodb-org-5.0.repo
+    state: absent
 - name: Set up MongoDB repository
   tags: mongodb
   ansible.builtin.blockinfile:
-    path: /etc/yum.repos.d/mongodb-org-5.0.repo
-    marker: "# {mark} ANSIBLE MANAGED BLOCK MongoDB 5.0 repository"
+    path: /etc/yum.repos.d/mongodb-org-9.0.repo
+    marker: "# {mark} ANSIBLE MANAGED BLOCK MongoDB 9.0 repository"
     block: |
-      [mongodb-org-5.0]
-      name=MongoDB 5.0 Repository
-      baseurl=https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/5.0/$basearch/
+      [mongodb-org-9.0]
+      name=MongoDB 9.0 Repository
+      baseurl=https://repo.mongodb.org/yum/redhat/$releasever/mongodb-org/9.0/$basearch/
       gpgcheck=1
       enabled=1
-      gpgkey=https://pgp.mongodb.com/server-5.0.asc
+      gpgkey=https://pgp.mongodb.com/server-9.asc
     mode: u=rw,og=r
     owner: root
     group: root

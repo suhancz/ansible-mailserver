@@ -11,7 +11,7 @@
     packages_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/os/packages.yml') }}"
     os_main_text: "{{ lookup('ansible.builtin.file', playbook_dir ~ '/../tasks/os/main.yml') }}"
     mongodb_block: >-
-      {{ packages_text.split('MongoDB 5.0 repository')[1].split('- name:')[0] }}
+      {{ packages_text.split('MongoDB 9.0 repository')[1].split('- name:')[0] }}
   tasks:
     - name: The DNF module commands report a change only when dnf changed a stream
       ansible.builtin.assert:
@@ -28,7 +28,7 @@
         that:
           - mongodb_block is search('gpgcheck=1')
           - mongodb_block is not search('gpgcheck=0')
-          - mongodb_block is search('gpgkey=https://pgp[.]mongodb[.]com/server-5[.]0[.]asc')
+          - mongodb_block is search('gpgkey=https://pgp[.]mongodb[.]com/server-9[.]asc')
         quiet: true
     - name: The SELinux check never reports a change
       vars:
