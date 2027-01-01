@@ -1,4 +1,46 @@
 ---
+# clamd@amavisd goes before amavisd, which scans through its socket. The
+# Kolab packages may start the unit before the ClamAV database exists, so it
+# can be in the failed state; reset-failed clears that before the restart. The
+# unit may not exist on every EL release, so the handler runs only when the
+# unit file is installed (the task in tasks/security/antivirus.yml sets the
+# fact).
+- name: Restart clamd@amavisd
+  when: clamd_amavisd_unit_installed | default(false) | bool
+  ansible.builtin.shell: |
+    systemctl reset-failed clamd@amavisd.service || true
+    systemctl enable clamd@amavisd.service
+    systemctl restart clamd@amavisd.service
+  args:
+    executable: /bin/bash
+  register: clamd_restart
+  ignore_errors: true
+  changed_when: true
+- name: Find out why clamd@amavisd did not restart
+  listen: Restart clamd@amavisd
+  when: clamd_restart is failed
+  ansible.builtin.shell: |
+    echo '##### clamd@amavisd: systemctl status'
+    systemctl status clamd@amavisd.service --no-pager --full 2>&1 | tail -n 30
+    echo '##### clamd@amavisd: journal of the last 40 lines'
+    journalctl -u clamd@amavisd.service --no-pager -n 40 2>&1
+    echo '##### clamd@amavisd: the configuration'
+    grep -v '^ *#' /etc/clamd.d/amavisd.conf 2>&1 | grep -v '^ *$'
+    echo '##### clamd@amavisd: the database directory'
+    ls -ld /var/lib/clamav 2>&1
+    ls -l /var/lib/clamav 2>&1 | tail -n 20
+    echo '##### clamd@amavisd: the runtime directory'
+    ls -ld /run/clamd.amavisd 2>&1
+  args:
+    executable: /bin/bash
+  register: clamd_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why clamd@amavisd did not restart
+  listen: Restart clamd@amavisd
+  when: clamd_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ clamd_restart_diagnosis.stdout_lines | default([]) }}"
 - name: Restart amavisd
   ansible.builtin.systemd_service:
     name: amavisd
@@ -11,12 +53,54 @@
     daemon_reload: true
     enabled: true
     state: restarted
+# A failed restart of cyrus-imapd must say why: systemd only reports that a
+# dependency job failed (on AlmaLinux 9 it is cyrus-imapd-init.service). Like
+# httpd below, the restart does not stop the run by itself; the handlers that
+# listen to its name print the state of the units and the journal, and then
+# stop the run.
 - name: Restart cyrus-imapd
   ansible.builtin.systemd_service:
     name: cyrus-imapd
     daemon_reload: true
     enabled: true
     state: restarted
+  register: cyrus_restart
+  ignore_errors: true
+- name: Find out why cyrus-imapd did not restart
+  listen: Restart cyrus-imapd
+  when: cyrus_restart is failed
+  ansible.builtin.shell: |
+    echo '##### cyrus: failed units'
+    systemctl --failed --no-legend --no-pager 2>&1
+    for unit in cyrus-imapd-init.service cyrus-imapd.service; do
+      echo "##### cyrus: systemctl status $unit"
+      systemctl status "$unit" --no-pager --full 2>&1 | tail -n 30
+      echo "##### cyrus: journal of $unit, last 60 lines"
+      journalctl -u "$unit" --no-pager -n 60 2>&1
+    done
+    echo '##### cyrus: unit files'
+    systemctl cat cyrus-imapd-init.service cyrus-imapd.service --no-pager 2>&1
+    echo '##### cyrus: imapd.conf without comments'
+    grep -v '^ *#' /etc/imapd.conf 2>&1 | grep -v '^ *$' | grep -vi pass
+    echo '##### cyrus: the directories of the mail spool'
+    ls -ld /var/lib/imap /var/spool/imap /run/cyrus 2>&1
+    echo '##### cyrus: listening sockets'
+    ss -ltnp 2>&1
+  args:
+    executable: /bin/bash
+  register: cyrus_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why cyrus-imapd did not restart
+  listen: Restart cyrus-imapd
+  when: cyrus_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ cyrus_restart_diagnosis.stdout_lines | default([]) }}"
+- name: Stop the run after the failed restart of cyrus-imapd
+  listen: Restart cyrus-imapd
+  when: cyrus_restart is failed
+  ansible.builtin.fail:
+    msg: "cyrus-imapd did not restart: {{ cyrus_restart.msg | default('') }}"
 - name: Restart the directory server
   ansible.builtin.systemd_service:
     name: "dirsrv@{{ mailserver_hostname }}"

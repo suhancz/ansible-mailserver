@@ -25,12 +25,26 @@
       - daily.cvd
       - daily.cld
   register: clamav_database
+# The Kolab packages start clamd@amavisd before the database exists, so the
+# unit can be failed at this point. The handler Restart clamd@amavisd resets
+# and restarts it after the database is there, but only when the unit file is
+# installed (the name of the unit was not confirmed on every EL release).
+- name: Look for the unit file of clamd@amavisd
+  ansible.builtin.command: systemctl list-unit-files clamd@.service --no-legend
+  register: clamd_unit_files
+  changed_when: false
+  failed_when: false
+- name: Remember whether clamd@amavisd is installed
+  ansible.builtin.set_fact:
+    clamd_amavisd_unit_installed: "{{ 'clamd@' in clamd_unit_files.stdout }}"
 - name: Download the ClamAV database for the first time
   when: clamav_database.matched == 0
   ansible.builtin.command: freshclam
   register: start_freshclam
   changed_when: start_freshclam.rc == 0
-  notify: Restart clamav-freshclam
+  notify:
+    - Restart clamav-freshclam
+    - Restart clamd@amavisd
 # Like sa-update below, freshclam writes the database with a strict umask in
 # the CI container (mode 0600 or 0700 for root): clamscan, which amavisd runs
 # as the user amavis, then "can't open /var/lib/clamav/bytecode.cvd". The
