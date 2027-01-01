@@ -123,6 +123,50 @@
         name: "{{ kolab_locked }}"
         state: present
   rescue:
+    # CI log of 2027-01-01 (AlmaLinux 8): both packages built and installed, and
+    # PHP loaded kolabformat but not kolab, without saying why. These tasks
+    # print what shows the reason; none of them can fail the play.
+    - name: Collect the files and the PHP settings of the Kolab extensions
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - [rpm, -ql, php-kolabformat]
+        - [rpm, -ql, php-kolab]
+        - [rpm, -q, php-common, php-cli, php-kolab, php-kolabformat, libkolab, libkolabxml]
+        - [php, --ini]
+        - [php, -d, display_errors=1, -d, display_startup_errors=1, -d, error_reporting=32767, -r, "echo PHP_VERSION, PHP_EOL;"]
+      register: kolab_diagnostics
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop_control:
+        label: "{{ item | join(' ') }}"
+    - name: Show the files and the PHP settings of the Kolab extensions
+      ansible.builtin.debug:
+        msg: "{{ item.cmd | join(' ') }} (rc={{ item.rc }}): {{ item.stdout_lines | default([]) + item.stderr_lines | default([]) }}"
+      loop: "{{ kolab_diagnostics.results }}"
+      loop_control:
+        label: "{{ item.cmd | join(' ') }}"
+    - name: Collect the libraries and the ini files of the Kolab extensions
+      ansible.builtin.shell: |
+        d="$(php-config --extension-dir)"
+        echo "extension dir: $d"
+        ls -l "$d" | grep -i kolab
+        for f in "$d"/kolabformat.so "$d"/kolab.so; do
+          echo "== ldd $f"
+          ldd "$f" 2>&1
+        done
+        for f in /etc/php.d/*kolab*; do
+          echo "== $f"
+          cat "$f"
+        done
+      register: kolab_libraries
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Show the libraries and the ini files of the Kolab extensions
+      ansible.builtin.debug:
+        msg: "{{ kolab_libraries.stdout_lines | default([]) + kolab_libraries.stderr_lines | default([]) }}"
     - name: Fail because the Kolab PHP extensions could not be rebuilt
       ansible.builtin.fail:
         msg: >-
