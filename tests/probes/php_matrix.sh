@@ -102,7 +102,7 @@ packages() (
 )
 
 ext_loaded() {
-	php -r 'exit(extension_loaded("kolabformat") && extension_loaded("kolab") ? 0 : 1);'
+	php -r 'exit(extension_loaded("kolabformat") && extension_loaded("kolabcalendaring") && extension_loaded("kolabobject") && extension_loaded("kolabshared") ? 0 : 1);'
 }
 
 # The Kolab repository builds both extensions for PHP 7.2. The source

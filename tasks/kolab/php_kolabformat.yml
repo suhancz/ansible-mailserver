@@ -34,8 +34,8 @@
       - -r
       - >-
         echo PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION; foreach
-        (['kolabformat', 'kolab'] as $e) { if (!extension_loaded($e)) {
-        exit(1); } }
+        (['kolabformat', 'kolabcalendaring', 'kolabobject', 'kolabshared']
+        as $e) { if (!extension_loaded($e)) { exit(1); } }
   register: kolab_php_probe
   changed_when: false
   failed_when: false
@@ -105,9 +105,9 @@
           - php
           - -r
           - >-
-            foreach (['kolabformat', 'kolab'] as $e) { if
-            (!extension_loaded($e)) { fwrite(STDERR, 'not loaded: ' . $e);
-            exit(1); } }
+            foreach (['kolabformat', 'kolabcalendaring', 'kolabobject',
+            'kolabshared'] as $e) { if (!extension_loaded($e)) {
+            fwrite(STDERR, 'not loaded: ' . $e); exit(1); } }
       register: kolab_php_check
       changed_when: false
     - name: Read the installed packages again
