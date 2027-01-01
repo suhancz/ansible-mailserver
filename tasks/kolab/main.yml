@@ -493,7 +493,28 @@
 # A patch that is already applied is skipped. A package update that brings a
 # file back is patched again on the next run, and a patch that no longer fits
 # fails the run. The Python files are in the site-packages directory of the
-# Python 3 of AlmaLinux 8.
+# Python 3 of the system (3.6 on AlmaLinux 8, 3.9 on AlmaLinux 9); the
+# directory is taken from the files of the pykolab package.
+- name: List the files of the pykolab package
+  ansible.builtin.command:
+    argv:
+      - rpm
+      - -ql
+      - pykolab
+  register: kolab_pykolab_files
+  changed_when: false
+  check_mode: false
+  tags:
+    - kolab
+- name: Find the site-packages directory of pykolab
+  ansible.builtin.set_fact:
+    kolab_pykolab_basedir: >-
+      {{ (kolab_pykolab_files.stdout_lines
+      | select('match', '^.*/site-packages/pykolab/__init__[.]py$')
+      | list | first)
+      | regex_replace('/pykolab/__init__[.]py$', '') }}
+  tags:
+    - kolab
 - name: Patch the Kolab packages for logins by uid across domains
   ansible.posix.patch:
     src: "kolab/patches/{{ item.name }}"
@@ -510,7 +531,7 @@
       basedir: /usr/share/roundcubemail
       handlers: [Restart httpd, Restart php-fpm]
     - name: canonification_via_uid_pykolab.patch
-      basedir: /usr/lib/python3.6/site-packages
+      basedir: "{{ kolab_pykolab_basedir }}"
       handlers: [Restart kolab]
   loop_control:
     label: "{{ item.name }}"
