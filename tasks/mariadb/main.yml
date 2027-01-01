@@ -59,6 +59,9 @@
         name: root
         password: "{{ mysql_root_password }}"
         host: localhost
+        # root of a fresh MariaDB 10.5 or later (AlmaLinux 9) logs in only
+        # through the socket, as the root user of the system
+        login_unix_socket: /var/lib/mysql/mysql.sock
       no_log: true
   rescue:
     - name: Make sure MySQL root password is right
@@ -70,6 +73,7 @@
             host: localhost
             login_user: root
             login_password: "{{ mysql_root_password }}"
+            login_unix_socket: /var/lib/mysql/mysql.sock
           no_log: true
       rescue:
         - name: Stop MariaDB
