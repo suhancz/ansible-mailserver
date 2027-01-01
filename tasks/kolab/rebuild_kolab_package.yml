@@ -81,17 +81,19 @@
 # module there (swig 4.1 of kolab-16 and of AppStream are both filtered out
 # while no stream is enabled), and because it took php-devel 7.2 of AppStream,
 # which needs php-common 7.2 and conflicts with the installed php:remi-8.2.
-# So the swig stream is enabled, and php-devel of the enabled PHP is
-# installed, before dnf looks at the build dependencies.
+# So the swig stream is enabled here, and php-devel of the enabled PHP is in
+# files/dnf/kolab-rebuild.txt, before dnf looks at the build dependencies.
 - name: Enable the swig:4.1 DNF module for {{ kolab_package.name }}
   when: ansible_facts.distribution_major_version | int < 9
-  ansible.builtin.command: dnf module enable swig:4.1 -y
+  ansible.builtin.command:
+    argv:
+      - dnf
+      - module
+      - enable
+      - "swig:4.1"
+      - -y
   register: kolab_enable_swig
   changed_when: "'Enabling module streams' in kolab_enable_swig.stdout"
-- name: Install php-devel of the enabled PHP for {{ kolab_package.name }}
-  ansible.builtin.dnf:
-    name: php-devel
-    state: present
 # dnf prints "Nothing to do" when the build dependencies are installed already
 - name: Install the build dependencies of {{ kolab_package.name }}
   ansible.builtin.command:

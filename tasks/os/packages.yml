@@ -305,29 +305,13 @@
   register: switch_php_module
   changed_when: "'Nothing to do' not in switch_php_module.stdout"
   notify: Restart php-fpm
-# base.txt names the packages of AlmaLinux 8. On 9 (CI log of 2026-12-31):
-# mailx is s-nail (which provides the mailx command), openssh-ldap and
-# openssh-ldap-authkeys are gone (sssd gives the SSH keys through
-# sss_ssh_authorizedkeys, see tasks/ldap/sudo_ssh.yml), and curl and libcurl
-# stay the curl-minimal and libcurl-minimal of the image, because dnf cannot
-# swap them without allowerasing (they provide curl and libcurl).
 - name: Install the DNF packages that every run needs
   tags: always
   vars:
-    base_packages: >-
-      {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
-    base_packages_el9_absent:
-      - curl
-      - libcurl
-      - openssh-ldap
-      - openssh-ldap-authkeys
     manage_packages_title: the DNF packages that every run needs
     manage_packages_names: >-
-      {{ (base_packages | difference(base_packages_el9_absent) |
-      map('regex_replace', '^mailx$', 's-nail') | list)
-      if ansible_facts.distribution_major_version | int >= 9
-      else base_packages }}
+      {{ lookup('ansible.builtin.file', 'dnf/base.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
   ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of Postfix
   tags:

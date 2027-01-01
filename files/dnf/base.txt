@@ -13,7 +13,13 @@
 # (tag ldap) switches the system to them. The PHP libraries (ImageMagick,
 # aspell, tidy, gd, GeoIP, gettext) stay as options that Roundcube and the
 # PHP 7.4 extensions can use.
-mailx
+#
+# The list has to install on AlmaLinux 8 and 9. curl and libcurl are not in it:
+# both releases ship them (9 as curl-minimal and libcurl-minimal, which dnf
+# does not swap without allowerasing). openssh-ldap is not in it: 9 has no such
+# package, and sssd gives the SSH keys (sss_ssh_authorizedkeys). s-nail
+# provides the mailx command on both (EPEL on 8, AppStream on 9).
+s-nail
 httpd
 mariadb-server
 mariadb
@@ -47,8 +53,6 @@ tidy
 libtidy
 libtidy-devel
 intltool
-curl
-libcurl
 libcurl-devel
 python3-dns
 python3-py3dns
@@ -73,8 +77,6 @@ libgweather
 libgweather-devel
 cyrus-sasl-ldap
 mod_ldap
-openssh-ldap
-openssh-ldap-authkeys
 openssh-server
 sssd-ldap
 fortune-mod
