@@ -333,6 +333,20 @@
       {{ lookup('ansible.builtin.file', 'dnf/ssl.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
   ansible.builtin.import_tasks: os/manage_packages.yml
+# The package is signed with SHA-1, which AlmaLinux 9 refuses (see
+# files/dnf/lego.txt), so the signature check is off on 9 for this list.
+- name: Install the DNF packages of lego
+  tags:
+    - ssl
+    - security
+  vars:
+    manage_packages_title: the DNF packages of lego
+    manage_packages_names: >-
+      {{ lookup('ansible.builtin.file', 'dnf/lego.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+    manage_packages_disable_gpg_check: >-
+      {{ ansible_facts.distribution_major_version | int >= 9 }}
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the DNF packages of DKIM
   tags:
     - dkim

@@ -64,6 +64,20 @@
         install:
           - php-kolab
   block:
+    # tasks/os/packages.yml resets the php module after it installed its
+    # packages, and without an enabled stream dnf filters out the Remi builds
+    # and takes php-devel 7.2 of AppStream, which conflicts with the installed
+    # PHP 8.2 (CI log of 2027-01-01). The stream is enabled again for the build.
+    - name: Enable the php:remi-8.2 DNF module for the rebuild
+      ansible.builtin.command:
+        argv:
+          - dnf
+          - module
+          - enable
+          - "php:remi-8.2"
+          - -y
+      register: kolab_enable_php_module
+      changed_when: "'Enabling module streams' in kolab_enable_php_module.stdout"
     - name: Install the tools to rebuild a package
       vars:
         manage_packages_title: the tools to rebuild a package
