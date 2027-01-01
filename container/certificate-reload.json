@@ -2,14 +2,14 @@
  "source": "container/certificate-reload.log",
  "meta": {
   "tested commit": "15d06191dbc6dc35e23d73cb0881fa28230b13b3",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/53200997712"
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/53200996375"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
   "failures": [],
   "events": {},
-  "lines": 4,
+  "lines": 23,
   "dropped_sections": [],
   "rescued_failures": 0
  },
@@ -19,7 +19,26 @@
    "title": "",
    "lines": [
     "",
-    "cat: /var/log/certificate-reload.log: No such file or directory"
+    "--- certificate-reload: 2027-01-01 22:01:22 UTC, certificate /etc/letsencrypt/certificates/mailserver-ci.org.crt, instance 'testhost'",
+    "--- step: dsctl testhost tls remove-cert Server-Cert",
+    "--- step: exit 0",
+    "--- step: dsctl testhost tls remove-cert Lets-Encrypt-issuer",
+    "--- step: exit 0",
+    "--- certificate: /tmp/tmp.cH7dbAAYze",
+    "subject=CN = mailserver-ci.org",
+    "issuer=C = US, O = good guys, CN = int rsa b",
+    "notBefore=Jan  1 20:31:39 2027 GMT",
+    "notAfter=Apr  1 20:31:38 2027 GMT",
+    "--- certificate: /tmp/tmp.6NSn6qe4WC/issuer-1.pem",
+    "subject=C = US, O = good guys, CN = int rsa b",
+    "issuer=C = US, O = good guys, CN = root rsa",
+    "notBefore=Jul  1 00:00:00 2025 GMT",
+    "notAfter=Jun 30 23:59:59 2028 GMT",
+    "--- step: dsctl testhost tls import-ca /tmp/tmp.6NSn6qe4WC/issuer-1.pem Lets-Encrypt-issuer",
+    "--- step: exit 0",
+    "--- step: dsctl testhost tls import-server-key-cert /tmp/tmp.cH7dbAAYze /etc/letsencrypt/certificates/mailserver-ci.org.key",
+    "--- step: exit 0",
+    "--- step: 4 stale keys of the attribute encryption removed from /etc/dirsrv/slapd-testhost/dse.ldif"
    ]
   }
  ]
