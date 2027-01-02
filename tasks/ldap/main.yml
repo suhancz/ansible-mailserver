@@ -132,6 +132,7 @@
     path: /etc/openldap/ldap.conf
     regexp: "^TLS_CACERTDIR"
     line: "TLS_CACERTDIR /etc/dirsrv/slapd-{{ mailserver_hostname }}"
+    # yamllint disable-line rule:line-length
     state: "{{ 'absent' if (production | default(false) | bool) else 'present' }}"
     backup: true
 # The regexp names the database as well as enable-cache: the first word alone
@@ -329,7 +330,8 @@
         (targetattr = "*") (version 3.0;acl "Admin Access for
         {{ mailserver_admin_user }} at {{ mailserver_domain }}";allow
         (all)(userdn = "ldap:///uid={{ mailserver_admin_user }},ou=people,dc={{
-        mailserver_domain | split('.') | join(',dc=') }}??sub?(objectclass=*)");)
+        mailserver_domain | split('.') |
+        join(',dc=') }}??sub?(objectclass=*)");)
     state: present
   register: ldap_admin_access
   failed_when:

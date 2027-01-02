@@ -42,7 +42,8 @@
         default(default_surname) }}
       displayName: "{{ user.display_name | default(user.name) }}"
       mail: >-
-        {{ user.primary_address | default(user.name ~ '@' ~ mailserver_domain) }}
+        {{ user.primary_address |
+        default(user.name ~ '@' ~ mailserver_domain) }}
       alias: "{{ kolab_user_email_aliases }}"
       uid: "{{ user.name }}"
       # ldapPublicKey lets the user hold sshPublicKey (tasks/ldap/schema.yml)
@@ -156,7 +157,8 @@
           - kolab_other_owners | length == 0
         fail_msg: >-
           The user number {{ kolab_local_fields[1] }} of the local account
-          {{ user.name }} is also the number of {{ kolab_other_owners | join(', ') }}.
+          {{ user.name }} is also the number of
+          {{ kolab_other_owners | join(', ') }}.
           Two accounts must not share a user number: change the number of one of
           them.
         quiet: true
@@ -170,7 +172,8 @@
           mailserver_uid_max | int) }}
       ansible.builtin.set_fact:
         kolab_posix_numbers: >-
-          {{ {'uidNumber': kolab_local_fields[1], 'gidNumber': kolab_local_fields[2]}
+          {{ {'uidNumber': kolab_local_fields[1],
+          'gidNumber': kolab_local_fields[2]}
           if kolab_local_fields | length > 0 else
           {'uidNumber': kolab_new_number | string,
           'gidNumber': kolab_new_number | string} }}
@@ -211,8 +214,8 @@
               if kolab_new_hash else {}) }}
           community.general.ldap_entry:
             dn: >-
-              uid={{ user.name }},ou=people,dc={{ mailserver_domain | split('.') |
-              join(',dc=') }}
+              uid={{ user.name }},ou=people,dc={{ mailserver_domain |
+              split('.') | join(',dc=') }}
             server_uri: "ldaps://{{ mailserver_domain }}/"
             bind_dn: "cn=Directory Manager"
             bind_pw: "{{ ldap_admin_password }}"

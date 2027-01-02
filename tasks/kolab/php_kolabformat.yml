@@ -53,7 +53,8 @@
     (kolab_php_probe.rc != 0)
   vars:
     kolab_build_dir: /var/cache/mailserver-build
-    kolab_build_top: "/var/cache/mailserver-build/rpmbuild-{{ kolab_php_series }}"
+    kolab_build_top: >-
+      /var/cache/mailserver-build/rpmbuild-{{ kolab_php_series }}
     kolab_build_packages:
       - name: libkolabxml
         install:
@@ -77,13 +78,15 @@
           - "php:remi-8.3"
           - -y
       register: kolab_enable_php_module
-      changed_when: "'Enabling module streams' in kolab_enable_php_module.stdout"
+      changed_when: >-
+        'Enabling module streams' in kolab_enable_php_module.stdout
     - name: Install the tools to rebuild a package
       vars:
         manage_packages_title: the tools to rebuild a package
         manage_packages_state: present
         manage_packages_names: >-
-          {{ lookup('ansible.builtin.file', 'dnf/kolab-rebuild.txt').splitlines() |
+          {{ lookup('ansible.builtin.file',
+          'dnf/kolab-rebuild.txt').splitlines() |
           select('match', '[A-Za-z0-9]') | list }}
       ansible.builtin.import_tasks: os/manage_packages.yml
     - name: Create the build directory
@@ -132,9 +135,11 @@
       loop:
         - [rpm, -ql, php-kolabformat]
         - [rpm, -ql, php-kolab]
-        - [rpm, -q, php-common, php-cli, php-kolab, php-kolabformat, libkolab, libkolabxml]
+        - [rpm, -q, php-common, php-cli, php-kolab, php-kolabformat,
+           libkolab, libkolabxml]
         - [php, --ini]
-        - [php, -d, display_errors=1, -d, display_startup_errors=1, -d, error_reporting=32767, -r, "echo PHP_VERSION, PHP_EOL;"]
+        - [php, -d, display_errors=1, -d, display_startup_errors=1,
+           -d, error_reporting=32767, -r, "echo PHP_VERSION, PHP_EOL;"]
       register: kolab_diagnostics
       changed_when: false
       failed_when: false
@@ -143,12 +148,16 @@
         label: "{{ item | join(' ') }}"
     - name: Show the files and the PHP settings of the Kolab extensions
       ansible.builtin.debug:
-        msg: "{{ item.cmd | join(' ') }} (rc={{ item.rc }}): {{ item.stdout_lines | default([]) + item.stderr_lines | default([]) }}"
+        msg: >-
+          {{ item.cmd | join(' ') }} (rc={{ item.rc }}):
+          {{ item.stdout_lines | default([]) +
+          item.stderr_lines | default([]) }}
       loop: "{{ kolab_diagnostics.results }}"
       loop_control:
         label: "{{ item.cmd | join(' ') }}"
     - name: Collect the libraries and the ini files of the Kolab extensions
       ansible.builtin.shell: |
+        set -o pipefail
         d="$(php-config --extension-dir)"
         echo "extension dir: $d"
         ls -l "$d" | grep -i kolab
@@ -166,7 +175,9 @@
       check_mode: false
     - name: Show the libraries and the ini files of the Kolab extensions
       ansible.builtin.debug:
-        msg: "{{ kolab_libraries.stdout_lines | default([]) + kolab_libraries.stderr_lines | default([]) }}"
+        msg: >-
+          {{ kolab_libraries.stdout_lines | default([]) +
+          kolab_libraries.stderr_lines | default([]) }}
     - name: Fail because the Kolab PHP extensions could not be rebuilt
       ansible.builtin.fail:
         msg: >-

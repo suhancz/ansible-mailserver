@@ -20,10 +20,12 @@
   register: kolab_srpm_name
   changed_when: false
   check_mode: false
+# yamllint disable-line rule:line-length
 - name: Check that the Kolab repository names the source package of {{ kolab_package.name }}
   ansible.builtin.assert:
     that:
       - kolab_srpm_name.stdout_lines | length > 0
+      # yamllint disable-line rule:line-length
       - kolab_srpm_name.stdout_lines | first is match('^' ~ kolab_package.name ~ '-[0-9].*[.]src[.]rpm$')
     fail_msg: >-
       dnf repoquery gave {{ kolab_srpm_name.stdout_lines }} for {{
@@ -42,6 +44,7 @@
       - --repo
       - kolab-16
       - --location
+      # yamllint disable-line rule:line-length
       - "{{ kolab_srpm_name.stdout_lines | first | regex_replace('[.]rpm$', '') }}"
   register: kolab_srpm_url
   changed_when: false
@@ -116,6 +119,7 @@
       - --define
       - "_topdir {{ kolab_build_top }}"
       - "{{ (kolab_srpm.files | sort(attribute='mtime') | last).path }}"
+    # yamllint disable-line rule:line-length
     creates: "{{ kolab_build_top }}/RPMS/{{ ansible_facts.architecture }}/{{ kolab_package.install | last }}-[0-9]*.rpm"
 - name: Find the rebuilt packages of {{ kolab_package.name }}
   ansible.builtin.find:
@@ -131,6 +135,7 @@
       list }}
   ansible.builtin.assert:
     that:
+      # yamllint disable-line rule:line-length
       - kolab_built_names | select('match', kolab_expected ~ '-[0-9]') | list | length > 0
     fail_msg: >-
       The build of {{ kolab_package.name }} gave {{ kolab_built_names }}, and
