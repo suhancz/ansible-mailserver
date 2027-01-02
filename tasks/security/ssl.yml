@@ -288,7 +288,7 @@
   when: root_crontab.stat.exists
   ansible.builtin.replace:
     path: /var/spool/cron/root
-    regexp: '^(?!#)(.*{{ item | regex_escape }}.*)$'
+    regexp: "^(?!#)(.*{{ item | regex_escape }}.*)$"
     replace: '#\1 # replaced by a systemd timer'
   loop:
     - EXEC_PROPAGATION_TIMEOUT=
