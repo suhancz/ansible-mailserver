@@ -1,0 +1,189 @@
+command: zizmor --config /github/workspace/.github/linters/zizmor.yml /github/workspace/.github/workflows/probe.yml /github/workspace/.github/workflows/tests-systemd-ssh.yml /github/workspace/.github/workflows/devskim.yml /github/workspace/.github/workflows/spamassassin-lint.yml /github/workspace/.github/workflows/tests-systemd.yml /github/workspace/.github/workflows/envfile-unquoted.yml /github/workspace/.github/workflows/systemd-hardening.yml /github/workspace/.github/workflows/tests-unit.yml /github/workspace/.github/workflows/full-build-el9.yml /github/workspace/.github/workflows/tests-acme.yml /github/workspace/.github/workflows/tests-vpn.yml /github/workspace/.github/workflows/full-build.yml /github/workspace/.github/workflows/tests-boulder.yml /github/workspace/.github/workflows/tests.yml /github/workspace/.github/workflows/kolab-patches.yml /github/workspace/.github/workflows/tests-container.yml /github/workspace/.github/workflows/upgrade-test.yml /github/workspace/.github/workflows/linter.yml /github/workspace/.github/workflows/tests-pdns-recursor.yml /github/workspace/.github/workflows/manticore-dropin.yml /github/workspace/.github/workflows/tests-report-container.yml /github/workspace/.github/actions/boulder/action.yml /github/workspace/.github/workflows/postfix-config.yml /github/workspace/.github/workflows/tests-report.yml /github/workspace/.github/actions/build-image/action.yml /github/workspace/.github/workflows/probe-php-matrix.yml /github/workspace/.github/workflows/tests-sssd.yml
+exit: 14
+
+=== stdout ===
+error[excessive-permissions]: overly broad permissions
+  --> /github/workspace/.github/workflows/full-build-el9.yml:21:3
+   |
+21 |   packages: write
+   |   ^^^^^^^^^^^^^^^ packages: write is overly broad at the workflow level
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#excessive-permissions
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/full-build-el9.yml:44:15
+   |
+42 |       - name: Start Boulder, the ACME test server
+   |         ----------------------------------------- this step
+43 |         timeout-minutes: 45
+44 |         uses: ./.github/actions/boulder
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/full-build-el9.yml:47:15
+   |
+45 |       - name: Build the image on AlmaLinux 9
+   |         ------------------------------------ this step
+46 |         timeout-minutes: 30
+47 |         uses: ./.github/actions/build-image
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/full-build-el9.yml:85:15
+   |
+83 |       - name: Mask and collect the log for the report
+   |         --------------------------------------------- this step
+84 |         if: ${{ always() }}
+85 |         uses: ./.github/actions/collect-log
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+   --> /github/workspace/.github/workflows/full-build-el9.yml:117:15
+    |
+116 |       - name: Add the log to the ci-results branch history
+    |         -------------------------------------------------- this step
+117 |         uses: ./.github/actions/publish-log
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+    |
+    = note: audit confidence → High
+    = note: this finding has an auto-fix
+    = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+error[excessive-permissions]: overly broad permissions
+  --> /github/workspace/.github/workflows/full-build.yml:19:3
+   |
+19 |   packages: write
+   |   ^^^^^^^^^^^^^^^ packages: write is overly broad at the workflow level
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#excessive-permissions
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/manticore-dropin.yml:59:15
+   |
+57 |       - name: Mask and collect the log for the report
+   |         --------------------------------------------- this step
+58 |         if: ${{ always() }}
+59 |         uses: ./.github/actions/collect-log
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/manticore-dropin.yml:94:15
+   |
+93 |       - name: Add the log to the ci-results branch history
+   |         -------------------------------------------------- this step
+94 |         uses: ./.github/actions/publish-log
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/spamassassin-lint.yml:61:15
+   |
+59 |       - name: Mask and collect the log for the report
+   |         --------------------------------------------- this step
+60 |         if: ${{ always() }}
+61 |         uses: ./.github/actions/collect-log
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/spamassassin-lint.yml:99:15
+   |
+97 |       - name: Mask and collect the log for the report
+   |         --------------------------------------------- this step
+98 |         if: ${{ always() }}
+99 |         uses: ./.github/actions/collect-log
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+   --> /github/workspace/.github/workflows/spamassassin-lint.yml:138:15
+    |
+137 |       - name: Add the logs to the ci-results branch history
+    |         --------------------------------------------------- this step
+138 |         uses: ./.github/actions/publish-log
+    |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+    |
+    = note: audit confidence → High
+    = note: this finding has an auto-fix
+    = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+help[self-repository]: use GitHub's dedicated self-repository syntax
+  --> /github/workspace/.github/workflows/tests-report.yml:38:15
+   |
+37 |       - name: Add the logs to the ci-results branch history
+   |         --------------------------------------------------- this step
+38 |         uses: ./.github/actions/publish-log
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ use '$/...' instead of './...'
+   |
+   = note: audit confidence → High
+   = note: this finding has an auto-fix
+   = help: audit documentation → https://docs.zizmor.sh/audits/#self-repository
+
+error[excessive-permissions]: overly broad permissions
+  --> /github/workspace/.github/workflows/tests.yml:48:3
+   |
+48 |   packages: write
+   |   ^^^^^^^^^^^^^^^ packages: write is overly broad at the workflow level
+   |
+   = note: audit confidence → High
+   = help: audit documentation → https://docs.zizmor.sh/audits/#excessive-permissions
+
+82 findings (35 ignored, 34 suppressed, 10 unsafe fixes): 0 informational, 10 low, 0 medium, 3 high
+
+=== stderr ===
+ INFO zizmor: 🌈 zizmor v1.30.1
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/actions/boulder/action.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/actions/build-image/action.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/devskim.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/envfile-unquoted.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/full-build-el9.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/full-build.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/kolab-patches.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/linter.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/manticore-dropin.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/postfix-config.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/probe-php-matrix.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/probe.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/spamassassin-lint.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/systemd-hardening.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-acme.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-boulder.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-container.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-pdns-recursor.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-report-container.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-report.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-sssd.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-systemd-ssh.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-systemd.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-unit.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests-vpn.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/tests.yml
+ INFO audit: zizmor: 🌈 completed /github/workspace/.github/workflows/upgrade-test.yml
+
