@@ -67,11 +67,13 @@ class SslIncludeTest(unittest.TestCase):
 
     VHOSTS = (
         "clientip",
+        "cyrus",
         "domain",
         "dyndns",
-        "horde",
+        "kolab",
         "postfixadmin",
         "poweradmin",
+        "userhosts",
         "vpn",
         "webdav",
         "wildcard",
@@ -103,7 +105,7 @@ class SslIncludeTest(unittest.TestCase):
 
 
 class PoweradminDocrootTest(unittest.TestCase):
-    """clientip and dyndns share the document root of PowerAdmin."""
+    """clientip has the document root of PowerAdmin, as an include."""
 
     FILE = SNIPPETS + "poweradmin-docroot.inc"
 
@@ -116,7 +118,7 @@ class PoweradminDocrootTest(unittest.TestCase):
 
     def test_both_vhosts_include_it(self) -> None:
         """The vhosts have the include and no root of their own."""
-        for vhost in ("clientip", "dyndns"):
+        for vhost in ("clientip",):
             with self.subTest(vhost=vhost):
                 text = render(f"{vhost}-le-ssl.conf.j2")
                 self.assertIn("Include " + self.FILE + "\n", text)
@@ -125,53 +127,105 @@ class PoweradminDocrootTest(unittest.TestCase):
 
 
 class RedirectIncludeTest(unittest.TestCase):
-    """The port 80 vhosts send every name to HTTPS with one include each."""
+    """Each port 80 vhost keeps its names inline and shares one redirect tail."""
 
     NAMES = {
-        "domain": ["mail.example.test", "example.test", "one.test", "two.test"],
-        "webdav": ["webdav.example.test", "webdav.one.test", "webdav.two.test"],
-        "horde": ["horde.example.test", "horde.one.test", "horde.two.test"],
+        "domain": [
+            "mail.example.test",
+            "example.test",
+            "one.test",
+            "two.test",
+            "mail.vpn.example.test",
+        ],
+        "webdav": [
+            "webdav.example.test",
+            "webdav.one.test",
+            "webdav.two.test",
+            "webdav.vpn.example.test",
+        ],
+        "clientip": ["clientip.example.test"],
+        "cyrus": ["cyrus.example.test"],
+        "dyndns": ["dyndns.example.test"],
+        "kolab": [
+            "kolab.example.test",
+            "kolab.one.test",
+            "kolab.two.test",
+            "autodiscover.example.test",
+            "autodiscover.one.test",
+            "autodiscover.two.test",
+            "kolab.vpn.example.test",
+            "autodiscover.vpn.example.test",
+        ],
+        "postfixadmin": ["postfixadmin.vpn.example.test"],
+        "poweradmin": ["poweradmin.vpn.example.test"],
+        "vpn": ["vpn.example.test"],
+        "wildcard": [],
     }
 
     def test_each_name_has_a_condition_and_the_last_has_no_or(self) -> None:
         """The conditions are joined with [OR] and end before the rule."""
-        written = rt.snippets()
+        snippet = rt.snippets()[SNIPPETS + "redirect.inc"]
         for vhost, names in self.NAMES.items():
             with self.subTest(vhost=vhost):
-                text = written[f"{SNIPPETS}redirect-{vhost}.inc"]
+                text = render(f"{vhost}.conf.j2")
                 found = re.findall(r"RewriteCond %\{SERVER_NAME\} =(\S+)", text)
                 self.assertEqual(found, names)
-                self.assertEqual(len(re.findall(r"\[OR\]", text)), len(names) - 1)
-                self.assertRegex(
-                    text,
-                    r"=" + re.escape(names[-1]) + r"\n\s*RewriteRule \^ https://"
-                    r"%\{SERVER_NAME\}%\{REQUEST_URI\} \[END,NE,R=permanent\]\n",
+                self.assertEqual(
+                    len(re.findall(r"\[OR\]", text)), max(0, len(names) - 1)
                 )
+                self.assertIn(
+                    "RewriteCond %{REMOTE_ADDR} !^(127\\.[0-9.]+|::1)$",
+                    snippet,
+                )
+                self.assertIn(
+                    "RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} "
+                    "[END,NE,R=permanent]\n",
+                    snippet,
+                )
+                if names:
+                    self.assertRegex(
+                        text,
+                        r"=" + re.escape(names[-1]) + r"(?: \[OR\])?\n"
+                        r"\s*Include /etc/httpd/snippets/redirect\.inc",
+                    )
 
-    def test_each_vhost_includes_its_own_file(self) -> None:
-        """A vhost names its file and holds no condition of its own."""
+    def test_redirects_do_not_use_generated_include_files(self) -> None:
+        """One common Apache file is rendered, not one file per vhost."""
+        files = rt.snippets()
+        self.assertIn(SNIPPETS + "redirect.inc", files)
+        self.assertFalse(any("/redirect-" in path for path in files))
         for vhost in self.NAMES:
             with self.subTest(vhost=vhost):
                 text = render(f"{vhost}.conf.j2")
-                self.assertIn(f"Include {SNIPPETS}redirect-{vhost}.inc\n", text)
-                self.assertNotIn("SERVER_NAME", text)
+                self.assertEqual(text.count("Include " + SNIPPETS + "redirect.inc"), 1)
 
     def test_the_domain_vhost_still_checks_that_the_request_is_plain(self) -> None:
-        """Only the main vhost has the HTTPS condition and the engine switch."""
+        """The HTTPS condition precedes domain-specific name conditions."""
         text = render("domain.conf.j2")
         self.assertIn("RewriteEngine on", text)
         self.assertIn("RewriteCond %{HTTPS} off", text)
         self.assertLess(
             text.index("RewriteCond %{HTTPS} off"),
-            text.index("Include " + SNIPPETS + "redirect-domain.inc"),
+            text.index("RewriteCond %{SERVER_NAME} =mail.example.test"),
+        )
+        self.assertLess(
+            text.index("RewriteCond %{SERVER_NAME} =mail.example.test"),
+            text.index("Include " + SNIPPETS + "redirect.inc"),
         )
 
 
 class NoRepeatedBlocksTest(unittest.TestCase):
-    """No block of lines stands twice in the templates of templates/httpd."""
+    """No unintended block of lines stands twice in the HTTPD templates."""
 
     BLOCK = 5
     TOKENS = 50
+    INLINE_REDIRECT_LOOP = (
+        "{% for redirect_name in redirect_names %}",
+        "RewriteCond %{SERVER_NAME} ={{ redirect_name }}{{ ' [OR]' if not loop.last else '' }}",
+        "{% endfor %}",
+        "Include {{ httpd_redirect_file }}",
+        "{% endif %}",
+    )
     maxDiff = None
 
     @staticmethod
@@ -192,13 +246,15 @@ class NoRepeatedBlocksTest(unittest.TestCase):
             for start in range(len(lines) - self.BLOCK + 1):
                 window = lines[start : start + self.BLOCK]
                 key = tuple(text for _, text in window)
+                if key == self.INLINE_REDIRECT_LOOP:
+                    continue
                 if len(re.findall(r"\w+|[^\w\s]", " ".join(key))) < self.TOKENS:
                     continue
                 seen.setdefault(key, []).append(f"{path.name}:{window[0][0]}")
         return [" and ".join(places) for places in seen.values() if len(places) > 1]
 
     def test_the_templates_repeat_no_block(self) -> None:
-        """A repeated block belongs in an include file."""
+        """No other large block is duplicated across the templates."""
         self.assertEqual(self.repeated(sorted(HTTPD.glob("*.j2"))), [])
 
     def test_the_check_finds_a_repeated_block(self) -> None:

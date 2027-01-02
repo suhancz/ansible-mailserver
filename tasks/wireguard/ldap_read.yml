@@ -1,0 +1,27 @@
+---
+# The devices that LDAP holds, by name: wg_ldap_devices with owner,
+# privatekey, publickey, psk and cidr of each (filter wireguard_devices). A
+# failed search stops the play: an error is never read as an empty inventory,
+# which would make new keys for every client. The keys are secrets, so the
+# tasks have no_log.
+- name: Read the WireGuard devices from LDAP
+  community.general.ldap_search:
+    server_uri: "ldaps://{{ mailserver_domain }}/"
+    bind_dn: cn=Directory Manager
+    bind_pw: "{{ ldap_admin_password }}"
+    dn: "{{ wg_ldap_base }}"
+    scope: onelevel
+    filter: "(objectClass=wgDevice)"
+    attrs:
+      - cn
+      - wgOwner
+      - wgPrivateKey
+      - wgPublicKey
+      - wgPresharedKey
+      - wgAddress
+  register: wg_ldap_search
+  no_log: true
+- name: Take the WireGuard devices of LDAP
+  ansible.builtin.set_fact:
+    wg_ldap_devices: "{{ wg_ldap_search.results | wireguard_devices }}"
+  no_log: true

@@ -1,0 +1,45 @@
+---
+name: Publish the test logs (reusable)
+
+# Adds the logs of the tests to the ci-results branch. Started by tests.yml,
+# which grants contents: write and decides when this runs.
+
+on: # yamllint disable-line rule:truthy
+  workflow_call:
+    inputs:
+      test_result:
+        description: success, failure or cancelled (the result of all tests)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    name: Publish the logs on the ci-results branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Download the logs
+        uses: actions/download-artifact@main
+        with:
+          pattern: test-*-result
+          merge-multiple: true
+          path: result
+      - name: Add the logs to the ci-results branch history
+        uses: ./.github/actions/publish-log
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          result: ${{ inputs.test_result }}
+          result-label: result of all tests
+          title: CI results of
+          # One-shot: remove the old flat logs of the branch root
+          clean: "test-*.json test-*.log"

@@ -1,0 +1,1207 @@
+---
+# The calendar, address book, tasks and notes of Kolab need php-kolabformat and
+# php-kolab, which the Kolab repository builds for PHP 7.2 only. They are
+# rebuilt for the enabled PHP first, before anything of the setup changes the
+# machine, and the play fails when that does not work.
+- name: Build the PHP extensions of Kolab
+  ansible.builtin.import_tasks: kolab/php_kolabformat.yml
+  tags: users
+# setup-kolab stops when SELinux is configured to enforce a policy (it reads
+# /etc/selinux/config and the current mode), and the Kolab guide says that the
+# web admin and Cyrus IMAP with the Kolab SASL daemon need SELinux not to
+# enforce. So the config file is set to permissive and the running system is
+# switched too, before the setup. Upstream: Kolab T978 and T992; the return to
+# enforcing is GitHub issue #75 and todo/selinux.md.
+# kolab_selinux_permissive: false skips these tasks.
+# The config file decides, so a container (no getenforce, but the file) takes
+# the same path. A file that says disabled is left alone.
+- name: Look for the SELinux config file
+  tags: users
+  when: kolab_selinux_permissive | default(true) | bool
+  ansible.builtin.stat:
+    path: /etc/selinux/config
+  register: kolab_selinux_config
+- name: Set SELinux to permissive in its config file
+  tags: users
+  when:
+    - kolab_selinux_permissive | default(true) | bool
+    - kolab_selinux_config.stat.exists
+  ansible.builtin.replace:
+    path: /etc/selinux/config
+    regexp: '^(\s*SELINUX\s*=\s*)enforcing\s*$'
+    replace: '\1permissive'
+# Not the result of tasks/os/main.yml: the mode is read again here, because
+# it may have changed since. A container has no getenforce (no stdout).
+- name: Read the running SELinux mode before the Kolab setup
+  tags: users
+  when: kolab_selinux_permissive | default(true) | bool
+  ansible.builtin.command: getenforce
+  changed_when: false
+  failed_when: false
+  register: kolab_selinux_running
+- name: Switch the running SELinux to permissive
+  tags: users
+  when:
+    - kolab_selinux_permissive | default(true) | bool
+    - kolab_selinux_running.stdout | default('') == 'Enforcing'
+  ansible.builtin.command: setenforce 0
+  changed_when: true
+# The other files of the role read this result (tasks/os/main.yml).
+- name: Read the SELinux status again
+  tags: users
+  when:
+    - kolab_selinux_permissive | default(true) | bool
+    - kolab_selinux_running.stdout | default('') == 'Enforcing'
+  ansible.builtin.command: getenforce
+  changed_when: false
+  register: getenforce
+- name: Check that SELinux does not enforce before the Kolab setup
+  tags: users
+  when: kolab_selinux_permissive | default(true) | bool
+  ansible.builtin.assert:
+    that: getenforce.stdout | default('Disabled') != 'Enforcing'
+    fail_msg: SELinux still enforces a policy, so setup-kolab would stop.
+    quiet: true
+- name: Dump the directory of a 2.x machine and remove its instance
+  ansible.builtin.import_tasks: kolab/legacy_ldap_dump.yml
+  tags: users
+# The 2.x role wrote the checks of smtpd_recipient_restrictions as a managed
+# block with commented-out checks between the checks that are in use:
+#     check_client_access hash:/etc/postfix/rbl_override
+#   # reject_rhsbl_helo dbl.spamhaus.org
+#     permit_dnswl_client list.dnswl.org=127.0.[0..255].[1..3]
+# Postfix reads this (comments inside a continued value are skipped), but the
+# Augeas lens ends the value at the comment and cannot parse the indented line
+# after it (main.cf line 783, char 3 in the upgrade test: "Iterated lens
+# matched less than it should"), so setup-kolab fails on myaugeas.save().
+# The comment lines inside that block go; the checks stay as they are, and
+# the block of the new role does not have such lines.
+- name: Remove the comment lines inside the 2.x block of the recipient checks
+  tags: users
+  ansible.builtin.replace:
+    path: /etc/postfix/main.cf
+    after: '# BEGIN ANSIBLE MANAGED BLOCK SMTP recipient restrictions\n'
+    before: "# END ANSIBLE MANAGED BLOCK SMTP recipient restrictions"
+    regexp: '^#[^\n]*\n'
+    replace: ""
+    backup: true
+# The upgrade test of a 2.x machine fails in setup-kolab when Augeas saves
+# the Postfix files: Augeas could not parse /etc/postfix/main.cf (line 783)
+# and master.cf (line 83) with its lenses ("Iterated lens matched less than it
+# should"). This reads both files before the setup, with the python3 of
+# setup-kolab and only their own lenses, and prints the lines around the
+# first error as Python shows them (tabs, carriage returns, odd bytes), and
+# the result of postfix check. It only reads, and never fails the run.
+- name: Read the Postfix files the way Augeas does before the Kolab setup
+  tags: users
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import augeas, subprocess
+        files = (('/etc/postfix/main.cf', 'Postfix_Main.lns'),
+                 ('/etc/postfix/master.cf', 'Postfix_Master.lns'))
+        aug = augeas.Augeas(flags=augeas.Augeas.NO_MODL_AUTOLOAD)
+        for path, lens in files:
+            aug.transform(lens, path)
+        aug.load()
+        for path, lens in files:
+            err = '/augeas/files' + path + '/error'
+            state = aug.get(err)
+            print(path, 'parse:', state or 'ok')
+            if not state:
+                continue
+            line = int(aug.get(err + '/line') or 0)
+            print('  message:', aug.get(err + '/message'), '| line', line,
+                  '| char', aug.get(err + '/char'))
+            with open(path, 'rb') as handle:
+                rows = handle.read().split(b'\n')
+            print('  lines in the file:', len(rows))
+            for num in range(max(1, line - 5), min(len(rows), line + 3) + 1):
+                print('  %d: %r' % (num, rows[num - 1]))
+        try:
+            check = subprocess.run(['postfix', 'check'],
+                                   stdout=subprocess.PIPE,
+                                   stderr=subprocess.STDOUT,
+                                   universal_newlines=True)
+            print('postfix check rc', check.returncode,
+                  check.stdout.strip())
+        except OSError as exc:
+            print('postfix check not run:', exc)
+  register: kolab_postfix_before
+  changed_when: false
+  failed_when: false
+- name: Report the Postfix files before the Kolab setup
+  tags: users
+  ansible.builtin.debug:
+    msg: >-
+      Postfix before the Kolab setup (rc {{ kolab_postfix_before.rc }}):
+      {{ kolab_postfix_before.stdout_lines | default([]) | join(' | ') }}
+      {{ kolab_postfix_before.stderr_lines | default([]) | join(' | ') }}
+- name: Setup kolab
+  tags: users
+  # noqa yaml[line-length]
+  ansible.builtin.command: >-
+    setup-kolab --default --timezone={{ ansible_facts.date_time.tz }}
+    --mysqlserver=existing --mysqlhost=127.0.0.1
+    --mysqlrootpw={{ mysql_root_password }}
+    --directory-manager-pwd={{ ldap_admin_password }}
+    --fqdn={{ mailserver_hostname }}.{{ mailserver_domain }}
+    --domain={{ mailserver_domain }}
+  register: kolab_setup
+  failed_when: false
+  changed_when: kolab_setup.rc == 0
+  no_log: true
+
+# The command line holds the passwords, so no_log hides its result. A failure
+# is shown here with both passwords replaced, then raised.
+- name: Show why the setup of kolab failed
+  tags: users
+  when: kolab_setup.rc != 0 and "existing" not in kolab_setup.stderr
+  vars:
+    kolab_setup_secrets:
+      - "{{ mysql_root_password }}"
+      - "{{ ldap_admin_password }}"
+  ansible.builtin.fail:
+    msg: >-
+      setup-kolab exited with code {{ kolab_setup.rc }}.
+      stderr: {{ kolab_setup.stderr_lines[-20:] | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***') }}
+      stdout: {{ kolab_setup.stdout_lines[-20:] | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***') }}
+
+# The task above stays quiet when the text of dnf or setup-kolab holds the word
+# "existing" (the option --mysqlserver=existing is part of it). A setup that
+# exits with an error then shows up much later, as the missing tables in
+# /etc/postfix/ldap (the upgrade test of a 2.x machine failed on
+# mydestination_3.cf). This prints the code and the end of both streams, with
+# the passwords replaced, and the tables that exist.
+- name: Find the LDAP tables of Postfix that the Kolab setup made
+  tags: users
+  ansible.builtin.find:
+    paths: /etc/postfix/ldap
+    patterns: "*.cf"
+  register: kolab_setup_ldap_tables
+- name: Report the result of the Kolab setup
+  tags: users
+  when: kolab_setup.rc != 0 or kolab_setup_ldap_tables.matched == 0
+  vars:
+    kolab_setup_secrets:
+      - "{{ mysql_root_password }}"
+      - "{{ ldap_admin_password }}"
+  ansible.builtin.debug:
+    msg: >-
+      setup-kolab exited with code {{ kolab_setup.rc }}; the directory
+      /etc/postfix/ldap has {{ kolab_setup_ldap_tables.matched }} tables.
+      The whole stderr and stdout, not the last 20 lines. The passwords that
+      setup-kolab prints as defaults, in square brackets, are hidden too.
+      stderr: {{ kolab_setup.stderr_lines | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***')
+      | regex_replace('(assword) \\[[^\\]]*\\]', '\\1 [***]') }}
+      stdout: {{ kolab_setup.stdout_lines | join(' | ')
+      | replace(kolab_setup_secrets[0], '***')
+      | replace(kolab_setup_secrets[1], '***')
+      | regex_replace('(assword) \\[[^\\]]*\\]', '\\1 [***]') }}
+
+# setup-kolab saves the Postfix files through Augeas, and a failed save only
+# says "Unable to save to file!" (the upgrade test of a 2.x machine). Augeas
+# keeps the reason in its tree, under /augeas//error: this prints it, for the
+# files that do not parse with the lenses (the Postfix files of the 2.x role
+# are the suspects). It uses the python3 of setup-kolab, which has the module,
+# only reads, and never fails the run.
+- name: Read the Augeas errors after a failed Kolab setup
+  tags: users
+  when: kolab_setup.rc != 0
+  ansible.builtin.command:
+    argv:
+      - /usr/bin/python3
+      - -c
+      - |
+        import augeas
+        aug = augeas.Augeas()
+        found = 0
+        for path in aug.match('/augeas//error'):
+            found += 1
+            print(path, '=', aug.get(path))
+            for child in aug.match(path + '/*'):
+                print('   ', child, '=', aug.get(child))
+        for name in ('main.cf', 'master.cf'):
+            base = '/files/etc/postfix/' + name
+            print(name, 'nodes:', len(aug.match(base + '/*')))
+        if not found:
+            print('no Augeas error after the load')
+  register: kolab_setup_augeas
+  changed_when: false
+  failed_when: false
+- name: Report the Augeas errors after a failed Kolab setup
+  tags: users
+  when: kolab_setup.rc != 0
+  ansible.builtin.debug:
+    msg: >-
+      Augeas (rc {{ kolab_setup_augeas.rc | default('none') }}):
+      {{ kolab_setup_augeas.stdout_lines | default([]) | join(' | ') }}
+      {{ kolab_setup_augeas.stderr_lines | default([])
+      | join(' | ') }}
+
+# Disable version info. The regexp matches the directive at the start of a
+# line, with or without the comment mark, not any line that has the word in it.
+- name: Add config httpd.conf
+  ansible.builtin.lineinfile:
+    dest: "/etc/httpd/conf/httpd.conf"
+    regexp: "^[#[:space:]]*{{ item.regexp }}\\b"
+    line: "{{ item.line }}"
+    owner: root
+    group: root
+    mode: u=rw,og=r
+    backup: true
+  loop:
+    - regexp: "ServerTokens"
+      line: "ServerTokens ProductOnly"
+    - regexp: "ServerSignature"
+      line: "ServerSignature Off"
+    - regexp: "SSLCipherSuite"
+      # noqa yaml[line-length]
+      line: "SSLCipherSuite \
+        ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:\
+        ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:\
+        ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:\
+        ECDHE-ECDSA-AES256-SHA384:ECDHE-RSA-AES256-SHA384:\
+        ECDHE-ECDSA-AES128-SHA256:ECDHE-RSA-AES128-SHA256"
+    - regexp: "SSLProtocol"
+      line: "SSLProtocol all -SSLv3 -TLSv1 -TLSv1.1"
+    - regexp: "SSLHonorCipherOrder"
+      line: "SSLHonorCipherOrder on"
+    - regexp: "SSLCompression"
+      line: "SSLCompression off"
+  notify:
+    - Restart httpd
+
+- name: Disable php version
+  community.general.ini_file:
+    path: "{{ item }}"
+    section: PHP
+    option: expose_php
+    value: "Off"
+    owner: root
+    group: root
+    mode: u=rw,og=r
+    backup: true
+  loop:
+    - /etc/php.ini
+    - /etc/opt/remi/php74/php.ini
+  notify:
+    - Restart httpd
+    - Restart php-fpm
+
+- name: Configure the kolab section of kolab.conf
+  community.general.ini_file:
+    path: /etc/kolab/kolab.conf
+    section: kolab
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    owner: kolab-n
+    group: kolab
+    mode: u=rw,g=r,o=
+    backup: true
+  register: kolab_configure
+  loop:
+    - key: "quota"
+      value: "0"
+    - key: "partition"
+      value: "archive"
+    - key: "postfix_virtual_file"
+      value: "/etc/postfix/virtual_alias_maps_manual.cf"
+    - key: "policy_uid"
+      value: >-
+        {{ "%(givenname)s.lower()" if family_mode | bool
+        else "'%(givenname)s'[0:1]%(surname)s.lower()" }}
+    - key: "primary_mail"
+      value: >-
+        %(givenname)s{{ '.%(surname)s' if not family_mode | bool }}@%(domain)s
+  notify:
+    - Restart kolab
+  tags:
+    - users
+
+# The advanced_search plugin of Roundcube replaces initRoundcubePlugins.sh of
+# KolabScripts, which downloaded the stable branch on every run, moved it into
+# the plugin directory again (into the old copy from the second run on) and
+# added the plugin to the plugin list each time. The plugin is now a Git
+# checkout of the tag kolab_advanced_search_version (defaults/main.yml; the
+# commit that the branch stable had on 2026-12-30), so a new commit of that
+# branch is not picked up until the variable is changed. The configuration is
+# copied once, and the plugin is added to the plugin list only when it is not
+# there. The message_label part of the script was switched off in the script.
+- name: Install the advanced_search plugin of Roundcube
+  vars:
+    kolab_as_dir: /usr/share/roundcubemail/plugins/advanced_search
+  block:
+    - name: Check out the advanced_search plugin
+      ansible.builtin.git:
+        repo: https://github.com/GMS-SA/roundcube-advanced-search.git
+        dest: "{{ kolab_as_dir }}"
+        version: "{{ kolab_advanced_search_version }}"
+        update: true
+    - name: Create the configuration of the advanced_search plugin
+      ansible.builtin.copy:
+        src: "{{ kolab_as_dir }}/config-default.inc.php"
+        dest: "{{ kolab_as_dir }}/config.inc.php"
+        remote_src: true
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        force: false
+    - name: Show the advanced_search button in the toolbar
+      ansible.builtin.replace:
+        path: "{{ kolab_as_dir }}/config.inc.php"
+        regexp: messagemenu
+        replace: toolbar
+    - name: Enable the advanced_search plugin in Roundcube
+      ansible.builtin.replace:
+        path: /etc/roundcubemail/config.inc.php
+        regexp: "('redundant_attachments',)(?!\\s*'advanced_search',)"
+        replace: "\\1\n            'advanced_search',"
+        backup: true
+
+- name: Configure IMAPD
+  ansible.builtin.lineinfile:
+    dest: /etc/imapd.conf
+    regexp: "^{{ item.key }}: "
+    line: "{{ item.key }}: {{ item.value }}"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  loop:
+    - key: "ldap_base"
+      value: "dc=%2,dc=%1"
+    - key: "ldap_group_base"
+      value: "dc=%2,dc=%1"
+    - key: "ldap_member_base"
+      value: "ou=People,dc=%2,dc=%1"
+    - key: "ldap_domain_base_dn"
+      value: "cn=kolab,cn=config"
+    - key: "ldap_domain_filter"
+      value: "(&(objectclass=domainrelatedobject)(associateddomain=%s))"
+    - key: "ldap_domain_name_attribute"
+      value: "associatedDomain"
+    - key: "ldap_domain_scope"
+      value: "sub"
+    - key: "ldap_domain_result_attribute"
+      value: "inetdomainbasedn"
+    - key: "tls_server_cert"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.pem"
+    - key: "tls_server_key"
+      value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
+  register: kolab_imapd_config_patch
+  notify: Restart cyrus-imapd
+# cyrus-imapd.service requires cyrus-imapd-init.service, a one-shot that runs
+# sscg to make a self-signed certificate when one of the three files in
+# /etc/pki/cyrus-imapd is missing (ConditionPathExists=!). The sscg of
+# AlmaLinux 9 no longer knows the option --package that the unit passes, the
+# unit fails with status 22 and Cyrus never starts (CI run 53206805728). Cyrus
+# uses the Let's Encrypt certificate (tls_server_cert and tls_server_key
+# above), so the three files are links to the lego files: the conditions of
+# the init unit are false, systemd skips it, and no self-signed certificate
+# is made on EL8 or EL9. A renewal by lego replaces the target of the links.
+- name: Make the directory of the Cyrus certificates
+  ansible.builtin.file:
+    path: /etc/pki/cyrus-imapd
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Link the files of the Cyrus certificate to the Let's Encrypt files
+  ansible.builtin.file:
+    path: "/etc/pki/cyrus-imapd/{{ item.name }}"
+    src: "/etc/letsencrypt/certificates/{{ item.target }}"
+    state: link
+    force: true
+  loop:
+    - name: cyrus-imapd.pem
+      target: "{{ mailserver_domain }}.pem"
+    - name: cyrus-imapd-key.pem
+      target: "{{ mailserver_domain }}.key"
+    - name: cyrus-imapd-ca.pem
+      target: "{{ mailserver_domain }}.issuer.crt"
+  notify: Restart cyrus-imapd
+# The HTTP services of Cyrus (httpd and httpd -s in /etc/cyrus.conf) listen on
+# ports 80 and 443 of every address, and Apache then cannot start: "(98)Address
+# already in use ... could not bind to address [::]:80" (ss in the CI log of
+# the container: master and httpd of cyrus-imapd.service hold [::]:80 and
+# [::]:443). Kolab reaches CalDAV and CardDAV through Apache (iRony), so the
+# two services move to the loopback address, on the ports 8008 and 8443 that
+# the Cyrus documentation uses. A line that is commented out stays as it is.
+# A proto=tcp6 option would not fit an IPv4 address, so it goes first.
+- name: Drop the IP version of the HTTP services of Cyrus
+  ansible.builtin.replace:
+    path: /etc/cyrus.conf
+    regexp: '^(\s*{{ item }}\s+cmd="[^"]*"[^#\n]*?)\sproto=\S+'
+    replace: '\1'
+    backup: true
+  loop:
+    - http
+    - https
+  notify: Restart cyrus-imapd
+- name: Move the HTTP services of Cyrus off the ports of Apache
+  ansible.builtin.replace:
+    path: /etc/cyrus.conf
+    regexp: '^(\s*{{ item.name }}\s+cmd="[^"]*"[^#\n]*?\s)listen=("[^"]*"|\S+)'
+    replace: '\1listen="127.0.0.1:{{ item.port }}"'
+    backup: true
+  loop:
+    - name: http
+      port: 8008
+    - name: https
+      port: 8443
+  notify: Restart cyrus-imapd
+# The vhost of Cyrus includes the access include of the admin pages with
+# Include, so the files are written first (and before any restart of Apache)
+- name: Write the access includes of the admin pages
+  ansible.builtin.import_tasks: httpd/access_includes.yml
+# The HTTP service of Cyrus on the new loopback ports is reached through the
+# vhost cyrus.<domain>, with the admin restrictions of the other admin pages
+# (templates/httpd/cyrus-le-ssl.conf.j2). The port 80 file is rendered again
+# by tasks/httpd/render_http_vhosts.yml, with or without the redirect.
+# The vhost logs in through PAM, so the module is loaded first:
+# certificate-reload reloads Apache before tasks/httpd/webdav.yml runs.
+- name: Install the PAM service and the module of the Apache logins
+  ansible.builtin.import_tasks: httpd/pam_login.yml
+# The vhost of Cyrus names the certificate snippet with Include, and Apache
+# does not start or reload with a missing file ("Could not open configuration
+# file /etc/httpd/snippets/ssl-certificate.inc"). certificate-reload reloads
+# Apache before tasks/httpd/main.yml writes the snippets, so they are written
+# here too, before the vhost (the second run of the file changes nothing).
+- name: Write the Apache snippets that the vhost of Cyrus includes
+  ansible.builtin.import_tasks: httpd/snippets.yml
+- name: Make the vhosts of the HTTP service of Cyrus
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  loop:
+    - src: httpd/cyrus.conf.j2
+      dest: "/etc/httpd/conf.d/002-cyrus.{{ mailserver_domain }}.conf"
+    - src: httpd/cyrus-le-ssl.conf.j2
+      dest: "/etc/httpd/conf.d/002-cyrus.{{ mailserver_domain }}-le-ssl.conf"
+  notify: Restart httpd
+- name: Configure unique UID across domains
+  community.general.ini_file:
+    path: /etc/kolab/kolab.conf
+    section: kolab
+    option: unique_uid_across_domains
+    value: "true"
+    owner: kolab-n
+    group: kolab
+    mode: u=rw,g=r,o=
+    backup: true
+  notify: Restart kolab
+# The four patches of initMultiDomain.sh of the old KolabScripts, ported to the
+# files of the Kolab 16 packages (files/kolab/patches; tests/kolab_patches.sh
+# applies them to the real packages in CI). They let a user log in with the uid
+# as well as with the e-mail address (web admin, Roundcube and the Kolab
+# services), keep a uid unique across all domains in the web admin, and check
+# that an alias in another domain has a line in the manual virtual alias file.
+# A patch that is already applied is skipped. A package update that brings a
+# file back is patched again on the next run, and a patch that no longer fits
+# fails the run. The Python files are in the site-packages directory of the
+# Python 3 of the system (3.6 on AlmaLinux 8, 3.9 on AlmaLinux 9); the
+# directory is taken from the files of the pykolab package.
+- name: List the files of the pykolab package
+  ansible.builtin.command:
+    argv:
+      - rpm
+      - -ql
+      - pykolab
+  register: kolab_pykolab_files
+  changed_when: false
+  check_mode: false
+  tags:
+    - kolab
+- name: Find the site-packages directory of pykolab
+  ansible.builtin.set_fact:
+    kolab_pykolab_basedir: >-
+      {{ (kolab_pykolab_files.stdout_lines
+      | select('match', '^.*/site-packages/pykolab/__init__[.]py$')
+      | list | first)
+      | regex_replace('/pykolab/__init__[.]py$', '') }}
+  tags:
+    - kolab
+- name: Patch the Kolab packages for logins by uid across domains
+  ansible.posix.patch:
+    src: "kolab/patches/{{ item.name }}"
+    basedir: "{{ item.basedir }}"
+    strip: 1
+  loop:
+    - name: validateAliasDomainPostfixVirtualFileBug2658.patch
+      basedir: /usr/share/kolab-webadmin
+      handlers: [Restart httpd, Restart php-fpm]
+    - name: canonification_via_uid_wap.patch
+      basedir: /usr/share/kolab-webadmin
+      handlers: [Restart httpd, Restart php-fpm]
+    - name: canonification_via_uid_roundcube.patch
+      basedir: /usr/share/roundcubemail
+      handlers: [Restart httpd, Restart php-fpm]
+    - name: canonification_via_uid_pykolab.patch
+      basedir: "{{ kolab_pykolab_basedir }}"
+      handlers: [Restart kolab]
+  loop_control:
+    label: "{{ item.name }}"
+  notify: "{{ item.handlers }}"
+  tags:
+    - kolab
+- name: Collect LDAP Postfix .cf files
+  ansible.builtin.find:
+    paths: /etc/postfix/ldap
+    patterns: "*.cf"
+  register: postfix_ldap_cf_files
+- name: Create custom LDAP Postfix .cf files
+  when: item.path is not regex(".*_3\.cf$")
+  ansible.builtin.copy:
+    src: "{{ item.path }}"
+    dest: "{{ item.path | replace('.cf', '_3.cf') }}"
+    remote_src: true
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+    force: false
+  loop: "{{ postfix_ldap_cf_files.files }}"
+  notify: Restart postfix
+- name: Set query filter in mydestination_3.cf
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/ldap/mydestination_3.cf
+    regexp: "^query_filter = .*$"
+    line: "query_filter = (&(associateddomain=%s)(associateddomain=*.*.*))"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  notify: Restart postfix
+- name: "Set search base in {{ item.path }}"
+  when: item.path is not regex(".*_3\.cf$")
+  ansible.builtin.lineinfile:
+    dest: "{{ item.path }}"
+    regexp: "^search_base = .*$"
+    line: "search_base = dc=%2,dc=%1"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  loop: "{{ postfix_ldap_cf_files.files }}"
+  notify: Restart postfix
+# The domain restriction of mydestination_3.cf pointing at itself would make
+# the lookup depend on its own result, so that file gets no domain line.
+- name: "Set domain in {{ item.path | replace('.cf', '_3.cf') }}"
+  when: item.path is not regex(".*(_3|mydestination)\.cf$")
+  ansible.builtin.lineinfile:
+    dest: "{{ item.path | replace('.cf', '_3.cf') }}"
+    regexp: "^domain = .*$"
+    line: "domain = ldap:/etc/postfix/ldap/mydestination_3.cf"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  loop: "{{ postfix_ldap_cf_files.files }}"
+  notify: Restart postfix
+- name: Remove the self-referencing domain line from mydestination_3.cf
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/ldap/mydestination_3.cf
+    regexp: "^domain = "
+    state: absent
+    backup: true
+  notify: Restart postfix
+# Forwarding-only users and the catchall address need four more LDAP tables.
+# They are copies of the virtual alias tables with another filter. These tasks
+# replace initMailForward.sh and initMailCatchall.sh of KolabScripts, which
+# copied the files, edited them, appended the maps to main.cf with sed and
+# restarted Postfix on every run. A table is copied once (force: false); its
+# filter and result attribute are set on every run. The maps are listed in
+# virtual_alias_maps below, and the handler restarts Postfix.
+- name: Set up the LDAP tables for forwarding and the catchall address
+  vars:
+    kolab_extra_alias_tables:
+      - name: virtual_alias_maps_forward.cf
+        source: virtual_alias_maps.cf
+        filter: "(&(|(mail=%s)(alias=%s))(objectclass=inetorgperson))"
+        result: mailForwardingAddress
+      - name: virtual_alias_maps_forward_3.cf
+        source: virtual_alias_maps_3.cf
+        filter: "(&(|(mail=%s)(alias=%s))(objectclass=inetorgperson))"
+        result: mailForwardingAddress
+      - name: virtual_alias_maps_catchall.cf
+        source: virtual_alias_maps.cf
+        filter: "(&(alias=catchall@%d)(objectclass=inetorgperson))"
+      - name: virtual_alias_maps_catchall_3.cf
+        source: virtual_alias_maps_3.cf
+        filter: "(&(alias=catchall@%d)(objectclass=inetorgperson))"
+  block:
+    - name: Create the tables for forwarding and the catchall address
+      ansible.builtin.copy:
+        src: "/etc/postfix/ldap/{{ item.source }}"
+        dest: "/etc/postfix/ldap/{{ item.name }}"
+        remote_src: true
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        force: false
+      loop: "{{ kolab_extra_alias_tables }}"
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart postfix
+    - name: Set the query filter of the forwarding and catchall tables
+      ansible.builtin.lineinfile:
+        dest: "/etc/postfix/ldap/{{ item.name }}"
+        regexp: "^query_filter = .*$"
+        line: "query_filter = {{ item.filter }}"
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        backup: true
+      loop: "{{ kolab_extra_alias_tables }}"
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart postfix
+    - name: Set the result attribute of the forwarding tables
+      ansible.builtin.lineinfile:
+        dest: "/etc/postfix/ldap/{{ item.name }}"
+        regexp: "^result_attribute = .*$"
+        line: "result_attribute = {{ item.result }}"
+        owner: root
+        group: root
+        mode: u=rw,go=r
+        backup: true
+      loop: >-
+        {{ kolab_extra_alias_tables | selectattr('result', 'defined') | list }}
+      loop_control:
+        label: "{{ item.name }}"
+      notify: Restart postfix
+- name: Patch Postfix main.cf
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/main.cf
+    regexp: "^{{ item.key }} = .*$"
+    line: "{{ item.key }} = {{ item.value }}"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  loop:
+    - key: "transport_maps"
+      value: "ldap:/etc/postfix/ldap/transport_maps.cf, \
+        ldap:/etc/postfix/ldap/transport_maps_3.cf, hash:/etc/postfix/transport"
+    - key: "virtual_alias_maps"
+      value: "$alias_maps, ldap:/etc/postfix/ldap/virtual_alias_maps.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_forward.cf, \
+        hash:/etc/postfix/virtual_alias_maps_manual.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_3.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_forward_3.cf, \
+        ldap:/etc/postfix/ldap/mailenabled_distgroups_3.cf, \
+        ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups_3.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders_3.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_mailforwarding.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_sharedfolders.cf, \
+        ldap:/etc/postfix/ldap/mailenabled_distgroups.cf, \
+        ldap:/etc/postfix/ldap/mailenabled_dynamic_distgroups.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_catchall.cf, \
+        ldap:/etc/postfix/ldap/virtual_alias_maps_catchall_3.cf"
+    - key: "local_recipient_maps"
+      value: "ldap:/etc/postfix/ldap/local_recipient_maps.cf, \
+        ldap:/etc/postfix/ldap/local_recipient_maps_3.cf"
+  notify: Restart postfix
+- name: Set up domain aliases
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/virtual_alias_maps_manual.cf
+    line: "@{{ item }} @{{ mailserver_domain }}"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+    create: true
+  loop: "{{ custom_domains }}"
+  notify: Restart postfix
+# The role mailboxes that go to the admin account. The first ones were here
+# before, the others (noc, security, usenet, news, www, ftp) are the role
+# mailboxes of RFC 2142 that fit a mail server without business departments.
+# The extra names can be set with mailserver_extra_role_aliases.
+- name: Define the role aliases
+  ansible.builtin.set_fact:
+    mailserver_role_aliases: >-
+      {{ ['abuse', 'dmarc-reports', 'spam-report', 'ham-report', 'hostmaster',
+      'postmaster', 'root', 'ssl', 'vpn', 'webmaster', 'noc', 'security',
+      'usenet', 'news', 'www', 'ftp'] + (mailserver_extra_role_aliases |
+      default([])) }}
+  tags:
+    - users
+# The line has to be a single line, "address target". The old version of this
+# task wrote a literal backslash into it (a backslash does not continue a line
+# in a single quoted YAML string), so the regexp replaces such lines.
+- name: Set up default mail aliases
+  ansible.builtin.lineinfile:
+    dest: /etc/postfix/virtual_alias_maps_manual.cf
+    regexp: "^{{ item }}@{{ mailserver_domain | regex_escape }}[ \t]"
+    # yamllint disable-line rule:line-length
+    line: "{{ item }}@{{ mailserver_domain }} {{ mailserver_admin_user }}@{{ mailserver_domain }}"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+    create: true
+  loop: "{{ mailserver_role_aliases }}"
+  notify: Restart postfix
+  tags:
+    - users
+- name: Set up user mail aliases
+  ansible.builtin.include_tasks: mail/user_mail_alias.yml
+  loop: "{{ users }}"
+  loop_control:
+    loop_var: user
+  no_log: true
+  tags:
+    - users
+# virtual_alias_maps uses this file as a hash table, which Postfix reads from
+# the .db file. Without it every lookup of the alias maps fails, and with it
+# the mail of the scheduled jobs (hostmaster+cron@) and of root. The database
+# is built only when it is missing or older than the text file (there is no
+# module for postmap, so the files are compared with stat).
+- name: Read the manual virtual aliases file
+  ansible.builtin.stat:
+    path: /etc/postfix/virtual_alias_maps_manual.cf
+  register: virtual_aliases_text
+  tags:
+    - users
+- name: Read the database of the manual virtual aliases
+  ansible.builtin.stat:
+    path: /etc/postfix/virtual_alias_maps_manual.cf.db
+  register: virtual_aliases_db
+  tags:
+    - users
+- name: Build the database of the manual virtual aliases
+  when: >-
+    virtual_aliases_text.stat.exists and (
+    not virtual_aliases_db.stat.exists or
+    virtual_aliases_text.stat.mtime > virtual_aliases_db.stat.mtime)
+  # yamllint disable-line rule:line-length
+  ansible.builtin.command: postmap hash:/etc/postfix/virtual_alias_maps_manual.cf
+  changed_when: true
+  tags:
+    - users
+# Every role address has to resolve to the admin account, or the deploy fails
+- name: Check that every role alias resolves to the admin account
+  ansible.builtin.command: >-
+    postmap -q {{ item }}@{{ mailserver_domain }}
+    hash:/etc/postfix/virtual_alias_maps_manual.cf
+  loop: "{{ mailserver_role_aliases }}"
+  register: role_alias_check
+  changed_when: false
+  failed_when: >-
+    role_alias_check.stdout | trim !=
+    mailserver_admin_user ~ '@' ~ mailserver_domain
+  tags:
+    - users
+- name: Configure Roundcube authentication
+  ansible.builtin.lineinfile:
+    dest: /etc/roundcubemail/kolab_auth.inc.php
+    regexp: "^\\s*'{{ item.key }}'\\s*=>"
+    insertafter: "=> 389,"
+    line: "{{ item.line }}"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  loop:
+    - key: domain_base_dn
+      line: "'domain_base_dn'            => 'cn=kolab,cn=config',"
+    - key: domain_filter
+      line: >-
+        'domain_filter'             =>
+        '(&(objectclass=domainrelatedobject)(associateddomain=%s))',
+    - key: domain_name_attr
+      line: "'domain_name_attr'          => 'associateddomain',"
+  loop_control:
+    label: "{{ item.key }}"
+  notify: Restart kolab
+- name: Configure Roundcube organizational units
+  ansible.builtin.replace:
+    path: /etc/roundcubemail/kolab_auth.inc.php
+    regexp: "'ou={{ item }},.*'"
+    replace: "'ou={{ item }},%dc'"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  loop:
+    - People
+    - Groups
+  notify: Restart kolab
+- name: Enable freebusy for the main domain
+  community.general.ini_file:
+    path: /usr/share/kolab-freebusy/config/config.ini
+    section: 'directory "kolab-people"'
+    option: domain_base_dn
+    value: "%dc"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+    create: true
+  notify: Restart kolab
+- name: Enable freebusy for all domains
+  community.general.ini_file:
+    path: /usr/share/kolab-freebusy/config/config.ini
+    section: "{{ item }}"
+    option: base_dn
+    value: "%dc"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+    create: true
+  loop:
+    - 'directory "kolab-people"'
+    - 'directory "kolab-resources"'
+    - 'directory "kolab-resource-collections"'
+    - httpauth
+  notify: Restart kolab
+- name: Fix global address book
+  ansible.builtin.replace:
+    path: /etc/roundcubemail/config.inc.php
+    regexp: "'ou={{ item }},.*'"
+    replace: "'ou={{ item }},%dc'"
+    owner: root
+    group: root
+    mode: u=rw,go=r
+    backup: true
+  loop:
+    - People
+    - Groups
+  notify: Restart kolab
+- name: Configure the memcache of kolab_wap in kolab.conf
+  community.general.ini_file:
+    path: /etc/kolab/kolab.conf
+    section: kolab_wap
+    option: "{{ item.key }}"
+    value: "{{ item.value }}"
+    owner: kolab-n
+    group: kolab
+    mode: u=rw,g=r,o=
+    backup: true
+  loop:
+    - key: "memcache_hosts"
+      value: "127.0.0.1:11211"
+    - key: "memcache_pconnect"
+      value: "true"
+  notify:
+    - Restart memcached
+    - Restart kolab
+
+# The username label of Roundcube is the e-mail address here (multidomain
+# logins). Only that label is replaced, not every line that has the word.
+- name: Configure kolab for multidomains
+  ansible.builtin.lineinfile:
+    dest: "/usr/share/roundcubemail/program/localization/{{ item }}/labels.inc"
+    regexp: "^\\$labels\\['username'\\]"
+    line: "$labels['username']  = 'Email';"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  loop:
+    - en_US
+    - de_DE
+    - de_CH
+    - fr_FR
+    - it_IT
+  notify:
+    - Restart kolab
+
+# The vhost of Kolab redirects the addresses of the old Horde only where Horde
+# existed before (see todo/migration.md)
+- name: Look for an earlier Horde installation
+  tags:
+    - kolab
+  ansible.builtin.import_tasks: kolab/detect_legacy_horde.yml
+
+# The vhost of Kolab includes this file. It is also deployed by httpd/main.yml,
+# which runs later; certificate-reload reloads Apache while this file is the
+# last of the Kolab part, and a missing include makes the reload fail.
+- name: Make sure that the directory of the Let's Encrypt files exists
+  tags:
+    - kolab
+    - ssl
+  ansible.builtin.file:
+    path: /etc/letsencrypt
+    state: directory
+    mode: u=rwx,go=rx
+    owner: root
+    group: root
+
+- name: Deploy the SSL options that the Kolab vhost includes
+  tags:
+    - kolab
+    - ssl
+  ansible.builtin.copy:
+    src: httpd/options-ssl-apache.conf
+    dest: /etc/letsencrypt/options-ssl-apache.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+
+- name: Render Kolab web config templates
+  tags:
+    - kolab
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  loop:
+    - src: "httpd/kolab.conf.j2"
+      dest: "/etc/httpd/conf.d/993-kolab.{{ mailserver_domain }}.conf"
+    - src: "httpd/kolab-le-ssl.conf.j2"
+      # noqa yaml[line-length]
+      dest: "/etc/httpd/conf.d/993-kolab.{{ mailserver_domain }}-le-ssl.conf"
+  register: kolab_apache_config
+  notify: Restart httpd
+
+# The first LDAP task of the role connects over LDAPS like all the others, so
+# the certificate of Let's Encrypt is put into the directory server first, and
+# the CA file and the certificate check are chosen. ldap/main.yml imports both
+# files again; the second time they change nothing (the certificate is only
+# imported when the one that the server serves differs from the one on disk).
+- name: Put the Let's Encrypt certificate into the directory server
+  ansible.builtin.import_tasks: ldap/certificate.yml
+  tags: ldap
+- name: Choose the CA file and the certificate check of the LDAP clients
+  ansible.builtin.import_tasks: ldap/tls_clients.yml
+  tags: ldap
+- name: Enable domains
+  tags: ldap
+  block:
+    # yamllint disable-line rule:line-length
+    # Editing the domains in the Kolab API is not documented at the time of this writing, so the task uses LDAP directly (over LDAPS)
+    # The entry that setup-kolab made stays; only its associatedDomain values
+    # are set, so its other attributes (such as inetDomainBaseDN) are kept.
+    # The module uses the OpenLDAP library, which reads the CA file and the
+    # certificate check from these two variables (/etc/openldap/ldap.conf is
+    # written later, in ldap/main.yml).
+    - name: Set the domains of the main domain LDAP entry
+      community.general.ldap_attrs:
+        dn: "associateddomain={{ mailserver_domain }},cn=kolab,cn=config"
+        server_uri: "ldaps://{{ mailserver_domain }}/"
+        bind_dn: "cn=Directory Manager"
+        bind_pw: "{{ ldap_admin_password }}"
+        attributes:
+          associatedDomain: "{{ [mailserver_domain, \
+            'localhost.localdomain', 'localhost'] \
+            + custom_domains }}"
+        state: exact
+      environment:
+        LDAPTLS_CACERT: "{{ ldap_tls_ca_file }}"
+        LDAPTLS_REQCERT: "{{ ldap_tls_reqcert }}"
+    - name: Configure primary mail
+      community.general.ini_file:
+        path: /etc/kolab/kolab.conf
+        section: "{{ item }}"
+        option: primary_mail
+        value: >-
+          %(givenname)s{{ '.%(surname)s' if not family_mode | bool }}@%(domain)s
+        owner: kolab-n
+        group: kolab
+        mode: u=rw,g=r,o=
+        backup: true
+      loop: "{{ [mailserver_domain] + custom_domains }}"
+      notify:
+        - Restart kolab
+      tags:
+        - users
+    - name: Set timestamp format
+      community.general.ini_file:
+        path: /etc/kolab/kolab.conf
+        section: ldap
+        option: modifytimestamp_format
+        value: "%%Y%%m%%d%%H%%M%%SZ"
+        owner: kolab-n
+        group: kolab
+        mode: u=rw,g=r,o=
+        backup: true
+    - name: Set IMAP virtual domains
+      community.general.ini_file:
+        path: /etc/kolab/kolab.conf
+        section: imap
+        option: virtual_domains
+        value: userid
+        owner: kolab-n
+        group: kolab
+        mode: u=rw,g=r,o=
+        backup: true
+# Guam, the IMAP proxy on the ports 143 and 993, reads its certificate from
+# the tls_config of /etc/guam/sys.config. The package default is a self-signed
+# localhost certificate that may not exist, and then the imap listener does not
+# start (upgrade test: failed_to_start_child, imap, badmatch). The file is
+# Erlang terms, not an INI file, so ini_file cannot edit it; replace changes
+# only the quoted path of the options certfile and keyfile (cacertfile does not
+# match) and reports a change only when it edits. setup-kolab writes the file,
+# so this comes after it. The unit of Guam does not switch to another user
+# (Guam 0.7.2), so it reads the files as root and needs no ACL like Cyrus.
+- name: Look for the configuration of Guam
+  tags: kolab
+  ansible.builtin.stat:
+    path: /etc/guam/sys.config
+  register: guam_config
+- name: Point Guam at the Let's Encrypt certificate
+  when: guam_config.stat.exists
+  tags: kolab
+  ansible.builtin.replace:
+    path: /etc/guam/sys.config
+    regexp: '(\{\s*{{ item.option }}\s*,\s*)"[^"]*"'
+    # yamllint disable-line rule:line-length
+    replace: '\1"/etc/letsencrypt/certificates/{{ mailserver_domain }}.{{ item.extension }}"'
+    backup: true
+  loop:
+    - { option: certfile, extension: crt }
+    - { option: keyfile, extension: key }
+  notify: Restart guam
+# The Kolab services restart only when a task above notified the handler
+# (flush_handlers runs the pending handlers now, so the services run with the
+# new configuration before LDAP is configured). They used to restart on every
+# run. The services are still enabled and started. The handlers of cyrus-imapd
+# and httpd run here too; they used to be restarted by a task as well.
+- name: Run the pending handlers
+  tags:
+    - kolab
+    - ldap
+  ansible.builtin.meta: flush_handlers
+- name: Enable and start the Kolab services
+  tags:
+    - kolab
+    - ldap
+  ansible.builtin.systemd_service:
+    name: "{{ kolab_service }}"
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop:
+    - kolabd
+    - kolab-saslauthd
+    - guam
+  loop_control:
+    loop_var: kolab_service
+# openssl rehash only re-creates the hash links of the certificates; it is safe
+# to repeat and there is no module for it, so it reports no change
+- name: Refresh the certificates
+  ansible.builtin.command: >-
+    openssl rehash /etc/dirsrv/slapd-{{ mailserver_hostname }}
+  changed_when: false
+- name: Configure LDAP
+  ansible.builtin.import_tasks: ldap/main.yml
+  tags:
+    - ldap
+    - users
+- name: Load the dump of the old directory of a 2.x machine
+  ansible.builtin.import_tasks: kolab/legacy_ldap_restore.yml
+  tags:
+    - ldap
+    - users
+- name: Enable SSSD with mkhomedir
+  tags: ldap
+  block:
+    # authselect prints the profile and the features of the current setup. The
+    # features are compared as a set, because their order in the output is the
+    # order of authselect. When the output has another form, or authselect has
+    # no profile yet, the select simply runs, as it did on every run before.
+    - name: Read the current authselect profile
+      ansible.builtin.command: authselect current --raw
+      register: authselect_current
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Run authselect
+      vars:
+        authselect_wanted_features:
+          - with-mkhomedir
+          - with-pamaccess
+          - with-sudo
+        authselect_current_words: "{{ authselect_current.stdout.split() }}"
+      when: >-
+        authselect_current.rc != 0 or
+        authselect_current_words | length == 0 or
+        authselect_current_words[0] != 'sssd' or
+        (authselect_current_words[1:] | sort) != authselect_wanted_features
+      ansible.builtin.command: >-
+        authselect select sssd with-mkhomedir with-sudo with-pamaccess --force
+      register: authselect_result
+      changed_when: authselect_result.rc == 0
+      notify:
+        - Restart sssd
+        - Restart oddjobd
+    # The restart of the two services is the job of the handlers above; they
+    # restarted on every run before
+    - name: Enable and start the auth services
+      ansible.builtin.systemd_service:
+        name: "{{ auth_service_item }}"
+        daemon_reload: true
+        enabled: true
+        state: started
+      loop:
+        - sssd
+        - oddjobd
+      loop_control:
+        loop_var: auth_service_item
+# The jails of the services that Kolab has configured by now. fail2ban does
+# not start when a jail has no log file, so each jail is enabled only when its
+# log exists (a first deploy enables them at the end, in security/fail2ban.yml).
+# The logs are the ones that the jails read: Cyrus IMAP and the Sieve service
+# log to the mail log, PAM logs to the authpriv log.
+- name: Enable the fail2ban jails of Cyrus IMAP and Sieve
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: cyrus-imapd
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: cyrus-imap, dir: /var/log, pattern: maillog }
+      - { jail: sieve, dir: /var/log, pattern: maillog }
+- name: Enable the fail2ban jail of PAM
+  ansible.builtin.include_tasks: security/fail2ban_jails.yml
+  vars:
+    fail2ban_unit: sssd
+    fail2ban_start: false
+    fail2ban_logs:
+      - { jail: pam-generic, dir: /var/log, pattern: secure }
+# Roundcube is installed by now. The jail has its own log path, and the file
+# is made first (the same two tasks are at the end, in security/fail2ban.yml)
+- name: Make sure the Roundcube error log exists
+  ansible.builtin.file:
+    path: /var/log/roundcubemail/errors.log
+    state: touch
+    modification_time: preserve
+    access_time: preserve
+    owner: apache
+    group: apache
+    mode: u=rw,g=r,o=
+- name: Enable the Roundcube login jail
+  community.general.ini_file:
+    path: /etc/fail2ban/jail.d/ansible-mailserver.local
+    section: roundcube-auth
+    option: "{{ item.option }}"
+    value: "{{ item.value }}"
+    backup: true
+    mode: u=rw,og=r
+    owner: root
+    group: root
+  loop:
+    - option: enabled
+      value: "true"
+    - option: port
+      value: http,https
+    - option: logpath
+      value: /var/log/roundcubemail/errors.log
+  notify: Restart fail2ban

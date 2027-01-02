@@ -5,16 +5,16 @@ description: >-
   docker-compose.yml, in the container boulder-run. The images come from the
   registry of GitHub (ghcr.io) when they are there, else they are built.
 
-# Used by the jobs that deploy the role with Boulder as the ACME server (the
-# job acme of .github/workflows/full-build.yml). The caller checks out the role
+# Used by .github/workflows/tests-boulder.yml (publishes the images) and by the
+# jobs that deploy the role (tests-acme.yml, tests-container.yml,
+# tests-pdns-recursor.yml), which read them. The caller checks out the role
 # first. The directory of Boulder is ${RUNNER_TEMP}/boulder.
 #
 # The images are kept in one package, as a small image that holds one archive of
-# all the images (docker save), the same package that .github/workflows/
-# tests-boulder.yml publishes. The tag <commit of Boulder> is for every branch;
-# the tag <branch>-<commit of Boulder> says which branch made it. A run that had
-# to build the images and may publish them does so, and then deletes the older
-# versions of its own branch.
+# all the images (docker save). The tag <commit of Boulder> is for every
+# branch; the tag <branch>-<commit of Boulder> says which branch made it. A run
+# that had to build the images and may publish them does so, and then deletes
+# the older versions of its own branch.
 #
 # With doh-upstream (the host:port of the DNS service of the test container)
 # the validators of Boulder read their DNS over HTTPS (they speak DoH only)
@@ -36,8 +36,12 @@ inputs:
     description: Publish the images when they had to be built (true or false)
     default: "false"
   doh-upstream:
-    description: Plain DNS server (host:port) for the validators, or empty
-    default: ""
+    description: >-
+      Plain DNS server (host:port) for the validators, or empty for none. The
+      default is the DNSDist of the test container (172.30.0.10:53, the
+      address in tests/container_deploy.sh), so every job that deploys the
+      role starts Boulder without inputs.
+    default: "172.30.0.10:53"
 
 runs:
   using: composite
@@ -99,9 +103,9 @@ runs:
     # The image of the resolver that the validators ask (tests/boulder-resolver):
     # one image in its own package, tagged with the hash of the files of that
     # directory. A job that has the doh-upstream needs it; a job that may
-    # publish makes sure that it is in the registry, so the other jobs pull it.
-    # The image also gets the fixed name boulder-resolver:ci, which
-    # tests/container_deploy.sh starts.
+    # publish (the Boulder job) makes sure that it is in the registry, so the
+    # other jobs pull it. The image also gets the fixed name boulder-resolver:ci,
+    # which tests/container_deploy.sh starts (the env file of the job is not used).
     - name: Get the image of the resolver
       if: ${{ inputs.doh-upstream != '' || inputs.publish == 'true' }}
       shell: bash
@@ -200,10 +204,231 @@ runs:
         # HTTP port (the check below) and port 8055 the management API of
         # chall-test-srv; lego needs HTTPS. The options --service-ports and -p
         # cannot be used together, so the ports are published with -p.
-        docker compose run -d --name boulder-run --use-aliases \
-          -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
-          boulder ./start.py
-        # No DNS proxy: the validators ask the resolver of the test
+        # The start waits for the health checks of the services that Boulder
+        # needs. bvitess is sometimes still not accepting connections on its
+        # MySQL port when its check has failed ten times ("dependency failed
+        # to start: container boulder-bvitess-1 is unhealthy"); a second try
+        # on fresh containers starts. The files that bsetup made stay. The
+        # containers of the last try are kept for the diagnosis of the step
+        # after this one.
+        # bvitess is started first, alone, and waited for until its health
+        # check passes (up to 450 seconds). The check of the compose file
+        # gives up after ten failures, and compose then stops the start of
+        # Boulder at once; the container goes on, and its status turns healthy
+        # when MySQL is up, so this loop waits for that instead.
+        wait_for_vitess() {
+          docker compose up -d bvitess || return 1
+          local cid health i
+          cid="$(docker compose ps -q bvitess)"
+          for i in $(seq 1 90); do
+            health="$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${cid}" 2>/dev/null || echo missing)"
+            if [ "${health}" = healthy ]; then
+              echo "--- bvitess is healthy after $((i * 5)) seconds"
+              return 0
+            fi
+            if [ $((i % 6)) -eq 0 ]; then
+              echo "--- waiting for bvitess, $((i * 5)) seconds: ${health}"
+            fi
+            sleep 5
+          done
+          echo '--- bvitess was not healthy after 450 seconds'
+          return 1
+        }
+        # bmariadb has no health check in the compose file (the boulder
+        # service only needs it started), and the entrypoint of Boulder waits
+        # for its port 3306 for a short time only. On the first start MariaDB
+        # loads the schema from sa/db before it listens on the network. So it
+        # is started alone as well, and waited for until it answers on TCP.
+        wait_for_mariadb() {
+          docker compose up -d bmariadb || return 1
+          local cid i
+          cid="$(docker compose ps -q bmariadb)"
+          for i in $(seq 1 60); do
+            if docker exec "${cid}" mariadb-admin ping -h 127.0.0.1 \
+              --protocol=tcp --silent >/dev/null 2>&1; then
+              echo "--- bmariadb answers on port 3306 after $((i * 5)) seconds"
+              return 0
+            fi
+            if [ $((i % 6)) -eq 0 ]; then
+              echo "--- waiting for bmariadb, $((i * 5)) seconds"
+            fi
+            sleep 5
+          done
+          echo '--- bmariadb did not answer in 300 seconds'
+          docker compose logs --no-color --tail 30 bmariadb 2>&1 |
+            cut -c 1-300 || true
+          return 1
+        }
+        # bproxysql has no health check either, and the entrypoint of Boulder
+        # waits for its port 6033 for a short time only. It starts after
+        # bmariadb, which it needs. The port is tried from the runner, over the
+        # address of the container (the image may have no bash or mysql).
+        wait_for_proxysql() {
+          docker compose up -d bproxysql || return 1
+          local cid ip i
+          cid="$(docker compose ps -q bproxysql)"
+          for i in $(seq 1 36); do
+            ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "${cid}" 2>/dev/null | awk '{print $1}')"
+            if [ -n "${ip}" ] && timeout 2 bash -c "exec 3<>/dev/tcp/${ip}/6033" 2>/dev/null; then
+              echo "--- bproxysql accepts connections on port 6033 after $((i * 5)) seconds"
+              return 0
+            fi
+            if [ $((i % 6)) -eq 0 ]; then
+              echo "--- waiting for bproxysql, $((i * 5)) seconds"
+            fi
+            sleep 5
+          done
+          echo '--- bproxysql did not accept connections in 180 seconds'
+          docker compose logs --no-color --tail 30 bproxysql 2>&1 |
+            cut -c 1-300 || true
+          return 1
+        }
+        # The default open-file limit of a container can be 1073741816 (the
+        # value of infinity on some Docker setups). Then the start of a MySQL
+        # server can stall: gosu of the MariaDB image keeps a CPU busy right
+        # after "Switching to dedicated user 'mysql'", and bvitess has no MySQL
+        # socket. A compose override (read automatically next to
+        # docker-compose.yml) gives the services a fixed limit. The default of
+        # the runner is logged first, so the log says whether it was high.
+        probe="$(docker compose config --images 2>/dev/null | grep -m1 mariadb || true)"
+        if [ -n "${probe}" ]; then
+          echo "--- open-file limit of a new container: $(docker run --rm --entrypoint sh "${probe}" -c 'echo soft=$(ulimit -Sn) hard=$(ulimit -Hn)' 2>&1 | tail -n 1)"
+        fi
+        cat > docker-compose.override.yml <<'EOF'
+        services:
+          bmariadb:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+          bproxysql:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+          bvitess:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+          boulder:
+            ulimits:
+              nofile:
+                soft: 1048576
+                hard: 1048576
+        EOF
+        # What a service that does not start shows: its state, its open-file
+        # limit, the busiest processes (a gosu or mysqld at full CPU) and the
+        # end of its log. A service that was not started has no container.
+        # What the busiest process of a container does: the process list of
+        # the host sorted by CPU (the PIDs of docker top are host PIDs), then
+        # for the busiest one its state, kernel stack, system call (five
+        # samples), open files, limits and, when strace exists, a count of its
+        # system calls over five seconds. The script of the entrypoint is a
+        # shell: its command line and the files it holds open say what it
+        # loops over.
+        diagnose_busy_process() {
+          local cid="$1" pid i
+          echo '--- busiest processes of the host (pid ppid cpu state wchan time command)'
+          ps -eo pid,ppid,pcpu,stat,wchan:24,etime,args --sort=-pcpu 2>&1 |
+            head -n 8 | cut -c 1-300 || true
+          pid="$(docker top "${cid}" -eo pid,pcpu 2>/dev/null |
+            awk 'NR > 1 { print $2, $1 }' | sort -rn | head -n 1 | cut -d' ' -f2)"
+          if [ -z "${pid}" ] || [ ! -d "/proc/${pid}" ]; then
+            echo '--- no busy process found in the container'
+            return 0
+          fi
+          echo "--- busiest process of the container: pid ${pid}"
+          sudo tr '\0' ' ' < "/proc/${pid}/cmdline" 2>&1 | cut -c 1-300 || true
+          echo
+          grep -E '^(Name|State|Threads|Uid|NoNewPrivs|VmRSS|voluntary|nonvoluntary)' \
+            "/proc/${pid}/status" 2>&1 | cut -c 1-200 || true
+          echo "--- pid ${pid}: wchan and kernel stack"
+          sudo cat "/proc/${pid}/wchan" 2>&1 | cut -c 1-200 || true
+          echo
+          sudo cat "/proc/${pid}/stack" 2>&1 | head -n 12 | cut -c 1-200 || true
+          echo "--- pid ${pid}: system call, five samples"
+          for i in 1 2 3 4 5; do
+            sudo cat "/proc/${pid}/syscall" 2>&1 | cut -c 1-200 || true
+            sleep 1
+          done
+          echo "--- pid ${pid}: open files $(sudo ls "/proc/${pid}/fd" 2>/dev/null | wc -l)"
+          sudo ls -l "/proc/${pid}/fd" 2>&1 | head -n 12 | cut -c 1-200 || true
+          grep -E 'open files|processes' "/proc/${pid}/limits" 2>&1 || true
+          if command -v strace >/dev/null 2>&1; then
+            echo "--- pid ${pid}: system calls over five seconds (strace -c)"
+            sudo timeout -s INT 5 strace -f -c -p "${pid}" 2>&1 |
+              head -n 20 | cut -c 1-200 || true
+          else
+            echo '--- strace is not installed on the runner'
+          fi
+          echo '--- the entrypoint of the image and the container settings'
+          docker inspect -f 'entrypoint={{json .Config.Entrypoint}} cmd={{json .Config.Cmd}} user={{.Config.User}} ulimits={{json .HostConfig.Ulimits}} privileged={{.HostConfig.Privileged}}' \
+            "${cid}" 2>&1 | cut -c 1-400 || true
+          echo '--- the runner: kernel, Docker and its open-file limits'
+          uname -r || true
+          docker version -f 'client={{.Client.Version}} server={{.Server.Version}}' 2>&1 || true
+          docker info -f 'storage={{.Driver}} cgroup={{.CgroupVersion}} runtime={{.DefaultRuntime}} cpus={{.NCPU}} mem={{.MemTotal}}' 2>&1 || true
+          for daemon in dockerd containerd; do
+            if [ -n "$(pgrep -x "${daemon}" | head -n 1)" ]; then
+              echo "${daemon}: $(grep 'open files' "/proc/$(pgrep -x "${daemon}" | head -n 1)/limits" 2>&1)"
+            fi
+          done
+        }
+        diagnose_service() {
+          local service="$1" cid
+          cid="$(docker compose ps -aq "${service}" 2>/dev/null)"
+          if [ -z "${cid}" ]; then
+            echo "--- ${service}: no container in this try"
+            return 0
+          fi
+          echo "--- ${service}: state"
+          docker inspect -f 'status={{.State.Status}} pid={{.State.Pid}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "${cid}" 2>&1 || true
+          echo "--- ${service}: open-file limit"
+          docker exec "${cid}" sh -c 'echo soft=$(ulimit -Sn) hard=$(ulimit -Hn)' 2>&1 | cut -c 1-300 || true
+          echo "--- ${service}: processes by CPU"
+          docker top "${cid}" -eo pid,pcpu,etime,args 2>&1 | head -n 12 | cut -c 1-300 || true
+          if [ "${service}" = bmariadb ]; then
+            diagnose_busy_process "${cid}"
+          fi
+          echo "--- ${service}: log"
+          docker compose logs --no-color --tail 40 "${service}" 2>&1 |
+            grep -v 'ERROR 2002' | tail -n 30 | cut -c 1-300 || true
+          if [ "${service}" = bvitess ]; then
+            docker inspect -f '{{json .State.Health}}' "${cid}" 2>&1 |
+              cut -c 1-1500 || true
+            docker exec "${cid}" sh -c \
+              'ls -la /vt/vtdataroot /vt/vtdataroot/vt_0000000001 | head -n 30' 2>&1 |
+              cut -c 1-300 || true
+          fi
+        }
+        started=false
+        for attempt in 1 2 3 4; do
+          if wait_for_mariadb && wait_for_proxysql && wait_for_vitess &&
+            docker compose run -d --name boulder-run --use-aliases \
+              -e FAKE_DNS="${bridge}" -p 4001:4001 -p 4431:4431 -p 8055:8055 \
+              boulder ./start.py; then
+            started=true
+            break
+          fi
+          echo "--- try ${attempt} of 4 to start Boulder failed"
+          # The log of bvitess is mostly the connection errors of its own
+          # start (vtcombo waits for its MySQL, which has no socket yet); the
+          # other lines say why MySQL did not start. The health check, the
+          # processes and the files of the data directory say it too.
+          for service in bmariadb bproxysql bvitess; do
+            diagnose_service "${service}"
+          done
+          [ "${attempt}" -lt 4 ] || break
+          echo '--- removing the containers of Boulder for a new try'
+          docker rm -f boulder-run >/dev/null 2>&1 || true
+          docker compose down --remove-orphans || true
+        done
+        if [ "${started}" != true ]; then
+          echo '--- Boulder did not start in 3 tries'
+          exit 1
+        fi
+        # No DNS proxy: the validators ask the DoH of the role itself
         state() {
           docker inspect -f '{{.State.Status}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}} error={{.State.Error}}' boulder-run 2>&1
         }
@@ -235,11 +460,47 @@ runs:
         docker logs --tail 300 boulder-run 2>&1 | cut -c 1-300
         exit 1
 
+    # What a failed start leaves on the machine: the state and the health
+    # of every container, the health check and the logs of the services that
+    # the others wait for, memory and disk, and kernel messages about memory.
+    # The output goes to the log of the start, so the step below adds it to
+    # the log of the report.
+    - name: Diagnose a failed start of Boulder
+      if: ${{ failure() }}
+      shell: bash
+      run: |
+        exec > >(tee -a "${JOB_LOG:-${RUNNER_TEMP}/boulder-start.log}") 2>&1
+        echo '--- diagnostics of the failed start of Boulder'
+        cd "${RUNNER_TEMP}/boulder" || exit 0
+        docker ps -a --format '{{.Names}} {{.Status}}' || true
+        echo '--- state and health of every container'
+        docker ps -aq | xargs -r docker inspect -f \
+          '{{.Name}} status={{.State.Status}} health={{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}} exit={{.State.ExitCode}} oom={{.State.OOMKilled}}' \
+          2>&1 || true
+        echo '--- the health check of bvitess'
+        docker inspect -f '{{json .State.Health}}' boulder-bvitess-1 2>&1 |
+          cut -c 1-1500 || true
+        for service in bvitess bmariadb bproxysql; do
+          echo "--- the log of ${service}"
+          docker compose logs --no-color "${service}" 2>&1 |
+            grep -v 'ERROR 2002' | tail -n 40 | cut -c 1-300 || true
+        done
+        echo '--- the processes and the data directory of bvitess'
+        docker exec boulder-bvitess-1 sh -c \
+          'ps aux | head -n 25; ls -la /vt/vtdataroot /vt/vtdataroot/vt_0000000001 | head -n 30' 2>&1 |
+          cut -c 1-300 || true
+        echo '--- memory and disk'
+        free -m || true
+        df -h / /var/lib/docker 2>&1 || true
+        echo '--- kernel messages about memory'
+        { sudo dmesg 2>/dev/null |
+          grep -i -E 'out of memory|oom|killed process' | tail -n 10; } || true
+
     # The output of the start goes to the log of the job only, and a start
     # that fails stops the job before the test script makes the log that the
     # report publishes (result/full.log). The end of that output is added to
-    # it here, every line with the tag boulder. A job that sets JOB_LOG keeps
-    # its own log.
+    # it here, every line with the tag boulder. A job that sets JOB_LOG (the
+    # Boulder job) keeps its own log.
     - name: Add the output of a failed start to the log of the report
       if: ${{ failure() }}
       shell: bash

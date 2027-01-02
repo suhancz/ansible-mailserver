@@ -1,7 +1,14 @@
 <VirtualHost *:80>
   ServerName webdav.{{ mailserver_domain }}
-  ServerAlias {{ custom_domains | join(' webdav.') }}
+  ServerAlias {{ (custom_domains | map('regex_replace', '^', 'webdav.') | list + ['webdav.vpn.' ~ mailserver_domain]) | join(' ') }}
+{% if httpd_force_https | default(true) | bool %}
 
   RewriteEngine on
-  Include {{ httpd_redirect_webdav_file }}
+  RewriteCond %{HTTPS} off
+{% set redirect_names = (([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'webdav.') | list) + ['webdav.vpn.' ~ mailserver_domain] %}
+{% for redirect_name in redirect_names %}
+  RewriteCond %{SERVER_NAME} ={{ redirect_name }}{{ ' [OR]' if not loop.last else '' }}
+{% endfor %}
+  Include {{ httpd_redirect_file }}
+{% endif %}
 </VirtualHost>

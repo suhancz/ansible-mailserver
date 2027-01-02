@@ -4,7 +4,7 @@
   when: pool_case.rejected | default(false) | bool
   block:
     - name: Number the rejected pool
-      ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_pool_addresses.yml"
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/pool_addresses.yml"
       vars:
         wireguard:
           ipv4_pool: "{{ pool_case.ipv4 }}"
@@ -22,7 +22,7 @@
   when: not (pool_case.rejected | default(false) | bool)
   block:
     - name: Number the pool
-      ansible.builtin.include_tasks: "{{ wg_tasks }}/wireguard_pool_addresses.yml"
+      ansible.builtin.include_tasks: "{{ wg_tasks }}/pool_addresses.yml"
       vars:
         wireguard:
           ipv4_pool: "{{ pool_case.ipv4 }}"

@@ -1,0 +1,99 @@
+---
+# A container has no getenforce: no stdout counts as SELinux off
+- name: Set SELinux booleans
+  when: getenforce.stdout | default('Disabled') != 'Disabled'
+  ansible.posix.seboolean:
+    name: antivirus_can_scan_system
+    state: true
+    persistent: true
+- name: Render AMAVISD config
+  ansible.builtin.template:
+    src: amavisd/amavisd.conf.j2
+    dest: /etc/amavisd/amavisd.conf
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  notify: Restart amavisd
+# freshclam ran on every run and restarted the freshclam service every time.
+# Now it runs only when there is no database yet; the service clamav-freshclam
+# keeps the database up to date after that.
+- name: Look for the ClamAV database
+  ansible.builtin.find:
+    paths: /var/lib/clamav
+    patterns:
+      - daily.cvd
+      - daily.cld
+  register: clamav_database
+# The Kolab packages start clamd@amavisd before the database exists, so the
+# unit can be failed at this point. The handler Restart clamd@amavisd resets
+# and restarts it after the database is there, but only when the unit file is
+# installed (the name of the unit was not confirmed on every EL release).
+# Query template availability without changing service state.
+- name: Look for the unit file of clamd@amavisd # noqa command-instead-of-module
+  ansible.builtin.command: systemctl list-unit-files clamd@.service --no-legend
+  register: clamd_unit_files
+  changed_when: false
+  failed_when: false
+- name: Remember whether clamd@amavisd is installed
+  ansible.builtin.set_fact:
+    clamd_amavisd_unit_installed: "{{ 'clamd@' in clamd_unit_files.stdout }}"
+- name: Download the ClamAV database for the first time
+  when: clamav_database.matched == 0
+  ansible.builtin.command: freshclam
+  register: start_freshclam
+  changed_when: start_freshclam.rc == 0
+  notify:
+    - Restart clamav-freshclam
+    - Restart clamd@amavisd
+# Like sa-update below, freshclam writes the database with a strict umask in
+# the CI container (mode 0600 or 0700 for root): clamscan, which amavisd runs
+# as the user amavis, then "can't open /var/lib/clamav/bytecode.cvd". The
+# signatures are public data.
+- name: Let amavisd read the ClamAV database
+  ansible.builtin.file:
+    path: /var/lib/clamav
+    state: directory
+    recurse: true
+    mode: u=rwX,go=rX
+  notify: Restart amavisd
+# The exit codes of sa-update: 0 it installed new rules, 1 there was nothing
+# new, 2 an update is available but the lint check of the site pre files
+# failed, so nothing was installed, 3 at least one channel was installed and
+# another failed, 4 or higher errors, no channel was updated. The codes 2 and
+# 4 and higher fail the run; the code 3 installed rules, so it is a change
+# (spamassassin restarts) and the next task warns about the failed channel.
+- name: Update SPAMAssassin's signatures
+  ansible.builtin.command: sa-update -D
+  register: sa_update
+  failed_when: sa_update.rc == 2 or sa_update.rc >= 4
+  changed_when: sa_update.rc in [0, 3]
+  notify: Restart spamassassin
+- name: Warn if a channel of sa-update failed
+  ansible.builtin.debug:
+    msg: >-
+      sa-update exited with code 3: at least one update was installed and
+      another channel failed. The end of its output:
+      {{ (sa_update.stderr_lines | default([]))[-10:] | join(' | ') }}
+  when: sa_update.rc == 3
+# sa-update makes the rule directory (/var/lib/spamassassin/<version>) with
+# the mode 0700 when root has a strict umask (the CI container does). amavisd
+# runs as the user amavis, finds no readable rules and stops with "config: no
+# rules were found". The rules are public data, so everybody may read them.
+- name: Let amavisd read the SpamAssassin rules
+  ansible.builtin.file:
+    path: /var/lib/spamassassin
+    state: directory
+    recurse: true
+    mode: u=rwX,go=rX
+  notify: Restart amavisd
+# The handlers restart the two services when their configuration changed
+- name: Enable systemd services
+  ansible.builtin.systemd_service:
+    name: "{{ item }}"
+    daemon_reload: true
+    enabled: true
+    state: started
+  loop:
+    - amavisd
+    - spamassassin

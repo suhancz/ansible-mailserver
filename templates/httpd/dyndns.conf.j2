@@ -1,9 +1,9 @@
 <VirtualHost *:80>
   ServerName dyndns.{{ mailserver_domain }}
-
+{% if httpd_force_https | default(true) | bool %}
   RewriteEngine on
   RewriteCond %{HTTPS} off
   RewriteCond %{SERVER_NAME} =dyndns.{{ mailserver_domain }}
-
-  RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+  Include {{ httpd_redirect_file }}
+{% endif %}
 </VirtualHost>

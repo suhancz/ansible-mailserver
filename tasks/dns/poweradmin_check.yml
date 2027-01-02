@@ -1,0 +1,159 @@
+---
+# Checks after the deploy that PowerAdmin 4 runs on PHP 8.3 behind Apache and
+# that SELinux lets Apache reach it. It runs after all web configs exist (see
+# tasks/main.yml), because the vhost of PowerAdmin is written by the Apache
+# tasks.
+# - the socket of php83-php-fpm exists and, where SELinux is enabled, has the
+#   label httpd_var_run_t (the label that Apache may connect to). No module
+#   reads the label of a socket, so a read-only stat command does;
+# - the login page of PowerAdmin answers through the vhost, with the LDAP login
+#   of the admin (the vhost accepts a member of Directory Administrators from
+#   any address). A 503 here means that Apache cannot reach the socket;
+# - SELinux denied nothing to php-fpm or to the socket in the last minutes
+#   (ausearch answers 1 when there is nothing to show).
+- name: Check PowerAdmin on PHP 8.3 and the access of Apache to it
+  when: public_dns | bool
+  tags:
+    - httpd
+    - dyndns
+    - poweradmin
+  vars:
+    poweradmin_socket: /var/opt/remi/php83/run/php-fpm/www.sock
+    poweradmin_selinux_enabled: >-
+      {{ getenforce.stdout | default('Disabled') != 'Disabled' }}
+  block:
+    - name: Wait for the socket of PHP-FPM 8.3
+      ansible.builtin.stat:
+        path: "{{ poweradmin_socket }}"
+      register: poweradmin_php_socket
+      until: poweradmin_php_socket.stat.exists
+      retries: 10
+      delay: 1
+    - name: Read the SELinux label of the socket
+      when: poweradmin_selinux_enabled | bool
+      ansible.builtin.command: "stat -c %C {{ poweradmin_socket }}"
+      register: poweradmin_socket_label
+      changed_when: false
+      check_mode: false
+    - name: Check the socket and its label
+      ansible.builtin.assert:
+        that:
+          - poweradmin_php_socket.stat.issock
+          - >-
+            poweradmin_socket_label is skipped or
+            'httpd_var_run_t' in poweradmin_socket_label.stdout
+        fail_msg: >-
+          {{ poweradmin_socket }} is not a socket, or its SELinux label is not
+          httpd_var_run_t ({{ poweradmin_socket_label.stdout | default('') }}).
+          Check semanage fcontext -l | grep php83 and run restorecon -RF
+          /var/opt/remi/php83.
+        quiet: true
+    # The container runtime owns /etc/resolv.conf and points it at its own
+    # resolver, which does not know the zones of this server (see
+    # tasks/dns/local_dns_cache.yml). DNSDist answers on 127.0.0.1; the
+    # runtime resolver stays second for names outside the zones.
+    - name: Let the resolver of the container ask DNSDist first
+      when: mailserver_container | default(false) | bool
+      ansible.builtin.copy:
+        content: |
+          # Written by the role: DNSDist first, then the container runtime
+          nameserver 127.0.0.1
+          nameserver 127.0.0.11
+          options edns0 trust-ad ndots:0
+        dest: /etc/resolv.conf
+        owner: root
+        group: root
+        mode: u=rw,og=r
+        # The file is a bind mount, which a rename cannot replace
+        unsafe_writes: true
+    - name: Open the login page of PowerAdmin through Apache
+      # checkov:skip=CKV_ANSIBLE_1: test hosts have self-signed certificates
+      # Production validates certificates (validate_certs follows production).
+      ansible.builtin.uri:
+        url: "https://poweradmin.{{ mailserver_domain }}/login"
+        url_username: "{{ mailserver_admin_user }}"
+        url_password: "{{ ldap_admin_password }}"
+        force_basic_auth: true
+        validate_certs: "{{ production | default(false) | bool }}"
+        return_content: true
+        status_code: 200
+      register: poweradmin_login_page
+      until: poweradmin_login_page.status | default(0) == 200
+      retries: 5
+      delay: 3
+      # The next tasks show why the page did not answer; the last one stops
+      failed_when: false
+    - name: Look up the name of the login page like the request does
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.getent:
+        database: hosts
+        key: "poweradmin.{{ mailserver_domain }}"
+        fail_key: false
+      register: poweradmin_name_lookup
+    - name: Ask the resolver of the machine for the name of the login page
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.command:
+        argv:
+          - dig
+          - +time=2
+          - +tries=1
+          - +noall
+          - +answer
+          - +comments
+          - "poweradmin.{{ mailserver_domain }}"
+      register: poweradmin_name_dig
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Read the resolver configuration of the machine
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.slurp:
+        src: /etc/resolv.conf
+      register: poweradmin_resolv_conf
+    - name: Show the answers for the name of the login page
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.debug:
+        msg:
+          - >-
+            getent hosts:
+            {{ poweradmin_name_lookup.ansible_facts.getent_hosts
+            | default('no answer') }}
+          - >-
+            dig:
+            {{ poweradmin_name_dig.stdout_lines | default([])
+            + poweradmin_name_dig.stderr_lines | default([]) }}
+          - >-
+            resolv.conf:
+            {{ (poweradmin_resolv_conf.content | b64decode).splitlines() }}
+    - name: Stop when the login page did not answer
+      when: poweradmin_login_page.status | default(0) != 200
+      ansible.builtin.fail:
+        msg: >-
+          The login page of PowerAdmin did not answer with 200 after 5 attempts:
+          {{ poweradmin_login_page.msg | default('no message') }}
+    - name: Check that the page is the one of PowerAdmin
+      ansible.builtin.assert:
+        that:
+          - "'Poweradmin' in poweradmin_login_page.content"
+        fail_msg: >-
+          The answer of the PowerAdmin vhost does not look like the login page
+          of PowerAdmin 4.
+        quiet: true
+    - name: Read the SELinux denials of the last minutes
+      when: poweradmin_selinux_enabled | bool
+      ansible.builtin.command: ausearch -m avc,user_avc -ts recent
+      register: poweradmin_avc
+      changed_when: false
+      failed_when: poweradmin_avc.rc not in [0, 1]
+      check_mode: false
+    - name: Check that SELinux denied nothing to PHP-FPM 8.3 or its socket
+      when: poweradmin_selinux_enabled | bool
+      ansible.builtin.assert:
+        that:
+          - >-
+            poweradmin_avc.stdout_lines |
+            select('search', 'php83|php-fpm|www[.]sock') | list | length == 0
+        fail_msg: >-
+          SELinux denied something to php-fpm or to its socket. Show it with
+          ausearch -m avc -ts recent and audit2allow.
+        quiet: true

@@ -2,26 +2,29 @@
 # Render the Apache templates of templates/httpd with the defaults of the role
 # (tests/render_templates.py) and check them with httpd -t, the command that
 # dyndns-sync runs before it reloads Apache. The files that the vhosts name
-# with Include are written the way tasks/httpd_snippets.yml writes them. Run it
+# with Include are written the way tasks/httpd/snippets.yml writes them. Run it
 # in a container of the role's base image from the root of the repository;
 # nothing of the role is deployed.
 set -euo pipefail
 
 dnf -y install epel-release >/dev/null
-dnf -y install httpd mod_ssl mod_authnz_pam openssl python3.12 python3.12-pip \
-	>/dev/null
+dnf -y install httpd mod_ssl mod_ldap mod_authnz_pam openssl python3.12 \
+	python3.12-pip >/dev/null
 python3.12 -m pip install --quiet jinja2 pyyaml
 
 # The default vhost of mod_ssl names a certificate that exists only after the
 # first start; the rendered vhosts bring their own.
 rm -f /etc/httpd/conf.d/ssl.conf /etc/httpd/conf.d/welcome.conf
 echo "Listen 443" >/etc/httpd/conf.d/listen-443.conf
-# The module of the PAM login of the webdav and vpn vhosts, as tasks/webdav.yml
+# The module of the PAM login of the webdav and vpn vhosts, as tasks/httpd/webdav.yml
 cp files/httpd/55-authnz_pam.conf /etc/httpd/conf.modules.d/55-authnz_pam.conf
 mkdir -p /etc/letsencrypt/certificates /etc/httpd/snippets /var/run/apache2 \
-	/var/www/poweradmin /var/www/postfixadmin/public /var/www/html/webdav \
+	/var/www/poweradmin /var/www/html/webdav \
 	/var/www/html/.vpn
 cp files/httpd/options-ssl-apache.conf /etc/letsencrypt/options-ssl-apache.conf
+# The RewriteMap program of the user web sites: httpd -t needs the file, as
+# tasks/httpd/userhosts.yml installs it
+install -D -m 0755 files/httpd/userhost_map.py /usr/local/libexec/userhost_map.py
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=example.test \
 	-keyout /etc/letsencrypt/certificates/example.test.key \
 	-out /etc/letsencrypt/certificates/example.test.pem 2>/dev/null

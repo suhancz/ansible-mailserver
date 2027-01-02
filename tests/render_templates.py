@@ -14,8 +14,10 @@ Usage: render_templates.py snippets|templates DEST_DIR [NAME.j2 ...]
              DEST_DIR/NAME without the .j2
 """
 
+import base64
 import pathlib
 import re
+import shlex
 import sys
 
 import jinja2
@@ -30,6 +32,7 @@ TEST_VARS = {
     "mailserver_domain": "example.test",
     "mailserver_hostname": "mail",
     "mailserver_admin_user": "admin",
+    "ldap_admin_password": "secret1",
     "custom_domains": ["one.test", "two.test"],
     "users": [
         {"name": "admin", "password": "secret1"},
@@ -64,6 +67,9 @@ def _setup(jinja):
             "regex_replace": lambda v, pattern, text="": re.sub(pattern, text, v),
             "password_hash": lambda v, *args: "$2b$12$hash",
             "split": lambda v, sep=None: str(v).split(sep),
+            "regex_escape": lambda v: re.escape(str(v)),
+            "quote": lambda v: shlex.quote(str(v)),
+            "b64encode": lambda v: base64.b64encode(str(v).encode()).decode(),
         }
     )
     return jinja
@@ -87,7 +93,7 @@ def context(**extra):
     wireguard = dict(defaults.get("wireguard") or {})
     wireguard.update(ipv4_pool="10.8.0.0/24", ipv6_pool="fd00::/64")
     values = {**defaults, **TEST_VARS, "wireguard": wireguard, **extra}
-    # tasks/pdns.yml: pdns_config | combine(pdns_config_extra). Ansible
+    # tasks/dns/pdns.yml: pdns_config | combine(pdns_config_extra). Ansible
     # templates the values too, and the secrets are facts of tasks/main.yml.
     values.setdefault("powerdns_api_key", "testapikey")
     values.setdefault("powerdns_db_password", "testdbpassword")
@@ -130,9 +136,11 @@ def render(name, variables=None, **extra):
 
 
 def snippets(variables=None):
-    """Return {path: text} of the files that tasks/httpd_snippets.yml writes."""
+    """Return {path: text} of the files that tasks/httpd/snippets.yml writes."""
     base = variables if variables is not None else context()
-    tasks = yaml.safe_load((ROOT / "tasks" / "httpd_snippets.yml").read_text("utf-8"))
+    tasks = yaml.safe_load(
+        (ROOT / "tasks" / "httpd" / "snippets.yml").read_text("utf-8")
+    )
     written = {}
     for task in tasks:
         template = task.get("ansible.builtin.template")

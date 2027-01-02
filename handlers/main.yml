@@ -1,4 +1,47 @@
 ---
+# clamd@amavisd goes before amavisd, which scans through its socket. The
+# Kolab packages may start the unit before the ClamAV database exists, so it
+# can be in the failed state; reset-failed clears that before the restart. The
+# unit may not exist on every EL release, so the handler runs only when the
+# unit file is installed (the task in tasks/security/antivirus.yml sets the
+# fact).
+- name: Restart clamd@amavisd
+  when: clamd_amavisd_unit_installed | default(false) | bool
+  ansible.builtin.shell: |
+    systemctl reset-failed clamd@amavisd.service || true
+    systemctl enable clamd@amavisd.service
+    systemctl restart clamd@amavisd.service
+  args:
+    executable: /bin/bash
+  register: clamd_restart
+  ignore_errors: true
+  changed_when: true
+- name: Find out why clamd@amavisd did not restart
+  listen: Restart clamd@amavisd
+  when: clamd_restart is failed
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo '##### clamd@amavisd: systemctl status'
+    systemctl status clamd@amavisd.service --no-pager --full 2>&1 | tail -n 30
+    echo '##### clamd@amavisd: journal of the last 40 lines'
+    journalctl -u clamd@amavisd.service --no-pager -n 40 2>&1
+    echo '##### clamd@amavisd: the configuration'
+    grep -v '^ *#' /etc/clamd.d/amavisd.conf 2>&1 | grep -v '^ *$'
+    echo '##### clamd@amavisd: the database directory'
+    ls -ld /var/lib/clamav 2>&1
+    ls -l /var/lib/clamav 2>&1 | tail -n 20
+    echo '##### clamd@amavisd: the runtime directory'
+    ls -ld /run/clamd.amavisd 2>&1
+  args:
+    executable: /bin/bash
+  register: clamd_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why clamd@amavisd did not restart
+  listen: Restart clamd@amavisd
+  when: clamd_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ clamd_restart_diagnosis.stdout_lines | default([]) }}"
 - name: Restart amavisd
   ansible.builtin.systemd_service:
     name: amavisd
@@ -11,15 +54,58 @@
     daemon_reload: true
     enabled: true
     state: restarted
-- name: "Restart dirsrv@{{ mailserver_hostname }}"
+# A failed restart of cyrus-imapd must say why: systemd only reports that a
+# dependency job failed (on AlmaLinux 9 it is cyrus-imapd-init.service). Like
+# httpd below, the restart does not stop the run by itself; the handlers that
+# listen to its name print the state of the units and the journal, and then
+# stop the run.
+- name: Restart cyrus-imapd
   ansible.builtin.systemd_service:
-    name: "dirsrv@{{ mailserver_hostname }}"
+    name: cyrus-imapd
     daemon_reload: true
     enabled: true
     state: restarted
-- name: Restart dovecot
+  register: cyrus_restart
+  ignore_errors: true
+- name: Find out why cyrus-imapd did not restart
+  listen: Restart cyrus-imapd
+  when: cyrus_restart is failed
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo '##### cyrus: failed units'
+    systemctl --failed --no-legend --no-pager 2>&1
+    for unit in cyrus-imapd-init.service cyrus-imapd.service; do
+      echo "##### cyrus: systemctl status $unit"
+      systemctl status "$unit" --no-pager --full 2>&1 | tail -n 30
+      echo "##### cyrus: journal of $unit, last 60 lines"
+      journalctl -u "$unit" --no-pager -n 60 2>&1
+    done
+    echo '##### cyrus: unit files'
+    systemctl cat cyrus-imapd-init.service cyrus-imapd.service --no-pager 2>&1
+    echo '##### cyrus: imapd.conf without comments'
+    grep -v '^ *#' /etc/imapd.conf 2>&1 | grep -v '^ *$' | grep -vi pass
+    echo '##### cyrus: the directories of the mail spool'
+    ls -ld /var/lib/imap /var/spool/imap /run/cyrus 2>&1
+    echo '##### cyrus: listening sockets'
+    ss -ltnp 2>&1
+  args:
+    executable: /bin/bash
+  register: cyrus_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why cyrus-imapd did not restart
+  listen: Restart cyrus-imapd
+  when: cyrus_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ cyrus_restart_diagnosis.stdout_lines | default([]) }}"
+- name: Stop the run after the failed restart of cyrus-imapd
+  listen: Restart cyrus-imapd
+  when: cyrus_restart is failed
+  ansible.builtin.fail:
+    msg: "cyrus-imapd did not restart: {{ cyrus_restart.msg | default('') }}"
+- name: Restart the directory server
   ansible.builtin.systemd_service:
-    name: dovecot
+    name: "dirsrv@{{ mailserver_hostname }}"
     daemon_reload: true
     enabled: true
     state: restarted
@@ -35,9 +121,117 @@
     daemon_reload: true
     enabled: true
     state: restarted
+# A failed restart of httpd must say why: systemd only reports that the control
+# process exited. The restart does not stop the run by itself; the two handlers
+# that listen to its name print the state of the unit, the syntax check of the
+# configuration, the journal, the snippets, the vhost files with their Include
+# lines and the listening sockets, and then stop the run.
 - name: Restart httpd
+  when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
     name: httpd
+    daemon_reload: true
+    enabled: true
+    state: restarted
+  register: httpd_restart
+  ignore_errors: true
+- name: Find out why httpd did not restart
+  listen: Restart httpd
+  when: httpd_restart is failed
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo '##### httpd: systemctl status'
+    systemctl status httpd --no-pager --full 2>&1 | tail -n 30
+    echo '##### httpd: httpd -t'
+    httpd -t 2>&1 | tail -n 30
+    echo '##### httpd: journal of the last 40 lines'
+    journalctl -u httpd --no-pager -n 40 2>&1
+    echo '##### httpd: the snippets that the vhosts include'
+    ls -l /etc/httpd/snippets 2>&1
+    echo '##### httpd: the vhost files'
+    ls -l /etc/httpd/conf.d 2>&1 | tail -n 80
+    echo '##### httpd: the Include lines of the vhosts'
+    grep -rn '^ *Include ' /etc/httpd/conf.d 2>&1 | tail -n 80
+    echo '##### httpd: listening sockets'
+    ss -ltnp 2>&1
+  args:
+    executable: /bin/bash
+  register: httpd_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why httpd did not restart
+  listen: Restart httpd
+  when: httpd_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ httpd_restart_diagnosis.stdout_lines | default([]) }}"
+- name: Stop the run after the failed restart of httpd
+  listen: Restart httpd
+  when: httpd_restart is failed
+  ansible.builtin.fail:
+    msg: "httpd did not restart: {{ httpd_restart.msg | default('') }}"
+- name: Restart kolab
+  ansible.builtin.systemd_service:
+    name: "{{ kolab_service }}"
+    daemon_reload: true
+    enabled: true
+    state: restarted
+  loop:
+    - kolabd
+    - kolab-saslauthd
+  loop_control:
+    loop_var: kolab_service
+# Guam crashed in the upgrade test with failed_to_start_child, imap and the
+# reason cut off. A failed restart prints the state, the journal, the tls_config
+# and the files it names, and the sockets on the ports of the mail services, and
+# then stops the run, like cyrus-imapd above.
+- name: Restart guam
+  ansible.builtin.systemd_service:
+    name: guam
+    daemon_reload: true
+    enabled: true
+    state: restarted
+  register: guam_restart
+  ignore_errors: true
+- name: Find out why guam did not restart
+  listen: Restart guam
+  when: guam_restart is failed
+  ansible.builtin.shell: |
+    set -o pipefail
+    echo '##### guam: systemctl status'
+    systemctl status guam --no-pager --full 2>&1 | tail -n 30
+    echo '##### guam: journal, last 60 lines'
+    journalctl -u guam --no-pager -n 60 2>&1
+    echo '##### guam: unit file'
+    systemctl cat guam --no-pager 2>&1
+    echo '##### guam: tls_config lines of /etc/guam/sys.config'
+    grep -n -e certfile -e keyfile -e cacertfile /etc/guam/sys.config 2>&1
+    echo '##### guam: the files of the tls_config'
+    for file in $(
+      grep -o -e '"/[^"]*\.\(crt\|key\|pem\)"' /etc/guam/sys.config |
+        tr -d '"'
+    ); do
+      ls -lL "$file" 2>&1
+    done
+    echo '##### guam: listening sockets'
+    ss -ltnp 2>&1
+  args:
+    executable: /bin/bash
+  register: guam_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why guam did not restart
+  listen: Restart guam
+  when: guam_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ guam_restart_diagnosis.stdout_lines | default([]) }}"
+- name: Stop the run after the failed restart of guam
+  listen: Restart guam
+  when: guam_restart is failed
+  ansible.builtin.fail:
+    msg: "guam did not restart: {{ guam_restart.msg | default('') }}"
+- name: Restart memcached
+  ansible.builtin.systemd_service:
+    name: memcached
     daemon_reload: true
     enabled: true
     state: restarted
@@ -50,6 +244,18 @@
 - name: Restart NetworkManager
   ansible.builtin.systemd_service:
     name: NetworkManager
+    daemon_reload: true
+    enabled: true
+    state: restarted
+- name: Restart nscd
+  ansible.builtin.systemd_service:
+    name: nscd
+    daemon_reload: true
+    enabled: true
+    state: restarted
+- name: Restart oddjobd
+  ansible.builtin.systemd_service:
+    name: oddjobd
     daemon_reload: true
     enabled: true
     state: restarted
@@ -67,7 +273,10 @@
     state: restarted
 # The three DNS handlers stay in this order: handlers run in the order of this
 # file, not of the notifications. The authoritative server first, then the
-# recursor that forwards the zones to it, then DNSDist in front of both.
+# recursor that forwards the zones to it, then DNSDist in front of both. In
+# CI run 49672182849 DNSDist and the recursor restarted before the
+# authoritative server and the recursor answered SERVFAIL; that order is
+# probably not the whole cause, but it is the wrong one.
 # Handlers run in the order of this file, so the check runs before the restart
 # and a failed check stops the play with the running pdns left untouched.
 # --config=check parses pdns.conf and the include-dir with error checking.
@@ -172,12 +381,14 @@
     - Restart pdns-recursor
     - Restart dnsdist
 - name: Restart php-fpm
+  when: not (mailserver_image_build | default(false) | bool)
   ansible.builtin.systemd_service:
     name: "{{ php_fpm_service }}"
     daemon_reload: true
     enabled: true
     state: restarted
   loop:
+    - php-fpm
     - php74-php-fpm
   loop_control:
     loop_var: php_fpm_service
@@ -205,6 +416,12 @@
     daemon_reload: true
     enabled: true
     state: restarted
+- name: Restart sssd
+  ansible.builtin.systemd_service:
+    name: sssd
+    daemon_reload: true
+    enabled: true
+    state: restarted
 - name: Default to localhost in resolv.conf
   ansible.builtin.copy:
     dest: /etc/resolv.conf
@@ -217,6 +434,8 @@
     owner: root
     group: root
     mode: u=rw,og=r
+    # See the template task of /etc/resolv.conf in tasks/dns/local_dns_cache.yml
+    unsafe_writes: true
 - name: Restart systemd-resolved
   ansible.builtin.systemd_service:
     name: systemd-resolved
@@ -242,7 +461,7 @@
 # list of clients is built here from wg_configs and the home directories
 - name: Print the QR codes of the VPN clients
   when: wireguard_print_qr_codes | bool
-  ansible.builtin.include_tasks: wireguard_print_qr_codes.yml
+  ansible.builtin.include_tasks: wireguard/print_qr_codes.yml
   vars:
     wg_qr_print_clients: >-
       {% set clients = [] %}
@@ -264,20 +483,28 @@
 - name: Warn on passwords
   ansible.builtin.debug:
     msg: >-
-      !!!WARNING!!! All web UI admin passwords are set to the same as your
-      admin user's password. For your own safety, change them before going
-      live
-# aide -i makes the database, mv moves it: both change the host every time
-# they run
+      !!!WARNING!!! All web UI admin passwords are set to the same as your admin
+      user's password. For your own safety, change them before going live
 - name: Initialize aide database
   ansible.builtin.command: /usr/sbin/aide -i
   changed_when: true
   when: not aide_db_check.stat.exists
+# The database is copied and the new file is removed by the second handler,
+# which listens to the name of the first one (a move is not a module)
 - name: Move new aide database into place
-  ansible.builtin.command:
-    cmd: mv /var/lib/aide/aide.db.new.gz /var/lib/aide/aide.db.gz
-  changed_when: true
-# The packages that tasks/manage_packages.yml had to handle with nobest,
+  ansible.builtin.copy:
+    src: /var/lib/aide/aide.db.new.gz
+    dest: /var/lib/aide/aide.db.gz
+    remote_src: true
+    owner: root
+    group: root
+    mode: u=rw,go=
+- name: Remove the new aide database after the move
+  ansible.builtin.file:
+    path: /var/lib/aide/aide.db.new.gz
+    state: absent
+  listen: Move new aide database into place
+# The packages that tasks/os/manage_packages.yml had to handle with nobest,
 # because dnf could not resolve the request for the best builds. The list is
 # kept in mailserver_downgraded_packages (one entry for each request: the
 # group, the packages that dnf installed and the first dnf error). This is the

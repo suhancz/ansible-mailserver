@@ -48,9 +48,9 @@ class LanSource443Test(unittest.TestCase):
             subprocess.run(["bash", "-n", str(path)], check=True)
 
     def test_the_recursor_mode_probes_port_443(self):
-        """check_recursor calls the probe after the sources are on the loopback."""
+        """check_dns_views calls the probe after the sources are on the loopback."""
         text = DEPLOY.read_text(encoding="utf-8")
-        start = text.index("check_recursor() {")
+        start = text.index("check_dns_views() {")
         end = text.index("check_port_443_sources() {")
         body = text[start:end]
         self.assertIn("\tcheck_port_443_sources\n", body)

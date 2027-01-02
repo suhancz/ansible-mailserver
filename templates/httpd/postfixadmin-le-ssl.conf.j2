@@ -5,28 +5,13 @@ Include {{ httpd_ssl_certificate_file }}
   ServerName postfixadmin.vpn.{{ mailserver_domain }}
   ServerAlias postfixadmin.{{ mailserver_domain }}
 
-  DocumentRoot /var/www/postfixadmin/public/
-
+  # PostfixAdmin is removed. The old address leads to the Kolab web admin,
+  # which only the VPN and the dynamic hosts reach (tasks/wireguard/main.yml).
   ErrorLog /var/log/httpd/postfixadmin_error.log
   CustomLog /var/log/httpd/postfixadmin_access.log combined
 
-  <Directory />
-    Options FollowSymLinks
-    AllowOverride All
-    <RequireAny>
-      # The VPN and the machines of the admin user (templates/httpd/access.inc.j2)
-      Include {{ httpd_access_admin_file }}
-    </RequireAny>
-  </Directory>
-
-  <Directory /var/www/postfixadmin/public/>
-    Options FollowSymLinks MultiViews
-    AllowOverride All
-    <RequireAny>
-      Include {{ httpd_access_admin_file }}
-    </RequireAny>
-  </Directory>
-
+  RewriteEngine on
+  RewriteRule ^ https://kolab.{{ mailserver_domain }}/kolab-webadmin/ [END,NE,R=permanent]
 
 # DNS over HTTPS (the snippet is a file of its own)
 IncludeOptional /etc/httpd/snippets/dns-over-https.inc

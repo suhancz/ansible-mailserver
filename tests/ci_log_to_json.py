@@ -27,6 +27,11 @@ big file still sees the useful part first:
   that the recap does not count (rescued or ignored tasks, for example a test
   that expects a refusal) are no failures; they stay in the events and are
   counted in "rescued_failures".
+  "last_task" and "last_lines" (the last 80 lines, each cut at 300
+  characters) are there when a result line of the header says that the job
+  failed but the log has no failure event (a step after the deployment, a
+  timeout, a check that does not print FAILED): the cause stands at the end
+  of the log, which a reader that truncates a big file does not reach.
   The optional keys stand before the failures, because a log with many
   failures is long. "host_diagnostics" is the state of the host at a failed
   request (at most 120 lines: the banned addresses of fail2ban, the listen
@@ -131,6 +136,17 @@ APACHE_MODULE = re.compile(r"\b[a-z][a-z0-9_]*_module \((?:shared|static)\)")
 MAX_MODULE_CHECKS = 12
 MODULE_LINE_LIMIT = 4000
 MAX_APACHE_MODULES = 200
+# The last topic of diagnose_acme (tests/container_deploy.sh): the msg, stderr
+# and stdout values of the failed task, at most 10 lines of 480 characters
+FAILURE_TITLE = "testhost: msg, stderr and stdout of the failure"
+STAGE_PREFIX = re.compile(r"^##### [A-Za-z-]+: ")
+MAX_MESSAGES = 12
+MESSAGE_LINE_LIMIT = 4000
+# A result line of the header with another value than these means a failed job
+PASSED_RESULTS = ("success", "skipped", "")
+# The end of a log whose result says failure but which has no failure event
+MAX_LAST_LINES = 80
+LAST_LINE_LIMIT = 300
 
 
 def parse_header(lines):
@@ -339,6 +355,27 @@ def module_lines(lines, start):
     return checks[:MAX_MODULE_CHECKS], modules[:MAX_APACHE_MODULES]
 
 
+def failure_messages(lines, start):
+    """Return the msg, stderr and stdout lines that diagnose_acme prints last.
+
+    tests/container_deploy.sh ends its diagnostics with the last 10 "msg",
+    "stderr" and "stdout" values of the failed task, after the title
+    FAILURE_TITLE. In a log of 300 lines or more they are far from the top of
+    the JSON file, so they are copied to the summary: the prefix of the line
+    ("##### acme-host: ") goes, every line is cut at MESSAGE_LINE_LIMIT.
+    """
+    found = []
+    inside = False
+    for line in lines[start:]:
+        text = STAGE_PREFIX.sub("", line)
+        if FAILURE_TITLE in text:
+            inside = True
+            continue
+        if inside and text.strip():
+            found.append(text[:MESSAGE_LINE_LIMIT])
+    return found[-MAX_MESSAGES:]
+
+
 def optional_summary(lines, start):
     """Return the keys of the summary that only some logs have.
 
@@ -351,8 +388,36 @@ def optional_summary(lines, start):
         "doh_diagnostics": doh_diagnostics(lines, start),
         "module_checks": checks,
         "apache_modules": modules,
+        "failure_messages": failure_messages(lines, start),
     }
     return {key: value for key, value in optional.items() if value}
+
+
+def result_failed(meta):
+    """Tell whether a result line of the header says that the job did not pass."""
+    return any(
+        key.lower().startswith("result")
+        and str(value).strip().lower() not in PASSED_RESULTS
+        for key, value in meta.items()
+    )
+
+
+def last_lines_summary(meta, lines, start, events, failures):
+    """Return the end of the log, when the result says failure but nothing else.
+
+    The job can fail for a reason that no event shows: a step after the
+    deployment, a timeout, a check that does not print FAILED. The cause then
+    stands at the end of the log, which a reader that truncates a big file
+    never reaches, so the last task and the last lines are copied to the summary.
+    """
+    if failures or not result_failed(meta):
+        return {}
+    tasks = [e.get("name") for e in events if e["kind"] == "task"]
+    tail = [line[:LAST_LINE_LIMIT] for line in lines[start:] if line.strip()]
+    found = {"last_lines": tail[-MAX_LAST_LINES:]}
+    if tasks:
+        found = {"last_task": tasks[-1], **found}
+    return found
 
 
 def run_failed(counts, recaps):
@@ -390,6 +455,7 @@ def convert(text, source=""):
             "failed": failed,
             "failed_tasks": failed_tasks,
             **optional_summary(lines, start),
+            **last_lines_summary(meta, lines, start, events, failures),
             "failures": failures,
             "events": counts,
             "lines": len(lines),

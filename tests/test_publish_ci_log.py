@@ -5,6 +5,7 @@ leaves the machine.
 """
 
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -25,10 +26,8 @@ class PublishCiLogHeaderTest(unittest.TestCase):
     """The header of a log commit names the branch that the run tested."""
 
     def setUp(self):
-        # The folder is removed by addCleanup, not by a with block
-        tmp = tempfile.TemporaryDirectory()  # pylint: disable=consider-using-with
-        self.addCleanup(tmp.cleanup)
-        self.root = tmp.name
+        self.root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.remote = os.path.join(self.root, "remote.git")
         git("init", "-q", "--bare", self.remote, cwd=self.root)
 

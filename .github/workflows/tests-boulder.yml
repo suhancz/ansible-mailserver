@@ -2,31 +2,25 @@
 # Issues a certificate from Boulder, the CA software of Let's Encrypt, with
 # lego, and checks the certificate the way Let's Encrypt issues it: a Common
 # Name that is one of the requested names, and the Subject Alternative Names.
-# Pebble drops the Common Name, so a certificate from Pebble has an empty
-# subject. This job is the first step of moving the ACME tests from Pebble to
-# Boulder; the other jobs still use Pebble.
+# This job is the first of the ACME tests that moved from Pebble to Boulder
+# (Pebble drops the Common Name, so its certificates have an empty subject);
+# the deployment jobs use the same Boulder, started by the action
+# .github/actions/boulder.
 #
-# Boulder runs from its own docker-compose.yml, started by the action
-# .github/actions/boulder (the same one that the full build uses). The
-# challenge is dns-01, like the one of the role: lego publishes the TXT record
-# in chall-test-srv, the test DNS server inside the Boulder container, through
-# its management API on port 8055, and the validation resolver of Boulder reads
-# it from there. No address of the runner is involved, so FAKE_DNS only has to
-# be set.
+# The challenge is dns-01, like the one of the role: lego publishes the TXT
+# record in chall-test-srv, the test DNS server inside the Boulder container,
+# through its management API on port 8055, and the validation resolver of
+# Boulder reads it from there.
 #
-# The images that Boulder pulls and builds take most of the time of the job.
-# The action keeps them in the container registry of GitHub (ghcr.io), in one
-# package, as a small image that holds one archive of all the images (docker
-# save). The tag <commit of Boulder> is for every branch; the tag <branch>-
-# <commit of Boulder> says which branch made it. This job passes publish, so a
-# run that had to build the images publishes them and then deletes the older
-# versions of its own branch.
+# This job publishes the images that Boulder pulls and builds (they take most
+# of the time of the job) in the container registry of GitHub (ghcr.io); see
+# the action for the tags.
 #
 # The output of every step is kept in job.log; when the job fails, the end of
 # that file is posted as a comment on the pull request of the branch.
 name: Tests Boulder
 
-# Only for pull requests that change the job, the action or the script (and by
+# Only for pull requests that change the job, its action or its script (and by
 # hand): a push alone does not show as a check on the pull request after later
 # commits that do not touch these files.
 on:
@@ -37,6 +31,7 @@ on:
       - .github/workflows/tests-boulder.yml
       - .github/actions/boulder/action.yml
       - tests/boulder_subject.sh
+      - tests/boulder-resolver/**
 
 concurrency:
   group: boulder-${{ github.head_ref || github.ref_name }}
@@ -64,18 +59,18 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Start Boulder, the ACME test server
+      - name: Start Boulder
         timeout-minutes: 45
         uses: ./.github/actions/boulder
         with:
           publish: "true"
+          doh-upstream: ""
 
       - name: Install lego
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
-          GOBIN="${HOME}/bin" go install github.com/go-acme/lego/v4/cmd/lego@latest
-          echo "${HOME}/bin" >> "${GITHUB_PATH}"
-          "${HOME}/bin/lego" --version
+          sudo bash files/go/install.sh files/go/requirements.txt
+          /usr/local/bin/lego --version
 
       # lego accepts only an HTTPS directory, so it talks to the TLS port 4431
       # of Boulder and trusts the test CA of Boulder (test/certs/ipki/minica.pem).
@@ -91,8 +86,8 @@ jobs:
 
       - name: Boulder log
         if: failure()
-        working-directory: ${{ runner.temp }}/boulder
         run: |
+          cd "${RUNNER_TEMP}/boulder"
           {
             docker logs --tail 80 boulder-run 2>&1 | cut -c 1-300
             docker compose logs --tail 15 bmariadb bproxysql 2>&1 | cut -c 1-200

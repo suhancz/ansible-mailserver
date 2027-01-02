@@ -125,6 +125,7 @@ class SavedClientKeysTest(unittest.TestCase):
     def saved(self, name, **variables):
         """The value of a fact of the task that takes the saved keys."""
         facts = task_named("Take the saved keys")["ansible.builtin.set_fact"]
+        variables = {"wg_ldap_device": {}, **variables}
         return self.environment().from_string(facts[name]).render(**variables).strip()
 
     def content(self):

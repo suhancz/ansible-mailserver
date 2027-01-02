@@ -1,21 +1,21 @@
 #!/usr/bin/env bash
-# Lint what the role configures for SpamAssassin (the job in
+# Lint what the role configures for SpamAssassin (the jobs in
 # .github/workflows/spamassassin-lint.yml). Usage: spamassassin-lint.sh MODE
-#   sieve  sievec of Dovecot (Pigeonhole) compiles
-#          files/spamassassin/SpamToJunk.sieve
+#   rules  the rules that tests/spamassassin_rules.yml writes with the task of
+#          the role are read by spamassassin --lint
+#   sieve  sievec of Cyrus compiles files/spamassassin/SpamToJunk.sieve
 # Run it in a container of the role's :2 image with the repository mounted on
-# /repo; nothing of the role is deployed. The package is dovecot-pigeonhole
-# (it has sievec), read from the requirements file files/dnf/base.txt that the
-# role installs from, so that the test and the role cannot name another
-# package. The rules of SpamAssassin are linted by the job spamassassin-rules
-# of tests.yml.
+# /repo; nothing of the role is deployed. The packages are those of
+# files/dnf/spamassassin.txt: cyrus-imapd (it has sievec) for the mode sieve,
+# the others for the mode rules.
 set -uo pipefail
-mode="${1:?usage: spamassassin-lint.sh sieve}"
+mode="${1:?usage: spamassassin-lint.sh rules|sieve}"
 cd /repo || exit 1
 
 # The repositories are set up in the image (the :2 image of the role); this
-# test adds none. The package comes from AppStream; the metadata of the other
-# repositories of the image is large and no package here needs it.
+# test adds none. The packages come from AppStream, EPEL and the Kolab
+# repository; the metadata of the other repositories of the image is large and
+# no package here needs it.
 skip_repos=(
 	--disablerepo='ol8_*'
 	--disablerepo='copr:*'
@@ -29,14 +29,15 @@ skip_repos=(
 	--disablerepo='*-source'
 )
 case "${mode}" in
-sieve) mapfile -t packages < <(grep -x 'dovecot-pigeonhole' files/dnf/base.txt) ;;
+rules) mapfile -t packages < <(grep -v -e '^#' -e '^cyrus-imapd$' files/dnf/spamassassin.txt) ;;
+sieve) mapfile -t packages < <(grep -x 'cyrus-imapd' files/dnf/spamassassin.txt) ;;
 *)
 	echo "##### FAILED: unknown mode ${mode}"
 	exit 2
 	;;
 esac
 if [[ "${#packages[@]}" -eq 0 ]]; then
-	echo "##### FAILED: no package of files/dnf/base.txt for ${mode}"
+	echo "##### FAILED: no package of files/dnf/spamassassin.txt for ${mode}"
 	exit 1
 fi
 # Every step says what it does before it starts, so that a run never looks
@@ -98,22 +99,30 @@ control() {
 		status=1
 	else
 		echo "control: refused: ${what}"
-		sed 's/^/  sievec said: /' /tmp/control.log
+		sed 's/^/  the checker said: /' /tmp/control.log
 	fi
 }
 
-# The package may keep sievec outside of PATH
-sievec="$(command -v sievec || echo /usr/bin/sievec)"
-echo "##### compiler: ${sievec}"
-out=/tmp/sieve
-mkdir -p "${out}"
-step "compile files/spamassassin/SpamToJunk.sieve ($(wc -l <files/spamassassin/SpamToJunk.sieve) lines)"
-check "sievec files/spamassassin/SpamToJunk.sieve" \
-	"${sievec}" files/spamassassin/SpamToJunk.sieve "${out}/SpamToJunk.svbin"
-step "control: a broken script must be refused"
-printf 'if header :contains "Subject" "x" {\n' >"${out}/broken.sieve"
-control "a broken sieve script" \
-	"${sievec}" "${out}/broken.sieve" "${out}/broken.svbin"
+if [[ "${mode}" == rules ]]; then
+	step "lint the rules that tests/spamassassin_rules.yml writes with spamassassin --lint"
+	check "the rules, linted by spamassassin" \
+		ansible-playbook -i case_container, -c local \
+		-e ansible_python_interpreter=/usr/bin/python3.12 \
+		tests/spamassassin_rules.yml
+else
+	# The package may keep sievec outside of PATH
+	sievec="$(command -v sievec || echo /usr/lib/cyrus-imapd/sievec)"
+	echo "##### compiler: ${sievec}"
+	out=/tmp/sieve
+	mkdir -p "${out}"
+	step "compile files/spamassassin/SpamToJunk.sieve ($(wc -l <files/spamassassin/SpamToJunk.sieve) lines)"
+	check "sievec files/spamassassin/SpamToJunk.sieve" \
+		"${sievec}" files/spamassassin/SpamToJunk.sieve "${out}/SpamToJunk.svbin"
+	step "control: a broken script must be refused"
+	printf 'if header :contains "Subject" "x" {\n' >"${out}/broken.sieve"
+	control "a broken sieve script" \
+		"${sievec}" "${out}/broken.sieve" "${out}/broken.svbin"
+fi
 
 if [[ "${status}" -eq 0 ]]; then
 	step "done: every check passed"

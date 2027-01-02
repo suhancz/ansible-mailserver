@@ -25,17 +25,24 @@ class CollectionsBeforePlaybooksTest(unittest.TestCase):
             self.assertLess(folder, install, name)
             self.assertLess(install, playbook, name)
 
-    def test_the_test_jobs_of_tests_yml(self):
-        """Each TEST_SCRIPT that runs a playbook installs the collections first."""
-        text = read(".github/workflows/tests.yml")
+    def test_the_test_jobs_that_need_collections(self):
+        """A TEST_SCRIPT that installs the collections does it before the playbook.
+
+        Many quick tests use only builtin modules and install nothing; the
+        ones that call the script must call it before ansible-playbook.
+        """
+        text = read(".github/workflows/tests-unit.yml")
         scripts = [
-            block
-            for block in re.split(r"TEST_SCRIPT: \|\n", text)[1:]
-            if "ansible-playbook " in block.split("        run:")[0]
+            block.split("\n          - name:")[0]
+            for block in re.split(r"script: \|\n", text)[1:]
+            if "collections/install.sh" in block.split("\n          - name:")[0]
         ]
-        self.assertGreaterEqual(len(scripts), 2)
+        self.assertGreaterEqual(len(scripts), 1)
         for script in scripts:
-            self.assert_order(script.split("        run:")[0], "tests.yml")
+            self.assertLess(
+                script.index("collections/install.sh"),
+                script.index("ansible-playbook "),
+            )
 
     def test_the_vpn_routing_container(self):
         """The VPN test installs the collections before the playbooks."""
@@ -48,7 +55,12 @@ class CollectionsBeforePlaybooksTest(unittest.TestCase):
 
     def test_the_converge_script(self):
         """The converge script checks the collections before it runs the role."""
-        self.assert_order(read("docker/mailserver-converge.sh"), "converge")
+        text = read("docker/mailserver-converge.sh")
+        folder = text.index("export ANSIBLE_COLLECTIONS_PATH=")
+        install = text.index("collections/install.sh")
+        run = text.index("ansible_mailserver/install.sh")
+        self.assertLess(folder, install)
+        self.assertLess(install, run)
 
     def test_the_package_script(self):
         """The package script knows the folder that the Dockerfile fills."""
@@ -62,11 +74,12 @@ class CollectionsBeforePlaybooksTest(unittest.TestCase):
         self.assertIn(
             "ENV ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections", text
         )
-        self.assertRegex(
-            text,
-            r"collections/install\.sh \\\n\s+/tmp/install/collections/requirements\.yml \\\n"
-            r'\s+"\$\{ANSIBLE_COLLECTIONS_PATH\}"',
+        # install.sh --tooling-only installs the collections into that folder
+        # with the script that is copied next to the requirements
+        copy = text.index(
+            "COPY collections/install.sh /tmp/install/collections/install.sh"
         )
+        self.assertLess(copy, text.index("install.sh --tooling-only"))
 
     def test_one_script_installs_the_collections(self):
         """Only collections/install.sh runs ansible-galaxy to install them."""
@@ -77,6 +90,7 @@ class CollectionsBeforePlaybooksTest(unittest.TestCase):
             "docker/mailserver-packages.sh",
             "tests/vpn_routing_container.sh",
             ".github/workflows/tests.yml",
+            ".github/workflows/tests-unit.yml",
             ".github/workflows/linter.yml",
         ):
             self.assertNotIn("ansible-galaxy collection install", read(name), name)

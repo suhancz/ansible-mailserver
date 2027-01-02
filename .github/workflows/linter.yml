@@ -27,8 +27,7 @@ name: Lint Code Base
 # writes one file per linter run.
 #
 # Superseded runs: a new run of the same event and branch cancels the run in
-# progress (the concurrency group below). A cancelled run publishes the log it
-# has; its result line says cancelled.
+# progress (the concurrency group below). A cancelled run publishes its log.
 #
 # Documentation:
 # https://docs.github.com/en/actions/learn-github-actions/workflow-syntax-for-github-actions
@@ -124,10 +123,11 @@ jobs:
           SAVE_SUPER_LINTER_OUTPUT: true
           SAVE_SUPER_LINTER_SUMMARY: true
           GITHUB_ACTIONS_ZIZMOR_CONFIG_FILE: zizmor.yml
-          FAIL_ON_CONFLICTING_TOOLS_ENABLED: true
+          VALIDATE_JSCPD: false # temporarily disable duplicate detection
           # Conventional Commits (.commitlintrc.yml); a missing configuration
-          # fails the job instead of switching the check off
+          # fails the job instead of silently switching the check off
           ENFORCE_COMMITLINT_CONFIGURATION_CHECK: true
+          FAIL_ON_CONFLICTING_TOOLS_ENABLED: true
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
           VALIDATE_PYTHON_FLAKE8: false

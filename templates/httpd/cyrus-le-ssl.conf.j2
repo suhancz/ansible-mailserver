@@ -1,0 +1,42 @@
+<IfModule mod_ssl.c>
+SSLStaplingCache shmcb:/var/run/apache2/stapling_cache(128000)
+<VirtualHost *:443>
+  ServerName cyrus.{{ mailserver_domain }}
+
+  ErrorLog /var/log/httpd/cyrus_error.log
+  CustomLog /var/log/httpd/cyrus_access.log combined
+
+  # The HTTP service of Cyrus IMAP (CalDAV, CardDAV, JMAP and the metrics of
+  # the server) listens on the loopback address only (tasks/kolab/main.yml,
+  # /etc/cyrus.conf). Kolab does not use it: its users reach CalDAV and
+  # CardDAV through iRony. It is an administrative page, so it has the
+  # restrictions of the other ones: only the VPN and the machines of the admin
+  # user, and only the admin user, who logs in through PAM and SSSD
+  # (tasks/httpd/webdav.yml). Both conditions must hold, so they are in a
+  # RequireAll. Cyrus then asks for a login of its own,
+  # because Apache passes the Authorization header on.
+  <Location />
+    AuthType Basic
+    AuthName "cyrus.{{ mailserver_domain }}"
+    AuthBasicProvider PAM
+    AuthPAMService httpd-sssd
+    <RequireAll>
+      Require user {{ mailserver_admin_user }}
+      <RequireAny>
+        Require local
+        # The VPN and the machines of the admin user (templates/httpd/access.inc.j2)
+        Include {{ httpd_access_admin_file }}
+      </RequireAny>
+    </RequireAll>
+  </Location>
+
+  ProxyPreserveHost On
+  RequestHeader set X-Forwarded-Proto "https"
+  ProxyPass / http://127.0.0.1:8008/
+  ProxyPassReverse / http://127.0.0.1:8008/
+
+Include {{ httpd_ssl_certificate_file }}
+# DNS over HTTPS (the snippet is a file of its own); after the <Location /> above
+IncludeOptional /etc/httpd/snippets/dns-over-https.inc
+</VirtualHost>
+</IfModule>

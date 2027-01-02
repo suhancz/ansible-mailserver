@@ -5,7 +5,6 @@ INI parser. These tests render the same templates here and run the checkers
 that are at hand, so that a template that no longer renders fails early.
 """
 
-import configparser
 import pathlib
 import re
 import subprocess
@@ -43,13 +42,8 @@ class TemplateSyntaxTest(unittest.TestCase):
             ["bash", "-n", str(SCRIPT)], capture_output=True, text=True, check=False
         )
         self.assertEqual(done.returncode, 0, done.stderr)
-        names = (
-            listed("php_files")
-            + listed("shell_files")
-            + listed("python_files")
-            + listed("ini_files")
-        )
-        self.assertEqual(len(names), 8)
+        names = listed("php_files") + listed("shell_files")
+        self.assertEqual(len(names), 4)
         for name in names:
             with self.subTest(template=name):
                 self.assertTrue((rt.TEMPLATES / (name + ".j2")).is_file())
@@ -69,20 +63,6 @@ class TemplateSyntaxTest(unittest.TestCase):
                     check=False,
                 )
                 self.assertEqual(done.returncode, 0, done.stderr)
-
-    def test_the_python_template_compiles(self):
-        """The rendered Python script has no syntax error."""
-        for name in listed("python_files"):
-            with self.subTest(template=name):
-                compile(self.render(name), name, "exec")
-
-    def test_the_ini_template_is_read_by_the_parser(self):
-        """The rendered file for dscreate has sections and no duplicate key."""
-        for name in listed("ini_files"):
-            with self.subTest(template=name):
-                parser = configparser.ConfigParser(interpolation=None)
-                parser.read_string(self.render(name))
-                self.assertTrue(parser.sections())
 
     def test_the_php_templates_render_without_template_text(self):
         """No Jinja text is left in a rendered PHP file (php -l runs in CI)."""

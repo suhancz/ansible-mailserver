@@ -1,0 +1,99 @@
+---
+name: Manticore drop-in
+
+# Tests files/systemd/manticore-mongod.conf with systemctl in an AlmaLinux 8
+# container with systemd. The output is masked and published as
+# test-manticore-dropin.log on the ci-results branch, converted to JSON by
+# tests/publish_ci_log.sh, like the logs of the other tests.
+# A new run of the same event and branch cancels the run in progress and a
+# cancelled run publishes the logs it has.
+
+on: # yamllint disable-line rule:truthy
+  push:
+    branches: [feature/kolab]
+    paths:
+      - files/systemd/manticore-mongod.conf
+      - tests/manticore-dropin.sh
+      - .github/workflows/manticore-dropin.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manticore-dropin-${{ github.event_name }}-${{ github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  dropin:
+    name: Wait for MongoDB in an AlmaLinux 8 systemd container
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+      - name: Run the test in a container with systemd as PID 1
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+            docker run -d --name sd --privileged --cgroupns=host \
+              -v /sys/fs/cgroup:/sys/fs/cgroup:rw \
+              -v "$PWD:/repo:ro" ghcr.io/almalinux/8-init:latest
+            for _ in $(seq 1 60); do
+              state="$(docker exec sd systemctl is-system-running || true)"
+              case "$state" in
+                running | degraded) break ;;
+              esac
+              sleep 2
+            done
+            echo "systemd state: ${state}"
+            echo '=== Test: Manticore drop-in ==='
+            docker exec sd bash /repo/tests/manticore-dropin.sh
+          } 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        uses: ./.github/actions/collect-log
+        with:
+          name: manticore-dropin
+          base: "false"
+          title: "Excerpt: results and failures"
+          lines: "60"
+          patterns: |
+            systemd state
+            MongoDB delay
+            FAIL
+            works
+            === Test
+
+  report:
+    name: Publish the log on the ci-results branch
+    needs: dropin
+    # A cancelled (superseded) run publishes the logs it has
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Check out the tested commit for the publishing helper
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Download the log
+        uses: actions/download-artifact@main # zizmor: ignore[unpinned-uses]
+        with:
+          pattern: test-*-result
+          merge-multiple: true
+          path: result
+      - name: Add the log to the ci-results branch history
+        uses: ./.github/actions/publish-log
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          result: ${{ needs.dropin.result }}
+          result-label: result of the test
+          title: CI results of

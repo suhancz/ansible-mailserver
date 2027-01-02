@@ -8,7 +8,7 @@
 # Bash 3.2 (the one of macOS) and for the tools of both Linux and macOS: no
 # readlink -f, no find -quit, no empty array under set -u.
 #
-# On the server itself, as root on AlmaLinux 8, from a checkout of the role:
+# On the server itself, as root on AlmaLinux 8 (9 is in test), from a checkout of the role:
 #   sudo ./install.sh --config /etc/mailserver
 # From your own machine, over ssh:
 #   ./install.sh --host server.example.org --config ~/mailserver-config
@@ -198,8 +198,10 @@ else
 	if [ -r /etc/os-release ]; then
 		# shellcheck disable=SC1091
 		. /etc/os-release
-		if [ "${ID:-}" != almalinux ] || [ "${VERSION_ID%%.*}" != 8 ]; then
-			echo "install.sh: warning: made for AlmaLinux 8, this is ${PRETTY_NAME:-unknown}" >&2
+		# 8 is what the role is made for; 9 is the one of the test full-build-el9.yml
+		if [ "${ID:-}" != almalinux ] ||
+			{ [ "${VERSION_ID%%.*}" != 8 ] && [ "${VERSION_ID%%.*}" != 9 ]; }; then
+			echo "install.sh: warning: made for AlmaLinux 8 (9 is in test), this is ${PRETTY_NAME:-unknown}" >&2
 		fi
 	fi
 fi
@@ -224,10 +226,20 @@ script_dir="$(resolve_script_dir "${BASH_SOURCE[0]:-$0}")"
 # that tasks/os installs on the target as well: DNF packages in
 # files/dnf/controller.txt and Python packages in
 # files/python/requirements-controller.txt. The entries of a list are the
-# lines that start with a letter or a digit (the others are comments).
+# lines that start with a letter or a digit (the others are comments and
+# requirement include directives, which this function expands recursively).
 list_entries() {
-	[ -f "$1" ] || die "$1 does not exist"
-	grep -E '^[A-Za-z0-9]' "$1"
+	local requirements_file="$1" requirements_dir line
+	[ -f "${requirements_file}" ] ||
+		die "${requirements_file} does not exist"
+	requirements_dir="$(dirname "${requirements_file}")"
+	while IFS= read -r line; do
+		if [[ "$line" =~ ^-r[[:space:]]+([^[:space:]#]+) ]]; then
+			list_entries "${requirements_dir}/${BASH_REMATCH[1]}"
+		elif [[ "$line" =~ ^[A-Za-z0-9] ]]; then
+			printf '%s\n' "$line"
+		fi
+	done <"${requirements_file}"
 }
 
 # The directory of the role is the argument; it has the lists
@@ -235,6 +247,9 @@ install_tooling() {
 	list_entries "$1/files/dnf/controller.txt" | xargs dnf -y install
 	python3.12 -m pip install --no-cache-dir --upgrade \
 		-r "$1/files/python/requirements-controller.txt"
+	# The Go programs (lego): the newest releases of files/go/requirements.txt,
+	# which replace an older packaging of the machine
+	bash "$1/files/go/install.sh" "$1/files/go/requirements.txt"
 }
 
 install_collections() {
@@ -271,6 +286,17 @@ bootstrap_target() {
 	list_entries "$1/files/python/requirements-controller.txt" |
 		ssh "${ssh_args[@]}" "${user}@${host}" \
 			"${sudo_cmd}python3.12 -m pip install --no-cache-dir --upgrade -r /dev/stdin"
+	# The Go programs: the script goes over the connection as input of bash, and
+	# the entries of files/go/requirements.txt (checked here, like the package
+	# names, and joined with | so that they fit in one variable) go with it
+	local go_requirements
+	go_requirements="$(list_entries "$1/files/go/requirements.txt" | tr '\n' '|')"
+	[[ "${go_requirements}" =~ ^[A-Za-z0-9._/@+\ \|-]+$ ]] || die 'bad entry in files/go/requirements.txt'
+	# Same on purpose: sudo_cmd and the requirements are expanded here
+	# shellcheck disable=SC2029
+	ssh "${ssh_args[@]}" "${user}@${host}" \
+		"${sudo_cmd}env GO_REQUIREMENTS='${go_requirements}' bash -s" \
+		<"$1/files/go/install.sh"
 }
 
 if [ "${tooling_only}" = true ]; then
@@ -316,16 +342,16 @@ if [ "${skip_tooling}" != true ]; then
 		install_tooling "${role_src}"
 		install_collections "${role_src}/collections/requirements.yml" \
 			/usr/share/ansible/collections
-		# A machine that ran an older role has older collections in
+		# A machine that ran the 2.x role has older collections in
 		# ~/.ansible/collections, which Ansible reads first; the ones just
-		# installed must win (the upgrade test of the Kolab branch stopped at
+		# installed must win (the upgrade test stopped at
 		# community.general.dnf_config_manager)
 		export ANSIBLE_COLLECTIONS_PATH="/usr/share/ansible/collections:${ANSIBLE_COLLECTIONS_PATH:-${HOME}/.ansible/collections}"
 	fi
 fi
 
 # Image build: the repositories and the packages of the role, installed by the
-# package tasks that a server runs (tasks/packages.yml, with the lists of
+# package tasks that a server runs (tasks/os/packages.yml, with the lists of
 # files/dnf and files/python), so that the first start of the container finds
 # them in place. There is no input, and nothing is configured or started.
 if [ "${packages_only}" = true ]; then
@@ -336,29 +362,8 @@ if [ "${packages_only}" = true ]; then
 	if [ "${container}" = true ]; then
 		packages_args+=(-e '{"mailserver_container": true}')
 	fi
-	# The playbook is written here and not kept as a file of the repository: a
-	# playbook next to the role makes ansible-lint look for the role in the
-	# folder of the playbook
-	cat >"${work}/packages.yml" <<'PLAYBOOK'
----
-# The packages of the role without the configuration (install.sh
-# --packages-only): the package tasks that a server runs, so that the
-# repositories, the DNF packages of files/dnf and the Python packages of
-# files/python are installed where the role puts them. No service is
-# configured or started.
-- name: Install the repositories and the packages of the role
-  hosts: all
-  gather_facts: true
-  vars:
-    mailserver_package_state: latest
-  tasks:
-    - name: Run the package tasks of the role
-      ansible.builtin.include_role:
-        name: ansible_mailserver
-        tasks_from: packages.yml
-PLAYBOOK
 	ansible-playbook -i "localhost," -c local "${packages_args[@]}" \
-		"${work}/packages.yml"
+		"${role_src}/install/packages.yml"
 	dnf clean all
 	exit 0
 fi
@@ -436,7 +441,7 @@ fi
 if [ "${remote}" = true ]; then
 	printf '[servers]\ntarget ansible_host=%s ansible_port=%s ansible_user=%s%s\n' \
 		"${host}" "${port}" "${user}" \
-		"${key:+ ansible_ssh_private_key_file=${key}}" \
+		"${key:+ ansible_private_key_file=${key}}" \
 		>"${work}/inventory.ini"
 	run_args=(-i "${work}/inventory.ini")
 	if [ "${become}" = true ]; then
@@ -447,43 +452,8 @@ else
 	run_args=(-i "localhost," -c local)
 fi
 
-# The playbook is written here and not kept as a file of the repository: a
-# playbook next to the role makes ansible-lint look for the role in the folder
-# of the playbook. The variables come from every *.yml, *.yaml and *.json file
-# in mailserver_install_config_dir (Ansible Vault files work too), after the
-# optional file of generated passwords, so a value that the administrator sets
-# wins. They are read on the machine that runs Ansible, not on the target. The
-# two pre_tasks have tags: always, so that they also run when only some tags of
-# the role run.
-cat >"${work}/playbook.yml" <<'PLAYBOOK'
----
-- name: Install the mail server with the role
-  hosts: all
-  gather_facts: true
-  pre_tasks:
-    - name: Load the file of generated passwords
-      ansible.builtin.include_vars:
-        file: "{{ mailserver_install_secrets_file }}"
-      when: mailserver_install_secrets_file is defined
-      no_log: true
-      tags: always
-    - name: Load the variable files of the administrator
-      ansible.builtin.include_vars:
-        dir: "{{ mailserver_install_config_dir }}"
-        depth: 1
-        extensions:
-          - yml
-          - yaml
-          - json
-      when: mailserver_install_has_files | bool
-      no_log: true
-      tags: always
-  roles:
-    - ansible_mailserver
-PLAYBOOK
-
 ansible-playbook "${run_args[@]}" "${args[@]}" \
-	"${work}/playbook.yml"
+	"${role_src}/install/playbook.yml"
 
 if [ "${remove_config}" = true ] && [ -d "${config_dir}" ]; then
 	echo "Removing the variable files of ${config_dir}"

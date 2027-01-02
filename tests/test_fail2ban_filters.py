@@ -71,7 +71,7 @@ class FilterFilesTest(unittest.TestCase):
         self.assertTrue(filter_files())
 
     def test_every_filter_has_a_failregex(self):
-        """A filter without a failregex bans nothing."""
+        """A filter without a failregex never bans anything."""
         for path in filter_files():
             with self.subTest(filter=path.name):
                 self.assertTrue(failregex_lines(path))
@@ -84,7 +84,7 @@ class FilterFilesTest(unittest.TestCase):
                     self.assertTrue(has_failure_id(line), line)
 
     def test_every_failregex_line_compiles(self):
-        """Each line is a valid regular expression."""
+        """Every line is a valid regular expression once the tags are replaced."""
         for path in filter_files():
             for line in failregex_lines(path):
                 with self.subTest(filter=path.name, line=line):
@@ -96,7 +96,7 @@ class FilterTaskTest(unittest.TestCase):
     """The task that copies the filters."""
 
     def test_the_task_copies_the_files_of_the_folder(self):
-        """The loop of the task names every file of the folder."""
+        """The loop of the copy task lists exactly the filter files."""
         tasks = yaml.safe_load(FILTER_TASKS.read_text(encoding="utf-8"))
         copy = next(
             task for task in tasks if task["name"] == "Create custom fail2ban filters"
@@ -110,14 +110,11 @@ class PostfixAdminFilterTest(unittest.TestCase):
 
     SAMPLES = {
         "PostfixAdmin user login failed (username: bob, ip_address: 192.0.2.7)": "192.0.2.7",
-        (
-            "PostfixAdmin admin login failed "
-            "(username: root, ip_address: 198.51.100.4)"
-        ): "198.51.100.4",
+        "PostfixAdmin admin login failed (username: root, ip_address: 203.0.113.9)": "203.0.113.9",
     }
 
     def test_the_sample_lines_match_and_give_the_address(self):
-        """Each sample line matches a failregex and yields its address."""
+        """Each sample line matches a failregex line and yields its address."""
         lines = [as_python(line) for line in failregex_lines(POSTFIXADMIN_FILTER)]
         for sample, address in self.SAMPLES.items():
             with self.subTest(sample=sample):

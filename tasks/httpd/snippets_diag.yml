@@ -1,0 +1,21 @@
+---
+# Temporary diagnostic of the ACME test: Apache did not restart because
+# /etc/httpd/snippets was gone (ACME run of 98e5076e53), and the log does not
+# show where it went. Included from tasks/httpd/force_https.yml with
+# snippets_diag_label; none of these tasks can fail the run or change anything.
+# Remove them once the cause is found.
+- name: Look at the Apache snippets
+  ansible.builtin.shell: >-
+    ls -ld --time-style=full-iso /etc/httpd/snippets
+    /etc/httpd/snippets/* 2>&1
+  register: snippets_diag
+  changed_when: false
+  failed_when: false
+  check_mode: false
+- name: Show the Apache snippets
+  ansible.builtin.debug:
+    msg:
+      - >-
+        snippets {{ snippets_diag_label }}, rc {{ snippets_diag.rc |
+        default('?') }}
+      - "{{ snippets_diag.stdout_lines | default([]) }}"

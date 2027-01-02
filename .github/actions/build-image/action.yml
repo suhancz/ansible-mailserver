@@ -22,6 +22,17 @@ inputs:
   context:
     description: Directory with the Dockerfile
     default: .
+  build-args:
+    description: >-
+      Build arguments, one NAME=value per line (the AlmaLinux 9 build sets
+      ALMALINUX_VERSION)
+    default: ""
+  cache-suffix:
+    description: >-
+      Added to the names of the layer caches, so that a build with other
+      arguments (the AlmaLinux 9 build, suffix -el9) does not mix its layers
+      with the default one
+    default: ""
 
 runs:
   using: composite
@@ -49,6 +60,8 @@ runs:
       env:
         IMAGE_TAG: ${{ inputs.tag }}
         BUILD_CONTEXT: ${{ inputs.context }}
+        BUILD_ARGS: ${{ inputs.build-args }}
+        CACHE_SUFFIX: ${{ inputs.cache-suffix }}
         BRANCH: ${{ github.head_ref || github.ref_name }}
         # Only a push run on this repository writes the registry cache, and
         # only after a successful login (a failed export fails the build)
@@ -67,15 +80,22 @@ runs:
         if [ "${BUILD_CONTEXT}" != . ]; then
           base="image-${BUILD_CONTEXT//\//-}"
         fi
+        base="${base}${CACHE_SUFFIX}"
+        build_args=()
+        while IFS= read -r arg; do
+          if [ -n "${arg}" ]; then
+            build_args+=(--build-arg "${arg}")
+          fi
+        done <<< "${BUILD_ARGS}"
         slug="$(printf '%s' "${BRANCH}" | tr '[:upper:]' '[:lower:]' |
           tr -c 'a-z0-9\n' '-' | cut -c 1-60)"
         registry="ghcr.io/${GITHUB_REPOSITORY,,}/buildcache"
         own="${registry}:${base}-${slug}"
         cache_args=(
-          --cache-from type=gha,scope=image
+          --cache-from "type=gha,scope=image${CACHE_SUFFIX}"
           --cache-from "type=registry,ref=${own}"
           --cache-from "type=registry,ref=${registry}:${base}-main"
-          --cache-to type=gha,scope=image,mode=max
+          --cache-to "type=gha,scope=image${CACHE_SUFFIX},mode=max"
         )
         if [ "${WRITE_REGISTRY_CACHE}" = true ]; then
           cache_args+=(--cache-to
@@ -83,7 +103,7 @@ runs:
         fi
         echo "##### build-cache: reads gha scope image, ${own} and ${registry}:${base}-main; registry write: ${WRITE_REGISTRY_CACHE}"
         docker buildx build --progress=plain --load \
-          "${cache_args[@]}" \
+          "${cache_args[@]}" "${build_args[@]}" \
           -t "${IMAGE_TAG}" "${BUILD_CONTEXT}" 2>&1 |
           while IFS= read -r line; do
             printf '%s %s\n' "$(date -u +%H:%M:%S)" "${line}"

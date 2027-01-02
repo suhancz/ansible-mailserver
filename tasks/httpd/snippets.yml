@@ -1,0 +1,43 @@
+---
+# The Apache includes that the vhosts name with Include: files of their own in
+# /etc/httpd/snippets, written before any vhost is rendered
+# (tasks/httpd/main.yml imports this file first), so that Apache finds them
+# when it reads the vhosts. The tags are those of the tasks that render the
+# vhosts, and ssl: the gate of tasks/httpd/force_https.yml has that tag and
+# renders the port 80 vhosts with these includes, also in the ACME test (tags
+# os, mariadb, dns and ssl), where no other task writes them.
+- name: Create the directory of the Apache snippets of the vhosts
+  tags: &snippet_tags
+    - httpd
+    - ssl
+    - dyndns
+    - kolab
+    - postfixadmin
+    - poweradmin
+    - wireguard
+    - webdav
+  ansible.builtin.file:
+    path: "{{ httpd_ssl_certificate_file | dirname }}"
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,og=rx
+# Host-specific redirect names stay in the vhost templates; their common tail
+# is rendered once and included by each vhost.
+- name: Write the Apache snippets of the vhosts
+  tags: *snippet_tags
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: u=rw,og=r
+    owner: root
+    group: root
+    backup: true
+  loop:
+    - src: httpd/ssl-certificate.inc.j2
+      dest: "{{ httpd_ssl_certificate_file }}"
+    - src: httpd/poweradmin-docroot.inc.j2
+      dest: "{{ httpd_poweradmin_docroot_file }}"
+    - src: httpd/redirect-to-https.inc.j2
+      dest: "{{ httpd_redirect_file }}"
+  notify: Restart httpd

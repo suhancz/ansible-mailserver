@@ -1,32 +1,29 @@
 ---
 name: SpamAssassin lint
 
-# Lints the sieve script that the role installs for SpamAssassin in the :2
-# image of the role (it has the repositories of the role):
-# - sieve: sievec of Dovecot (Pigeonhole) compiles
-#   files/spamassassin/SpamToJunk.sieve, the compiler that the role runs in
-#   tasks/spamassassin.yml
-# The rules of SpamAssassin are linted by the job spamassassin-rules of
-# tests.yml. Super-Linter has no linter for sieve, so this is a job of its own,
-# like the other focused jobs. The output is masked and published as
-# test-spamassassin-lint-sieve.log on the ci-results branch, converted to JSON
-# by tests/publish_ci_log.sh, like the logs of the other tests.
+# Lints what the role configures for SpamAssassin in the :2 image of the role
+# (it has the repositories, EPEL and Kolab among them), one job for each:
+# - rules: spamassassin --lint reads the rules that tests/spamassassin_rules.yml
+#   writes with the task of the role
+# - sieve: sievec of Cyrus compiles files/spamassassin/SpamToJunk.sieve
+# The packages are the list files/dnf/spamassassin.txt. Super-Linter has no
+# linter for either, so these are jobs of their own, like the other focused
+# jobs. The output is masked and published as test-spamassassin-lint-rules.log
+# and test-spamassassin-lint-sieve.log on the ci-results branch, converted to
+# JSON by tests/publish_ci_log.sh, like the logs of the other tests.
 # A new run of the same event and branch cancels the run in progress and a
 # cancelled run publishes the logs it has.
 
 on: # yamllint disable-line rule:truthy
   push:
-    branches: [main]
+    branches: [feature/kolab]
     paths:
+      - defaults/main.yml
+      - files/dnf/spamassassin.txt
       - files/spamassassin/**
-      - tasks/spamassassin.yml
-      - tests/spamassassin-lint.sh
-      - .github/workflows/spamassassin-lint.yml
-  pull_request:
-    branches: [main]
-    paths:
-      - files/spamassassin/**
-      - tasks/spamassassin.yml
+      - tasks/mail/spamassassin.yml
+      - tasks/mail/spamassassin_rules.yml
+      - tests/spamassassin_rules.yml
       - tests/spamassassin-lint.sh
       - .github/workflows/spamassassin-lint.yml
   workflow_dispatch:
@@ -35,12 +32,48 @@ permissions:
   contents: read
 
 concurrency:
-  group: >-
-    spamassassin-lint-${{ github.event_name }}-${{ github.head_ref ||
-    github.ref_name }}
+  group: spamassassin-lint-${{ github.event_name }}-${{ github.ref_name }}
   cancel-in-progress: true
 
 jobs:
+  rules:
+    name: Lint the SpamAssassin rules in the :2 image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
+        with:
+          persist-credentials: false
+      - name: Run the lint in the image of the role
+        shell: bash
+        run: |
+          set -o pipefail
+          mkdir -p result
+          {
+            echo '=== Test: SpamAssassin rules ==='
+            docker run --rm -v "$PWD:/repo:ro" \
+              ghcr.io/suhancz/ansible-mailserver:2 \
+              bash /repo/tests/spamassassin-lint.sh rules
+          } 2>&1 | tee result/full.log
+      - name: Mask and collect the log for the report
+        if: ${{ always() }}
+        uses: ./.github/actions/collect-log
+        with:
+          name: spamassassin-lint-rules
+          base: "false"
+          title: "Excerpt: results and failures"
+          lines: "60"
+          patterns: |
+            ok:
+            FAILED
+            dnf install took
+            === Test
+            ##### step
+            ##### installed
+            ##### run
+            ##### heartbeat
+
   sieve:
     name: Compile the sieve script with sievec in the :2 image
     runs-on: ubuntu-latest
@@ -63,7 +96,7 @@ jobs:
           } 2>&1 | tee result/full.log
       - name: Mask and collect the log for the report
         if: ${{ always() }}
-        uses: ./.github/actions/collect-log # zizmor: ignore[self-repository]
+        uses: ./.github/actions/collect-log
         with:
           name: spamassassin-lint-sieve
           base: "false"
@@ -82,7 +115,7 @@ jobs:
 
   report:
     name: Publish the logs on the ci-results branch
-    needs: [sieve]
+    needs: [rules, sieve]
     # A cancelled (superseded) run publishes the logs it has
     if: ${{ always() }}
     runs-on: ubuntu-latest
@@ -93,7 +126,7 @@ jobs:
       - name: Check out the tested commit for the publishing helper
         uses: actions/checkout@main # zizmor: ignore[unpinned-uses]
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
           persist-credentials: false
       - name: Download the logs
         uses: actions/download-artifact@main # zizmor: ignore[unpinned-uses]
@@ -102,11 +135,11 @@ jobs:
           merge-multiple: true
           path: result
       - name: Add the logs to the ci-results branch history
-        uses: ./.github/actions/publish-log # zizmor: ignore[self-repository]
+        uses: ./.github/actions/publish-log
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           result: >-
-            ${{ contains(needs.*.result, 'cancelled') && 'cancelled' ||
+            ${{ needs.rules.result == 'success' &&
             needs.sieve.result == 'success' && 'success' || 'failure' }}
           result-label: result of the tests
-          title: SpamAssassin lint results of
+          title: CI results of

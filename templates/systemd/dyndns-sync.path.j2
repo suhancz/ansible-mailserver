@@ -1,11 +1,11 @@
-# Managed by Ansible. The dyndns updates arrive at the PowerAdmin vhost
-# (templates/httpd/dyndns-le-ssl.conf.j2), which logs every request here after
-# the record is written.
+# Managed by Ansible. The dyndns updates arrive at the dyndns vhost
+# (templates/httpd/dyndns-le-ssl.conf.j2, the login goes through PAM and SSSD to
+# LDAP), which logs every request here after the record is written.
 [Unit]
 Description=Watch the dyndns updates for the forward-dns names and the DoH rate limit
 
 [Path]
-PathModified=/var/log/httpd/poweradmin_access.log
+PathModified=/var/log/httpd/dyndns_access.log
 Unit=dyndns-sync.service
 
 [Install]

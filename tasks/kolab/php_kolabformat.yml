@@ -1,0 +1,207 @@
+---
+# The Kolab repository builds php-kolabformat (from libkolabxml) and php-kolab
+# (from libkolab) for the PHP 7.2 ABI of AlmaLinux 8. They do not install next
+# to php:remi-8.3 (the system PHP, which Roundcube of Kolab 16 runs on; the
+# same holds for php:remi-8.2 and the earlier php:remi-7.4): the log of the ACME
+# test (run 48095958761) shows dnf saying that both packages require
+# php(api) = 20170718-64 and php(zend-abi) = 20170718-64 and that the
+# providers of PHP 7.2 are filtered out by the modular filtering.
+# The source packages come from kolab-16 itself, which lists them as .src
+# packages (repoquery in the CI log of 2026-12-31), by the name that dnf
+# repoquery gives for the binary package: the separate source repositories of
+# Kolab have no repodata (status 404), so dnf download --source cannot find
+# them, and enabling every source repository took about 6 minutes.
+# The source packages of libkolabxml and libkolab build both for the PHP that
+# is enabled: the build dependencies bring php-devel of the enabled stream.
+# libkolabxml comes first, because libkolab builds against its development
+# package. The results replace the PHP 7.2 builds. The rebuild runs when a
+# package is missing or when PHP does not load the two extensions. The build
+# directory is named after the PHP series, so a build for another PHP is never
+# taken for the current one. The rebuilt packages are checked in PHP before
+# dnf versionlock keeps the five packages at their version, so that a later
+# state latest does not install the PHP 7.2 builds again (they would fail to
+# resolve). A new build of the Kolab repository is not rebuilt automatically
+# while they are locked. Only the PHP command line is checked here, not the
+# PHP-FPM that serves Roundcube.
+# Not tested in CI yet. The calendar, address book, task and note objects of
+# Kolab need both extensions, so a failure fails the play (owner decision,
+# 2026-12-31), and the rebuild runs first in tasks/kolab/main.yml, before
+# setup-kolab.
+- name: Probe the PHP series and the Kolab extensions
+  ansible.builtin.command:
+    argv:
+      - php
+      - -r
+      - >-
+        echo PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION; foreach
+        (['kolabformat', 'kolabcalendaring', 'kolabobject', 'kolabshared']
+        as $e) { if (!extension_loaded($e)) { exit(1); } }
+  register: kolab_php_probe
+  changed_when: false
+  failed_when: false
+  check_mode: false
+- name: Name the PHP series for the build directory
+  ansible.builtin.set_fact:
+    kolab_php_series: >-
+      {{ (kolab_php_probe.stdout | default('') | trim)
+      if kolab_php_probe.stdout | default('') is match('^[0-9]+[.][0-9]+') else
+      'unknown' }}
+- name: Rebuild php-kolabformat and php-kolab for the enabled PHP
+  when: >-
+    ('php-kolabformat' not in ansible_facts.packages) or
+    ('php-kolab' not in ansible_facts.packages) or
+    (kolab_php_probe.rc != 0)
+  vars:
+    kolab_build_dir: /var/cache/mailserver-build
+    kolab_build_top: >-
+      /var/cache/mailserver-build/rpmbuild-{{ kolab_php_series }}
+    kolab_build_packages:
+      - name: libkolabxml
+        install:
+          - libkolabxml
+          - libkolabxml-devel
+          - php-kolabformat
+      - name: libkolab
+        install:
+          - php-kolab
+  block:
+    # tasks/os/packages.yml resets the php module after it installed its
+    # packages, and without an enabled stream dnf filters out the Remi builds
+    # and takes php-devel 7.2 of AppStream, which conflicts with the installed
+    # PHP 8.3 (CI log of 2027-01-01). The stream is enabled again for the build.
+    - name: Enable the php:remi-8.3 DNF module for the rebuild
+      ansible.builtin.command:
+        argv:
+          - dnf
+          - module
+          - enable
+          - "php:remi-8.3"
+          - -y
+      register: kolab_enable_php_module
+      changed_when: >-
+        'Enabling module streams' in kolab_enable_php_module.stdout
+    - name: Install the tools to rebuild a package
+      vars:
+        manage_packages_title: the tools to rebuild a package
+        manage_packages_state: present
+        manage_packages_names: >-
+          {{ lookup('ansible.builtin.file',
+          'dnf/kolab-rebuild.txt').splitlines() |
+          select('match', '[A-Za-z0-9]') | list }}
+      ansible.builtin.import_tasks: os/manage_packages.yml
+    - name: Create the build directory
+      ansible.builtin.file:
+        path: "{{ kolab_build_dir }}"
+        state: directory
+        mode: u=rwx,go=
+        owner: root
+        group: root
+    - name: Rebuild the Kolab packages one after the other
+      ansible.builtin.include_tasks: kolab/rebuild_kolab_package.yml
+      loop: "{{ kolab_build_packages }}"
+      loop_control:
+        loop_var: kolab_package
+        label: "{{ kolab_package.name }}"
+    - name: Check that PHP loads the Kolab extensions
+      ansible.builtin.command:
+        argv:
+          - php
+          - -r
+          - >-
+            foreach (['kolabformat', 'kolabcalendaring', 'kolabobject',
+            'kolabshared'] as $e) { if (!extension_loaded($e)) {
+            fwrite(STDERR, 'not loaded: ' . $e); exit(1); } }
+      register: kolab_php_check
+      changed_when: false
+    - name: Read the installed packages again
+      ansible.builtin.package_facts:
+        manager: rpm
+    - name: Keep the rebuilt packages at their version
+      vars:
+        kolab_locked: >-
+          {{ ['libkolabxml', 'libkolabxml-devel', 'php-kolabformat',
+          'libkolab', 'php-kolab'] | select('in', ansible_facts.packages) |
+          list }}
+      community.general.dnf_versionlock:
+        name: "{{ kolab_locked }}"
+        state: present
+  rescue:
+    # CI log of 2027-01-01 (AlmaLinux 8): both packages built and installed, and
+    # PHP loaded kolabformat but not kolab, without saying why. These tasks
+    # print what shows the reason; none of them can fail the play.
+    - name: Collect the files and the PHP settings of the Kolab extensions
+      ansible.builtin.command:
+        argv: "{{ item }}"
+      loop:
+        - [rpm, -ql, php-kolabformat]
+        - [rpm, -ql, php-kolab]
+        - [
+            rpm,
+            -q,
+            php-common,
+            php-cli,
+            php-kolab,
+            php-kolabformat,
+            libkolab,
+            libkolabxml,
+          ]
+        - [php, --ini]
+        - [
+            php,
+            -d,
+            display_errors=1,
+            -d,
+            display_startup_errors=1,
+            -d,
+            error_reporting=32767,
+            -r,
+            "echo PHP_VERSION, PHP_EOL;",
+          ]
+      register: kolab_diagnostics
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop_control:
+        label: "{{ item | join(' ') }}"
+    - name: Show the files and the PHP settings of the Kolab extensions
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.cmd | join(' ') }} (rc={{ item.rc }}):
+          {{ item.stdout_lines | default([]) +
+          item.stderr_lines | default([]) }}
+      loop: "{{ kolab_diagnostics.results }}"
+      loop_control:
+        label: "{{ item.cmd | join(' ') }}"
+    - name: Collect the libraries and the ini files of the Kolab extensions
+      ansible.builtin.shell: |
+        set -o pipefail
+        d="$(php-config --extension-dir)"
+        echo "extension dir: $d"
+        ls -l "$d" | grep -i kolab
+        for f in "$d"/kolabformat.so "$d"/kolab.so; do
+          echo "== ldd $f"
+          ldd "$f" 2>&1
+        done
+        for f in /etc/php.d/*kolab*; do
+          echo "== $f"
+          cat "$f"
+        done
+      register: kolab_libraries
+      changed_when: false
+      failed_when: false
+      check_mode: false
+    - name: Show the libraries and the ini files of the Kolab extensions
+      ansible.builtin.debug:
+        msg: >-
+          {{ kolab_libraries.stdout_lines | default([]) +
+          kolab_libraries.stderr_lines | default([]) }}
+    - name: Fail because the Kolab PHP extensions could not be rebuilt
+      ansible.builtin.fail:
+        msg: >-
+          php-kolabformat and php-kolab could not be rebuilt for the enabled
+          PHP ({{ kolab_php_series }}), and Kolab needs them for the calendar,
+          address book, tasks and notes. Failed task: {{
+          ansible_failed_task.name | default('') }}. {{
+          ansible_failed_result.msg | default('') }} {{
+          ansible_failed_result.stderr | default('') }} The packages were not
+          version-locked.
