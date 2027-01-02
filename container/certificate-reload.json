@@ -1,31 +1,62 @@
 {
  "source": "container/certificate-reload.log",
  "meta": {
-  "result of all tests": "failure",
-  "tested commit": "60ba9bd21fde67569a170e1399c7c0ff223e2e19",
-  "branch": "feature/kolab",
-  "event": "pull_request",
-  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/53240241109"
+  "tested commit": "fcb3d449e1a2595627aea0ae1bb63a3bd62b5392",
+  "run": "https://github.com/suhancz/ansible-mailserver/actions/runs/53243819963"
  },
  "summary": {
   "failed": false,
   "failed_tasks": [],
-  "last_lines": [
-   "cat: /var/log/certificate-reload.log: No such file or directory"
+  "failures": [
+   {
+    "line": 9,
+    "section": "",
+    "kind": "error",
+    "text": "Error: certutil: could not find certificate named \"Lets-Encrypt-issuer\": SEC_ERROR_INVALID_ARGS: security library: invalid arguments."
+   }
   ],
-  "failures": [],
-  "events": {},
-  "lines": 7,
+  "events": {
+   "error": 1
+  },
+  "lines": 25,
   "dropped_sections": [],
   "rescued_failures": 0
  },
- "events": [],
+ "events": [
+  {
+   "line": 9,
+   "section": "",
+   "kind": "error",
+   "text": "Error: certutil: could not find certificate named \"Lets-Encrypt-issuer\": SEC_ERROR_INVALID_ARGS: security library: invalid arguments."
+  }
+ ],
  "sections": [
   {
    "title": "",
    "lines": [
     "",
-    "cat: /var/log/certificate-reload.log: No such file or directory"
+    "--- certificate-reload: 2027-01-02 04:25:43 UTC, certificate /etc/letsencrypt/certificates/mailserver-ci.org.crt, instance 'testhost'",
+    "--- certificate-reload: 2027-01-02 04:37:10 UTC, certificate /etc/letsencrypt/certificates/mailserver-ci.org.crt, instance 'testhost'",
+    "--- step: dsctl testhost tls remove-cert Server-Cert",
+    "--- step: exit 0",
+    "--- step: dsctl testhost tls remove-cert Lets-Encrypt-issuer",
+    "Error: certutil: could not find certificate named \"Lets-Encrypt-issuer\": SEC_ERROR_INVALID_ARGS: security library: invalid arguments.",
+    "--- step: exit 1",
+    "--- certificate: /tmp/tmp.C2jFUUbBfU",
+    "subject=CN = mailserver-ci.org",
+    "issuer=C = US, O = good guys, CN = int rsa a",
+    "notBefore=Jan  2 03:27:11 2027 GMT",
+    "notAfter=Apr  2 03:27:10 2027 GMT",
+    "--- certificate: /tmp/tmp.VP60uRGHQs/issuer-1.pem",
+    "subject=C = US, O = good guys, CN = int rsa a",
+    "issuer=C = US, O = good guys, CN = root rsa",
+    "notBefore=Jul  1 00:00:00 2025 GMT",
+    "notAfter=Jun 30 23:59:59 2028 GMT",
+    "--- step: dsctl testhost tls import-ca /tmp/tmp.VP60uRGHQs/issuer-1.pem Lets-Encrypt-issuer",
+    "--- step: exit 0",
+    "--- step: dsctl testhost tls import-server-key-cert /tmp/tmp.C2jFUUbBfU /etc/letsencrypt/certificates/mailserver-ci.org.key",
+    "--- step: exit 0",
+    "--- step: 2 stale keys of the attribute encryption removed from /etc/dirsrv/slapd-testhost/dse.ldif"
    ]
   }
  ]
