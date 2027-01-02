@@ -410,6 +410,36 @@
       value: "/etc/letsencrypt/certificates/{{ mailserver_domain }}.key"
   register: kolab_imapd_config_patch
   notify: Restart cyrus-imapd
+# cyrus-imapd.service requires cyrus-imapd-init.service, a one-shot that runs
+# sscg to make a self-signed certificate when one of the three files in
+# /etc/pki/cyrus-imapd is missing (ConditionPathExists=!). The sscg of
+# AlmaLinux 9 no longer knows the option --package that the unit passes, the
+# unit fails with status 22 and Cyrus never starts (CI run 53206805728). Cyrus
+# uses the Let's Encrypt certificate (tls_server_cert and tls_server_key
+# above), so the three files are links to the lego files: the conditions of
+# the init unit are false, systemd skips it, and no self-signed certificate
+# is made on EL8 or EL9. A renewal by lego replaces the target of the links.
+- name: Make the directory of the Cyrus certificates
+  ansible.builtin.file:
+    path: /etc/pki/cyrus-imapd
+    state: directory
+    owner: root
+    group: root
+    mode: u=rwx,go=rx
+- name: Link the files of the Cyrus certificate to the Let's Encrypt files
+  ansible.builtin.file:
+    path: "/etc/pki/cyrus-imapd/{{ item.name }}"
+    src: "/etc/letsencrypt/certificates/{{ item.target }}"
+    state: link
+    force: true
+  loop:
+    - name: cyrus-imapd.pem
+      target: "{{ mailserver_domain }}.pem"
+    - name: cyrus-imapd-key.pem
+      target: "{{ mailserver_domain }}.key"
+    - name: cyrus-imapd-ca.pem
+      target: "{{ mailserver_domain }}.issuer.crt"
+  notify: Restart cyrus-imapd
 # The HTTP services of Cyrus (httpd and httpd -s in /etc/cyrus.conf) listen on
 # ports 80 and 443 of every address, and Apache then cannot start: "(98)Address
 # already in use ... could not bind to address [::]:80" (ss in the CI log of
