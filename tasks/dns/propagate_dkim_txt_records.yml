@@ -58,7 +58,7 @@
     # Without public_dns the zone is at another DNS provider; this block does
     # not run, and an old record has to be removed there by hand. The
     # delegation at the registrar is not touched in either case.
-    - name: "Read the records of the zone of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+    - name: "Read zone records for {{ domain_item }}" # noqa name[template]
       # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
       ansible.builtin.uri:
         url: >-
@@ -69,7 +69,7 @@
         status_code: 200
       register: dkim_zone
       no_log: true
-    - name: "Find the DKIM selectors of {{ domain_item }} that are not in use" # noqa name[template] we need to be informative, even if we deviate from the standards
+    - name: "Find old selectors for {{ domain_item }}" # noqa name[template]
       ansible.builtin.set_fact:
         old_dkim_names: >-
           {{ dkim_zone.json.rrsets
@@ -79,7 +79,7 @@
           ~ (domain_item | regex_escape) ~ '\\.$')
           | reject('match', '^' ~ (dkim_selector | regex_escape) ~ '\\.')
           | list }}
-    - name: "Delete the DKIM records of old selectors of {{ domain_item }}" # noqa name[template] we need to be informative, even if we deviate from the standards
+    - name: "Delete old DKIM for {{ domain_item }}" # noqa name[template]
       # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
       ansible.builtin.uri:
         url: >-
@@ -97,7 +97,7 @@
         status_code: 204
       when: old_dkim_names | length > 0
       no_log: true
-    - name: "Rectify the zone of {{ domain_item }} after the deletions" # noqa name[template] we need to be informative, even if we deviate from the standards
+    - name: "Rectify zone for {{ domain_item }}" # noqa name[template]
       # checkov:skip=CKV2_ANSIBLE_1:The PowerDNS API has no TLS on 127.0.0.1
       ansible.builtin.uri:
         url: >-
@@ -120,8 +120,8 @@
         msg:
           - ""
           - >-
-            Please, set up the following TXT record with your DNS provider if not
-            done yet:
+            Please, set up the following TXT record with your DNS provider
+            if not done yet:
           # yamllint disable-line rule:line-length
           - "==============================================================================="
           - ""

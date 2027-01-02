@@ -29,10 +29,14 @@
       | map('basename') | map('regex_replace', '\\.private$', '') | list -%}
       {%- set configured = (dkim_conf.content | default('') | b64decode)
       | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%}
-      {%- if configured in names -%}{{ configured }}
-      {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime')
-      | last).path | basename | regex_replace('\\.private$', '') }}
-      {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}
+      {%- if configured in names -%}
+      {{- configured -}}
+      {%- elif names -%}
+      {{- (dkim_existing_keys.files | sort(attribute='mtime')
+      | last).path | basename | regex_replace('\\.private$', '') -}}
+      {%- else -%}
+      {{- now(fmt='%Y%m%d') -}}
+      {%- endif -%}
   when: dkim_selector | string | length == 0
 - name: Configure OpenDKIM
   ansible.builtin.lineinfile:
@@ -73,7 +77,9 @@
 # reported a change on every run and opendkim was restarted every time.
 - name: Configure OpenDKIM key table
   ansible.builtin.lineinfile:
-    regexp: '^{{ dkim_selector | regex_escape }}\._domainkey\.{{ item | regex_escape }}\s'
+    regexp: >-
+      ^{{ dkim_selector | regex_escape }}\._domainkey\.{{
+      item | regex_escape }}\s
     line: >-
       {{ dkim_selector }}._domainkey.{{ item }} {{ item }}:{{ dkim_selector
       }}:/etc/opendkim/keys/{{ item }}/{{ dkim_selector }}.private
