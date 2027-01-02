@@ -178,6 +178,51 @@
     - kolab-saslauthd
   loop_control:
     loop_var: kolab_service
+# Guam crashed in the upgrade test with failed_to_start_child, imap and the
+# reason cut off. A failed restart prints the state, the journal, the tls_config
+# and the files it names, and the sockets on the ports of the mail services, and
+# then stops the run, like cyrus-imapd above.
+- name: Restart guam
+  ansible.builtin.systemd_service:
+    name: guam
+    daemon_reload: true
+    enabled: true
+    state: restarted
+  register: guam_restart
+  ignore_errors: true
+- name: Find out why guam did not restart
+  listen: Restart guam
+  when: guam_restart is failed
+  ansible.builtin.shell: |
+    echo '##### guam: systemctl status'
+    systemctl status guam --no-pager --full 2>&1 | tail -n 30
+    echo '##### guam: journal, last 60 lines'
+    journalctl -u guam --no-pager -n 60 2>&1
+    echo '##### guam: unit file'
+    systemctl cat guam --no-pager 2>&1
+    echo '##### guam: tls_config lines of /etc/guam/sys.config'
+    grep -n -e certfile -e keyfile -e cacertfile /etc/guam/sys.config 2>&1
+    echo '##### guam: the files of the tls_config'
+    for file in $(grep -o -e '"/[^"]*\.\(crt\|key\|pem\)"' /etc/guam/sys.config | tr -d '"'); do
+      ls -lL "$file" 2>&1
+    done
+    echo '##### guam: listening sockets'
+    ss -ltnp 2>&1
+  args:
+    executable: /bin/bash
+  register: guam_restart_diagnosis
+  changed_when: false
+  failed_when: false
+- name: Show why guam did not restart
+  listen: Restart guam
+  when: guam_restart is failed
+  ansible.builtin.debug:
+    msg: "{{ guam_restart_diagnosis.stdout_lines | default([]) }}"
+- name: Stop the run after the failed restart of guam
+  listen: Restart guam
+  when: guam_restart is failed
+  ansible.builtin.fail:
+    msg: "guam did not restart: {{ guam_restart.msg | default('') }}"
 - name: Restart memcached
   ansible.builtin.systemd_service:
     name: memcached

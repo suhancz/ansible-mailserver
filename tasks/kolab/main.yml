@@ -1052,6 +1052,32 @@
         group: kolab
         mode: u=rw,g=r,o=
         backup: true
+# Guam, the IMAP proxy on the ports 143 and 993, reads its certificate from
+# the tls_config of /etc/guam/sys.config. The package default is a self-signed
+# localhost certificate that may not exist, and then the imap listener does not
+# start (upgrade test: failed_to_start_child, imap, badmatch). The file is
+# Erlang terms, not an INI file, so ini_file cannot edit it; replace changes
+# only the quoted path of the options certfile and keyfile (cacertfile does not
+# match) and reports a change only when it edits. setup-kolab writes the file,
+# so this comes after it. The unit of Guam does not switch to another user
+# (Guam 0.7.2), so it reads the files as root and needs no ACL like Cyrus.
+- name: Look for the configuration of Guam
+  tags: kolab
+  ansible.builtin.stat:
+    path: /etc/guam/sys.config
+  register: guam_config
+- name: Point Guam at the Let's Encrypt certificate
+  when: guam_config.stat.exists
+  tags: kolab
+  ansible.builtin.replace:
+    path: /etc/guam/sys.config
+    regexp: '(\{\s*{{ item.option }}\s*,\s*)"[^"]*"'
+    replace: '\1"/etc/letsencrypt/certificates/{{ mailserver_domain }}.{{ item.extension }}"'
+    backup: true
+  loop:
+    - { option: certfile, extension: crt }
+    - { option: keyfile, extension: key }
+  notify: Restart guam
 # The Kolab services restart only when a task above notified the handler
 # (flush_handlers runs the pending handlers now, so the services run with the
 # new configuration before LDAP is configured). They used to restart on every
@@ -1074,6 +1100,7 @@
   loop:
     - kolabd
     - kolab-saslauthd
+    - guam
   loop_control:
     loop_var: kolab_service
 # openssl rehash only re-creates the hash links of the certificates; it is safe

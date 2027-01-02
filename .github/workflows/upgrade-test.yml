@@ -466,6 +466,15 @@ jobs:
             echo '=== certificate-reload.log (whole) ==='
             docker exec testhost cat /var/log/certificate-reload.log || true
             echo
+            echo '=== guam: status, journal, tls_config and listening sockets ==='
+            docker exec testhost systemctl status guam --no-pager --full || true
+            docker exec testhost journalctl -u guam --no-pager -n 60 || true
+            docker exec testhost grep -n -e certfile -e keyfile -e cacertfile \
+              /etc/guam/sys.config || true
+            docker exec testhost bash -c \
+              'for f in $(grep -o "\"/[^\"]*\.\(crt\|key\|pem\)\"" /etc/guam/sys.config | tr -d "\""); do ls -lL "$f"; done' || true
+            docker exec testhost ss -ltnp || true
+            echo
             echo '=== failures of the journal of the new run ==='
             docker exec testhost journalctl --no-pager -o cat -n 300 |
               bash tests/print_failures.sh \

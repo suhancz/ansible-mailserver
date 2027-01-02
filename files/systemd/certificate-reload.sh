@@ -273,7 +273,7 @@ grant_cyrus() {
 }
 
 grant_cyrus || failed=1
-for unit in httpd postfix cyrus-imapd kolabd; do
+for unit in httpd postfix cyrus-imapd kolabd guam; do
 	reload_unit "${unit}"
 done
 exit "${failed}"
