@@ -135,16 +135,54 @@
       and ('STAGING' in (main_certificate_info.issuer.commonName | default('')))) }}
 # No OCSP Must-Staple extension (--must-staple): Let's Encrypt rejects requests
 # with it since May 2025 and has no OCSP responders any more.
+# lego v5 keeps its accounts in another layout than v4 (no keys directory) and
+# says that lego migrate must run before any other command. Only a machine
+# that ran lego v4 has the old layout.
+- name: Look for lego accounts in the layout of lego v4
+  ansible.builtin.find:
+    paths: /etc/letsencrypt/accounts
+    file_type: directory
+    patterns: keys
+    recurse: true
+  register: lego_v4_accounts
+- name: Migrate the lego storage to the layout of lego v5
+  when: lego_v4_accounts.matched | int > 0
+  ansible.builtin.command: /usr/local/bin/lego migrate --path /etc/letsencrypt
+  changed_when: true
+# lego run renews a certificate that exists and is not due, and does nothing
+# else, so a certificate that must be replaced (other names, expired, staging
+# while production is set) is removed first. lego v4 run always requested a new
+# one. The services read the files by the same names, so the new files take
+# their place.
+- name: Remove the main certificate that must be replaced
+  when:
+    - main_certificate_needed | bool
+    - main_certificate_file.stat.exists
+  ansible.builtin.file:
+    path: "/etc/letsencrypt/certificates/{{ lego_certificates[0].names[0] }}.{{ item }}"
+    state: absent
+  loop:
+    - crt
+    - key
+    - issuer.crt
+    - json
+    - pem
+# lego v5: the options belong to the command run; --dns.propagation.wait
+# replaces --dns.disable-cp (the record is on this server, so a short wait
+# before the ACME server asks is enough); --enable-cn keeps the Common Name in
+# the request, which v5 leaves out (the directory server of AlmaLinux 8 needs
+# a subject); the file <name>.pem is made by certificate-reload.
 - name: Generate LetsEncrypt certificates
   when: main_certificate_needed | bool
   ansible.builtin.command:
     argv: >-
-      {{ ['/usr/bin/lego', '-a', '--dns.disable-cp=1', '--dns-timeout',
-      '4242', '--dns.resolvers', ansible_facts.default_ipv4.address, '--email',
+      {{ ['/usr/local/bin/lego', 'run', '--accept-tos', '--enable-cn',
+      '--dns.propagation.wait', '10s', '--dns.timeout', '4242',
+      '--dns.resolvers', ansible_facts.default_ipv4.address, '--email',
       'ssl@' ~ mailserver_domain, '--dns', 'pdns']
       + (['-d'] | product(lego_names) | map('list') | flatten)
       + ['--server', acme_directory, '--path', '/etc/letsencrypt',
-      '--key-type', 'rsa2048', '--pem', 'run'] }}
+      '--key-type', 'RSA2048'] }}
   environment: "{{ lego_environment }}"
   register: generate_certificates
   changed_when: generate_certificates.rc == 0

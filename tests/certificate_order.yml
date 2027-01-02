@@ -43,7 +43,11 @@
           - "chr_quote ~ '--must-staple' ~ chr_quote not in ssl"
           - "'--must-staple' not in renewal_script"
           - "'--must-staple' not in certificate_tasks"
-          - "'--pem' in renewal_script"
+          - "'/usr/local/bin/lego run ' in renewal_script"
+          - "'--pem' not in renewal_script"
+          - "'--enable-cn' in renewal_script"
+          - "'LEGO_HOOK_CERT_PATH' in reload_script"
+          - "'pem=' in reload_script"
         quiet: true
       vars:
         chr_quote: "'"

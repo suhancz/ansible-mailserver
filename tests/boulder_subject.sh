@@ -49,9 +49,11 @@ export EXEC_PATH="${hook}" CHALLSRV="${challsrv}"
 # lego runs on the host (the Docker image failed to mount the temporary
 # directory). The wait replaces the check of the TXT records, which would need
 # the DNS port of chall-test-srv.
-lego --server "${directory}" --accept-tos --email ci@letsencrypt.org \
-	--path "${work}" --domains "${main}" --domains "${other}" \
-	--dns exec --dns.propagation-wait 5s run
+# lego v5: --enable-cn puts the Common Name in the request (v5 leaves it out
+# by default), as the role does
+lego run --server "${directory}" --accept-tos --email ci@letsencrypt.org \
+	--path "${work}" -d "${main}" -d "${other}" --enable-cn \
+	--dns exec --dns.propagation.wait 5s
 
 crt="${work}/certificates/${main}.crt"
 subject="$(openssl x509 -noout -subject -nameopt RFC2253 -in "${crt}")"

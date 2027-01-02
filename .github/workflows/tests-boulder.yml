@@ -69,9 +69,8 @@ jobs:
       - name: Install lego
         run: |
           exec > >(tee -a "${JOB_LOG}") 2>&1
-          GOBIN="${HOME}/bin" go install github.com/go-acme/lego/v4/cmd/lego@latest
-          echo "${HOME}/bin" >> "${GITHUB_PATH}"
-          "${HOME}/bin/lego" --version
+          sudo bash files/go/install.sh files/go/requirements.txt
+          /usr/local/bin/lego --version
 
       # lego accepts only an HTTPS directory, so it talks to the TLS port 4431
       # of Boulder and trusts the test CA of Boulder (test/certs/ipki/minica.pem).

@@ -2,9 +2,11 @@
 # Managed by Ansible. Makes the services use the renewed main certificate. It
 # is the hook of the renewal of that certificate (see
 # /etc/letsencrypt/certificate-renewal.conf), and the deploy run calls it after
-# a new certificate. lego passes the files in LEGO_CERT_PATH and
-# LEGO_CERT_KEY_PATH; without them the files of the first name of the main
-# certificate are used.
+# a new certificate. lego v5 passes the files in LEGO_HOOK_CERT_PATH and
+# LEGO_HOOK_CERT_KEY_PATH (and the name in LEGO_HOOK_CERT_NAME); without them
+# the files of the first name of the main certificate are used. The script
+# makes the bundle <name>.pem (key and certificate) first, which lego v5 does
+# not write.
 # - The directory server keeps its certificate in its own NSS database. The
 #   instance is stopped, gets the key, the certificate and the CA certificates
 #   of the issuer file (each one on its own, the intermediate and the root, if
@@ -21,10 +23,11 @@ set -u
 # shellcheck source=/dev/null
 . /etc/letsencrypt/certificate-renewal.conf
 certificates=/etc/letsencrypt/certificates
-domain="${LEGO_CERT_DOMAIN:-${1:-${renewal_main_name}}}"
-cert="${LEGO_CERT_PATH:-${certificates}/${domain}.crt}"
-key="${LEGO_CERT_KEY_PATH:-${certificates}/${domain}.key}"
+domain="${LEGO_HOOK_CERT_NAME:-${1:-${renewal_main_name}}}"
+cert="${LEGO_HOOK_CERT_PATH:-${certificates}/${domain}.crt}"
+key="${LEGO_HOOK_CERT_KEY_PATH:-${certificates}/${domain}.key}"
 issuer="${cert%.crt}.issuer.crt"
+pem="${cert%.crt}.pem"
 instance="${directory_instance:-}"
 instance_dir="/etc/dirsrv/slapd-${instance}"
 failed=0
@@ -34,6 +37,21 @@ failed=0
 log=/var/log/certificate-reload.log
 exec 2> >(tee -a "${log}" >&2)
 echo "--- certificate-reload: $(date -u '+%F %T') UTC, certificate ${cert}, instance '${instance}'" >&2
+
+# lego v4 wrote the bundle <name>.pem (the key and the certificate with its
+# chain in one file) with --pem; v5 is run without it, and Apache, Postfix,
+# Cyrus IMAP, Kolab and the FTP server read that file, so it is made here
+# before any service is touched. Mode u=rw,go= as before; written beside the
+# file and moved, so that a reader never sees half of it.
+if [ -r "${cert}" ] && [ -r "${key}" ]; then
+	(umask 077 && cat "${key}" "${cert}" >"${pem}.new") && mv -f "${pem}.new" "${pem}" || {
+		echo "Cannot make ${pem}" >&2
+		failed=1
+	}
+else
+	echo "${cert} or ${key} cannot be read" >&2
+	failed=1
+fi
 
 backup_nss() {
 	local file

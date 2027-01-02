@@ -1,0 +1,21 @@
+# The Go programs of the role (tags: see the comment of each line), installed
+# from the release archives that their projects publish on GitHub, by
+# files/go/install.sh. Like the lists of files/dnf and files/python, the same
+# file is read by install.sh and the Dockerfile before Ansible runs, and by
+# tasks/os/packages.yml. Add a program to this file; the entries are the lines
+# that start with a letter or a digit.
+#
+# One line for each program: GITHUB_REPOSITORY VERSION [RPM_PACKAGE]
+# - VERSION is latest (the newest release, no pin) or a tag such as v5.10.3.
+# - RPM_PACKAGE is optional: an older packaging of the same program that the
+#   script removes when it is installed, together with /usr/bin/<program> and
+#   /root/go/bin/<program>. The program is the name of the repository.
+# - The release needs the naming of goreleaser: <program>_<tag>_linux_<arch>.tar.gz
+#   (arch amd64 or arm64) with the file <program> in it, and
+#   <program>_<tag>_checksums.txt with the SHA-256 of the archive.
+# The program goes to /usr/local/bin.
+#
+# lego (tags ssl, security): the ACME client. The role uses its v5 command line.
+# The only RPM (golang-github-acme-lego) is signed with SHA-1, which
+# AlmaLinux 9 refuses, so the release is installed and the RPM is removed.
+go-acme/lego latest golang-github-acme-lego

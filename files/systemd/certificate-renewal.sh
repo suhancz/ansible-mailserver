@@ -20,12 +20,16 @@ for entry in "${renewal_certificates[@]}"; do
 	done
 	hook_args=()
 	if [ -n "${hook}" ]; then
-		hook_args=("--renew-hook=${hook}")
+		hook_args=("--deploy-hook=${hook}")
 	fi
-	/usr/bin/lego -a --dns.disable-cp=1 --dns-timeout 4242 \
+	# lego v5: run renews a certificate that is due (the time is worked out
+	# from the certificate and the ACME server) and does nothing before that;
+	# the hook runs only when a certificate was issued or renewed
+	/usr/local/bin/lego run --accept-tos --enable-cn \
+		--dns.propagation.wait 10s --dns.timeout 4242 \
 		--dns.resolvers "${renewal_resolver}" --email "${renewal_email}" \
 		--dns pdns "${domains[@]}" --server "${renewal_server}" \
-		--path /etc/letsencrypt --key-type rsa2048 --pem renew --days 90 \
+		--path /etc/letsencrypt --key-type RSA2048 \
 		"${hook_args[@]}" || failed=1
 done
 exit "${failed}"

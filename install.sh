@@ -237,6 +237,9 @@ install_tooling() {
 	list_entries "$1/files/dnf/controller.txt" | xargs dnf -y install
 	python3.12 -m pip install --no-cache-dir --upgrade \
 		-r "$1/files/python/requirements-controller.txt"
+	# The Go programs (lego): the newest releases of files/go/requirements.txt,
+	# which replace an older packaging of the machine
+	bash "$1/files/go/install.sh" "$1/files/go/requirements.txt"
 }
 
 install_collections() {
@@ -273,6 +276,17 @@ bootstrap_target() {
 	list_entries "$1/files/python/requirements-controller.txt" |
 		ssh "${ssh_args[@]}" "${user}@${host}" \
 			"${sudo_cmd}python3.12 -m pip install --no-cache-dir --upgrade -r /dev/stdin"
+	# The Go programs: the script goes over the connection as input of bash, and
+	# the entries of files/go/requirements.txt (checked here, like the package
+	# names, and joined with | so that they fit in one variable) go with it
+	local go_requirements
+	go_requirements="$(list_entries "$1/files/go/requirements.txt" | tr '\n' '|')"
+	[[ "${go_requirements}" =~ ^[A-Za-z0-9._/\ \|-]+$ ]] || die 'bad entry in files/go/requirements.txt'
+	# Same on purpose: sudo_cmd and the requirements are expanded here
+	# shellcheck disable=SC2029
+	ssh "${ssh_args[@]}" "${user}@${host}" \
+		"${sudo_cmd}env GO_REQUIREMENTS='${go_requirements}' bash -s" \
+		<"$1/files/go/install.sh"
 }
 
 if [ "${tooling_only}" = true ]; then

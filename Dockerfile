@@ -30,6 +30,8 @@ ENV ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
 COPY install.sh /tmp/install/install.sh
 COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
 COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
+COPY files/go/requirements.txt /tmp/install/files/go/requirements.txt
+COPY files/go/install.sh /tmp/install/files/go/install.sh
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml
 COPY collections/requirements-git.yml /tmp/install/collections/requirements-git.yml
 COPY collections/install.sh /tmp/install/collections/install.sh
@@ -58,6 +60,7 @@ COPY handlers/main.yml /tmp/role/handlers/main.yml
 COPY filter_plugins /tmp/role/filter_plugins
 COPY files/dnf /tmp/role/files/dnf
 COPY files/python /tmp/role/files/python
+COPY files/go /tmp/role/files/go
 COPY files/ldap /tmp/role/files/ldap
 RUN bash /tmp/role/install.sh --container --skip-tooling --packages-only \
     && rm -rf /tmp/role
