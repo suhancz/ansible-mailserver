@@ -277,17 +277,19 @@
     - "eclipseo/golang-ng custom-1-x86_64"
   register: enable_copr_repo
   changed_when: enable_copr_repo.rc == 0
-# Roundcube 1.7 of the Kolab repository needs PHP 8.1 or newer (its package
-# requires php-common >= 8.1; with php:remi-7.4 the build of the image failed
-# with "filtered out by modular filtering"), so the system PHP comes from
-# php:remi-8.2. Piwigo and the file host stay on PHP 7.4, which runs side by
-# side as the php74 packages further down.
-- name: Enable the php:remi-8.2 DNF module
+# Roundcube 1.7 of the Kolab repository needs PHP 8.3 or newer: its package
+# requires php-common >= 8.1, but the Composer platform check of its vendor
+# directory refuses PHP 8.2 ("Your Composer dependencies require a PHP version
+# >= 8.3.0", CI log of the fresh install probe; with php:remi-7.4 the build of
+# the image failed with "filtered out by modular filtering"), so the system PHP
+# comes from php:remi-8.3. Piwigo and the file host stay on PHP 7.4, which runs
+# side by side as the php74 packages further down.
+- name: Enable the php:remi-8.3 DNF module
   tags:
     - always
   block:
-    - name: Enable the php:remi-8.2 DNF module
-      ansible.builtin.command: dnf module enable php:remi-8.2 -y
+    - name: Enable the php:remi-8.3 DNF module
+      ansible.builtin.command: dnf module enable php:remi-8.3 -y
       register: enable_php_module
       changed_when: "'Enabling module streams' in enable_php_module.stdout"
   rescue:
@@ -295,22 +297,22 @@
       ansible.builtin.command: dnf module reset php -y
       register: reset_php_module
       changed_when: "'Resetting modules' in reset_php_module.stdout"
-    - name: Enable the php:remi-8.2 DNF module
-      ansible.builtin.command: dnf module enable php:remi-8.2 -y
+    - name: Enable the php:remi-8.3 DNF module
+      ansible.builtin.command: dnf module enable php:remi-8.3 -y
       register: enable_php_module
       changed_when: "'Enabling module streams' in enable_php_module.stdout"
 # On a machine that ran php:remi-7.4 (the 2.x upgrade), the 7.4 packages stay
 # installed after the module is enabled, and dnf then cannot install
-# roundcubemail (php-common >= 8.1): php-common 8.2 conflicts with the
-# installed php-common 7.4 and with the packages built for the 7.4 ABI (the
-# Horde extensions, for example). switch-to moves the installed packages to the
-# builds of the new stream and, with --allowerasing, removes those that the
-# stream does not have. A machine that already has php:remi-8.2 says
+# roundcubemail (php-common >= 8.1): php-common 8.3 conflicts with the
+# installed php-common 7.4 (or 8.2) and with the packages built for that ABI
+# (the Horde extensions, for example). switch-to moves the installed packages
+# to the builds of the new stream and, with --allowerasing, removes those that
+# the stream does not have. A machine that already has php:remi-8.3 says
 # "Nothing to do".
-- name: Switch the installed PHP packages to php:remi-8.2
+- name: Switch the installed PHP packages to php:remi-8.3
   tags:
     - always
-  ansible.builtin.command: dnf module switch-to php:remi-8.2 -y --allowerasing
+  ansible.builtin.command: dnf module switch-to php:remi-8.3 -y --allowerasing
   register: switch_php_module
   changed_when: "'Nothing to do' not in switch_php_module.stdout"
   notify: Restart php-fpm

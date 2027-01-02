@@ -3,7 +3,7 @@
 # container of .github/workflows/probe.yml and follows the order of the role:
 # repositories, packages, MariaDB, setup-kolab, then the Postfix settings of
 # tasks/kolab/main.yml and tasks/mail/postfix.yml. The host is set up like
-# mrak: SELinux disabled, system PHP from the module php:remi-8.2 and the
+# mrak: SELinux disabled, system PHP from the module php:remi-8.3 and the
 # side-by-side php74 FPM. At the end Piwigo and the single file filehost are
 # tried on that PHP. Every stage is logged and a failed stage does not stop
 # the later ones. All passwords are test dummies.
@@ -17,7 +17,7 @@ domain=example.test
 mysql_root_pw=ProbeMysqlRoot1
 ldap_admin_pw=ProbeLdapAdmin1
 snap=/tmp/snapshots
-php_target="${PHP_STREAM:-remi-8.2}"
+php_target="${PHP_STREAM:-remi-8.3}"
 php74=/opt/remi/php74/root/usr/bin/php
 failed=()
 

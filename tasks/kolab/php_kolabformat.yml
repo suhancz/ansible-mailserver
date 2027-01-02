@@ -1,8 +1,8 @@
 ---
 # The Kolab repository builds php-kolabformat (from libkolabxml) and php-kolab
 # (from libkolab) for the PHP 7.2 ABI of AlmaLinux 8. They do not install next
-# to php:remi-8.2 (the system PHP, which Roundcube of Kolab 16 runs on; the
-# same holds for the earlier php:remi-7.4): the log of the ACME
+# to php:remi-8.3 (the system PHP, which Roundcube of Kolab 16 runs on; the
+# same holds for php:remi-8.2 and the earlier php:remi-7.4): the log of the ACME
 # test (run 48095958761) shows dnf saying that both packages require
 # php(api) = 20170718-64 and php(zend-abi) = 20170718-64 and that the
 # providers of PHP 7.2 are filtered out by the modular filtering.
@@ -67,14 +67,14 @@
     # tasks/os/packages.yml resets the php module after it installed its
     # packages, and without an enabled stream dnf filters out the Remi builds
     # and takes php-devel 7.2 of AppStream, which conflicts with the installed
-    # PHP 8.2 (CI log of 2027-01-01). The stream is enabled again for the build.
-    - name: Enable the php:remi-8.2 DNF module for the rebuild
+    # PHP 8.3 (CI log of 2027-01-01). The stream is enabled again for the build.
+    - name: Enable the php:remi-8.3 DNF module for the rebuild
       ansible.builtin.command:
         argv:
           - dnf
           - module
           - enable
-          - "php:remi-8.2"
+          - "php:remi-8.3"
           - -y
       register: kolab_enable_php_module
       changed_when: "'Enabling module streams' in kolab_enable_php_module.stdout"
