@@ -24,6 +24,7 @@ Durable, non-sensitive lessons and decisions for every agent that works on this 
 
 ## Decisions of the owner
 
+- 2027-01-02: no production machine runs an unreleased version, so the role handles upgrades only from released versions (now 2.8.2, the only release; `feature/kolab` and its release candidates were never deployed). Do not write or keep a step, a condition, a handler or a test that exists only to upgrade from an unreleased state (an earlier commit or release candidate of this branch, a PHP stream or a file that only it made), and skip steps that a released version never needed. Upgrade paths stay for the 2.x role only (Horde, Dovecot, PostfixAdmin, lego v4 accounts, php:remi-7.4 packages); check a new upgrade step against this before adding it
 - `ai-agent-config` runs `Super-Linter` with `latest` too (2026-11-27, PR #19); adjust the linters when a new version needs it
 - a release candidate gets a new number whenever a long-term or grouped item is done; fixes are allowed on the branch they fix (2026-11-27)
 - back up the Cyrus mail data from a snapshot, without downtime (2026-11-27)
