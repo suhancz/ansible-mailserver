@@ -1,7 +1,82 @@
-command: commitlint --verbose --from ce8a7b2c4b3eda8b52757621e1e6d6487fea3611 --to efa302ad2b44a269ae65e5044943230759c67179 --cwd /github/workspace
+command: commitlint --verbose --from ce8a7b2c4b3eda8b52757621e1e6d6487fea3611 --to 27846b29c2a3d1e534bc0a287a93d963fe9b819e --cwd /github/workspace
 exit: 1
 
 === stdout ===
+⧗   --- input ---
+refactor(tests): reuse archive selection for FTP diagnostics
+
+Run the existing newest-archive helper through Ansible and pass its
+result to the diagnostic script instead of duplicating the search loop.
+Keep directory diagnostics available when no archive is found.
+
+Validation: Prettier passes. ShellCheck is unavailable through the
+connector; functional and duplicate-code checks remain pending.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+refactor(ci): reuse the container test action for port 443
+
+Replace duplicated container execution and log collection in the
+LAN-source probe with the shared action. Preserve its script, image,
+privileged option and artifact name.
+
+Validation: Prettier passes. The lan-source-443 CI job covers this
+execution path; its post-push result is pending.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+refactor(ci): reuse the container test action for nftables
+
+Replace duplicated container execution and log collection with the
+shared action. Preserve the script, image, cgroup mounts and log name.
+
+Validation: Prettier passes. The nft-ftp-passive CI job covers the
+refactored execution path; its post-push result is pending.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+ci: extend self-repository compatibility exceptions
+
+Keep workspace-relative action references until actionlint supports
+self-repository syntax. Cover four additional workflows with the
+existing rule-specific exception and preserve permission checks.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+fix: scope package permissions to image build jobs
+
+Grant package writes only to build jobs and reusable workflow callers
+that need registry caching. Format the HTTPD include test with Black.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+style: resolve security task lint findings
+
+Wrap certificate paths, conditions and DNS diagnostic commands.
+Shorten the fail2ban comment and document the read-only systemctl
+query exception.
+
+Validation: ansible-lint tasks/security passes.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+style: wrap long mail task expressions
+
+Fold the Postfix RBL condition and SpamAssassin sieve command
+without changing their behavior.
+
+Validation: ansible-lint tasks/mail passes.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+style: fix YAML formatting in role defaults
+
+Use block mappings and wrap long rules and comments.
+Keep the domain regex loop in a literal block for Jinja spacing.
+
+Validation: defaults ansible-lint and four SpamAssassin tests pass.
+✔   found 0 problems, 0 warnings
+⧗   --- input ---
+style: resolve WireGuard task lint violations
+
+Normalize Jinja spacing and wrap long expressions and comments.
+Shorten the LDAP save task comment.
+
+Validation: ansible-lint tasks/wireguard/main.yml passes for 18 files.
+✔   found 0 problems, 0 warnings
 ⧗   --- input ---
 style: resolve DKIM task formatting violations
 
