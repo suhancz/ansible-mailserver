@@ -119,31 +119,17 @@ jobs:
         with:
           persist-credentials: false
       - name: Probe port 443 from the LAN and the outside source
-        shell: bash
         timeout-minutes: 8
         # No role is deployed: a listener in a plain AlmaLinux 8 container
         # and curl --interface from addresses added to the loopback, as in
         # the views test of tests/container_deploy.sh. It runs in about a
         # minute, so a rule or a kernel setting that drops the connection
         # shows long before the full build is done.
-        run: |
-          set -o pipefail
-          mkdir -p result
-          docker run --rm --privileged -v "${PWD}:/repo:ro" -w /repo \
-            ghcr.io/almalinux/almalinux:8 \
-            bash tests/lan_source_443_container.sh 2>&1 |
-            tee result/full.log
-      - name: Mask, collect and upload the log for the report
-        if: ${{ always() }}
-        uses: ./.github/actions/collect-log
+        uses: ./.github/actions/container-test
         with:
           name: lan-source-443
-          base: "false"
-          title: "Excerpt: failures"
-          patterns: |
-            #####
-            FAILED
-            Error
+          script: tests/lan_source_443_container.sh
+          docker-args: --privileged
 
   nft-ftp-passive:
     name: Syntax of the FTP passive-port rules
