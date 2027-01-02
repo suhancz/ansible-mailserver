@@ -196,6 +196,7 @@
   listen: Restart guam
   when: guam_restart is failed
   ansible.builtin.shell: |
+    set -o pipefail
     echo '##### guam: systemctl status'
     systemctl status guam --no-pager --full 2>&1 | tail -n 30
     echo '##### guam: journal, last 60 lines'
@@ -205,7 +206,10 @@
     echo '##### guam: tls_config lines of /etc/guam/sys.config'
     grep -n -e certfile -e keyfile -e cacertfile /etc/guam/sys.config 2>&1
     echo '##### guam: the files of the tls_config'
-    for file in $(grep -o -e '"/[^"]*\.\(crt\|key\|pem\)"' /etc/guam/sys.config | tr -d '"'); do
+    for file in $(
+      grep -o -e '"/[^"]*\.\(crt\|key\|pem\)"' /etc/guam/sys.config |
+        tr -d '"'
+    ); do
       ls -lL "$file" 2>&1
     done
     echo '##### guam: listening sockets'
