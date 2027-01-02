@@ -117,7 +117,9 @@
 # against the limit of duplicate certificates.
 - name: Look for the main certificate
   ansible.builtin.stat:
-    path: "/etc/letsencrypt/certificates/{{ lego_certificates[0].names[0] }}.crt"
+    path: >-
+      /etc/letsencrypt/certificates/{{
+      lego_certificates[0].names[0] }}.crt
   register: main_certificate_file
 - name: Read the names of the main certificate
   when: main_certificate_file.stat.exists
@@ -132,7 +134,8 @@
       or (lego_names | sort) != (main_certificate_info.subject_alt_name
       | default([]) | map('regex_replace', '^DNS:', '') | sort)
       or ((production | default(false) | bool)
-      and ('STAGING' in (main_certificate_info.issuer.commonName | default('')))) }}
+      and ('STAGING' in
+      (main_certificate_info.issuer.commonName | default('')))) }}
 # No OCSP Must-Staple extension (--must-staple): Let's Encrypt rejects requests
 # with it since May 2025 and has no OCSP responders any more.
 # lego v5 keeps its accounts in another layout than v4 (no keys directory) and
@@ -159,7 +162,9 @@
     - main_certificate_needed | bool
     - main_certificate_file.stat.exists
   ansible.builtin.file:
-    path: "/etc/letsencrypt/certificates/{{ lego_certificates[0].names[0] }}.{{ item }}"
+    path: >-
+      /etc/letsencrypt/certificates/{{
+      lego_certificates[0].names[0] }}.{{ item }}
     state: absent
   loop:
     - crt

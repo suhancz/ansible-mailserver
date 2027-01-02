@@ -29,7 +29,8 @@
 # unit can be failed at this point. The handler Restart clamd@amavisd resets
 # and restarts it after the database is there, but only when the unit file is
 # installed (the name of the unit was not confirmed on every EL release).
-- name: Look for the unit file of clamd@amavisd
+# Query template availability without changing service state.
+- name: Look for the unit file of clamd@amavisd # noqa command-instead-of-module
   ansible.builtin.command: systemctl list-unit-files clamd@.service --no-legend
   register: clamd_unit_files
   changed_when: false
