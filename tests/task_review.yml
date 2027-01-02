@@ -400,7 +400,12 @@
             kolab_main_text.index('kolab/php_kolabformat.yml')
             < kolab_main_text.index('- name: Setup kolab')
           - "'ansible.builtin.fail:' in php_kolab_text"
-          - "'ansible.builtin.debug:' not in php_kolab_text.split('rescue:')[1]"
+          # The rescue prints what it finds (debug tasks since the CI log of
+          # 2027-01-01) and must still end in fail: the last debug task comes
+          # before the last fail task, so the rescue cannot hide the failure
+          - >-
+            php_kolab_text.split('rescue:')[1].rfind('ansible.builtin.fail:')
+            > php_kolab_text.split('rescue:')[1].rfind('ansible.builtin.debug:')
           - "'mariadb_socket_plugin.changed' in mariadb_text"
         quiet: true
     - name: Check the scripts of the certificates
