@@ -3,8 +3,9 @@
   ErrorLog /var/log/httpd/wildcard_error.log
   CustomLog /var/log/httpd/wildcard_access.log combined
 {% if httpd_force_https | default(true) | bool %}
-{% set redirect_names = [] %}
-{% include 'redirect-to-https-inline.inc.j2' %}
+  RewriteEngine on
+  RewriteCond %{HTTPS} off
+  Include {{ httpd_redirect_file }}
 {% endif %}
 
 </VirtualHost>

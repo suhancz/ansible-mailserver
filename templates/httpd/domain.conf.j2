@@ -5,6 +5,10 @@
 
         RewriteEngine on
         RewriteCond %{HTTPS} off
-        Include {{ httpd_redirect_domain_file }}
+{% set redirect_names = [mailserver_hostname ~ '.' ~ mailserver_domain, mailserver_domain] + custom_domains + [mailserver_hostname ~ '.vpn.' ~ mailserver_domain] %}
+{% for redirect_name in redirect_names %}
+        RewriteCond %{SERVER_NAME} ={{ redirect_name }}{{ ' [OR]' if not loop.last else '' }}
+{% endfor %}
+        Include {{ httpd_redirect_file }}
 {% endif %}
 </VirtualHost>

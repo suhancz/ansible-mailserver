@@ -2,7 +2,9 @@
   ServerName poweradmin.vpn.{{ mailserver_domain }}
   ServerAlias poweradmin.{{ mailserver_domain }}
 {% if httpd_force_https | default(true) | bool %}
-{% set redirect_names = ['poweradmin.vpn.' ~ mailserver_domain] %}
-{% include 'redirect-to-https-inline.inc.j2' %}
+  RewriteEngine on
+  RewriteCond %{HTTPS} off
+  RewriteCond %{SERVER_NAME} =poweradmin.vpn.{{ mailserver_domain }}
+  Include {{ httpd_redirect_file }}
 {% endif %}
 </VirtualHost>

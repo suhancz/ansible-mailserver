@@ -30,25 +30,11 @@
     mailserver_domain: suhan.cz
     custom_domains:
       - example.org
-    # The domain and WebDAV vhosts name their redirect with Include; the file
-    # is written by tasks/httpd/snippets.yml from redirect-to-https.inc.j2 with
-    # the names below, so the test reads vhost and snippet as one text
-    httpd_redirect_domain_file: /etc/httpd/snippets/redirect-domain.inc
-    httpd_redirect_webdav_file: /etc/httpd/snippets/redirect-webdav.inc
-    snippet_names:
-      domain.conf.j2: >-
-        {{ [mailserver_hostname ~ '.' ~ mailserver_domain, mailserver_domain] +
-        custom_domains + [mailserver_hostname ~ '.vpn.' ~ mailserver_domain] }}
-      webdav.conf.j2: >-
-        {{ (([mailserver_domain] + custom_domains) |
-        map('regex_replace', '^', 'webdav.') | list) +
-        ['webdav.vpn.' ~ mailserver_domain] }}
+    httpd_redirect_file: /etc/httpd/snippets/redirect.inc
     vhost_conf: >-
       {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item) ~
-      (lookup('ansible.builtin.template',
-      template_dir ~ '/redirect-to-https.inc.j2',
-      template_vars={'redirect_names': snippet_names[item]})
-      if item in snippet_names else '') }}
+      lookup('ansible.builtin.template',
+      template_dir ~ '/redirect-to-https.inc.j2') }}
     http_templates:
       - domain.conf.j2
       - wildcard.conf.j2
@@ -125,8 +111,7 @@
         conf: >-
           {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) ~
           lookup('ansible.builtin.template',
-          template_dir ~ '/redirect-to-https.inc.j2',
-          template_vars={'redirect_names': snippet_names[item.t]}) }}
+          template_dir ~ '/redirect-to-https.inc.j2') }}
       ansible.builtin.assert:
         that:
           - "item.first in conf"

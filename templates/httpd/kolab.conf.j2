@@ -2,7 +2,12 @@
   ServerName kolab.{{ mailserver_domain }}
   ServerAlias {{ (['autodiscover.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'kolab.') | list) + (custom_domains | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain]) | join(' ') }}
 {% if httpd_force_https | default(true) | bool %}
+  RewriteEngine on
+  RewriteCond %{HTTPS} off
 {% set redirect_names = (([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'kolab.') | list) + (([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain] %}
-{% include 'redirect-to-https-inline.inc.j2' %}
+{% for redirect_name in redirect_names %}
+  RewriteCond %{SERVER_NAME} ={{ redirect_name }}{{ ' [OR]' if not loop.last else '' }}
+{% endfor %}
+  Include {{ httpd_redirect_file }}
 {% endif %}
 </VirtualHost>

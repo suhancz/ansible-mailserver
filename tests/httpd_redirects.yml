@@ -24,6 +24,7 @@
   vars:
     mailserver_domain: suhan.cz
     httpd_ssl_certificate_file: /etc/httpd/snippets/ssl-certificate.inc
+    httpd_redirect_file: /etc/httpd/snippets/redirect.inc
     template_dir: "{{ playbook_dir }}/../templates/httpd"
     task_dir: "{{ playbook_dir }}/../tasks"
     render_dir: /tmp/httpd-redirects
@@ -37,6 +38,11 @@
       ansible.builtin.template:
         src: "{{ template_dir }}/postfixadmin.conf.j2"
         dest: "{{ render_dir }}/postfixadmin.conf"
+        mode: u=rw,og=r
+    - name: Render the shared HTTP redirect include
+      ansible.builtin.template:
+        src: "{{ template_dir }}/redirect-to-https.inc.j2"
+        dest: "{{ render_dir }}/redirect.inc"
         mode: u=rw,og=r
     - name: Render the HTTPS config of the old address
       ansible.builtin.template:
@@ -52,6 +58,14 @@
         that:
           - "'ServerName postfixadmin.vpn.suhan.cz' in conf"
           - "'ServerAlias postfixadmin.suhan.cz' in conf"
+          - "'RewriteCond %{SERVER_NAME} =postfixadmin.vpn.suhan.cz' in conf"
+          - "'Include ' ~ httpd_redirect_file in conf"
+    - name: Check the shared redirect include
+      vars:
+        conf: "{{ lookup('ansible.builtin.file', render_dir ~ '/redirect.inc') }}"
+      ansible.builtin.assert:
+        that:
+          - "'RewriteCond %{REMOTE_ADDR} !' in conf"
           - "'https://%{SERVER_NAME}%{REQUEST_URI}' in conf"
           - "'R=permanent' in conf"
     - name: Check the HTTPS config

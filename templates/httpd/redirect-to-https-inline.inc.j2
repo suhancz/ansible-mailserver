@@ -1,8 +1,0 @@
-  RewriteEngine on
-  RewriteCond %{HTTPS} off
-  RewriteCond %{REMOTE_ADDR} !^(127\.[0-9.]+|::1)$
-{% for redirect_name in redirect_names | default([]) %}
-  RewriteCond %{SERVER_NAME} ={{ redirect_name }}{{ ' [OR]' if not loop.last else '' }}
-{% endfor %}
-
-  RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
