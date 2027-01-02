@@ -18,7 +18,6 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: full-build-el9-${{ github.ref_name }}
@@ -28,6 +27,9 @@ jobs:
   container-el9:
     name: Full build in a systemd container on AlmaLinux 9
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     # A step has its own limit that fits a healthy run, so that a hung step
     # fails alone and the log is still collected. The start of Boulder takes
     # up to 45 minutes when its images are not in the registry yet.

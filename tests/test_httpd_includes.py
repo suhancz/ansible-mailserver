@@ -170,7 +170,9 @@ class RedirectIncludeTest(unittest.TestCase):
                 text = render(f"{vhost}.conf.j2")
                 found = re.findall(r"RewriteCond %\{SERVER_NAME\} =(\S+)", text)
                 self.assertEqual(found, names)
-                self.assertEqual(len(re.findall(r"\[OR\]", text)), max(0, len(names) - 1))
+                self.assertEqual(
+                    len(re.findall(r"\[OR\]", text)), max(0, len(names) - 1)
+                )
                 self.assertIn(
                     "RewriteCond %{REMOTE_ADDR} !^(127\\.[0-9.]+|::1)$",
                     snippet,

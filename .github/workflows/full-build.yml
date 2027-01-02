@@ -16,7 +16,6 @@ on: # yamllint disable-line rule:truthy
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: >-
@@ -28,6 +27,9 @@ jobs:
   container:
     name: Full build in a container on AlmaLinux 8
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
     # A step has its own limit that fits a healthy run, so that a hung step
     # fails alone and the log is still published. The start of Boulder takes
     # up to 45 minutes when its images are not in the registry yet.
@@ -151,10 +153,16 @@ jobs:
   # test-pdns-recursor-result, which the report job publishes.
   acme:
     name: ACME test
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/tests-acme.yml
 
   pdns-recursor:
     name: PowerDNS recursor test
+    permissions:
+      contents: read
+      packages: write
     uses: ./.github/workflows/tests-pdns-recursor.yml
 
   report:
