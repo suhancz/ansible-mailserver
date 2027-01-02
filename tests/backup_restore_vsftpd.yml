@@ -120,11 +120,20 @@
       register: vsftpd_file
     # The message of a failed check is in the summary at the top of the log,
     # the debug output above is deep in the full log
+    - name: Find the newest FTP backup archive for diagnostics
+      ansible.builtin.script:
+        cmd: >-
+          {{ playbook_dir }}/scripts/newest_archive.sh /backup/vsftpd
+      register: vsftpd_diag_archive
+      changed_when: false
+      failed_when: false
     - name: Look at the directory and the newest archive
       ansible.builtin.script:
         cmd: >-
           {{ playbook_dir }}/scripts/vsftpd_diag.sh
-          /home/bob/ftp /backup/vsftpd
+          /home/bob/ftp
+          {{ (vsftpd_diag_archive.stdout | default('') | trim
+              if vsftpd_diag_archive.rc | default(1) == 0 else '') | quote }}
       register: vsftpd_diag
       changed_when: false
       failed_when: false
