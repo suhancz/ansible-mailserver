@@ -78,9 +78,7 @@ class SpamassassinRulesTest(unittest.TestCase):
             for line in read("files/dnf/spamassassin.txt").splitlines()
             if line and not line.startswith("#")
         ]
-        self.assertEqual(
-            packages, ["spamassassin", "spamass-milter", "cyrus-imapd"]
-        )
+        self.assertEqual(packages, ["spamassassin", "spamass-milter", "cyrus-imapd"])
 
     def test_the_rules_take_the_lists_from_the_variables(self):
         """The users and the domains are built once, not in every rule."""

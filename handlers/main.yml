@@ -20,6 +20,7 @@
   listen: Restart clamd@amavisd
   when: clamd_restart is failed
   ansible.builtin.shell: |
+    set -o pipefail
     echo '##### clamd@amavisd: systemctl status'
     systemctl status clamd@amavisd.service --no-pager --full 2>&1 | tail -n 30
     echo '##### clamd@amavisd: journal of the last 40 lines'
@@ -70,6 +71,7 @@
   listen: Restart cyrus-imapd
   when: cyrus_restart is failed
   ansible.builtin.shell: |
+    set -o pipefail
     echo '##### cyrus: failed units'
     systemctl --failed --no-legend --no-pager 2>&1
     for unit in cyrus-imapd-init.service cyrus-imapd.service; do

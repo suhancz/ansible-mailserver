@@ -34,8 +34,11 @@ class KolabRebuildTest(unittest.TestCase):
     def test_dnf_download_source_is_not_used(self):
         """dnf download --source needs a source repository, which has no data."""
         tasks = yaml.safe_load(REBUILD.read_text(encoding="utf-8"))
-        argvs = [t["ansible.builtin.command"]["argv"] for t in tasks
-                 if "ansible.builtin.command" in t]
+        argvs = [
+            t["ansible.builtin.command"]["argv"]
+            for t in tasks
+            if "ansible.builtin.command" in t
+        ]
         for argv in argvs:
             self.assertFalse({"download", "--source"} <= set(argv), argv)
 
