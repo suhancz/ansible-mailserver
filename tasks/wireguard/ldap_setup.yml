@@ -18,7 +18,8 @@
 - name: Name the WireGuard subtree of LDAP
   ansible.builtin.set_fact:
     wg_ldap_suffix: "dc={{ mailserver_domain | split('.') | join(',dc=') }}"
-    wg_ldap_base: "ou=wireguard,dc={{ mailserver_domain | split('.') | join(',dc=') }}"
+    wg_ldap_base: >-
+      ou=wireguard,dc={{ mailserver_domain | split('.') | join(',dc=') }}
     wg_ldap_admin_dn: >-
       uid={{ mailserver_admin_user }},ou=people,dc={{
       mailserver_domain | split('.') | join(',dc=') }}

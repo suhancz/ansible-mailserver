@@ -54,7 +54,9 @@
       stdout: >-
         {{ wg_privatekey if (wg_privatekey is defined and wg_privatekey != '')
         else wg_saved_privatekey }}
-  when: (wg_privatekey is defined and wg_privatekey != "") or wg_saved_privatekey != ""
+  when: >-
+    (wg_privatekey is defined and wg_privatekey != "") or
+    wg_saved_privatekey != ""
   no_log: true
 # wg pubkey only computes the public key from the private key and changes
 # nothing on the host, so it never reports a change
