@@ -350,15 +350,18 @@
 # before this task), puts it in /usr/local/bin and removes the older binaries
 # in /usr/bin and /root/go/bin. It reports a change only when it installed or
 # removed something. The RPM is removed first, by the task below.
-- name: Remove the DNF packages that the Go programs replace
+- name: Remove the DNF packages that the role replaces
   tags:
     - ssl
     - security
+    - ldap
+    - kolab
+    - users
   vars:
-    manage_packages_title: the DNF packages that the Go programs replace
+    manage_packages_title: the DNF packages that the role replaces
     manage_packages_state: absent
     manage_packages_names: >-
-      {{ lookup('ansible.builtin.file', 'dnf/lego-removed.txt').splitlines() |
+      {{ lookup('ansible.builtin.file', 'dnf/removed.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
   ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the Go programs
@@ -721,22 +724,8 @@
       name: passwd_to_ldif
     - source: extract_user_data_to_migrate.sh
       name: extract_user_data_to_migrate
-# Only an upgraded server has these: a package counts as an EL7 leftover when
-# an installed copy has an .el7 release (read from the package facts above)
-- name: Remove the packages that came from the EL7 repositories
-  when: el7_leftover_packages | length > 0
-  tags: ldap
-  vars:
-    el7_candidates: >-
-      {{ lookup('ansible.builtin.file', 'dnf/el7-removed.txt').splitlines() |
-      select('match', '[A-Za-z0-9]') | list }}
-    el7_leftover_packages: >-
-      {{ ansible_facts.packages |
-      mailserver_installed_from(el7_candidates, '[.]el7') }}
-    manage_packages_title: the packages that came from the EL7 repositories
-    manage_packages_names: "{{ el7_leftover_packages }}"
-    manage_packages_state: absent
-  ansible.builtin.import_tasks: os/manage_packages.yml
+# The EL7 packages getmail, wiredtiger and migrationtools are removed by the
+# task of files/dnf/removed.txt above
 - name: Remove the repository files of the EL7 repositories
   tags: ldap
   ansible.builtin.file:

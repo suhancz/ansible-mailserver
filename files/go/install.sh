@@ -8,7 +8,7 @@
 #
 # No package is installed or removed here: golang is in files/dnf/controller.txt
 # (installed before this script runs) and the RPM that a program replaces is in
-# files/dnf/lego-removed.txt (removed by tasks/os/packages.yml).
+# files/dnf/removed.txt (removed by tasks/os/packages.yml).
 #
 # Usage: install.sh REQUIREMENTS_FILE
 # The variable GO_REQUIREMENTS holds the text of the file instead (install.sh of

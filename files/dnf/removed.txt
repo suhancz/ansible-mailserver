@@ -1,0 +1,23 @@
+# Packages that the role removes when they are installed: tasks/os/packages.yml
+# (tags: ssl, security, ldap, kolab, users) and install.sh (the image build and
+# the machine, before the Go programs). One package name for each line; the
+# lines that start with a letter or a digit are the entries, the others are
+# comments, so that dnf can read the file directly:
+#   dnf -y remove $(grep -E '^[A-Za-z0-9]' files/dnf/removed.txt)
+
+# lego is built with go install from files/go/requirements.txt. The RPM is a
+# lego v4, and it is signed with SHA-1, which AlmaLinux 9 refuses.
+golang-github-acme-lego
+
+# Kolab with Cyrus IMAP replaces the Dovecot of the 2.x role. The scriptlets of
+# the package stop and disable the service. The Maildirs in /var/vmail and the
+# files in /etc/dovecot stay for the migration (todo/dovecot-to-cyrus.md).
+dovecot
+dovecot-pigeonhole
+
+# Packages of the archived EL7 repositories, replaced by the virtual
+# environment in /opt/mailserver.
+getmail
+wiredtiger
+wiredtiger-devel
+migrationtools
