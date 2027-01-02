@@ -237,7 +237,12 @@ diagnose_acme() (
 		/^testhost: (directory server|Kolab|error logs|crashes|backtrace|msg)/ { topic = "host" }
 		{ print "##### acme-" (topic == "" ? "dns" : topic) ": " $0 }'
 )
-trap diagnose_acme ERR
+# The trap names the command that failed and its line first: a check such as
+# check_extra_vars (grep -q) fails without a message, and the job then says
+# only that the step failed. The line starts with "##### deploy: FAILED", so
+# it is in the summary of the JSON log. The text of the trap is read when it
+# fires, so BASH_COMMAND and LINENO are those of the failed command.
+trap 'echo "##### deploy: FAILED at line ${LINENO}: ${BASH_COMMAND}" >&2; diagnose_acme' ERR
 
 # The directories of docs/container.md that have to be persistent
 paths=(
