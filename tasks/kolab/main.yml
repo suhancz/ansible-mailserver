@@ -333,24 +333,13 @@
 # added the plugin to the plugin list each time. The plugin is now a Git
 # checkout of the tag kolab_advanced_search_version (defaults/main.yml; the
 # commit that the branch stable had on 2026-12-30), so a new commit of that
-# branch is not picked up until the variable is changed. A directory that the
-# old script made has no .git and is removed once,
-# the checkout needs an empty place. The configuration is copied once, and the
-# plugin is added to the plugin list only when it is not there. The
-# message_label part of the script was switched off in the script.
+# branch is not picked up until the variable is changed. The configuration is
+# copied once, and the plugin is added to the plugin list only when it is not
+# there. The message_label part of the script was switched off in the script.
 - name: Install the advanced_search plugin of Roundcube
   vars:
     kolab_as_dir: /usr/share/roundcubemail/plugins/advanced_search
   block:
-    - name: Look for the Git checkout of the advanced_search plugin
-      ansible.builtin.stat:
-        path: "{{ kolab_as_dir }}/.git"
-      register: kolab_as_git
-    - name: Remove the copy of the old script before the checkout
-      when: not kolab_as_git.stat.exists
-      ansible.builtin.file:
-        path: "{{ kolab_as_dir }}"
-        state: absent
     - name: Check out the advanced_search plugin
       ansible.builtin.git:
         repo: https://github.com/GMS-SA/roundcube-advanced-search.git

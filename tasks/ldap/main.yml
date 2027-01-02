@@ -265,43 +265,9 @@
 
 # The users go into the directory server in tasks/kolab/add_kolab_user.yml
 # below, with the LDAP modules: a user that is missing there is made from the
-# local passwd and shadow entries. The tasks that extracted the passwd file,
-# turned it into LDIF with passwd_to_ldif and loaded it with ldapadd are gone;
-# both tools stay in /opt/mailserver/bin for use by hand (os/packages.yml).
-# This removes the files that those tasks and the former LDIF tasks left in
-# /var/tmp.
-- name: Remove the files of the former LDIF tasks
-  ansible.builtin.file:
-    path: "/var/tmp/{{ ldap_leftover_item }}"
-    state: absent
-  vars:
-    ldap_leftover_files:
-      - passwd.mig
-      - group.mig
-      - shadow.mig
-      - gshadow.mig
-      - group.ldif
-      - passwd.ldif
-      - extract_user_data_to_migrate.sh
-      - fix_domain_aci.ldif
-      - wheel.ldif
-      - sudo_rules.ldif
-      - admin_full_access.ldif
-      - ssh_key_access.ldif
-      - user_password_access.ldif
-      - dyndns_account.ldif
-      - dyndns_password.ldif
-      - "{{ mailserver_admin_user }}_Directory_Administrators.ldif"
-      - "{{ mailserver_admin_user }}_Accounting_Managers.ldif"
-      - "{{ mailserver_admin_user }}_HR_Managers.ldif"
-      - "{{ mailserver_admin_user }}_QA_Managers.ldif"
-      - "{{ mailserver_admin_user }}_PD_Managers.ldif"
-    ldap_leftover_user_files: >-
-      {{ users | map(attribute='name') | product(['.mig', '.ldif']) |
-      map('join') | list }}
-  loop: "{{ ldap_leftover_files + ldap_leftover_user_files }}"
-  loop_control:
-    loop_var: ldap_leftover_item
+# local passwd and shadow entries. passwd_to_ldif and
+# extract_user_data_to_migrate stay in /opt/mailserver/bin for use by hand
+# (os/packages.yml).
 - name: Add Kolab users
   no_log: true
   tags:
