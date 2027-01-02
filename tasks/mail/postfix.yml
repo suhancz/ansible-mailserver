@@ -307,7 +307,9 @@
       register: rbl_override_database
     - name: Generate RBL database
       ansible.builtin.command: postmap /etc/postfix/rbl_override
-      when: rbl_override_lines is changed or not rbl_override_database.stat.exists
+      when: >-
+        rbl_override_lines is changed or
+        not rbl_override_database.stat.exists
       register: generate_rbl_override
       changed_when: generate_rbl_override.rc == 0
 - name: Set up an empty RBL whitelist
