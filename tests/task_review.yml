@@ -344,7 +344,8 @@
           - >-
             ('regexp: "' ~ backslash ~ 'b') not in postfix_text
           - "'when: helo_access_lines is changed' in postfix_text"
-          - "'when: rbl_override_lines is changed' in postfix_text"
+          - "'rbl_override_lines is changed or' in postfix_text"
+          - "'not rbl_override_database.stat.exists' in postfix_text"
           - "'regex_escape' in postfix_text"
         quiet: true
     - name: Check the SpamAssassin tasks
