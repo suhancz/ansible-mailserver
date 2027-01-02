@@ -30,6 +30,7 @@ ENV ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
 COPY install.sh /tmp/install/install.sh
 COPY files/dnf/controller.txt /tmp/install/files/dnf/controller.txt
 COPY files/python/requirements-controller.txt /tmp/install/files/python/requirements-controller.txt
+COPY files/python/requirements-common.txt /tmp/install/files/python/requirements-common.txt
 COPY files/go/requirements.txt /tmp/install/files/go/requirements.txt
 COPY files/go/install.sh /tmp/install/files/go/install.sh
 COPY collections/requirements.yml /tmp/install/collections/requirements.yml

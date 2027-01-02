@@ -226,10 +226,17 @@ script_dir="$(resolve_script_dir "${BASH_SOURCE[0]:-$0}")"
 # that tasks/os installs on the target as well: DNF packages in
 # files/dnf/controller.txt and Python packages in
 # files/python/requirements-controller.txt. The entries of a list are the
-# lines that start with a letter or a digit (the others are comments).
+# lines that start with a letter or a digit (the others are comments and
+# requirement include directives, which this function expands recursively).
 list_entries() {
 	[ -f "$1" ] || die "$1 does not exist"
-	grep -E '^[A-Za-z0-9]' "$1"
+	while IFS= read -r line; do
+		if [[ "$line" =~ ^-r[[:space:]]+([^[:space:]#]+) ]]; then
+			list_entries "$(dirname "$1")/${BASH_REMATCH[1]}"
+		elif [[ "$line" =~ ^[A-Za-z0-9] ]]; then
+			printf '%s\n' "$line"
+		fi
+	done < "$1"
 }
 
 # The directory of the role is the argument; it has the lists

@@ -1,12 +1,7 @@
 <VirtualHost *:80>
   ServerName cyrus.{{ mailserver_domain }}
 {% if httpd_force_https | default(true) | bool %}
-
-  RewriteEngine on
-  RewriteCond %{HTTPS} off
-  RewriteCond %{REMOTE_ADDR} !^(127\.[0-9.]+|::1)$
-  RewriteCond %{SERVER_NAME} =cyrus.{{ mailserver_domain }}
-
-  RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+{% set redirect_names = ['cyrus.' ~ mailserver_domain] %}
+{% include 'redirect-to-https-inline.inc.j2' %}
 {% endif %}
 </VirtualHost>

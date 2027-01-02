@@ -3,12 +3,8 @@
   ErrorLog /var/log/httpd/wildcard_error.log
   CustomLog /var/log/httpd/wildcard_access.log combined
 {% if httpd_force_https | default(true) | bool %}
-
-  RewriteEngine on
-  RewriteCond %{HTTPS} off
-  RewriteCond %{REMOTE_ADDR} !^(127\.[0-9.]+|::1)$
-
-  RewriteRule ^ https://%{SERVER_NAME}%{REQUEST_URI} [END,NE,R=permanent]
+{% set redirect_names = [] %}
+{% include 'redirect-to-https-inline.inc.j2' %}
 {% endif %}
 
 </VirtualHost>

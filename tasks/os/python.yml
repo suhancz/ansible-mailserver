@@ -30,11 +30,14 @@
         group: root
     - name: Install the requirements file of the Ansible controller
       ansible.builtin.copy:
-        src: python/requirements-controller.txt
-        dest: /opt/mailserver/requirements/requirements-controller.txt
+        src: "python/{{ item }}"
+        dest: "/opt/mailserver/requirements/{{ item }}"
         mode: u=rw,og=r
         owner: root
         group: root
+      loop:
+        - requirements-controller.txt
+        - requirements-common.txt
     - name: Install the Python packages of the Ansible controller
       ansible.builtin.pip:
         requirements: /opt/mailserver/requirements/requirements-controller.txt
@@ -56,11 +59,14 @@
         group: root
     - name: Install the requirements file of the MySQL modules
       ansible.builtin.copy:
-        src: python/requirements-mysql.txt
-        dest: /opt/mailserver/requirements/requirements-mysql.txt
+        src: "python/{{ item }}"
+        dest: "/opt/mailserver/requirements/{{ item }}"
         mode: u=rw,og=r
         owner: root
         group: root
+      loop:
+        - requirements-mysql.txt
+        - requirements-common.txt
     - name: Create the build directory of the Python packages of the MySQL modules
       ansible.builtin.file:
         path: /opt/mailserver/tmp
