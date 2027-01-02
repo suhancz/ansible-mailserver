@@ -229,47 +229,18 @@ class UidOwnersTest(unittest.TestCase):
         )
 
 
-class InstalledFromTest(unittest.TestCase):
-    """Tests of the packages with a matching release."""
-
-    PACKAGES = {
-        "old": [{"release": "1.el7", "version": "1"}],
-        "new": [{"release": "2.el8", "version": "2"}],
-        "both": [{"release": "2.el8"}, {"release": "1.el7.centos"}],
-        "other": [{"release": "1.fc40"}],
-    }
+class FilterRegistrationTest(unittest.TestCase):
+    """Tests of the list of the filters of the plugin."""
 
     def setUp(self):
         """Load the filter."""
         self.module = load_filter()
 
-    def test_the_matching_candidates_in_their_order(self):
-        """A candidate counts when any installed copy matches."""
-        self.assertEqual(
-            ["both", "old"],
-            self.module.mailserver_installed_from(
-                self.PACKAGES, ["both", "new", "missing", "old"], "[.]el7"
-            ),
-        )
-
-    def test_nothing_installed_gives_an_empty_list(self):
-        """Candidates that are not installed are not listed."""
-        self.assertEqual(
-            [], self.module.mailserver_installed_from({}, ["old"], "[.]el7")
-        )
-
-    def test_only_candidates_are_listed(self):
-        """An installed package that is no candidate is left alone."""
-        self.assertEqual(
-            [], self.module.mailserver_installed_from(self.PACKAGES, ["new"], "[.]el7")
-        )
-
     def test_the_plugin_names_its_filters(self):
-        """The seven filters are registered."""
+        """The six filters are registered."""
         self.assertEqual(
             [
                 "mailserver_duplicates",
-                "mailserver_installed_from",
                 "mailserver_ip_canonical",
                 "mailserver_next_id",
                 "mailserver_uid_owners",

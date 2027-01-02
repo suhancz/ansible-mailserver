@@ -1,7 +1,6 @@
 """Filters that build small lists and maps for the tasks of the role."""
 
 import ipaddress
-import re
 
 
 def mailserver_ip_canonical(value):
@@ -31,23 +30,6 @@ def mailserver_userhost_domains(mail_domains, main_domain):
             {"surname": domain["surname"]} if "surname" in domain else {}
         )
     return domains
-
-
-def mailserver_installed_from(packages, candidates, release_pattern):
-    """Return the candidates of which an installed copy has a matching release.
-
-    packages is ansible_facts.packages (name to a list of installed copies with
-    their release); release_pattern is a regular expression searched in each
-    release. The order of the candidates stays.
-    """
-    return [
-        name
-        for name in candidates
-        if name in packages
-        and any(
-            re.search(release_pattern, str(copy["release"])) for copy in packages[name]
-        )
-    ]
 
 
 def mailserver_duplicates(values):
@@ -148,7 +130,6 @@ class FilterModule:  # pylint: disable=too-few-public-methods
         """Return the filters of this plugin."""
         return {
             "mailserver_userhost_domains": mailserver_userhost_domains,
-            "mailserver_installed_from": mailserver_installed_from,
             "mailserver_duplicates": mailserver_duplicates,
             "mailserver_ip_canonical": mailserver_ip_canonical,
             "mailserver_vpn_clients": mailserver_vpn_clients,
