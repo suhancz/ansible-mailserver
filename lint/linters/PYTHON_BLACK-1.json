@@ -1,0 +1,10 @@
+{
+  "name": "PYTHON_BLACK-1",
+  "group": "PYTHON_BLACK",
+  "tool": "black",
+  "command": "black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_httpd_includes.py",
+  "exit": "1",
+  "passed": false,
+  "stdout": "--- /github/workspace/tests/test_httpd_includes.py\t2027-01-02 05:04:45.214840+00:00\n+++ /github/workspace/tests/test_httpd_includes.py\t2027-01-02 05:05:55.564369+00:00\n@@ -168,11 +168,13 @@\n         for vhost, names in self.NAMES.items():\n             with self.subTest(vhost=vhost):\n                 text = render(f\"{vhost}.conf.j2\")\n                 found = re.findall(r\"RewriteCond %\\{SERVER_NAME\\} =(\\S+)\", text)\n                 self.assertEqual(found, names)\n-                self.assertEqual(len(re.findall(r\"\\[OR\\]\", text)), max(0, len(names) - 1))\n+                self.assertEqual(\n+                    len(re.findall(r\"\\[OR\\]\", text)), max(0, len(names) - 1)\n+                )\n                 self.assertIn(\n                     \"RewriteCond %{REMOTE_ADDR} !^(127\\\\.[0-9.]+|::1)$\",\n                     snippet,\n                 )\n                 self.assertIn(\n",
+  "stderr": "would reformat /github/workspace/tests/test_httpd_includes.py\n\nOh no! \ud83d\udca5 \ud83d\udc94 \ud83d\udca5\n1 file would be reformatted.\n"
+}

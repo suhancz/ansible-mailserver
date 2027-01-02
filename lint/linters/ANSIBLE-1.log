@@ -1,0 +1,40 @@
+command: ansible-lint -c /github/workspace/.github/linters/.ansible-lint.yml # ''
+exit: 2
+
+=== stdout ===
+jinja[spacing]: Jinja2 spacing could be improved: {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %} {%- for user in users | default( [] ) %} {%- set mail_users = mail_users.append( user['name'] ) %} {%- endfor %} {{- mail_users | join('|') -}} -> {%- set mail_users = ['root', 'postmaster', 'abuse', 'hostmaster', 'webmaster', 'dmarc-reports'] %}{%- for user in users | default([]) %}{%- set mail_users = mail_users.append(user['name']) %}{%- endfor %}{{- mail_users | join('|') -}} (warning)
+defaults/main.yml:285:32 Jinja2 template rewrite recommendation: `{%- set mail_users = ['root', 'postmaster', 'abuse', 'hostmaster', 'webmaster', 'dmarc-reports'] %}{%- for user in users | default([]) %}{%- set mail_users = mail_users.append(user['name']) %}{%- endfor %}{{- mail_users | join('|') -}}`.
+
+jinja[spacing]: Jinja2 spacing could be improved: {%- set domains = [mailserver_domain] %} {%- for domain in custom_domains | default( [] ) %} {%- set domains = domains.append( domain ) %} {%- endfor %} {{- domains | join('|') -}} -> {%- set domains = [mailserver_domain] %}{%- for domain in custom_domains | default([]) %}{%- set domains = domains.append(domain) %}{%- endfor %}{{- domains | join('|') -}}[/] (warning)
+defaults/main.yml:291:29 Jinja2 template rewrite recommendation: `{%- set domains = [mailserver_domain] %}{%- for domain in custom_domains | default([]) %}{%- set domains = domains.append(domain) %}{%- endfor %}{{- domains | join('|') -}}`.[/]
+
+risky-shell-pipe: Shells that use pipes should set the pipefail option.
+handlers/main.yml:19 Task/Handler: Find out why clamd@amavisd did not restart
+
+risky-shell-pipe: Shells that use pipes should set the pipefail option.
+handlers/main.yml:69 Task/Handler: Find out why cyrus-imapd did not restart
+
+risky-shell-pipe: Shells that use pipes should set the pipefail option.
+handlers/main.yml:193 Task/Handler: Find out why guam did not restart
+
+jinja[spacing]: Jinja2 spacing could be improved: {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }} {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }} {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} -> {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} (warning)
+tasks/mail/dkim.yml:27:20 Jinja2 template rewrite recommendation: `{%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}`.
+
+jinja[spacing]: Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }} (warning)
+tasks/wireguard/main.yml:132:16 Jinja2 template rewrite recommendation: `{{ wg_server | combine(dict(privatekey="***" }}`.
+
+
+=== stderr ===
+WARNING  Skipped installing collection dependencies due to running in offline mode.
+[DEPRECATION WARNING]: The `bool` filter coerced invalid value "{{ (mailserver_firewall_port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$') }}" (str) to False. This feature will be removed from ansible-core version 2.23.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  Listing 7 violation(s) that are fatal
+::warning file=defaults/main.yml,line=285,col=32,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %} {%- for user in users | default( [] ) %} {%- set mail_users = mail_users.append( user['name'] ) %} {%- endfor %} {{- mail_users | join('|') -}} -> {%- set mail_users = ['root', 'postmaster', 'abuse', 'hostmaster', 'webmaster', 'dmarc-reports'] %}{%- for user in users | default([]) %}{%- set mail_users = mail_users.append(user['name']) %}{%- endfor %}{{- mail_users | join('|') -}}
+::warning file=defaults/main.yml,line=291,col=29,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {%- set domains = [mailserver_domain] %} {%- for domain in custom_domains | default( [] ) %} {%- set domains = domains.append( domain ) %} {%- endfor %} {{- domains | join('|') -}} -> {%- set domains = [mailserver_domain] %}{%- for domain in custom_domains | default([]) %}{%- set domains = domains.append(domain) %}{%- endfor %}{{- domains | join('|') -}}
+::error file=handlers/main.yml,line=19,severity=MEDIUM,title=risky-shell-pipe::Shells that use pipes should set the pipefail option.
+::error file=handlers/main.yml,line=69,severity=MEDIUM,title=risky-shell-pipe::Shells that use pipes should set the pipefail option.
+::error file=handlers/main.yml,line=193,severity=MEDIUM,title=risky-shell-pipe::Shells that use pipes should set the pipefail option.
+::warning file=tasks/mail/dkim.yml,line=27,col=20,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }} {%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }} {%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%} -> {%- set names = dkim_existing_keys.files | map(attribute='path') | map('basename') | map('regex_replace', '\\.private$', '') | list -%} {%- set configured = (dkim_conf.content | default('') | b64decode) | regex_findall('(?m)^Selector\\s+(\\S+)') | last | default('') -%} {%- if configured in names -%}{{ configured }}{%- elif names -%}{{ (dkim_existing_keys.files | sort(attribute='mtime') | last).path | basename | regex_replace('\\.private$', '') }}{%- else -%}{{ now(fmt='%Y%m%d') }}{%- endif -%}
+::warning file=tasks/wireguard/main.yml,line=132,col=16,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }}
+

@@ -1,0 +1,28 @@
+command: black --config /action/lib/.automation/.python-black --diff --check /github/workspace/tests/test_httpd_includes.py
+exit: 1
+
+=== stdout ===
+--- /github/workspace/tests/test_httpd_includes.py	2027-01-02 05:04:45.214840+00:00
++++ /github/workspace/tests/test_httpd_includes.py	2027-01-02 05:05:55.564369+00:00
+@@ -168,11 +168,13 @@
+         for vhost, names in self.NAMES.items():
+             with self.subTest(vhost=vhost):
+                 text = render(f"{vhost}.conf.j2")
+                 found = re.findall(r"RewriteCond %\{SERVER_NAME\} =(\S+)", text)
+                 self.assertEqual(found, names)
+-                self.assertEqual(len(re.findall(r"\[OR\]", text)), max(0, len(names) - 1))
++                self.assertEqual(
++                    len(re.findall(r"\[OR\]", text)), max(0, len(names) - 1)
++                )
+                 self.assertIn(
+                     "RewriteCond %{REMOTE_ADDR} !^(127\\.[0-9.]+|::1)$",
+                     snippet,
+                 )
+                 self.assertIn(
+
+=== stderr ===
+would reformat /github/workspace/tests/test_httpd_includes.py
+
+Oh no! 💥 💔 💥
+1 file would be reformatted.
+
