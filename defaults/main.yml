@@ -281,17 +281,19 @@ rbl_override:
 # The alternations of the SpamAssassin rules below, written once: the local
 # parts that are mail addresses of this server (the system names and the
 # users) and the domains of the server
-# noqa jinja[spacing] the commas of the list are plain text
 spamassassin_mail_users_regex: >-
-  {%- set mail_users = ['root','postmaster','abuse','hostmaster','webmaster','dmarc-reports'] %}
-  {%- for user in users | default( [] ) %}
-  {%- set mail_users = mail_users.append( user['name'] ) %}
+  {%- set mail_users = [
+    'root', 'postmaster', 'abuse', 'hostmaster', 'webmaster',
+    'dmarc-reports'
+  ] %}
+  {%- for user in users | default([]) %}
+  {%- set mail_users = mail_users.append(user['name']) %}
   {%- endfor %}
   {{- mail_users | join('|') -}}
 spamassassin_domains_regex: >-
   {%- set domains = [mailserver_domain] %}
-  {%- for domain in custom_domains | default( [] ) %}
-  {%- set domains = domains.append( domain ) %}
+  {%- for domain in custom_domains | default([]) %}
+  {%- set domains = domains.append(domain) %}
   {%- endfor %}
   {{- domains | join('|') -}}
 spamassassin_rules:
