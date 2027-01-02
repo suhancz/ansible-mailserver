@@ -31,7 +31,7 @@
   gather_facts: false
   vars:
     role_dir: "{{ playbook_dir }}/.."
-    template_dir: "{{ role_dir }}/templates/httpd"
+    template_dir: "{{ role_dir }}/templates"
     mailserver_hostname: mail
     mailserver_domain: suhan.cz
     # The ports of defaults/main.yml: the DNSDist template asks them
@@ -48,7 +48,8 @@
     - name: Check the alias lines with two custom domains
       vars:
         conf: >-
-          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
+          {{ lookup('ansible.builtin.template',
+             template_dir ~ '/httpd/' ~ item.t) }}
       ansible.builtin.assert:
         that:
           - >-
@@ -88,7 +89,8 @@
       vars:
         custom_domains: []
         conf: >-
-          {{ lookup('ansible.builtin.template', template_dir ~ '/' ~ item.t) }}
+          {{ lookup('ansible.builtin.template',
+             template_dir ~ '/httpd/' ~ item.t) }}
       ansible.builtin.assert:
         that:
           - >-
@@ -117,8 +119,8 @@
     - name: Check the PAM provider of the WebDAV vhost
       vars:
         conf: >-
-          {{ lookup('ansible.builtin.template', template_dir ~
-          '/webdav-le-ssl.conf.j2') }}
+          {{ lookup('ansible.builtin.template',
+             template_dir ~ '/httpd/webdav-le-ssl.conf.j2') }}
       ansible.builtin.assert:
         that:
           - >-
