@@ -44,10 +44,11 @@ echo "--- certificate-reload: $(date -u '+%F %T') UTC, certificate ${cert}, inst
 # before any service is touched. Mode u=rw,go= as before; written beside the
 # file and moved, so that a reader never sees half of it.
 if [ -r "${cert}" ] && [ -r "${key}" ]; then
-	(umask 077 && cat "${key}" "${cert}" >"${pem}.new") && mv -f "${pem}.new" "${pem}" || {
+	if ! (umask 077 && cat "${key}" "${cert}" >"${pem}.new") ||
+		! mv -f "${pem}.new" "${pem}"; then
 		echo "Cannot make ${pem}" >&2
 		failed=1
-	}
+	fi
 else
 	echo "${cert} or ${key} cannot be read" >&2
 	failed=1
