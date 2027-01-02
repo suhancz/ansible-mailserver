@@ -92,8 +92,7 @@
             path: /etc/systemd/system
             state: directory
             mode: u=rwx,go=rx
-        # The password files belong to the user of the units; an environment
-        # file of an earlier run must be removed
+        # The password files belong to the user of the units
         - name: Create the user alice
           ansible.builtin.user:
             name: alice
@@ -103,11 +102,6 @@
             path: /etc/imapsync
             state: directory
             mode: u=rwx,go=
-        - name: Write the old environment file of alice
-          ansible.builtin.copy:
-            dest: /etc/imapsync/alice.env
-            content: "IMAP_PASSWORD=x\n"
-            mode: u=rw,go=
         - name: Install the files of the IMAP sync the first time
           ansible.builtin.include_tasks: run_extracted_tasks.yml
           vars:
@@ -120,7 +114,6 @@
               - "Install the timer of the IMAP sync::sub=systemd/imapsync.timer.j2=>{{ sync_timer_template }}"
               - "Install the service of the IMAP de-duplication::sub=systemd/imapdedup.service.j2=>{{ dedup_service_template }}"
               - "Install the timer of the IMAP de-duplication::sub=systemd/imapdedup.timer.j2=>{{ dedup_timer_template }}"
-              - Remove the old environment file of the IMAP sync
         - name: Look at the password files and their directories
           ansible.builtin.stat:
             path: "{{ item }}"
@@ -129,7 +122,6 @@
             - /etc/imapsync/alice/new.pass
             - /etc/imapsync/alice
             - /etc/imapsync
-            - /etc/imapsync/alice.env
           register: imapsync_modes
         - name: Check the password file and the units
           vars:
@@ -154,7 +146,6 @@
               - imapsync_modes.results[0].stat.pw_name == 'alice'
               - imapsync_modes.results[1].stat.pw_name == 'alice'
               - imapsync_modes.results[2].stat.pw_name == 'alice'
-              - not imapsync_modes.results[4].stat.exists
               # The password is in the file as it is (with a quote, a
               # backslash and a dollar), and a line break follows it
               # checkov:skip=CKV_SECRET_6: placeholder password of the test

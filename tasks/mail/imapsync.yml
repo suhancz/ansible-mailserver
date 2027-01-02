@@ -92,11 +92,6 @@
     - name: Reload systemd for the IMAP units
       ansible.builtin.systemd_service:
         daemon_reload: true
-    # Earlier runs kept the passwords in this environment file of the units
-    - name: Remove the old environment file of the IMAP sync
-      ansible.builtin.file:
-        path: "/etc/imapsync/{{ current_user.name }}.env"
-        state: absent
     - name: Enable the timer of the IMAP sync
       when: >-
         current_user.old_imap_mail.sync is defined and
