@@ -111,19 +111,6 @@
   loop_control:
     loop_var: sssd_item
   no_log: true
-# sudoers_base is an option of sudo-ldap, not of SSSD (ldap_sudo_search_base
-# above is the one of SSSD); earlier runs wrote it into sssd.conf
-- name: Remove the sudoers_base option that SSSD does not know
-  community.general.ini_file:
-    path: /etc/sssd/sssd.conf
-    section: "domain/LDAP"
-    option: sudoers_base
-    state: absent
-    backup: true
-    mode: u=rw,og=
-    owner: root
-    group: root
-  notify: Restart sssd
 - name: Configure the native LDAP client
   ansible.builtin.lineinfile:
     path: /etc/openldap/ldap.conf

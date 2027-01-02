@@ -215,14 +215,11 @@
           - "'nss, pam, autofs, sudo, ssh' in ldap_main"
           - "'sshPublicKey' in ldap_main"
         quiet: true
-    - name: The option of sudo-ldap is not written to sssd.conf any more
+    - name: The option of sudo-ldap is not written to sssd.conf
       ansible.builtin.assert:
         that:
-          - '''option: '' ~ chr_quote ~ ''sudoers_base'' ~ chr_quote not in ldap_main.replace(''"'', chr_quote)'
-          - "'state: absent' in ldap_main"
+          - "'sudoers_base' not in ldap_main"
         quiet: true
-      vars:
-        chr_quote: "'"
     - name: The schema comes first and the rules and ACIs come last
       ansible.builtin.assert:
         that:
