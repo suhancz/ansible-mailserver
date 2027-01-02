@@ -107,7 +107,11 @@ php_stream() (
 	echo '=== php module streams available ==='
 	dnf module list php
 	echo "=== dry run of the kolab install per php stream (target: ${php_target}) ==="
-	for stream in "$php_target" remi-8.3 remi-8.4; do
+	streams=("$php_target")
+	for other in remi-8.3 remi-8.4; do
+		[ "$other" = "$php_target" ] || streams+=("$other")
+	done
+	for stream in "${streams[@]}"; do
 		dnf -y module reset php >/dev/null 2>&1
 		if ! dnf -y module enable "php:${stream}" >/dev/null 2>&1; then
 			echo "php:${stream}: stream not available"
