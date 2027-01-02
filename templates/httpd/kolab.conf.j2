@@ -3,6 +3,6 @@
   ServerAlias {{ (['autodiscover.' ~ mailserver_domain] + (custom_domains | map('regex_replace', '^', 'kolab.') | list) + (custom_domains | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain]) | join(' ') }}
 {% if httpd_force_https | default(true) | bool %}
 {% set redirect_names = (([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'kolab.') | list) + (([mailserver_domain] + custom_domains) | map('regex_replace', '^', 'autodiscover.') | list) + ['kolab.vpn.' ~ mailserver_domain, 'autodiscover.vpn.' ~ mailserver_domain] %}
-{% include 'redirect-to-https-inline.inc.j2' %}
+{% include 'httpd/redirect-to-https-inline.inc.j2' %}
 {% endif %}
 </VirtualHost>
