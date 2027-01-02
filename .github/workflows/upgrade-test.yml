@@ -455,6 +455,39 @@ jobs:
           } 2>&1 | cut -c 1-300 |
             awk '{ print "##### upgrade-dns: " $0 }' |
             tee -a result/full.log
+      # 2.x wrote managed blocks into main.cf (virtual domains with MySQL
+      # maps and the Dovecot LMTP socket, Milter, sender and HELO
+      # restrictions). This shows whether they are still there after the
+      # upgrade, which parameters are defined twice and what Postfix uses.
+      - name: Show the Postfix configuration of the upgraded machine
+        if: ${{ always() }}
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          mkdir -p result
+          {
+            echo 'managed blocks in main.cf and master.cf:'
+            docker exec testhost grep -n 'ANSIBLE MANAGED BLOCK' \
+              /etc/postfix/main.cf /etc/postfix/master.cf || true
+            echo 'parameters defined more than once in main.cf:'
+            docker exec testhost bash -c \
+              "grep -E '^[a-z_0-9.-]+ *=' /etc/postfix/main.cf |
+                sed 's/ *=.*//' | sort | uniq -c | awk '\$1 > 1'" || true
+            echo 'lines that name MySQL maps or Dovecot:'
+            docker exec testhost grep -n -E 'proxy:mysql|dovecot' \
+              /etc/postfix/main.cf /etc/postfix/master.cf || true
+            echo 'postfix check and the warnings of postconf:'
+            docker exec testhost postfix check || true
+            docker exec testhost bash -c 'postconf >/dev/null' || true
+            echo 'values that Postfix uses:'
+            docker exec testhost postconf virtual_transport \
+              mailbox_transport virtual_mailbox_domains \
+              virtual_mailbox_maps virtual_alias_maps \
+              smtpd_sender_restrictions smtpd_helo_restrictions \
+              smtpd_recipient_restrictions smtpd_milters || true
+          } 2>&1 | cut -c 1-300 |
+            awk '{ print "##### upgrade-postfix: " $0 }' |
+            tee -a result/full.log
       - name: Add the logs of the new role and the journal to the log
         if: ${{ always() }}
         shell: bash
