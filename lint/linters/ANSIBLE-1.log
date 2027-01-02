@@ -1,0 +1,20 @@
+command: ansible-lint -c /github/workspace/.github/linters/.ansible-lint.yml # ''
+exit: 0
+
+=== stdout ===
+jinja[spacing]: Jinja2 spacing could be improved: {%- set domains = [mailserver_domain] %} {%- for domain in custom_domains | default([]) %} {%- set domains = domains.append(domain) %} {%- endfor %} {{- domains | join('|') -}} -> {%- set domains = [mailserver_domain] %}{%- for domain in custom_domains | default([]) %}{%- set domains = domains.append(domain) %}{%- endfor %}{{- domains | join('|') -}}[/] (warning)
+defaults/main.yml:293:29 Jinja2 template rewrite recommendation: `{%- set domains = [mailserver_domain] %}{%- for domain in custom_domains | default([]) %}{%- set domains = domains.append(domain) %}{%- endfor %}{{- domains | join('|') -}}`.[/]
+
+jinja[spacing]: Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }} (warning)
+tasks/wireguard/main.yml:132:16 Jinja2 template rewrite recommendation: `{{ wg_server | combine(dict(privatekey="***" }}`.
+
+
+=== stderr ===
+WARNING  Skipped installing collection dependencies due to running in offline mode.
+[DEPRECATION WARNING]: The `bool` filter coerced invalid value "{{ (mailserver_firewall_port | string) is match('^[0-9]+(-[0-9]+)?/(tcp|udp)$') }}" (str) to False. This feature will be removed from ansible-core version 2.23.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  /venvs/ansible-lint/lib/python3.14/site-packages/ansible/utils/display.py:719 AnsibleWarning Deprecation warnings can be disabled by setting `deprecation_warnings=False` in ansible.cfg.
+WARNING  Listing 2 violation(s) that are fatal
+::warning file=defaults/main.yml,line=293,col=29,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {%- set domains = [mailserver_domain] %} {%- for domain in custom_domains | default([]) %} {%- set domains = domains.append(domain) %} {%- endfor %} {{- domains | join('|') -}} -> {%- set domains = [mailserver_domain] %}{%- for domain in custom_domains | default([]) %}{%- set domains = domains.append(domain) %}{%- endfor %}{{- domains | join('|') -}}
+::warning file=tasks/wireguard/main.yml,line=132,col=16,severity=LOW,title=jinja[spacing]::Jinja2 spacing could be improved: {{ wg_server | combine(dict( privatekey="***" }} -> {{ wg_server | combine(dict(privatekey="***" }}
+
