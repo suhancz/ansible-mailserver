@@ -26,12 +26,19 @@ Draft for the owner to review. The entries come from `README.md`, the notes in `
 
 ### Not finished
 
-- There is no upgrade from 2.x yet. A 2.7.x machine (Horde, Dovecot, PostfixAdmin) is not migrated by this release: the import of Maildirs, calendars, contacts, notes and aliases is not built (`todo/migration.md`). Back up and keep the old data before you try it.
+- The data of a 2.x machine (Horde, Dovecot, PostfixAdmin) is not migrated yet: Maildirs, calendars, contacts, notes, Sieve filters and aliases are not imported (`todo/migration.md`), and Kolab starts without them. Back up the machine and keep the old data before you upgrade.
 - Writing the generated addresses to LDAP, Postfix and the Roundcube identities is not finished.
 
 ### Upgrading from 2.x
 
-- Not supported in place yet; see "Not finished".
+The role can be applied to a machine that a release of 2.x set up. Only released versions are handled, not states of this branch. The steps below are tasks of the role; they have run only in the upgrade test in CI (`.github/workflows/upgrade-test.yml`), not on a real server. The data is not migrated, see "Not finished".
+
+- Directory: the old 389 directory server instance of 2.x is backed up (the backup is restored once to prove that it works), exported offline to LDIF and removed, so that `setup-kolab` can make its own (`tasks/kolab/legacy_ldap_dump.yml`). The entries are converted to the Kolab object classes and loaded with `ldapmodify`; entries that exist are skipped, and a marker file stops a second load (`tasks/kolab/legacy_ldap_restore.yml`). The dump, the backup and a copy of the instance configuration stay in `/var/backups/mailserver-ldap`. `kolab_replace_legacy_directory: false` turns this off.
+- SELinux is set to permissive before `setup-kolab`, which refuses to run with enforcing. `kolab_selinux_permissive: false` turns that off. The return to enforcing is open (`todo/selinux.md`).
+- Web: the old PostfixAdmin and Horde addresses are redirected to their Kolab equivalents only on a server where those services existed. Their files and databases are left in place.
+- PowerAdmin 3 is replaced by PowerAdmin 4; its users are lost (see `README.md`).
+- The cron entries of the IMAP sync and the old password file of the IMAP de-duplication are removed; the jobs are systemd units with password files in `/etc/imapsync/<user>/`.
+- The repository files `CentOS-Base.repo` and `epel-el7.repo` of old EL7 machines are removed, and the system PHP is `remi-8.3`.
 
 ### From 2.9.6 (merged from `main`)
 
