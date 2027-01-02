@@ -1,15 +1,18 @@
 #!/bin/bash
 # Installs the Go programs of files/go/requirements.txt with "go install", into
-# /usr/local/bin, and removes an older packaging of each one: the RPM named on
-# its line, /usr/bin/<program> and /root/go/bin/<program>. Go fetches the
-# module through its module proxy and checks it against the checksum database,
-# so no archive and no repository URL is used here. A program that has the
-# wanted version already is not built again.
+# /usr/local/bin, and removes the older binaries of each one: /usr/bin/<program>
+# and /root/go/bin/<program>. Go fetches the module through its module proxy and
+# checks it against the checksum database, so no archive and no repository URL
+# is used here. A program that has the wanted version already is not built
+# again.
+#
+# No package is installed or removed here: golang is in files/dnf/controller.txt
+# (installed before this script runs) and the RPM that a program replaces is in
+# files/dnf/lego-removed.txt (removed by tasks/os/packages.yml).
 #
 # Usage: install.sh REQUIREMENTS_FILE
 # The variable GO_REQUIREMENTS holds the text of the file instead (install.sh of
 # the role sends it that way when it installs on another machine over ssh).
-# Go itself (the golang package) is installed when the machine has none.
 # Output: a line "go changed: ..." for every change, "go unchanged: ..." for a
 # program that needed none. The format of the file is in its comment.
 set -euo pipefail
@@ -23,12 +26,9 @@ die() {
 	exit 1
 }
 
-ensure_go() {
+check_go() {
 	local minor
-	if ! command -v go >/dev/null 2>&1; then
-		dnf -y install golang
-		echo "go changed: installed the package golang"
-	fi
+	command -v go >/dev/null 2>&1 || die 'go is not installed (golang is in files/dnf/controller.txt)'
 	# Go 1.21 or newer loads the toolchain that a module asks for (lego needs
 	# 1.25); an older one cannot
 	minor="$(go env GOVERSION | sed -E 's/^go1\.([0-9]+).*/\1/')"
@@ -60,23 +60,22 @@ module_version() {
 }
 
 install_program() {
-	local package="" old_package="" extra="" spec version program dest
+	local package="" extra="" spec version program dest
 	local wanted current changed=false old
-	read -r spec old_package extra <<<"$1"
+	read -r spec extra <<<"$1"
 	[[ "${spec}" =~ ^[A-Za-z0-9._/-]+(@[A-Za-z0-9._+-]+)?$ ]] || die "bad entry: ${spec}"
 	package="${spec%%@*}"
 	version="latest"
 	[[ "${spec}" == *@* ]] && version="${spec#*@}"
 	[[ "${version}" == latest || "${version}" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]] ||
 		die "bad version of ${package}: ${version}"
-	[[ "${old_package}" =~ ^[A-Za-z0-9._+-]*$ ]] || die "bad package name: ${old_package}"
 	[ -z "${extra}" ] || die "too many fields for ${package}"
 	# The program is named by the last part of the path, without a version
 	# suffix such as /v5
 	program="$(printf '%s\n' "${package}" | sed -E 's#/v[0-9]+$##; s#.*/##')"
 	dest="${bindir}/${program}"
 
-	ensure_go
+	check_go
 	work="$(mktemp -d)"
 	# The build goes to the work folder, not to /root/go; -modcacherw lets rm
 	# delete the module cache
@@ -92,14 +91,9 @@ install_program() {
 		[ -x "${GOBIN}/${program}" ] || die "${package} did not build a program called ${program}"
 	fi
 
-	# The older packaging goes after the build, so that a failed build leaves
-	# the program that the machine has; nothing stays that a PATH or a script
-	# could find before the new one
-	if [ -n "${old_package}" ] && rpm -q "${old_package}" >/dev/null 2>&1; then
-		dnf -y remove "${old_package}"
-		echo "go changed: removed the package ${old_package}"
-		changed=true
-	fi
+	# The older binaries go after the build, so that a failed build leaves the
+	# program that the machine has; nothing stays that a PATH or a script could
+	# find before the new one
 	for old in "/usr/bin/${program}" "/root/go/bin/${program}"; do
 		if [ -e "${old}" ]; then
 			rm -f "${old}"

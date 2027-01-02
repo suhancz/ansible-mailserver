@@ -346,10 +346,21 @@
 # listed in files/go/requirements.txt, the file that install.sh and the
 # Dockerfile use before Ansible runs. Lego has no usable RPM: the only one is
 # signed with SHA-1, which AlmaLinux 9 refuses. files/go/install.sh builds each
-# program with go install (golang of files/dnf/base.txt is installed before
-# this task), puts it in /usr/local/bin and removes an older packaging (the
-# RPM, /usr/bin and /root/go/bin). It reports a change only when it installed
-# or removed something.
+# program with go install (golang of files/dnf/controller.txt is installed
+# before this task), puts it in /usr/local/bin and removes the older binaries
+# in /usr/bin and /root/go/bin. It reports a change only when it installed or
+# removed something. The RPM is removed first, by the task below.
+- name: Remove the DNF packages that the Go programs replace
+  tags:
+    - ssl
+    - security
+  vars:
+    manage_packages_title: the DNF packages that the Go programs replace
+    manage_packages_state: absent
+    manage_packages_names: >-
+      {{ lookup('ansible.builtin.file', 'dnf/lego-removed.txt').splitlines() |
+      select('match', '[A-Za-z0-9]') | list }}
+  ansible.builtin.import_tasks: os/manage_packages.yml
 - name: Install the Go programs
   tags:
     - ssl

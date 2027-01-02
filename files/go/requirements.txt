@@ -4,20 +4,20 @@
 # Dockerfile before Ansible runs, and by tasks/os/packages.yml. Add a program
 # to this file; the entries are the lines that start with a letter or a digit.
 #
-# One line for each program: GO_PACKAGE[@VERSION] [RPM_PACKAGE]
+# One line for each program: GO_PACKAGE[@VERSION]
 # - GO_PACKAGE is the import path of the main package (the module path for a
 #   program in the root of its module).
 # - VERSION is latest (the newest release, no pin; the default) or a tag such
 #   as v5.10.3.
-# - RPM_PACKAGE is optional: an older packaging of the same program that the
-#   script removes when it is installed, together with /usr/bin/<program> and
-#   /root/go/bin/<program>. The program is the last part of GO_PACKAGE without
-#   a version suffix such as /v5.
-# The program goes to /usr/local/bin. Go 1.21 or newer is needed (the golang
-# package of files/dnf/base.txt); it loads the newer toolchain that a module
-# asks for, from the Go proxy.
+# The program is the last part of GO_PACKAGE without a version suffix such as
+# /v5. It goes to /usr/local/bin, and the script removes /usr/bin/<program> and
+# /root/go/bin/<program>. An RPM that the program replaces goes to a list of
+# files/dnf that the role removes (lego-removed.txt).
+# The packages that the script needs are in files/dnf: golang (controller.txt,
+# Go 1.21 or newer; it loads the newer toolchain that a module asks for, from
+# the Go proxy).
 #
 # lego (tags ssl, security): the ACME client. The role uses its v5 command line.
 # The only RPM (golang-github-acme-lego) is signed with SHA-1, which
-# AlmaLinux 9 refuses, so lego is built from the module and the RPM is removed.
-github.com/go-acme/lego/v5@latest golang-github-acme-lego
+# AlmaLinux 9 refuses, so lego is built from the module.
+github.com/go-acme/lego/v5@latest
