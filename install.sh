@@ -281,7 +281,7 @@ bootstrap_target() {
 	# names, and joined with | so that they fit in one variable) go with it
 	local go_requirements
 	go_requirements="$(list_entries "$1/files/go/requirements.txt" | tr '\n' '|')"
-	[[ "${go_requirements}" =~ ^[A-Za-z0-9._/\ \|-]+$ ]] || die 'bad entry in files/go/requirements.txt'
+	[[ "${go_requirements}" =~ ^[A-Za-z0-9._/@+\ \|-]+$ ]] || die 'bad entry in files/go/requirements.txt'
 	# Same on purpose: sudo_cmd and the requirements are expanded here
 	# shellcheck disable=SC2029
 	ssh "${ssh_args[@]}" "${user}@${host}" \

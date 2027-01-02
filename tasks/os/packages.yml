@@ -342,13 +342,14 @@
       {{ lookup('ansible.builtin.file', 'dnf/ssl.txt').splitlines() |
       select('match', '[A-Za-z0-9]') | list }}
   ansible.builtin.import_tasks: os/manage_packages.yml
-# The Go programs of the role (lego) are the newest releases of the projects,
+# The Go programs of the role (lego) are the newest versions of the modules,
 # listed in files/go/requirements.txt, the file that install.sh and the
 # Dockerfile use before Ansible runs. Lego has no usable RPM: the only one is
-# signed with SHA-1, which AlmaLinux 9 refuses. files/go/install.sh checks the
-# SHA-256 of each archive, installs the program in /usr/local/bin and removes
-# an older packaging (the RPM, /usr/bin and /root/go/bin). It reports a change
-# only when it installed or removed something.
+# signed with SHA-1, which AlmaLinux 9 refuses. files/go/install.sh builds each
+# program with go install (golang of files/dnf/base.txt is installed before
+# this task), puts it in /usr/local/bin and removes an older packaging (the
+# RPM, /usr/bin and /root/go/bin). It reports a change only when it installed
+# or removed something.
 - name: Install the Go programs
   tags:
     - ssl
