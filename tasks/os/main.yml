@@ -101,7 +101,7 @@
 - name: Add GO path to PATH
   ansible.builtin.lineinfile:
     path: /etc/profile.d/gopath.sh
-    line: "export PATH=$PATH:$(go env GOPATH)/bin"
+    line: "export GOPATH=/root/go GOMODCACHE=/root/go/pkg/mod GOCACHE=/root/.cache/go-build GOBIN=/root/go/bin; export PATH=$PATH:$GOBIN"
     mode: u=rw,og=r
     owner: root
     group: root

@@ -26,8 +26,17 @@ die() {
 	exit 1
 }
 
+set_go_environment() {
+	export GOPATH="${GOPATH:-/root/go}"
+	export GOMODCACHE="${GOMODCACHE:-${GOPATH}/pkg/mod}"
+	export GOCACHE="${GOCACHE:-/root/.cache/go-build}"
+	export GOBIN="${GOBIN:-${GOPATH}/bin}"
+	mkdir -p "${GOMODCACHE}" "${GOCACHE}" "${GOBIN}"
+}
+
 check_go() {
 	local minor
+	set_go_environment
 	command -v go >/dev/null 2>&1 || die 'go is not installed (golang is in files/dnf/controller.txt)'
 	# Go 1.21 or newer loads the toolchain that a module asks for (lego needs
 	# 1.25); an older one cannot
@@ -79,7 +88,11 @@ install_program() {
 	work="$(mktemp -d)"
 	# The build goes to the work folder, not to /root/go; -modcacherw lets rm
 	# delete the module cache
-	export GOPATH="${work}/gopath" GOCACHE="${work}/cache" GOBIN="${work}/bin" GOFLAGS=-modcacherw
+	export GOPATH="${work}/gopath" \
+		GOMODCACHE="${work}/gopath/pkg/mod" \
+		GOCACHE="${work}/cache" \
+		GOBIN="${work}/bin" \
+		GOFLAGS=-modcacherw
 	wanted="$(module_version "${package}" "${version}")" || die "no module found for ${package}@${version}"
 
 	current=""

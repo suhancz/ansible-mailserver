@@ -18,6 +18,10 @@ ENV container=docker
 # The folder of the collections of the role: the image build installs them here,
 # and the scripts of docker/ set the same folder for the playbooks they run
 ENV ANSIBLE_COLLECTIONS_PATH=/usr/share/ansible/collections
+ENV GOPATH=/root/go
+ENV GOMODCACHE=/root/go/pkg/mod
+ENV GOCACHE=/root/.cache/go-build
+ENV GOBIN=/root/go/bin
 
 # The tooling comes from the install script of the role, the same as on a
 # server: the packages of the lists files/dnf/controller.txt and
