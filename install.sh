@@ -229,14 +229,17 @@ script_dir="$(resolve_script_dir "${BASH_SOURCE[0]:-$0}")"
 # lines that start with a letter or a digit (the others are comments and
 # requirement include directives, which this function expands recursively).
 list_entries() {
-	[ -f "$1" ] || die "$1 does not exist"
+	local requirements_file="$1" requirements_dir line
+	[ -f "${requirements_file}" ] ||
+		die "${requirements_file} does not exist"
+	requirements_dir="$(dirname "${requirements_file}")"
 	while IFS= read -r line; do
 		if [[ "$line" =~ ^-r[[:space:]]+([^[:space:]#]+) ]]; then
-			list_entries "$(dirname "$1")/${BASH_REMATCH[1]}"
+			list_entries "${requirements_dir}/${BASH_REMATCH[1]}"
 		elif [[ "$line" =~ ^[A-Za-z0-9] ]]; then
 			printf '%s\n' "$line"
 		fi
-	done < "$1"
+	done <"${requirements_file}"
 }
 
 # The directory of the role is the argument; it has the lists
