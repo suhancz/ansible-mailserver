@@ -423,19 +423,7 @@
 # Require outside such a section is refused by Apache, and a Require next to
 # the packaged Require all granted would let everybody in. Require local lets
 # the server itself in (the role and the Kolab tools call the API of the web
-# admin from the server). The old block that the role wrote into the packaged
-# file is removed first.
-- name: Remove the old restriction block from the Kolab web admin config
-  tags:
-    - wireguard
-    - kolab
-    - dyndns
-  ansible.builtin.blockinfile:
-    path: /etc/httpd/conf.d/kolab-webadmin.conf
-    marker: "# {mark} ANSIBLE MANAGED BLOCK Restrict IP access"
-    state: absent
-    backup: true
-  notify: Restart httpd
+# admin from the server).
 - name: Safeguard Kolab web admin interface
   tags:
     - wireguard
