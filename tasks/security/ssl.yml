@@ -275,6 +275,27 @@
     name: certificate-auto-renewal
     state: absent
     backup: true
+# A job without that name (added by hand, or by an older version of the role)
+# is found by its command, as on main: a line of the crontab of root with a
+# lego path or with a variable of the old job is commented out. The old lego is
+# gone (tasks/os/packages.yml), and its command line is not the one of lego v5.
+# A fresh install has no crontab. No backup file: cron reads the folder.
+- name: Look for the crontab of root
+  ansible.builtin.stat:
+    path: /var/spool/cron/root
+  register: root_crontab
+- name: Comment the lines of the crontab of root that run lego
+  when: root_crontab.stat.exists
+  ansible.builtin.replace:
+    path: /var/spool/cron/root
+    regexp: '^(?!#)(.*{{ item | regex_escape }}.*)$'
+    replace: '#\1 # replaced by a systemd timer'
+  loop:
+    - EXEC_PROPAGATION_TIMEOUT=
+    - PDNS_API_URL=
+    - PDNS_API_KEY=
+    - /usr/bin/lego
+    - /usr/local/bin/lego
 # The API key is in this file, so only root may read it
 - name: Install the environment file of the certificate renewal
   ansible.builtin.template:
