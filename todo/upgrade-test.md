@@ -4,6 +4,34 @@
 
 Owner request (2026-12-18): test both a fresh Kolab install and an upgrade in CI. The upgrade test builds a machine with the old role (Horde, Dovecot, PostfixAdmin), then applies the role of `feature/kolab` to it. Owner decision (2026-12-20, replaces the one of 2026-12-18): the old role is always the head of the 2.x line, `feature/release-2.x` (2.8.1 at this date), set in `OLD_ROLE_REF` of `.github/workflows/upgrade-test.yml`; it becomes `maintenance/2.x` when that branch exists (after 3.x is released, issue #77). It is not `main` and not a tag. The baseline job is blocking (no `continue-on-error`). Owner decision (2026-12-21, replaces the plan to delete them): the upgrade tests, from 2.x and from 3.x, and their tools and configs (`.github/workflows/upgrade-test.yml`, `tests/upgrade/`, the fresh host check) stay after the release and run for every pull request. Only `TODO.md`, `TODO-*.md` and `todo/` are deleted before the merge, so what a reader needs later (how the tests work, how the old version is chosen, how to read their logs) moves into a permanent file under `docs/` first.
 
+## State of 2027-01-02 (handover)
+
+Goal: a server that a released 2.x set up (latest tag 2.10.1, 2026-12-31) is upgraded by this branch, and CI proves it. Only released states are upgrade sources (owner): no cleanup that serves a state that no release had.
+
+State: `feature/kolab`, draft PR #65. `origin/feature/kolab` is `9c5c019243`; the local head is `7c50e079dd`, 22 commits on top. Until they are pushed no CI has run on them. The newest logs read were from before these commits. Nothing of the upgrade has run on a real server.
+
+- [ ] in progress: cleanup of released states only (`fe222d9bf5`, `c0cb109eeb`, `64e362ba6c`, `52f670631c`): removed the cleanups of `sudoers_base`, the `kolab-webadmin.conf` block, LDIF leftovers, the old `advanced_search` copy and `/etc/imapsync/<user>.env`, with their test setup in `tests/imap_sync_setup.yml`. Kept by the owner: the removal of `CentOS-Base.repo` and `epel-el7.repo`. Checked here: `ansible-lint` (production profile) on the Kolab tasks, `yamllint` on `tasks/kolab`, 16 unit test modules. Not run: `tests/task_review.yml`, `tests/imap_sync_setup.yml`, `tests/ldap_sudo_ssh.yml`, `tests/httpd_redirects.yml` (need CI). Done when the upgrade job and these quick tests pass.
+- [ ] in progress: Postfix check step "Show the Postfix configuration of the upgraded machine" (`43d07b828d`, `upgrade-test.yml`). It prints lines with the prefix `##### upgrade-postfix:`: the managed blocks left in `main.cf` and `master.cf`, parameters defined twice, lines with MySQL maps or Dovecot, `postfix check` and the values Postfix uses. Done when a run is read. Then decide (owner chose this order) whether to remove the blocks that 2.10.1 wrote into `main.cf` (virtual domains with the Dovecot LMTP and MySQL maps, Milter, sender restrictions, HELO restrictions, recipient restrictions).
+- [ ] in progress: Guam certificate wiring (`560b7b5a76`). The old upgrade run crashed Guam (`failed_to_start_child, imap`, cause cut off). Done when an upgrade run starts Guam.
+- [ ] in progress: system PHP `remi-8.3` (`478cca821d`). The old run failed the Kolab PHP packages on PHP 7.2, before the switch. Done when an upgrade run installs them. The probe loop in `tests/probes/kolab_fresh_install.sh` no longer checks `remi-8.3` twice (`95a6f09223`).
+- [ ] in progress: upgrade notes in `CHANGELOG.md` and `README.md` (`869a5052c1`). They rest on the task files, not on a server run; the list of what the role does must be checked against the log of the first green upgrade job.
+- [ ] in progress: seeded LDAP users (`tests/upgrade/seed_ldap.sh`, `check_seeded_ldap.sh`, diagnostics in `e86430543f`). The check binds as `seedalice` and `seedbob` with the old passwords and reads the Kolab object classes; it checks no alias. Read the `##### seed-check:` lines of the next run.
+- [ ] to do: `docs/upgrade-test.md` (see the item "Keep the tests" below) and one line in the changelog about the permanent upgrade test.
+
+Reality check of 2027-01-02 (partial). Read and checked against the code: the legacy LDAP dump and restore tasks, the seed check script, `tests/probes/kolab_fresh_install.sh`, `tests/httpd_render_container.sh`, `tests/upgrade/check_fresh.sh`, the shell tests that name Horde, PostfixAdmin or Dovecot, and the test playbooks that set up an old state. Corrected: a stale note about the web admin restriction in `todo/role.md`, the unused PostfixAdmin directory and two wrong task paths in `tests/httpd_render_container.sh`. Nothing was found unused beyond that. Not done: the whole code base was not read, the counts in `TODO.md` were not recounted, and the variable and documentation audit of the defaults was not finished.
+
+Next steps in order:
+
+1. Push `feature/kolab` (needs the owner's approval) and wait for every CI run that the push starts; report each one.
+2. Read the `##### upgrade-postfix:` lines of the upgrade job on `ci-results` and decide about the Postfix blocks.
+3. Read why Guam stopped and whether the Kolab PHP packages install; fix what is red.
+4. Mark the in-progress items above done only with the log that proves them.
+5. Finish the reality check, write `docs/upgrade-test.md`, recount `TODO.md`.
+
+Open decisions: the Postfix blocks of 2.10.1 (step 2); `files/ldap/allowpwchange.ldif` and `tasks/os/users.yml` (see the index).
+
+Resume prompt: on `feature/kolab` read `suhancz/ai-agent-config`, `AGENTS.md`, `TODO.md` and this file. Check `git status` and `git log origin/feature/kolab..`. Read the checks of PR #65 and the logs on `ci-results` for the head commit, start with the upgrade job and the lines `##### upgrade-postfix:`, `##### seed-check:`. Change nothing for a state that no release had.
+
 ## State of 2026-12-25 (handover)
 
 This section replaces the old-version and ACME statements below where they differ: the old role is the latest 2.x release tag, and the ACME server of the upgrade test is Boulder. Marks stay `in progress` until a run on a runner proves them.
